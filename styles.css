@@ -1262,6 +1262,11 @@ a {
   text-underline-offset: 3px;
 }
 
+.legal-card a.btn-primary {
+  color: #fff;
+  text-decoration: none;
+}
+
 .hidden {
   display: none !important;
 }
