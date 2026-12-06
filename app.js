@@ -33,6 +33,7 @@
       props.video_id ||
       props.placement ||
       props.question ||
+      (props.question_index ? "faq_" + props.question_index : "") ||
       props.lang ||
       ""
     ).slice(0, 100);
@@ -262,13 +263,13 @@
       const det = document.createElement("details");
       det.className = "faq-item";
       if (idx === 0) det.open = true;
-      det.addEventListener("toggle", function () {
-        if (det.open) {
+
+      const sum = document.createElement("summary");
+      sum.addEventListener("click", function () {
+        if (!det.open) {
           trackEvent("open_faq", { question_index: idx + 1, lang: currentLang });
         }
       });
-
-      const sum = document.createElement("summary");
       const qSpan = document.createElement("span");
       qSpan.textContent = item.q;
       const plus = document.createElement("span");
