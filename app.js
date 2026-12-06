@@ -26,8 +26,44 @@
     }
   }
 
+  function extractTarget(props) {
+    if (!props || typeof props !== "object") return "";
+    return String(
+      props.character ||
+      props.video_id ||
+      props.placement ||
+      props.question ||
+      props.lang ||
+      ""
+    ).slice(0, 100);
+  }
+
   function trackEvent(name, props) {
     try {
+      const a = cfg.analytics || {};
+      if (a.firstPartyEndpoint && typeof window !== "undefined" && window.location.protocol.startsWith("http")) {
+        let refHost = "";
+        try {
+          if (document.referrer) refHost = new URL(document.referrer).hostname.slice(0, 100);
+        } catch (_) {}
+        const payload = JSON.stringify({
+          event: String(name || "").slice(0, 64),
+          target: extractTarget(props),
+          lang: (props && props.lang) || currentLang || "",
+          path: (window.location.pathname || "/").slice(0, 120),
+          referrer_host: refHost
+        });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(a.firstPartyEndpoint, new Blob([payload], { type: "application/json" }));
+        } else if (typeof fetch === "function") {
+          fetch(a.firstPartyEndpoint, {
+            method: "POST",
+            body: payload,
+            keepalive: true,
+            headers: { "Content-Type": "application/json" }
+          }).catch(function () {});
+        }
+      }
       if (window.umami && typeof window.umami.track === "function") {
         window.umami.track(name, props || {});
       }
@@ -338,4 +374,5 @@
   initAnalytics();
   hydrateStaticLinksAndTracking();
   applyLang(currentLang, false);
+  trackEvent("page_view", { lang: currentLang });
 })();

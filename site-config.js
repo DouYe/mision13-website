@@ -24,10 +24,12 @@ window.MISION13_CONFIG = {
   },
 
   // 3. TRAFFIC COUNTER & CLICK BEHAVIOR ANALYTICS ($0/mo, zero cookies, COPPA-safe)
-  // - Cloudflare Web Analytics: paste your token to track visitors, countries & devices.
-  // - Umami Cloud (free 100K events/mo): paste your websiteId to record BOTH pageviews AND
-  //   exact button clicks (episodes clicked, poll clicks, TikTok/IG/YT clicks, Squad taps, FAQs).
+  // - Cloudflare Web Analytics is auto-injected at the edge on mision13.com (visitors, countries, devices).
+  // - firstPartyEndpoint sends anonymous button clicks & pageviews to our Cloudflare D1 database
+  //   (click_youtube, click_tiktok, click_instagram, click_episode, select_squad, switch_language, open_faq).
+  // - Leave cloudflareToken empty when Cloudflare auto-install is enabled so pageviews are never double-counted.
   analytics: {
+    firstPartyEndpoint: "/api/event",
     cloudflareToken: "",
     umamiWebsiteId: "",
     umamiScriptUrl: "https://cloud.umami.is/script.js"
