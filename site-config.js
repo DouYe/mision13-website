@@ -221,9 +221,9 @@ window.MISION13_CONFIG = {
     ]
   },
 
-  // 7. LANGUAGE SETTINGS (Auto-detects English browsers; defaults to Spanish @mision13)
+  // 7. LANGUAGE SETTINGS (Always defaults to Spanish @mision13; users can toggle EN anytime)
   defaultLang: "es",
-  autoDetectBrowserLang: true,
+  autoDetectBrowserLang: false,
 
   // 8. BILINGUAL TEXT CONTENT
   copy: {
