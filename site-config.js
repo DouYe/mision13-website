@@ -198,11 +198,11 @@ window.MISION13_CONFIG = {
       },
       {
         q: "¿Cómo funcionarán los sorteos para suscriptores en el relanzamiento?",
-        a: "Cuando relancemos la nueva tienda y la beta del videojuego oficial, anunciaremos sorteos especiales directamente en nuestro canal de YouTube @mision13, TikTok e Instagram @mision13oficial. ¡Asegúrate de estar suscrito con la campanita activa!"
+        a: "Cuando relancemos la nueva tienda y revelemos el juego oficial, anunciaremos sorteos especiales directamente en nuestro canal de YouTube @mision13, TikTok e Instagram @mision13oficial. ¡Asegúrate de estar suscrito con la campanita activa!"
       },
       {
-        q: "¿Cuándo sale el videojuego oficial MISIÓN13: RGB Deskrooms?",
-        a: "El videojuego móvil está en desarrollo activo para 2027. Mostraremos adelantos reales y abriremos pruebas beta primero para los suscriptores de @mision13."
+        q: "¿Cuándo revelarán el juego oficial de MISIÓN13?",
+        a: "El juego móvil está en desarrollo secreto para 2027. Mantenemos todo bajo llave por ahora — compartiremos el primer vistazo y el acceso anticipado primero para los suscriptores de @mision13."
       }
     ],
     en: [
@@ -212,11 +212,11 @@ window.MISION13_CONFIG = {
       },
       {
         q: "How will the relaunch subscriber giveaways work?",
-        a: "When the revamped store and official video game beta launch, we'll announce special subscriber giveaways directly on YouTube (@mision13), TikTok, and Instagram (@mision13oficial). Subscribe and turn on notifications so you don't miss it."
+        a: "When the revamped store and official game reveal launch, we'll announce special subscriber giveaways directly on YouTube (@mision13), TikTok, and Instagram (@mision13oficial). Subscribe and turn on notifications so you don't miss it."
       },
       {
-        q: "When does the official MISIÓN13: RGB Deskrooms game release?",
-        a: "The mobile game is in active development for 2027. We'll share real gameplay previews and announce early beta testing first on @mision13."
+        q: "When will you reveal the official MISIÓN13 game?",
+        a: "Our mobile game is secretly in development for 2027. We're keeping everything under wraps for now — we'll share the first reveal and early access exclusively on @mision13 first."
       }
     ]
   },
@@ -230,14 +230,14 @@ window.MISION13_CONFIG = {
     es: {
       pageTitle: "MISIÓN13 — Nueva Era · Web Oficial en Reconstrucción",
       pageDesc:
-        "Sitio oficial de MISIÓN13 (@mision13). Estamos reconstruyendo mision13.com desde cero para 2027: nuevas series animadas, el videojuego oficial, nueva tienda y sorteos para suscriptores.",
+        "Sitio oficial de MISIÓN13 (@mision13). Estamos reconstruyendo mision13.com desde cero para 2027: nuevas series animadas, un juego oficial secreto, nueva tienda y sorteos para suscriptores.",
       navSubscribe: "Suscribirse",
       statusPill: "WEB EN RECONSTRUCCIÓN · 2027",
       heroEyebrow: "SITIO OFICIAL DE MISIÓN13",
       heroTitleLine1: "MISIÓN13:",
       heroTitleLine2: "NUEVA ERA",
       heroLead:
-        "Estamos reconstruyendo <strong>mision13.com</strong> desde cero para todo lo que llega en <strong>2027</strong>: nuevas <strong>series animadas</strong>, el <strong>videojuego oficial</strong>, una <strong>tienda renovada</strong> y <strong>sorteos especiales para suscriptores</strong> en el relanzamiento.",
+        "Estamos reconstruyendo <strong>mision13.com</strong> desde cero para todo lo que llega en <strong>2027</strong>: nuevas <strong>series animadas</strong>, un <strong>juego oficial secreto</strong>, una <strong>tienda renovada</strong> y <strong>sorteos especiales para suscriptores</strong> en el relanzamiento.",
       ctaWatch: "Ver episodios",
       ctaSquad: "Conoce al escuadrón",
       heroCaptionTag: "STOP-MOTION · NUEVA ERA",
@@ -253,11 +253,11 @@ window.MISION13_CONFIG = {
       comingSub:
         "Cerramos la etapa anterior para volver más fuertes: historias originales, calidad real y nuevos proyectos hechos desde cero.",
 
-      card1Badge: "PRÓXIMAMENTE 2027",
-      card1Title: "Videojuego Oficial",
-      card1Subtitle: "MISIÓN13: RGB Deskrooms",
+      card1Badge: "🔒 PROYECTO SECRETO",
+      card1Title: "Juego Oficial",
+      card1Subtitle: "??? · Caja Sellada",
       card1Body:
-        "Acción táctica sobre el escritorio con Rojo y el escuadrón. Jefes bullet-hell, mejoras por filamento 3D y pruebas beta muy pronto.",
+        "Estamos construyendo algo completamente nuevo para móvil. Cero spoilers por ahora — el primer anuncio oficial saldrá solo en @mision13.",
 
       card2Badge: "EPISODIOS SEMANALES",
       card2Title: "Nuevas Series Animadas",
@@ -292,7 +292,7 @@ window.MISION13_CONFIG = {
       giveawayEyebrow: "RELANZAMIENTO 2027",
       giveawayTitle: "Sorteos especiales para suscriptores",
       giveawayDesc:
-        "Todos los avisos de la beta del videojuego, la nueva tienda oficial y los sorteos de relanzamiento saldrán primero en nuestras 3 redes oficiales. ¡Únete ahora!",
+        "Todos los avisos del juego secreto, la nueva tienda oficial y los sorteos de relanzamiento saldrán primero en nuestras 3 redes oficiales. ¡Únete ahora!",
       giveawayYtLabel: "Suscribirme en YouTube",
       giveawayYtCount: "5.34M suscriptores",
       giveawayTtLabel: "Seguir en TikTok",
@@ -311,14 +311,14 @@ window.MISION13_CONFIG = {
     en: {
       pageTitle: "MISIÓN13 — New Era · Official Website Under Reconstruction",
       pageDesc:
-        "Official home of MISIÓN13 (@mision13). We are rebuilding mision13.com from scratch for 2027: new animated series, the official video game, a revamped store, and subscriber giveaways.",
+        "Official home of MISIÓN13 (@mision13). We are rebuilding mision13.com from scratch for 2027: new animated series, a top-secret official game, a revamped store, and subscriber giveaways.",
       navSubscribe: "Subscribe",
       statusPill: "SITE REBUILD IN PROGRESS · 2027",
       heroEyebrow: "OFFICIAL HOME OF MISIÓN13",
       heroTitleLine1: "MISIÓN13:",
       heroTitleLine2: "NEW ERA",
       heroLead:
-        "We are rebuilding <strong>mision13.com</strong> from scratch for everything coming in <strong>2027</strong>: brand-new <strong>animated series</strong>, the <strong>official video game</strong>, a <strong>revamped store</strong>, and <strong>subscriber giveaways</strong> when we relaunch.",
+        "We are rebuilding <strong>mision13.com</strong> from scratch for everything coming in <strong>2027</strong>: brand-new <strong>animated series</strong>, a <strong>top-secret official game</strong>, a <strong>revamped store</strong>, and <strong>subscriber giveaways</strong> when we relaunch.",
       ctaWatch: "Watch episodes",
       ctaSquad: "Meet the Squad",
       heroCaptionTag: "STOP-MOTION · NEW ERA",
@@ -334,11 +334,11 @@ window.MISION13_CONFIG = {
       comingSub:
         "We closed the old chapter to come back stronger—with original storylines, real craft, and new projects rebuilt from the ground up.",
 
-      card1Badge: "COMING 2027",
-      card1Title: "Official Video Game",
-      card1Subtitle: "MISIÓN13: RGB Deskrooms",
+      card1Badge: "🔒 TOP SECRET",
+      card1Title: "Official Game",
+      card1Subtitle: "??? · Sealed Mystery",
       card1Body:
-        "Tactical tabletop action starring Red and the squad. Bullet-hell bosses, 3D-printer filament upgrades, and early beta testing coming soon.",
+        "We're secretly building something brand new for mobile. Zero spoilers for now — the first official reveal drops exclusively on @mision13.",
 
       card2Badge: "WEEKLY EPISODES",
       card2Title: "New Animated Series",
@@ -373,7 +373,7 @@ window.MISION13_CONFIG = {
       giveawayEyebrow: "2027 RELAUNCH",
       giveawayTitle: "Subscriber giveaways when we relaunch",
       giveawayDesc:
-        "Every game beta invite, revamped store launch, and subscriber giveaway announcement will drop first on our 3 official channels. Follow along so you don't miss out!",
+        "Every secret game reveal, revamped store launch, and subscriber giveaway announcement will drop first on our 3 official channels. Follow along so you don't miss out!",
       giveawayYtLabel: "Subscribe on YouTube",
       giveawayYtCount: "5.34M subscribers",
       giveawayTtLabel: "Follow on TikTok",
