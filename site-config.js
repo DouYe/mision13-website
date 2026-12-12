@@ -194,7 +194,7 @@ window.MISION13_CONFIG = {
     es: [
       {
         q: "¿Qué pasó con la tienda anterior de mision13.com?",
-        a: "La tienda anterior cerró definitivamente al terminar esa etapa. Estamos reconstruyendo mision13.com y una nueva tienda oficial desde cero para asegurar mejor calidad y envíos. Por ahora no aceptamos pedidos en la web."
+        a: "Cerramos la etapa anterior para reconstruir la tienda oficial desde cero: estamos pasando a figuras nuevas de molde de inyección (más resistentes y ya armadas) y envíos más rápidos desde bodegas locales. Por ahora no aceptamos pedidos en la web hasta el relanzamiento."
       },
       {
         q: "¿Cómo funcionarán los sorteos para suscriptores en el relanzamiento?",
@@ -203,12 +203,17 @@ window.MISION13_CONFIG = {
       {
         q: "¿Cuándo revelarán el juego oficial de MISIÓN13?",
         a: "El juego móvil está en desarrollo secreto para 2027. Mantenemos todo bajo llave por ahora — compartiremos el primer vistazo y el acceso anticipado primero para los suscriptores de @mision13."
+      },
+      {
+        q: "¿Tuviste un pedido pendiente en la tienda anterior?",
+        aHtml:
+          'La tienda anterior cerró definitivamente y no tenemos acceso a esos pagos ni a sus reembolsos — para recuperar tu dinero te recomendamos abrir cuanto antes una disputa o contracargo con tu banco o PayPal por pedido no recibido. Aun así, si tu pedido nunca se envió, escríbenos a <a href="mailto:23dream.studio@gmail.com?subject=Pedido%20tienda%20anterior%20MISI%C3%93N13">23dream.studio@gmail.com</a> con tu número de pedido y captura de compra para anotarte y poder ayudarte cuando salga nuestro primer lote renovado.'
       }
     ],
     en: [
       {
         q: "What happened to the old mision13.com store?",
-        a: "The previous third-party store permanently closed. We are rebuilding mision13.com and a brand-new official store from the ground up for better quality and fulfillment. No orders are currently being taken on this site."
+        a: "We closed the previous store to rebuild our official shop from the ground up — upgrading to brand-new injection-molded figures (stronger and pre-assembled) and faster local fulfillment. No orders are currently being taken on this site until relaunch."
       },
       {
         q: "How will the relaunch subscriber giveaways work?",
@@ -217,6 +222,11 @@ window.MISION13_CONFIG = {
       {
         q: "When will you reveal the official MISIÓN13 game?",
         a: "Our mobile game is secretly in development for 2027. We're keeping everything under wraps for now — we'll share the first reveal and early access exclusively on @mision13 first."
+      },
+      {
+        q: "Had an undelivered order from the previous store?",
+        aHtml:
+          'The previous store permanently closed and we do not have access to those payments or refunds — to recover your money, please open a dispute or chargeback with your bank or PayPal as soon as possible for an undelivered order. Even so, if your order was never shipped, email us at <a href="mailto:23dream.studio@gmail.com?subject=Previous%20Store%20Order%20MISION13">23dream.studio@gmail.com</a> with your order number and purchase screenshot so we can log your case and help out once our new batch launches.'
       }
     ]
   },

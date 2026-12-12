@@ -281,7 +281,16 @@
 
       const ans = document.createElement("p");
       ans.className = "faq-answer";
-      ans.textContent = item.a;
+      if (item.aHtml) {
+        ans.innerHTML = item.aHtml;
+        ans.querySelectorAll('a[href^="mailto:"]').forEach((link) => {
+          link.addEventListener("click", function () {
+            trackEvent("click_email", { placement: "faq", lang: currentLang });
+          });
+        });
+      } else {
+        ans.textContent = item.a;
+      }
 
       det.appendChild(sum);
       det.appendChild(ans);

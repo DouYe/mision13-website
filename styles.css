@@ -1045,6 +1045,20 @@ a {
   font-size: 0.94rem;
 }
 
+.faq-answer a {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 38, 50, 0.7);
+  text-underline-offset: 3px;
+  font-weight: 500;
+  transition: color 0.16s ease, text-decoration-color 0.16s ease;
+}
+
+.faq-answer a:hover {
+  color: var(--crimson-bright);
+  text-decoration-color: var(--crimson-bright);
+}
+
 /* --------------------------------------------------------------------------
    Relaunch Giveaways & Official Channels Hub (With Follower Numbers Below!)
    -------------------------------------------------------------------------- */
