@@ -122,7 +122,7 @@
       img.alt = ep.title[currentLang] || ep.title.es;
       img.loading = "lazy";
       img.onerror = function () {
-        img.src = "assets/hero-clash.jpg";
+        img.src = "assets/squad-red.jpg";
       };
 
       const playPill = document.createElement("span");

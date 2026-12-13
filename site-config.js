@@ -24,10 +24,6 @@ window.MISION13_CONFIG = {
   },
 
   // 3. TRAFFIC COUNTER & CLICK BEHAVIOR ANALYTICS ($0/mo, zero cookies, COPPA-safe)
-  // - Cloudflare Web Analytics is auto-injected at the edge on mision13.com (visitors, countries, devices).
-  // - firstPartyEndpoint sends anonymous button clicks & pageviews to our Cloudflare D1 database
-  //   (click_youtube, click_tiktok, click_instagram, click_episode, select_squad, switch_language, open_faq).
-  // - Leave cloudflareToken empty when Cloudflare auto-install is enabled so pageviews are never double-counted.
   analytics: {
     firstPartyEndpoint: "/api/event",
     cloudflareToken: "",
@@ -35,67 +31,66 @@ window.MISION13_CONFIG = {
     umamiScriptUrl: "https://cloud.umami.is/script.js"
   },
 
-  // 4. DIRECT NATIVE-APP YOUTUBE EPISODE CARDS (Opens YouTube app directly for real Likes & Subs!)
-  // Swap any 11-char YouTube ID whenever a new Short drops.
+  // 4. DIRECT NATIVE-APP YOUTUBE EPISODE CARDS — 100% REAL PHYSICAL FIGURES (21.4M+ Views!)
   episodes: [
     {
-      youtubeId: "c5n3gyWrMzQ",
-      url: "https://www.youtube.com/shorts/c5n3gyWrMzQ",
-      tag: { es: "NUEVO · DESKROOMS EP. 1", en: "NEW · DESKROOMS EP. 1" },
+      youtubeId: "mbhdH_FcwjY",
+      url: "https://www.youtube.com/shorts/mbhdH_FcwjY",
+      tag: { es: "FIGURAS REALES · 11.2M+ VISTAS", en: "REAL FIGURES · 11.2M+ VIEWS" },
       title: {
-        es: "3 AM en los Deskrooms: ¿Blanco o Rojo?",
-        en: "3 AM in the Deskrooms: White or Red?"
+        es: "La Razón por la que Rojo Tiene un Brazo de Negro",
+        en: "Why Red Has a Black Arm"
       },
       blurb: {
-        es: "Algo caza en el pasillo y solo puedes elegir a UN protector.",
-        en: "Something hunts in the hall and you can only pick ONE protector."
+        es: "Uno de los capítulos más vistos de @mision13 grabado con nuestras figuras físicas reales.",
+        en: "One of @mision13's biggest hits—filmed with our real physical action figures."
       }
     },
     {
-      youtubeId: "LrVuNChPrlM",
-      url: "https://www.youtube.com/shorts/LrVuNChPrlM",
-      tag: { es: "MISTERIO · NUEVA ERA", en: "MYSTERY · NEW ERA" },
+      youtubeId: "RBx3NTSNVbM",
+      url: "https://www.youtube.com/shorts/RBx3NTSNVbM",
+      tag: { es: "FIGURAS REALES · 6.7M+ VISTAS", en: "REAL FIGURES · 6.7M+ VIEWS" },
       title: {
-        es: "Uno de Nosotros Es Falso... ¿Lo Viste Antes del Apagón?",
-        en: "One of Us Is Fake... Did You Spot It Before the Blackout?"
+        es: "Historia de Azul: El Origen de Su Fuerza",
+        en: "Blue's Story: The Origin of His Strength"
       },
       blurb: {
-        es: "Mira bien las sombras antes de que se apague la luz.",
-        en: "Watch the shadows closely before the lights cut out."
+        es: "Mira a Azul, Rojo y Amarillo en acción real stop-motion sobre escritorio.",
+        en: "Watch Blue, Red & Yellow in real tabletop stop-motion action."
       }
     },
     {
-      youtubeId: "hy7s_77X90k",
-      url: "https://www.youtube.com/shorts/hy7s_77X90k",
-      tag: { es: "CLÁSICO · 930K+ VISTAS", en: "CLASSIC · 930K+ VIEWS" },
+      youtubeId: "w7hNFUkl_4k",
+      url: "https://www.youtube.com/shorts/w7hNFUkl_4k",
+      tag: { es: "FIGURAS REALES · 3.5M+ VISTAS", en: "REAL FIGURES · 3.5M+ VIEWS" },
       title: {
-        es: "El Brazo Negro de Rojo...",
-        en: "Red's Black Arm..."
+        es: "Verde y Rosa: Una Historia Mal Contada",
+        en: "Green & Pink: A Misunderstood Story"
       },
       blurb: {
-        es: "Uno de los capítulos más vistos sobre el lore de MISIÓN13.",
-        en: "One of the most-watched lore chapters in MISIÓN13 history."
+        es: "Las figuras físicas de Verde y Rosa protagonizan uno de los episodios favoritos de los fans.",
+        en: "Real physical Green & Pink figures star in one of fans' all-time favorite stories."
       }
     }
   ],
 
-  // 5. MEET THE SQUAD — Core Colors (Dark #1 Apex 99 > White 81 > Combo Colors 74–75 > Base RGB 66–68)
+  // 5. MEET THE SQUAD — 6 Core Real Studio Photos (Dark Removed!)
   squad: [
     {
-      id: "dark",
+      id: "red",
       featured: true,
-      accent: "#e11d28",
-      barColor: "#f22632",
-      image: "assets/squad-collector.jpg",
-      overall: 99,
-      name: { es: "Negro (Oscuro)", en: "Dark" },
-      badge: { es: "APEX #1 · AMENAZA SUPREMA", en: "APEX #1 · TOP THREAT" },
-      weapon: { es: "Capa Sombría y Trampas de Bóveda", en: "Shadow Cloak & Vault Traps" },
+      accent: "#ef4444",
+      barColor: "#ef4444",
+      image: "assets/squad-red.jpg",
+      overall: 88,
+      name: { es: "Rojo", en: "Red" },
+      badge: { es: "RGB BASE · PROTAGONISTA", en: "BASE RGB · LEAD" },
+      weapon: { es: "Espada Rompe-Blindaje", en: "Breaker Greatsword" },
       bio: {
-        es: "La figura más temida y poderosa del universo MISIÓN13. Silencioso, imparable y con ojos carmesí que dominan cualquier habitación oscura.",
-        en: "The most feared and powerful figure in the MISIÓN13 universe. Cold, unstoppable, and commanding every darkroom clash."
+        es: "El favorito de la comunidad. Su determinación lo hace enfrentarse a amenazas mucho más fuertes.",
+        en: "The fan favorite. His sheer grit pushes him straight into fights against far stronger threats."
       },
-      stats: { power: 100, speed: 96, control: 100 }
+      stats: { power: 84, speed: 82, control: 78 }
     },
     {
       id: "white",
@@ -107,8 +102,8 @@ window.MISION13_CONFIG = {
       badge: { es: "ÉLITE · ESTRATEGA", en: "ELITE · STRATEGIST" },
       weapon: { es: "Pistola Táctica de Precisión", en: "Precision Sidearm" },
       bio: {
-        es: "Frío, calculador y siempre un paso adelante. Supera en control y táctica a los colores básicos... pero en los Deskrooms nadie es quien parece.",
-        en: "Calm, calculated, and always two steps ahead. Outclasses the base squad in tactics and control—but trust is dangerous."
+        es: "Frío, calculador y siempre un paso adelante. Supera en control y táctica a los colores básicos.",
+        en: "Calm, calculated, and always two steps ahead. Outclasses the base squad in tactics and control."
       },
       stats: { power: 78, speed: 80, control: 85 }
     },
@@ -135,34 +130,19 @@ window.MISION13_CONFIG = {
       overall: 74,
       name: { es: "Amarillo", en: "Yellow" },
       badge: { es: "COMBINADO · VETERANO", en: "COMBO TIER · VETERAN" },
-      weapon: { es: "Bastón de Combate", en: "Combat Staff" },
+      weapon: { es: "Espada de Combate", en: "Combat Blade" },
       bio: {
         es: "Un luchador disciplinado de nivel combinado marcado por una de las historias más intensas del escuadrón.",
-        en: "A disciplined combo-tier fighter shaped by one of the squad's darkest chapters."
+        en: "A disciplined combo-tier fighter shaped by one of the squad's most intense chapters."
       },
       stats: { power: 77, speed: 72, control: 73 }
-    },
-    {
-      id: "red",
-      accent: "#ef4444",
-      barColor: "#ef4444",
-      image: "assets/squad-red.jpg",
-      overall: 68,
-      name: { es: "Rojo", en: "Red" },
-      badge: { es: "RGB BASE · PROTAGONISTA", en: "BASE RGB · LEAD" },
-      weapon: { es: "Espada Rompe-Blindaje", en: "Breaker Greatsword" },
-      bio: {
-        es: "El favorito de la comunidad. Aunque empieza en el nivel RGB base, su determinación lo hace enfrentarse a amenazas mucho más fuertes.",
-        en: "The fan favorite. Even starting at base RGB tier, his sheer grit pushes him straight into fights against far stronger threats."
-      },
-      stats: { power: 74, speed: 66, control: 64 }
     },
     {
       id: "blue",
       accent: "#3b82f6",
       barColor: "#3b82f6",
       image: "assets/squad-blue.jpg",
-      overall: 67,
+      overall: 68,
       name: { es: "Azul", en: "Blue" },
       badge: { es: "RGB BASE · VELOCISTA", en: "BASE RGB · SPEEDSTER" },
       weapon: { es: "Doble Pistola Rápida", en: "Dual Rapid Pistols" },
@@ -170,7 +150,7 @@ window.MISION13_CONFIG = {
         es: "El velocista del trío RGB base. Nunca se rinde aunque el rival lo supere en nivel: cada derrota lo vuelve más peligroso.",
         en: "The speedster of the base RGB trio. Outgunned on paper, yet every setback pushes Blue to come back faster."
       },
-      stats: { power: 62, speed: 75, control: 64 }
+      stats: { power: 66, speed: 75, control: 65 }
     },
     {
       id: "green",
@@ -189,7 +169,7 @@ window.MISION13_CONFIG = {
     }
   ],
 
-  // 6. FAQ ACCORDION
+  // 6. FAQ ACCORDION (Game FAQ Removed)
   faq: {
     es: [
       {
@@ -198,11 +178,7 @@ window.MISION13_CONFIG = {
       },
       {
         q: "¿Cómo funcionarán los sorteos para suscriptores en el relanzamiento?",
-        a: "Cuando relancemos la nueva tienda y revelemos el juego oficial, anunciaremos sorteos especiales directamente en nuestro canal de YouTube @mision13, TikTok e Instagram @mision13oficial. ¡Asegúrate de estar suscrito con la campanita activa!"
-      },
-      {
-        q: "¿Cuándo revelarán el juego oficial de MISIÓN13?",
-        a: "El juego móvil está en desarrollo secreto para 2027. Mantenemos todo bajo llave por ahora — compartiremos el primer vistazo y el acceso anticipado primero para los suscriptores de @mision13."
+        a: "Cuando relancemos la nueva tienda oficial, anunciaremos sorteos especiales directamente en nuestro canal de YouTube @mision13, TikTok e Instagram @mision13oficial. ¡Asegúrate de estar suscrito con la campanita activa!"
       },
       {
         q: "¿Tuviste un pedido pendiente en la tienda anterior?",
@@ -217,11 +193,7 @@ window.MISION13_CONFIG = {
       },
       {
         q: "How will the relaunch subscriber giveaways work?",
-        a: "When the revamped store and official game reveal launch, we'll announce special subscriber giveaways directly on YouTube (@mision13), TikTok, and Instagram (@mision13oficial). Subscribe and turn on notifications so you don't miss it."
-      },
-      {
-        q: "When will you reveal the official MISIÓN13 game?",
-        a: "Our mobile game is secretly in development for 2027. We're keeping everything under wraps for now — we'll share the first reveal and early access exclusively on @mision13 first."
+        a: "When the revamped store launches, we'll announce special subscriber giveaways directly on YouTube (@mision13), TikTok, and Instagram (@mision13oficial). Subscribe and turn on notifications so you don't miss it."
       },
       {
         q: "Had an undelivered order from the previous store?",
@@ -235,23 +207,23 @@ window.MISION13_CONFIG = {
   defaultLang: "es",
   autoDetectBrowserLang: false,
 
-  // 8. BILINGUAL TEXT CONTENT
+  // 8. BILINGUAL TEXT CONTENT (Zero Game Mentions, Real Physical Figures!)
   copy: {
     es: {
       pageTitle: "MISIÓN13 — Nueva Era · Web Oficial en Reconstrucción",
       pageDesc:
-        "Sitio oficial de MISIÓN13 (@mision13). Estamos reconstruyendo mision13.com desde cero para 2027: nuevas series animadas, un juego oficial secreto, nueva tienda y sorteos para suscriptores.",
+        "Sitio oficial de MISIÓN13 (@mision13). Estamos reconstruyendo mision13.com desde cero para 2027: nuevas series con figuras reales, nueva tienda y sorteos para suscriptores.",
       navSubscribe: "Suscribirse",
       statusPill: "WEB EN RECONSTRUCCIÓN · 2027",
       heroEyebrow: "SITIO OFICIAL DE MISIÓN13",
       heroTitleLine1: "MISIÓN13:",
       heroTitleLine2: "NUEVA ERA",
       heroLead:
-        "Estamos reconstruyendo <strong>mision13.com</strong> desde cero para todo lo que llega en <strong>2027</strong>: nuevas <strong>series animadas</strong>, un <strong>juego oficial secreto</strong>, una <strong>tienda renovada</strong> y <strong>sorteos especiales para suscriptores</strong> en el relanzamiento.",
+        "Estamos reconstruyendo <strong>mision13.com</strong> desde cero para todo lo que llega en <strong>2027</strong>: nuevas <strong>series con figuras reales</strong>, una <strong>tienda renovada</strong> y <strong>sorteos especiales para suscriptores</strong> en el relanzamiento.",
       ctaWatch: "Ver episodios",
       ctaSquad: "Conoce al escuadrón",
-      heroCaptionTag: "STOP-MOTION · NUEVA ERA",
-      heroCaptionText: "Rojo vs. El Coleccionista",
+      heroCaptionTag: "FIGURA FÍSICA · ESCUADRÓN OFICIAL",
+      heroCaptionText: "Rojo — MISIÓN13",
 
       bioEyebrow: "ENLACES OFICIALES · +6.1M COMUNIDAD",
       bioYtSub: "Suscriptores · @mision13",
@@ -263,17 +235,11 @@ window.MISION13_CONFIG = {
       comingSub:
         "Cerramos la etapa anterior para volver más fuertes: historias originales, calidad real y nuevos proyectos hechos desde cero.",
 
-      card1Badge: "🔒 PROYECTO SECRETO",
-      card1Title: "Juego Oficial",
-      card1Subtitle: "??? · Caja Sellada",
-      card1Body:
-        "Estamos construyendo algo completamente nuevo para móvil. Cero spoilers por ahora — el primer anuncio oficial saldrá solo en @mision13.",
-
       card2Badge: "EPISODIOS SEMANALES",
-      card2Title: "Nuevas Series Animadas",
-      card2Subtitle: "The Deskrooms & Misterios",
+      card2Title: "Nuevas Series",
+      card2Subtitle: "Historias con Figuras Reales",
       card2Body:
-        "Nuevos episodios cada semana en español e inglés: retos interactivos, impostores ocultos y batallas stop-motion en @mision13.",
+        "Nuevos episodios cada semana en español e inglés: retos interactivos, misterios y batallas stop-motion en @mision13.",
 
       card3Badge: "EN RECONSTRUCCIÓN",
       card3Title: "Nueva Tienda y Sorteos",
@@ -281,19 +247,19 @@ window.MISION13_CONFIG = {
       card3Body:
         "Estamos reconstruyendo nuestra tienda oficial y envíos desde cero para ofrecer la mejor calidad — y celebraremos el relanzamiento con sorteos para suscriptores.",
 
-      squadEyebrow: "COLORES BÁSICOS · ARCHIVO OFICIAL",
+      squadEyebrow: "6 COLORES BASE · FOTOS REALES DE ESTUDIO",
       squadTitle: "Conoce al Escuadrón",
-      squadSub: "Toca cada figura para ver su perfil oficial y nivel de poder.",
+      squadSub: "Toca cada figura física para ver su perfil oficial y nivel de poder.",
       squadOverallLabel: "NIVEL",
       squadWeaponLabel: "EQUIPO PRINCIPAL",
       statPowerLabel: "PODER",
       statSpeedLabel: "VELOCIDAD",
       statControlLabel: "CONTROL",
 
-      videoEyebrow: "MÍRALOS EN LA APP DE YOUTUBE · @MISION13",
-      videoTitle: "Mientras reconstruimos la web, la historia continúa",
+      videoEyebrow: "FIGURAS REALES EN ACCIÓN · @MISION13",
+      videoTitle: "Mira las figuras reales en nuestros episodios",
       videoSub:
-        "Toca cualquier episodio para abrirlo directo en YouTube, dejar tu like, comentar tu teoría y suscribirte.",
+        "Capítulos grabados con figuras físicas reales — toca cualquier episodio para abrirlo directo en YouTube.",
       watchOnYoutube: "Ver en YouTube →",
 
       faqEyebrow: "RESPUESTAS CLARAS",
@@ -302,7 +268,7 @@ window.MISION13_CONFIG = {
       giveawayEyebrow: "RELANZAMIENTO 2027",
       giveawayTitle: "Sorteos especiales para suscriptores",
       giveawayDesc:
-        "Todos los avisos del juego secreto, la nueva tienda oficial y los sorteos de relanzamiento saldrán primero en nuestras 3 redes oficiales. ¡Únete ahora!",
+        "Todos los avisos de la nueva tienda oficial, nuevos episodios y sorteos de relanzamiento saldrán primero en nuestras 3 redes oficiales. ¡Únete ahora!",
       giveawayYtLabel: "Suscribirme en YouTube",
       giveawayYtCount: "5.34M suscriptores",
       giveawayTtLabel: "Seguir en TikTok",
@@ -311,7 +277,7 @@ window.MISION13_CONFIG = {
       giveawayIgCount: "116K seguidores",
       giveawayNote: "Únicas cuentas oficiales: @mision13 en YouTube · @mision13oficial en TikTok e Instagram.",
 
-      footerTagline: "Universo oficial de animación, videojuegos y figuras coleccionables.",
+      footerTagline: "Universo oficial de episodios stop-motion y figuras coleccionables.",
       footerPrivacy: "Política de Privacidad",
       footerTerms: "Términos de Uso",
       footerContact: "Contacto",
@@ -321,18 +287,18 @@ window.MISION13_CONFIG = {
     en: {
       pageTitle: "MISIÓN13 — New Era · Official Website Under Reconstruction",
       pageDesc:
-        "Official home of MISIÓN13 (@mision13). We are rebuilding mision13.com from scratch for 2027: new animated series, a top-secret official game, a revamped store, and subscriber giveaways.",
+        "Official home of MISIÓN13 (@mision13). We are rebuilding mision13.com from scratch for 2027: new real-figure episodes, a revamped store, and subscriber giveaways.",
       navSubscribe: "Subscribe",
       statusPill: "SITE REBUILD IN PROGRESS · 2027",
       heroEyebrow: "OFFICIAL HOME OF MISIÓN13",
       heroTitleLine1: "MISIÓN13:",
       heroTitleLine2: "NEW ERA",
       heroLead:
-        "We are rebuilding <strong>mision13.com</strong> from scratch for everything coming in <strong>2027</strong>: brand-new <strong>animated series</strong>, a <strong>top-secret official game</strong>, a <strong>revamped store</strong>, and <strong>subscriber giveaways</strong> when we relaunch.",
+        "We are rebuilding <strong>mision13.com</strong> from scratch for everything coming in <strong>2027</strong>: brand-new <strong>real-figure episodes</strong>, a <strong>revamped store</strong>, and <strong>subscriber giveaways</strong> when we relaunch.",
       ctaWatch: "Watch episodes",
       ctaSquad: "Meet the Squad",
-      heroCaptionTag: "STOP-MOTION · NEW ERA",
-      heroCaptionText: "Red vs. The Collector",
+      heroCaptionTag: "PHYSICAL FIGURE · OFFICIAL SQUAD",
+      heroCaptionText: "Red — MISIÓN13",
 
       bioEyebrow: "OFFICIAL LINKS · 6.1M+ COMMUNITY",
       bioYtSub: "Subscribers · @mision13",
@@ -344,17 +310,11 @@ window.MISION13_CONFIG = {
       comingSub:
         "We closed the old chapter to come back stronger—with original storylines, real craft, and new projects rebuilt from the ground up.",
 
-      card1Badge: "🔒 TOP SECRET",
-      card1Title: "Official Game",
-      card1Subtitle: "??? · Sealed Mystery",
-      card1Body:
-        "We're secretly building something brand new for mobile. Zero spoilers for now — the first official reveal drops exclusively on @mision13.",
-
       card2Badge: "WEEKLY EPISODES",
-      card2Title: "New Animated Series",
-      card2Subtitle: "The Deskrooms & Mysteries",
+      card2Title: "New Series",
+      card2Subtitle: "Real-Figure Stories",
       card2Body:
-        "New bilingual Shorts dropping weekly in Spanish & English—interactive survival gauntlets, hidden mimics, and darkroom stop-motion clashes.",
+        "New bilingual Shorts dropping weekly in Spanish & English—interactive challenges, mysteries, and real stop-motion clashes on @mision13.",
 
       card3Badge: "REBUILDING",
       card3Title: "New Store & Giveaways",
@@ -362,19 +322,19 @@ window.MISION13_CONFIG = {
       card3Body:
         "We are rebuilding our official store, quality control, and fulfillment from the ground up — and we'll celebrate the relaunch with subscriber giveaways.",
 
-      squadEyebrow: "CORE COLORS · OFFICIAL ARCHIVE",
+      squadEyebrow: "6 CORE COLORS · REAL STUDIO PHOTOS",
       squadTitle: "Meet the Squad",
-      squadSub: "Tap each core figure to inspect their official profile and rating.",
+      squadSub: "Tap each physical figure to inspect their official profile and rating.",
       squadOverallLabel: "RATING",
       squadWeaponLabel: "SIGNATURE GEAR",
       statPowerLabel: "POWER",
       statSpeedLabel: "SPEED",
       statControlLabel: "CONTROL",
 
-      videoEyebrow: "WATCH DIRECTLY ON YOUTUBE · @MISION13",
-      videoTitle: "While we rebuild the site, the story continues",
+      videoEyebrow: "REAL FIGURES IN ACTION · @MISION13",
+      videoTitle: "See the real figures in our episodes",
       videoSub:
-        "Tap any episode to open it straight in the YouTube app—drop a like, post your theory, and subscribe.",
+        "Episodes filmed with real physical figures—tap any episode to watch directly on YouTube.",
       watchOnYoutube: "Watch on YouTube →",
 
       faqEyebrow: "STRAIGHT ANSWERS",
@@ -383,7 +343,7 @@ window.MISION13_CONFIG = {
       giveawayEyebrow: "2027 RELAUNCH",
       giveawayTitle: "Subscriber giveaways when we relaunch",
       giveawayDesc:
-        "Every secret game reveal, revamped store launch, and subscriber giveaway announcement will drop first on our 3 official channels. Follow along so you don't miss out!",
+        "Every revamped store launch, new episode, and subscriber giveaway announcement will drop first on our 3 official channels. Follow along so you don't miss out!",
       giveawayYtLabel: "Subscribe on YouTube",
       giveawayYtCount: "5.34M subscribers",
       giveawayTtLabel: "Follow on TikTok",
@@ -392,7 +352,7 @@ window.MISION13_CONFIG = {
       giveawayIgCount: "116K followers",
       giveawayNote: "Only official accounts: @mision13 on YouTube · @mision13oficial on TikTok & Instagram.",
 
-      footerTagline: "Official animation, gaming, and collectible universe.",
+      footerTagline: "Official stop-motion stories and collectible action figure universe.",
       footerPrivacy: "Privacy Policy",
       footerTerms: "Terms of Use",
       footerContact: "Contact",
