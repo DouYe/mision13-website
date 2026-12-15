@@ -1853,3 +1853,4 @@ body.theme-hybrid .wl-rank-row { background: #f8fafc; border-color: #e2e8f0; }
 }
 .wl-rank-row img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; background: #fff; flex-shrink: 0; }
 .wl-rank-votes { font-family: var(--font-display); font-size: 16px; font-weight: 800; color: var(--crimson); margin-left: auto; white-space: nowrap; }
+.cart-qty button:disabled { opacity: 0.35; cursor: not-allowed; }

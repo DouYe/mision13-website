@@ -7,8 +7,8 @@ window.MISION13_PREVIEW = {
   defaultLang: "es",
   defaultCurrency: "MXN",
 
-  // Locked Red-Teamed Shipping Policy (2x $19.99 = $39.98 < $40 -> no 2x-single loophole!)
-  freeShipping: { USD: 40, MXN: 799, EUR: 38 },
+  // Locked Red-Teamed Shipping Policy (2x $19.99 = $39.98 < $40 / 40€ & 2x $399 = $798 < $799 -> zero 2x-single loophole in ALL 3 currencies!)
+  freeShipping: { USD: 40, MXN: 799, EUR: 40 },
   flatShipping: { USD: 5.99, MXN: 119, EUR: 4.99 },
   standUpsellPrices: { USD: 3.99, MXN: 79, EUR: 3.99 },
   mysteryBumpPrices: { USD: 11.99, MXN: 239, EUR: 11.49 },
@@ -39,12 +39,19 @@ window.MISION13_PREVIEW = {
     { id: "yellow", sku: "M13-688-51-YELLOW", es: "Amarillo", en: "Yellow", hex: "#eab308", img: "assets/squad-yellow.jpg" }
   ],
 
+  // 2 Batch 1 Unidad 9 Translucent Variants (1:1 synced with M13-688-95-PURPLE & M13-688-91-CLEAR!)
+  dummy9Variants: [
+    { id: "purple", sku: "M13-688-95-PURPLE", es: "Morado Translúcido", en: "Translucent Purple", hex: "#7c3aed", img: "assets/prod-real-dummy9-hero.jpg" },
+    { id: "clear", sku: "M13-688-91-CLEAR", es: "Cristal Translúcido", en: "Crystal Clear", hex: "#e2e8f0", img: "assets/prod-real-dummy9-clear-hero.jpg" }
+  ],
+
   // 10 Ship-Ready Batch 1 Products & Hero Bundles (Locked Red-Teamed Pricing!)
   products: [
     {
       id: "pack-trio-rgb",
       sku: "M13-BUNDLE-TRIO-RGB",
       num: "#01",
+      featured: true,
       category: "bundles",
       includesStand: true,
       freeShipBundle: true,
@@ -76,13 +83,13 @@ window.MISION13_PREVIEW = {
       inBox: {
         es: [
           "3× Figuras del Escuadrón Base 13: Rojo, Azul y Verde (100% armadas en caja oficial)",
-          "1× Base Stop-Motion oficial \"13\" GRATIS (valor $199 MXN / $9.99 USD)",
+          "1× Base Stop-Motion oficial \"13\" GRATIS (valor {standFull})",
           "3× Tarjetas Coleccionables VIP #013 (15% OFF ×3 usos + ¡ya llevas 3/6 códigos hacia 1 figura GRATIS!)",
           "Armas clásicas (katana, hacha, pistolas), 3 pares de manos c/u + Envío GRATIS garantizado"
         ],
         en: [
           "3× Core Squad 13 figures: Red, Blue & Green (100% pre-assembled in official custom box)",
-          "1× FREE Official \"13\" Action Stand ($9.99 value) for mid-air jumps & stop-motion",
+          "1× FREE Official \"13\" Action Stand ({standFull} value) for mid-air jumps & stop-motion",
           "3× VIP Collector Cards #013 (15% OFF ×3 uses + halfway to 6 unique codes = 1 FREE figure!)",
           "Classic gear (katana, axe, pistols) + 3 pairs of hands each + Guaranteed FREE shipping"
         ]
@@ -268,15 +275,16 @@ window.MISION13_PREVIEW = {
       sku: "M13-688-95-PURPLE",
       num: "#06",
       category: "bosses",
+      hasDummy9Variants: true,
       includesStand: true,
       preAssembled: false,
       prices: { USD: 28.99, MXN: 579, EUR: 27.99 },
       compare: { USD: 35.99, MXN: 719, EUR: 34.99 },
-      badge: { es: "CYBER MECHA · INCLUYE BASE", en: "CYBER MECHA · STAND INCL." },
+      badge: { es: "2 COLORES · INCLUYE BASE", en: "2 COLORS · STAND INCL." },
       badgeShort: { es: "CON BASE", en: "STAND INCL." },
       badgeTone: "gold",
       image: "assets/prod-real-dummy9-hero.jpg",
-      gallery: ["assets/prod-real-dummy9-hero.jpg", "assets/prod-real-stand13-hero.jpg"],
+      gallery: ["assets/prod-real-dummy9-hero.jpg", "assets/prod-real-dummy9-clear-hero.jpg", "assets/prod-real-stand13-hero.jpg"],
       title: { es: "Unidad 9 — Cyber Mecha Translúcido", en: "Unidad 9 — Translucent Cyber Mecha" },
       subtitle: {
         es: "Armadura translúcida (Morado o Cristal) + alas, guadaña, sombrero ronin y base",
@@ -318,8 +326,9 @@ window.MISION13_PREVIEW = {
       badge: { es: "DUELO ÉPICO · ENVÍO GRATIS", en: "BOSS DUEL · FREE SHIP" },
       badgeShort: { es: "DUELO BOSS", en: "BOSS DUEL" },
       badgeTone: "crimson",
-      image: "assets/prod-real-filo-oscuro-hero.jpg",
+      image: "assets/prod-real-boss-duel-hero.jpg",
       gallery: [
+        "assets/prod-real-boss-duel-hero.jpg",
         "assets/prod-real-filo-oscuro-hero.jpg",
         "assets/squad-red.jpg",
         "assets/prod-real-spidermech-hero.jpg",
@@ -363,7 +372,7 @@ window.MISION13_PREVIEW = {
       preAssembled: true,
       prices: { USD: 79.99, MXN: 1599, EUR: 79.99 },
       compare: { USD: 139.92, MXN: 2792, EUR: 139.92 },
-      badge: { es: "6 COLORES · AHORRA $10 VS 2× TRÍO", en: "ALL 6 COLORS · SAVE $10 VS 2× TRIO" },
+      badge: { es: "6 COLORES · AHORRA {save6} VS 2× TRÍO", en: "ALL 6 COLORS · SAVE {save6} VS 2× TRIO" },
       badgeShort: { es: "6× BASE", en: "6-PACK" },
       badgeTone: "emerald",
       image: "assets/prod-real-6pack-hero.jpg",
@@ -384,24 +393,25 @@ window.MISION13_PREVIEW = {
           "6× Figuras Escuadrón Base 13 (Rojo, Azul, Verde, Blanco, Negro y Amarillo — 100% armadas)",
           "2× Bases Stop-Motion oficiales \"13\" GRATIS",
           "6× Tarjetas VIP #013 con 6 códigos únicos (¡canjeables directo por 1 figura extra GRATIS con envío $0!)",
-          "Envío GRATIS garantizado — ahorra $200 MXN ($10 USD) frente a comprar 2 Packs de 3"
+          "Envío GRATIS garantizado — ahorra {save6} frente a comprar 2 Packs de 3"
         ],
         en: [
           "6× Core Squad 13 figures (Red, Blue, Green, White, Black & Yellow — 100% pre-assembled)",
           "2× FREE Official \"13\" Action Stands",
           "6× VIP Cards #013 with 6 unique codes (instantly qualifies for 1 extra FREE figure shipped $0!)",
-          "Guaranteed FREE shipping — saves $10 USD vs. buying two 3-Packs"
+          "Guaranteed FREE shipping — saves {save6} vs. buying two 3-Packs"
         ]
       },
       desc: {
         es: "La forma más inteligente de conseguir los 6 colores del Escuadrón Base 13 en un solo pedido: más barato que dos Packs de 3, trae 2 bases gratis y 6 códigos únicos.",
-        en: "The smartest way to own all 6 Core Squad 13 colors in one shot: $10 cheaper than two 3-Packs, packed with 2 free stands and 6 unique collector codes."
+        en: "The smartest way to own all 6 Core Squad 13 colors in one shot: saves {save6} vs. two 3-Packs, packed with 2 free stands and 6 unique collector codes."
       }
     },
     {
       id: "pack-boss-vault",
       sku: "M13-BUNDLE-BOSS-VAULT",
       num: "#09",
+      featured: true,
       category: "bundles",
       includesStand: true,
       freeShipBundle: true,
@@ -411,13 +421,13 @@ window.MISION13_PREVIEW = {
       badge: { es: "EDICIÓN 3+3 BOSS · ENVÍO GRATIS", en: "3+3 BOSS VAULT · FREE SHIP" },
       badgeShort: { es: "BÓVEDA 3+3", en: "3+3 VAULT" },
       badgeTone: "gold",
-      image: "assets/prod-real-spidermech-hero.jpg",
+      image: "assets/prod-real-boss-vault-hero.jpg",
       gallery: [
-        "assets/prod-real-spidermech-hero.jpg",
+        "assets/prod-real-boss-vault-hero.jpg",
+        "assets/prod-real-trio-rgb.jpg",
         "assets/prod-real-filo-oscuro-hero.jpg",
-        "assets/prod-real-clone8-hero.jpg",
-        "assets/prod-real-dummy9-hero.jpg",
-        "assets/prod-real-trio-rgb.jpg"
+        "assets/prod-real-spidermech-hero.jpg",
+        "assets/prod-real-dummy9-hero.jpg"
       ],
       title: { es: "Bóveda Boss 3+3 (3 Héroes + 3 Jefes)", en: "3+3 Boss Collector Vault (3 Heroes + 3 Bosses)" },
       subtitle: {
@@ -465,8 +475,8 @@ window.MISION13_PREVIEW = {
       gallery: ["assets/prod-real-stand13-hero.jpg", "assets/prod-real-trio-rgb.jpg"],
       title: { es: "Base Stop-Motion Oficial \"13\"", en: "Official \"13\" Action Stand" },
       subtitle: {
-        es: "Base grabada \"13\" + brazo articulado · ¡Solo $79 MXN ($3.99) al añadirla con cualquier figura!",
-        en: "Embossed \"13\" base + pose arm · Only $3.99 ($79 MXN) as a cart add-on with any figure!"
+        es: "Base grabada \"13\" + brazo articulado · ¡Solo {standAddon} al añadirla con cualquier figura!",
+        en: "Embossed \"13\" base + pose arm · Only {standAddon} as a cart add-on with any figure!"
       },
       specs: {
         height: "Base 9×8 cm",
@@ -478,12 +488,12 @@ window.MISION13_PREVIEW = {
         es: [
           "1× Base negra mate con relieve oficial \"13\"",
           "1× Brazo articulado de 3 bisagras + pinza de cintura compatible con todas las figuras",
-          "Tip pro: viene GRATIS en Packs de 2/3/6 y cuesta solo $79 MXN ($3.99 USD) como extra dentro del carrito"
+          "Tip pro: viene GRATIS en Packs de 2/3/6 y cuesta solo {standAddon} como extra dentro del carrito"
         ],
         en: [
           "1× Matte-black display base embossed with \"13\"",
           "1× Sturdy 3-hinge pose arm + waist clamp (fits all MISIÓN13 figures & bosses)",
-          "Pro tip: included FREE in 2/3/6-Packs and just $3.99 ($79 MXN) as an in-cart add-on!"
+          "Pro tip: included FREE in 2/3/6-Packs and just {standAddon} as an in-cart add-on!"
         ]
       },
       desc: {
@@ -668,8 +678,8 @@ window.MISION13_PREVIEW = {
       freeShipBundle: true,
       prices: { USD: 79.99, MXN: 1599, EUR: 79.99 },
       compare: { USD: 139.92, MXN: 2792, EUR: 139.92 },
-      tagEs: "👑 6× · AHORRA $10 VS 2× TRÍO",
-      tagEn: "👑 6-PACK · SAVE $10 VS 2× TRIO",
+      tagEs: "👑 6× · AHORRA {save6} VS 2× TRÍO",
+      tagEn: "👑 6-PACK · SAVE {save6} VS 2× TRIO",
       modalTagEs: "6× · ENVÍO + 2 BASES",
       modalTagEn: "6-PACK · FREE SHIP"
     }

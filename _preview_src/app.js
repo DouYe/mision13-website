@@ -43,7 +43,7 @@
       catSub: "Precios oficiales definitivos. Toca cualquier figura para ver qué trae la caja, cambiar color o comparar packs con envío gratis.",
       bldKicker: "¿QUIERES OTROS COLORES? · ARMA TU ESCUADRÓN",
       bldTitle: "Arma Tu Propio Pack del Escuadrón 13",
-      bldSub: "Combina cualquiera de los 6 colores del Lote 1: Pack de 2 incluye Base Gratis, Pack de 3 incluye Envío + Base Gratis, ¡y el Pack de 6 ahorra $10 USD frente a dos Packs de 3!",
+      bldSub: "Combina cualquiera de los 6 colores del Lote 1: Pack de 2 incluye Base Gratis, Pack de 3 incluye Envío + Base Gratis, ¡y el Pack de 6 ahorra {save6} frente a dos Packs de 3!",
       bldPickPrompt: "Toca tus colores favoritos:",
       bldTotalLbl: "Tu pack personalizado",
       bldAddBtn: "Añadir Pack al Carrito",
@@ -63,7 +63,7 @@
       par2T: "Transparencia total en cada caja",
       par2P: "Indicamos claro qué llega 100% armado (Escuadrón 13) y qué es kit rápido sin herramientas (Jefes y Mechas).",
       par3T: "Garantía de 30 días y soporte directo",
-      par3P: "¿Llegó algo dañado o faltante? Escríbenos a soporte@mision13.com y enviamos repuesto gratis.",
+      par3P: "¿Llegó algo dañado o faltante? Escríbenos a 23dream.studio@gmail.com y enviamos repuesto gratis.",
       parCta: "Elegir Mi Escuadrón →",
       sqKicker: "ARCHIVO OFICIAL · 6 COLORES LOTE 1",
       sqTitle: "Conoce al Escuadrón",
@@ -83,7 +83,7 @@
       faqKicker: "ENVÍOS, TARJETA VIP Y DUDAS",
       faqTitle: "Preguntas Frecuentes",
       footerNote: "Tienda oficial MISIÓN13 (Vista Previa) · Garantía 30 días · Sistema articulado inspirado en Dummy 13 (Gabriel Rosiak / Lucky 13 Toys, CC BY 4.0).",
-      footerSupport: "Soporte: soporte@mision13.com",
+      footerSupport: "Soporte: 23dream.studio@gmail.com",
       footerLive: "Sitio actual mision13.com",
       footerPrivacy: "Privacidad",
       footerTerms: "Términos",
@@ -166,7 +166,7 @@
       catSub: "Locked official launch pricing. Tap any item to inspect box contents, switch colors, or compare free-shipping bundles.",
       bldKicker: "WANT CUSTOM COLORS? · BUILD YOUR SQUAD",
       bldTitle: "Build Your Own Squad 13 Pack",
-      bldSub: "Mix any of the 6 Batch 1 colors: 2-Pack includes a Free Stand, 3-Pack unlocks Free Ship + Stand, and 6-Pack saves $10 vs. two 3-Packs!",
+      bldSub: "Mix any of the 6 Batch 1 colors: 2-Pack includes a Free Stand, 3-Pack unlocks Free Ship + Stand, and 6-Pack saves {save6} vs. two 3-Packs!",
       bldPickPrompt: "Tap your favorite colors:",
       bldTotalLbl: "Your custom pack",
       bldAddBtn: "Add Pack to Cart",
@@ -186,7 +186,7 @@
       par2T: "100% Honest Box Specs",
       par2P: "Clearly labeled: Core Squad 13 arrives pre-assembled; Boss/Mecha editions are tool-free snap-build kits.",
       par3T: "30-Day Guarantee & Direct Support",
-      par3P: "Anything damaged in transit? Email soporte@mision13.com and we replace it free—zero hassle.",
+      par3P: "Anything damaged in transit? Email 23dream.studio@gmail.com and we replace it free—zero hassle.",
       parCta: "Pick Your Squad →",
       sqKicker: "OFFICIAL ARCHIVE · 6 BATCH 1 COLORS",
       sqTitle: "Meet the Squad",
@@ -206,7 +206,7 @@
       faqKicker: "SHIPPING, VIP CARD & FAQ",
       faqTitle: "Frequently Asked Questions",
       footerNote: "MISIÓN13 Official Store Preview · 30-Day Guarantee · Articulated system inspired by Dummy 13 (Gabriel Rosiak / Lucky 13 Toys, CC BY 4.0).",
-      footerSupport: "Support: soporte@mision13.com",
+      footerSupport: "Support: 23dream.studio@gmail.com",
       footerLive: "Live site mision13.com",
       footerPrivacy: "Privacy",
       footerTerms: "Terms",
@@ -261,6 +261,7 @@
     theme: "hybrid",
     category: "all",
     baseColorId: "red",
+    dummy9ColorId: "purple",
     builderTier: "tier3",
     builderPicks: ["red", "blue", "green", "white", "black", "yellow"],
     builderActiveSlot: 0,
@@ -300,6 +301,20 @@
     return DATA.flatShipping[state.currency] || DATA.flatShipping.USD;
   }
 
+  function interpCur(str) {
+    if (typeof str !== "string") return "";
+    const t3 = DATA.bundleTiers.find((x) => x.id === "tier3");
+    const t6 = DATA.bundleTiers.find((x) => x.id === "tier6");
+    const save6Val = t3 && t6 ? Math.max(0, 2 * getPrice(t3.prices) - getPrice(t6.prices)) : 10;
+    const standProd = DATA.products.find((p) => p.id === "action-stand-13");
+    return str
+      .replace(/\{save6\}/g, formatAmt(save6Val))
+      .replace(/\{standFull\}/g, formatAmt(standProd ? getPrice(standProd.prices) : 9.99))
+      .replace(/\{standAddon\}/g, formatAmt(getPrice(DATA.standUpsellPrices)))
+      .replace(/\{freeShip\}/g, formatAmt(getFreeShipThresh()))
+      .replace(/\{flatShip\}/g, formatAmt(getFlatShip()));
+  }
+
   function renderPayBadgesHtml() {
     const list = state.currency === "MXN"
       ? ["VISA", "Mastercard", "Apple Pay", "PayPal", "OXXO"]
@@ -327,7 +342,7 @@
     document.title = t("pageTitle");
     document.querySelectorAll("[data-t]").forEach((el) => {
       const val = t(el.dataset.t);
-      if (typeof val === "string") el.textContent = val;
+      if (typeof val === "string") el.textContent = interpCur(val);
     });
     document.querySelectorAll("[data-t-html]").forEach((el) => {
       const val = t(el.dataset.tHtml);
@@ -551,19 +566,25 @@
 
     list.forEach((p) => {
       const card = document.createElement("article");
-      card.className = "product-card";
+      card.className = "product-card" + (state.category === "all" && p.featured ? " is-featured" : "");
 
       let displayImg = p.image;
       let activeColorObj = null;
+      let variantList = null;
       if (p.hasColorSwatches) {
-        activeColorObj = DATA.coreColors.find((c) => c.id === state.baseColorId) || DATA.coreColors[0];
+        variantList = DATA.coreColors;
+        activeColorObj = variantList.find((c) => c.id === state.baseColorId) || variantList[0];
+        displayImg = activeColorObj.img;
+      } else if (p.hasDummy9Variants && DATA.dummy9Variants) {
+        variantList = DATA.dummy9Variants;
+        activeColorObj = variantList.find((c) => c.id === state.dummy9ColorId) || variantList[0];
         displayImg = activeColorObj.img;
       }
 
       const media = document.createElement("div");
       media.className = "product-media";
-      const badgeFull = p.badge[state.lang];
-      const badgeShort = (p.badgeShort && p.badgeShort[state.lang]) || badgeFull;
+      const badgeFull = interpCur(p.badge[state.lang]);
+      const badgeShort = interpCur((p.badgeShort && p.badgeShort[state.lang]) || badgeFull);
       media.innerHTML = `
         <img src="${displayImg}" alt="${p.title[state.lang]}" loading="lazy" />
         <span class="card-badge tone-${p.badgeTone || "slate"}">
@@ -584,7 +605,7 @@
 
       const sub = document.createElement("p");
       sub.className = "product-sub";
-      sub.textContent = p.subtitle[state.lang];
+      sub.textContent = interpCur(p.subtitle[state.lang]);
 
       const formatTag = document.createElement("div");
       formatTag.className = "format-chip " + (p.preAssembled ? "is-ready" : "is-kit");
@@ -594,19 +615,21 @@
       body.appendChild(sub);
       body.appendChild(formatTag);
 
-      if (p.hasColorSwatches) {
+      if (variantList) {
         const sw = document.createElement("div");
         sw.className = "card-swatches";
-        DATA.coreColors.forEach((col) => {
+        variantList.forEach((col) => {
+          const isSelected = p.hasDummy9Variants ? col.id === state.dummy9ColorId : col.id === state.baseColorId;
           const dot = document.createElement("button");
           dot.type = "button";
-          dot.className = "swatch-dot" + (col.id === state.baseColorId ? " is-active" : "") + (col.id === "white" ? " is-light-swatch" : "");
+          dot.className = "swatch-dot" + (isSelected ? " is-active" : "") + (col.id === "white" || col.id === "clear" ? " is-light-swatch" : "");
           dot.style.background = col.hex;
           dot.title = `${col[state.lang]} (${col.sku})`;
           dot.setAttribute("aria-label", col[state.lang]);
           dot.addEventListener("click", (e) => {
             e.stopPropagation();
-            state.baseColorId = col.id;
+            if (p.hasDummy9Variants) state.dummy9ColorId = col.id;
+            else state.baseColorId = col.id;
             renderProducts();
           });
           sw.appendChild(dot);
@@ -666,7 +689,7 @@
       const curP = getPrice(tier.prices);
       const cmpP = getPrice(tier.compare);
       btn.innerHTML = `
-        <span class="tier-tag">${state.lang === "es" ? tier.tagEs : tier.tagEn}</span>
+        <span class="tier-tag">${interpCur(state.lang === "es" ? tier.tagEs : tier.tagEn)}</span>
         <div class="tier-name">${name}</div>
         <div class="tier-price">${formatAmt(curP)} ${cmpP > curP ? `<span class="price-was">${formatAmt(cmpP)}</span>` : ""}</div>
       `;
@@ -733,9 +756,9 @@
         const upBtn = document.getElementById("tip-upgrade-3");
         if (upBtn) upBtn.addEventListener("click", () => { state.builderTier = "tier3"; state.builderActiveSlot = 2; renderBuilder(); });
       } else if (activeTier.count === 3) {
-        tipHost.innerHTML = state.lang === "es"
-          ? `🎉 <strong>¡Envío GRATIS garantizado!</strong> 3 figuras armadas + Base "13" GRATIS + 3 Tarjetas VIP #013 (o ahorra $10 USD más en el <button type="button" class="tip-link-btn" id="tip-upgrade-6">Pack de 6</button>).`
-          : `🎉 <strong>Guaranteed FREE Shipping!</strong> 3 pre-built figures + FREE "13" Stand + 3 VIP Cards (or save $10 extra with the <button type="button" class="tip-link-btn" id="tip-upgrade-6">6-Pack</button>).`;
+        tipHost.innerHTML = interpCur(state.lang === "es"
+          ? `🎉 <strong>¡Envío GRATIS garantizado!</strong> 3 figuras armadas + Base "13" GRATIS + 3 Tarjetas VIP #013 (o ahorra {save6} más en el <button type="button" class="tip-link-btn" id="tip-upgrade-6">Pack de 6</button>).`
+          : `🎉 <strong>Guaranteed FREE Shipping!</strong> 3 pre-built figures + FREE "13" Stand + 3 VIP Cards (or save {save6} extra with the <button type="button" class="tip-link-btn" id="tip-upgrade-6">6-Pack</button>).`);
         const up6 = document.getElementById("tip-upgrade-6");
         if (up6) up6.addEventListener("click", () => { state.builderTier = "tier6"; state.builderActiveSlot = 0; renderBuilder(); });
       } else {
@@ -835,7 +858,7 @@
   function openProductModal(productId, selectedColorId) {
     const p = DATA.products.find((x) => x.id === productId);
     if (!p) return;
-    let chosenColor = selectedColorId || state.baseColorId || "red";
+    let chosenColor = selectedColorId || (p.hasDummy9Variants ? state.dummy9ColorId : state.baseColorId) || (p.hasDummy9Variants ? "purple" : "red");
     let modalTierId = p.hasColorSwatches ? "tier1" : null;
     let modalPicks = [chosenColor, chosenColor === "red" ? "blue" : "red", chosenColor === "green" ? "white" : "green", "white", "black", "yellow"];
     let modalSlotIdx = 0;
@@ -844,7 +867,7 @@
     const box = document.getElementById("modal-content");
 
     function buildModalInBox(tierCount) {
-      if (!p.hasColorSwatches || tierCount === 1) return p.inBox[state.lang];
+      if (!p.hasColorSwatches || tierCount === 1) return p.inBox[state.lang].map(interpCur);
       const names = modalPicks.slice(0, tierCount).map((id) => (DATA.coreColors.find((x) => x.id === id) || DATA.coreColors[0])[state.lang]);
       const stands = tierCount === 6 ? 2 : 1;
       if (state.lang === "es") {
@@ -868,8 +891,14 @@
       const tierCount = activeTier ? activeTier.count : 1;
       if (modalSlotIdx >= tierCount) modalSlotIdx = 0;
 
-      const activeColorId = p.hasColorSwatches ? (modalPicks[modalSlotIdx] || chosenColor) : null;
-      const colObj = p.hasColorSwatches ? (DATA.coreColors.find((c) => c.id === activeColorId) || DATA.coreColors[0]) : null;
+      const activeColorId = p.hasColorSwatches
+        ? (modalPicks[modalSlotIdx] || chosenColor)
+        : (p.hasDummy9Variants ? chosenColor : null);
+      const colObj = p.hasColorSwatches
+        ? (DATA.coreColors.find((c) => c.id === activeColorId) || DATA.coreColors[0])
+        : (p.hasDummy9Variants && DATA.dummy9Variants
+            ? (DATA.dummy9Variants.find((c) => c.id === activeColorId) || DATA.dummy9Variants[0])
+            : null);
       const baseImg = colObj ? colObj.img : p.image;
       const gallery = colObj ? [baseImg, ...(p.gallery || []).filter((g) => g !== baseImg)] : (p.gallery && p.gallery.length ? p.gallery : [baseImg]);
       if (activeGalleryIdx >= gallery.length) activeGalleryIdx = 0;
@@ -891,7 +920,7 @@
           <div class="modal-tier-list" id="modal-tiers" style="grid-template-columns:repeat(2,minmax(0,1fr));">
             ${DATA.bundleTiers.map((tr) => {
               const lbl = state.lang === "es" ? (tr.count === 1 ? "1 Figura" : `Pack de ${tr.count}`) : (tr.count === 1 ? "1 Figure" : `${tr.count}-Pack`);
-              const tag = state.lang === "es" ? tr.modalTagEs : tr.modalTagEn;
+              const tag = interpCur(state.lang === "es" ? tr.modalTagEs : tr.modalTagEn);
               return `<button type="button" class="modal-tier-btn${tr.id === modalTierId ? " is-active" : ""}" data-mtier="${tr.id}"><small>${tag}</small><strong>${lbl}</strong><span>${formatAmt(getPrice(tr.prices))}</span></button>`;
             }).join("")}
           </div>
@@ -900,7 +929,8 @@
             return `<button type="button" class="modal-slot-pill${idx === modalSlotIdx ? " is-editing" : ""}" data-mslot="${idx}"><span class="color-chip${c.id === "white" ? " is-light-swatch" : ""}" style="background:${c.hex};width:11px;height:11px;"></span><span>#${idx + 1} ${c[state.lang]}</span></button>`;
           }).join("")}</div>` : ""}
           <div class="card-swatches" id="modal-swatches"></div>
-        ` : "";
+        `
+        : (p.hasDummy9Variants ? `<div class="card-swatches" id="modal-swatches" style="margin-bottom:12px;"></div>` : "");
 
       box.innerHTML = `
         <div class="modal-grid">
@@ -909,13 +939,13 @@
             ${gallery.length > 1 ? `<div class="modal-thumbs">${gallery.map((g, i) => `<button type="button" class="modal-thumb-btn${i === activeGalleryIdx ? " is-active" : ""}" data-gidx="${i}"><img src="${g}" alt="${fullTitle} ${i + 1}" /></button>`).join("")}</div>` : ""}
           </div>
           <div>
-            <div class="section-kicker">${p.badge[state.lang]}</div>
+            <div class="section-kicker">${interpCur(p.badge[state.lang])}</div>
             <h2 style="font-family:var(--font-display);font-size:26px;margin:0 0 6px;">${fullTitle}</h2>
             <div class="price-stack" style="margin-bottom:10px;">
               <span class="price-now" style="font-size:24px;">${formatAmt(shownPrice)}</span>
               ${shownCompare > shownPrice ? `<span class="price-was" style="font-size:15px;">${formatAmt(shownCompare)}</span>` : ""}
             </div>
-            <p style="font-size:14px;color:var(--muted);margin:0 0 10px;">${p.desc[state.lang]}</p>
+            <p style="font-size:14px;color:var(--muted);margin:0 0 10px;">${interpCur(p.desc[state.lang])}</p>
             ${tierHtml}
             <div class="spec-grid">
               <div class="spec-cell"><small>${t("specHeight")}</small><strong>${specHeight}</strong></div>
@@ -935,19 +965,25 @@
       box.querySelectorAll("[data-gidx]").forEach((btn) => btn.addEventListener("click", () => { activeGalleryIdx = Number(btn.dataset.gidx); paint(); }));
       box.querySelectorAll("[data-mtier]").forEach((btn) => btn.addEventListener("click", () => { modalTierId = btn.dataset.mtier; modalSlotIdx = 0; activeGalleryIdx = 0; paint(); }));
       box.querySelectorAll("[data-mslot]").forEach((btn) => btn.addEventListener("click", () => { modalSlotIdx = Number(btn.dataset.mslot); activeGalleryIdx = 0; paint(); }));
-      if (p.hasColorSwatches) {
+      if (p.hasColorSwatches || p.hasDummy9Variants) {
         const sw = document.getElementById("modal-swatches");
-        DATA.coreColors.forEach((col) => {
+        const vList = p.hasDummy9Variants ? DATA.dummy9Variants : DATA.coreColors;
+        vList.forEach((col) => {
           const dot = document.createElement("button");
           dot.type = "button";
-          dot.className = "swatch-dot" + (col.id === activeColorId ? " is-active" : "") + (col.id === "white" ? " is-light-swatch" : "");
+          dot.className = "swatch-dot" + (col.id === activeColorId ? " is-active" : "") + (col.id === "white" || col.id === "clear" ? " is-light-swatch" : "");
           dot.style.background = col.hex;
           dot.title = `${col[state.lang]} (${col.sku})`;
           dot.addEventListener("click", () => {
-            modalPicks[modalSlotIdx] = col.id;
-            chosenColor = col.id;
-            state.baseColorId = col.id;
-            if (tierCount > 1) modalSlotIdx = (modalSlotIdx + 1) % tierCount;
+            if (p.hasDummy9Variants) {
+              chosenColor = col.id;
+              state.dummy9ColorId = col.id;
+            } else {
+              modalPicks[modalSlotIdx] = col.id;
+              chosenColor = col.id;
+              state.baseColorId = col.id;
+              if (tierCount > 1) modalSlotIdx = (modalSlotIdx + 1) % tierCount;
+            }
             activeGalleryIdx = 0;
             renderProducts();
             paint();
@@ -995,13 +1031,25 @@
     const p = DATA.products.find((x) => x.id === it.productId);
     if (!p) return "";
     if (it.colorId) {
-      const c = DATA.coreColors.find((x) => x.id === it.colorId);
+      const c = DATA.coreColors.find((x) => x.id === it.colorId) || (DATA.dummy9Variants && DATA.dummy9Variants.find((x) => x.id === it.colorId));
       return c ? `${p.title[state.lang]} (${c[state.lang]})` : p.title[state.lang];
     }
     return p.title[state.lang];
   }
 
+  function pruneOrphanUpsells() {
+    const hasRegularFigure = state.cart.some((it) => {
+      if (it.kind === "bundle") return true;
+      if (it.kind === "product" && it.productId !== "action-stand-13") return true;
+      return false;
+    });
+    if (!hasRegularFigure) {
+      state.cart = state.cart.filter((it) => it.kind !== "upsell-stand" && it.kind !== "upsell-mystery");
+    }
+  }
+
   function computeCartTotals() {
+    pruneOrphanUpsells();
     const count = state.cart.reduce((s, i) => s + i.qty, 0);
     let rawMerch = 0;
     let discountableMerch = 0;
@@ -1017,7 +1065,7 @@
         discountableMerch += lineAmt;
       }
       if (it.kind === "upsell-stand") hasStandAlready = true;
-      else if (it.kind === "upsell-mystery") { hasMysteryAlready = true; hasFigure = true; }
+      else if (it.kind === "upsell-mystery") hasMysteryAlready = true;
       else if (it.kind === "product") {
         const p = DATA.products.find((x) => x.id === it.productId);
         if (p) {
@@ -1120,6 +1168,8 @@
     state.cart.forEach((it) => {
       const unitP = getCartItemUnitPrice(it);
       const title = getCartItemTitle(it);
+      const maxQty = it.kind === "upsell-mystery" ? 1 : (it.kind === "upsell-stand" ? 2 : 99);
+      const atMax = it.qty >= maxQty;
       const row = document.createElement("div");
       row.className = "cart-item";
       row.innerHTML = `
@@ -1130,7 +1180,7 @@
           <div class="cart-qty">
             <button type="button" data-dec="${it.key}">−</button>
             <span style="font-size:12px;font-weight:700;">${it.qty}</span>
-            <button type="button" data-inc="${it.key}">+</button>
+            <button type="button" data-inc="${it.key}"${atMax ? " disabled title=\"Max 1 per order\"" : ""}>+</button>
           </div>
         </div>
       `;
@@ -1139,7 +1189,9 @@
         if (it.qty <= 0) state.cart = state.cart.filter((x) => x.key !== it.key);
         renderCart();
       });
-      row.querySelector("[data-inc]").addEventListener("click", () => { it.qty += 1; renderCart(); });
+      row.querySelector("[data-inc]").addEventListener("click", () => {
+        if (it.qty < maxQty) { it.qty += 1; renderCart(); }
+      });
       list.appendChild(row);
     });
   }
@@ -1221,7 +1273,8 @@
       summary.innerHTML = `<div>${t("emptyCart")}</div>`;
     } else {
       const itemsHtml = state.cart.map((it) => `<div>• ${it.qty}× ${getCartItemTitle(it)} — <strong>${formatAmt(getCartItemUnitPrice(it) * it.qty)}</strong></div>`).join("");
-      const discHtml = totals.vipDiscount > 0 ? `<div style="color:#10b981;margin-top:4px;">• 🎟️ Tarjeta VIP (-15% OFF) — <strong>−${formatAmt(totals.vipDiscount)}</strong></div>` : "";
+      const vipLbl = state.lang === "es" ? "Tarjeta VIP (-15% OFF)" : "VIP Card (-15% OFF)";
+      const discHtml = totals.vipDiscount > 0 ? `<div style="color:#10b981;margin-top:4px;">• 🎟️ ${vipLbl} — <strong>−${formatAmt(totals.vipDiscount)}</strong></div>` : "";
       const shipLbl = state.lang === "es" ? "Envío rastreado" : "Tracked shipping";
       const shipVal = totals.isFreeShip ? (state.lang === "es" ? "GRATIS" : "FREE") : formatAmt(totals.shipFee);
       summary.innerHTML = itemsHtml + discHtml + `<div style="margin-top:4px;">• 🚚 ${shipLbl} — <strong style="color:${totals.isFreeShip ? "#10b981" : "inherit"};">${shipVal}</strong></div><div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);"><strong>Total (${state.currency}): ${formatAmt(totals.grandTotal)}</strong></div>`;
