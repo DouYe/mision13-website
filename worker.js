@@ -103,8 +103,17 @@ export default {
             .catch(() => {})
         );
       }
-      const qrAssetUrl = new URL("/qr/index.html", url.origin);
-      return env.ASSETS.fetch(new Request(qrAssetUrl.toString(), request));
+      const qrAssetUrl = new URL("/qr/", url.origin);
+      const assetRes = await env.ASSETS.fetch(
+        new Request(qrAssetUrl.toString(), { method: request.method, headers: request.headers })
+      );
+      const outHeaders = new Headers(assetRes.headers);
+      outHeaders.delete("Location");
+      outHeaders.set("Cache-Control", "no-store");
+      return new Response(assetRes.body, {
+        status: assetRes.status >= 300 && assetRes.status < 400 ? 200 : assetRes.status,
+        headers: outHeaders
+      });
     }
 
     // 2. Live In-Development Catalog Wishlist Vote API (D1-backed, zero PII)
@@ -145,11 +154,13 @@ export default {
         ).all();
 
         const countryRes = await env.DB.prepare(
-          `SELECT country, COUNT(*) AS adds
+          `SELECT country,
+                  SUM(CASE WHEN action = 'add' THEN 1 WHEN action = 'remove' THEN -1 ELSE 0 END) AS net_votes
            FROM wishlist_votes
-           WHERE action = 'add' AND country != ''
+           WHERE country != ''
            GROUP BY country
-           ORDER BY adds DESC
+           HAVING net_votes > 0
+           ORDER BY net_votes DESC
            LIMIT 15`
         ).all();
 
@@ -164,7 +175,7 @@ export default {
         }
         const byCountry = {};
         for (const r of countryRes.results || []) {
-          byCountry[r.country] = Number(r.adds) || 0;
+          byCountry[r.country] = Number(r.net_votes) || 0;
         }
         return new Response(
           JSON.stringify({

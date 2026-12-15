@@ -68,11 +68,13 @@ export default {
            ORDER BY votes DESC, total_clicks DESC`
         ).all();
         const countryRes = await env.DB.prepare(
-          `SELECT country, COUNT(*) AS adds
+          `SELECT country,
+                  SUM(CASE WHEN action = 'add' THEN 1 WHEN action = 'remove' THEN -1 ELSE 0 END) AS net_votes
            FROM wishlist_votes
-           WHERE action = 'add' AND country != ''
+           WHERE country != ''
            GROUP BY country
-           ORDER BY adds DESC
+           HAVING net_votes > 0
+           ORDER BY net_votes DESC
            LIMIT 15`
         ).all();
         const totals = {};
@@ -86,7 +88,7 @@ export default {
         }
         const byCountry = {};
         for (const r of countryRes.results || []) {
-          byCountry[r.country] = Number(r.adds) || 0;
+          byCountry[r.country] = Number(r.net_votes) || 0;
         }
         return new Response(
           JSON.stringify({ totals, clicks, total_votes: totalVotes, by_country: byCountry, updated_at: new Date().toISOString() }),

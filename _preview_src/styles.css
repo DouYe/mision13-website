@@ -1678,6 +1678,18 @@ body.theme-hybrid .wishlist-total-pill {
   color: #be123c;
   border-color: rgba(225, 29, 40, 0.28);
 }
+body.theme-hybrid #en-desarrollo .btn-ghost,
+body.theme-hybrid .section:not(.hero) .btn-ghost {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+body.theme-hybrid #en-desarrollo .btn-ghost:hover,
+body.theme-hybrid .section:not(.hero) .btn-ghost:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
 .upcoming-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
