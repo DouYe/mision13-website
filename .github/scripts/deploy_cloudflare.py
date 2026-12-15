@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """
 Zero-dependency Cloudflare Workers Static Assets Direct Upload deploy script.
-Runs in GitHub Actions on every push to main (Python 3 stdlib only, ~5 seconds).
+Deploys BOTH:
+  1. mision13-website  (https://mision13.com)         with D1 + /api/* + /qr/*
+  2. mision13-preview  (https://preview.mision13.com) with D1 + /api/wishlist + noindex
+Runs in GitHub Actions on every push to main (Python 3 stdlib only, ~10 seconds).
 """
 
 import base64
@@ -15,11 +18,12 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-WORKER_NAME = "mision13-website"
+MAIN_WORKER = "mision13-website"
+PREVIEW_WORKER = "mision13-preview"
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
-COMPATIBILITY_DATE = "2026-01-01"
+COMPATIBILITY_DATE = "2026-12-14"
 
-EXCLUDED_DIRS = {".git", ".github", "node_modules", "__pycache__"}
+EXCLUDED_DIRS = {".git", ".github", "node_modules", "__pycache__", "_preview_src"}
 EXCLUDED_FILES = {
     ".nojekyll",
     "CNAME",
@@ -56,7 +60,7 @@ def cf_request(method, url, token, body=None, content_type=None):
         headers.setdefault("Content-Type", "application/json")
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=90) as resp:
             raw = resp.read().decode("utf-8")
             return resp.status, json.loads(raw)
     except urllib.error.HTTPError as e:
@@ -66,7 +70,6 @@ def cf_request(method, url, token, body=None, content_type=None):
 
 
 def build_multipart(parts):
-    """Build multipart/form-data body from list of (name, filename, content_type, data_bytes)."""
     boundary = f"----Mision13Boundary{uuid.uuid4().hex}"
     chunks = []
     for name, filename, ctype, data_bytes in parts:
@@ -84,14 +87,14 @@ def build_multipart(parts):
     return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
 
 
-def collect_assets(root: Path):
+def collect_assets(root: Path, skip_dirs):
     manifest = {}
     hash_to_file = {}
     for path in sorted(root.rglob("*")):
         if not path.is_file():
             continue
         rel = path.relative_to(root)
-        if any(part in EXCLUDED_DIRS or part.startswith(".") for part in rel.parts[:-1]):
+        if any(part in skip_dirs or part.startswith(".") for part in rel.parts[:-1]):
             continue
         if rel.name in EXCLUDED_FILES or rel.name.startswith("."):
             continue
@@ -107,57 +110,42 @@ def collect_assets(root: Path):
     return manifest, hash_to_file
 
 
-def main():
-    token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
-    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
-    if not token or not account_id:
-        print("Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID", file=sys.stderr)
-        sys.exit(1)
+def deploy_worker(token, account_id, worker_name, src_dir: Path, skip_dirs, not_found_mode, run_worker_first):
+    worker_bytes = (src_dir / "worker.js").read_bytes()
+    manifest, hash_to_file = collect_assets(src_dir, skip_dirs)
+    print(f"[{worker_name}] Collected {len(manifest)} static assets from {src_dir}")
 
-    root = Path(__file__).resolve().parents[2]
-    worker_path = root / "worker.js"
-    worker_bytes = worker_path.read_bytes()
-
-    manifest, hash_to_file = collect_assets(root)
-    print(f"Collected {len(manifest)} static assets from {root}")
-
-    # 1. Start assets upload session
-    session_url = (
-        f"https://api.cloudflare.com/client/v4/accounts/{account_id}"
-        f"/workers/scripts/{WORKER_NAME}/assets-upload-session"
-    )
+    session_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}/assets-upload-session"
     _, session_res = cf_request("POST", session_url, token, body={"manifest": manifest})
     if not session_res.get("success"):
-        print("Upload session failed:", session_res, file=sys.stderr)
+        print(f"[{worker_name}] Upload session failed:", session_res, file=sys.stderr)
         sys.exit(1)
 
     result = session_res["result"]
     upload_jwt = result["jwt"]
     buckets = result.get("buckets") or []
-    print(f"Upload session ready: {len(buckets)} bucket(s) to upload")
+    print(f"[{worker_name}] Upload session ready: {len(buckets)} bucket(s) to upload")
 
-    # 2. Upload any missing asset buckets
     completion_jwt = upload_jwt
     upload_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/assets/upload?base64=true"
     for idx, bucket in enumerate(buckets, 1):
         parts = []
         for h in bucket:
-            web_path, ctype, b64_bytes = hash_to_file[h]
+            _, ctype, b64_bytes = hash_to_file[h]
             parts.append((h, h, ctype, b64_bytes))
         body, mp_ctype = build_multipart(parts)
         status, up_res = cf_request("POST", upload_url, upload_jwt, body=body, content_type=mp_ctype)
         if not up_res.get("success"):
-            print(f"Bucket {idx} upload failed:", up_res, file=sys.stderr)
+            print(f"[{worker_name}] Bucket {idx} upload failed:", up_res, file=sys.stderr)
             sys.exit(1)
         if up_res.get("result") and up_res["result"].get("jwt"):
             completion_jwt = up_res["result"]["jwt"]
-        print(f"Uploaded bucket {idx}/{len(buckets)} ({len(bucket)} files, HTTP {status})")
+        print(f"[{worker_name}] Uploaded bucket {idx}/{len(buckets)} ({len(bucket)} files, HTTP {status})")
 
-    # 3. Deploy Worker script + static assets + D1 binding
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": COMPATIBILITY_DATE,
-        "observability": {"enabled": True},
+        "observability": {"enabled": True, "traces": {"enabled": True}},
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
@@ -166,8 +154,8 @@ def main():
             "jwt": completion_jwt,
             "config": {
                 "html_handling": "auto-trailing-slash",
-                "not_found_handling": "404-page",
-                "run_worker_first": ["/api/*"],
+                "not_found_handling": not_found_mode,
+                "run_worker_first": run_worker_first,
             },
         },
     }
@@ -177,12 +165,35 @@ def main():
         ("worker.js", "worker.js", "application/javascript+module", worker_bytes),
     ]
     deploy_body, deploy_ctype = build_multipart(deploy_parts)
-    deploy_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{WORKER_NAME}"
+    deploy_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}"
     status, dep_res = cf_request("PUT", deploy_url, token, body=deploy_body, content_type=deploy_ctype)
     if not dep_res.get("success"):
-        print("Worker deployment failed:", dep_res, file=sys.stderr)
+        print(f"[{worker_name}] Worker deployment failed:", dep_res, file=sys.stderr)
         sys.exit(1)
-    print(f"Deployed {WORKER_NAME} successfully (HTTP {status})!")
+    print(f"[{worker_name}] Deployed successfully (HTTP {status})!")
+
+
+def main():
+    token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    if not token or not account_id:
+        print("Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID", file=sys.stderr)
+        sys.exit(1)
+
+    root = Path(__file__).resolve().parents[2]
+    deploy_worker(
+        token, account_id, MAIN_WORKER, root, EXCLUDED_DIRS,
+        not_found_mode="404-page",
+        run_worker_first=["/api/*", "/qr", "/qr/*"],
+    )
+
+    preview_dir = root / "_preview_src"
+    if preview_dir.is_dir() and (preview_dir / "worker.js").is_file():
+        deploy_worker(
+            token, account_id, PREVIEW_WORKER, preview_dir, {"__pycache__", ".git"},
+            not_found_mode="none",
+            run_worker_first=True,
+        )
 
 
 if __name__ == "__main__":

@@ -241,11 +241,11 @@ window.MISION13_CONFIG = {
       card2Body:
         "Nuevos episodios cada semana en español e inglés: retos interactivos, misterios y batallas stop-motion en @mision13.",
 
-      card3Badge: "EN RECONSTRUCCIÓN",
-      card3Title: "Nueva Tienda y Sorteos",
-      card3Subtitle: "Rediseñada desde cero",
+      card3Badge: "LANZAMIENTO LOTE 1 · 2027",
+      card3Title: "Nueva Tienda + Tarjetas VIP #013",
+      card3Subtitle: "Figuras 100% armadas · 6 códigos = 1 GRATIS",
       card3Body:
-        "Estamos reconstruyendo nuestra tienda oficial y envíos desde cero para ofrecer la mejor calidad — y celebraremos el relanzamiento con sorteos para suscriptores.",
+        "Figuras Base 13 armadas, 4 Jefes Boss (Filo Oscuro, Clone #8, Aracno y Unidad 9) y Tarjeta Coleccionable VIP #013 en cada caja (15% OFF ×3 usos + 6 códigos = 1 figura gratis).",
 
       squadEyebrow: "6 COLORES BASE · FOTOS REALES DE ESTUDIO",
       squadTitle: "Conoce al Escuadrón",
@@ -316,11 +316,11 @@ window.MISION13_CONFIG = {
       card2Body:
         "New bilingual Shorts dropping weekly in Spanish & English—interactive challenges, mysteries, and real stop-motion clashes on @mision13.",
 
-      card3Badge: "REBUILDING",
-      card3Title: "New Store & Giveaways",
-      card3Subtitle: "Redesigned from scratch",
+      card3Badge: "BATCH 1 LAUNCH · 2027",
+      card3Title: "New Store + VIP Cards #013",
+      card3Subtitle: "Pre-built figures · 6 codes = 1 FREE",
       card3Body:
-        "We are rebuilding our official store, quality control, and fulfillment from the ground up — and we'll celebrate the relaunch with subscriber giveaways.",
+        "Pre-assembled Core Squad 13, 4 Boss Kits (Filo Oscuro, Clone #8, Aracno & Unidad 9), plus a VIP Collector Card #013 in every box (15% OFF ×3 uses + 6 codes = 1 FREE figure).",
 
       squadEyebrow: "6 CORE COLORS · REAL STUDIO PHOTOS",
       squadTitle: "Meet the Squad",
