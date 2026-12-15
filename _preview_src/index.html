@@ -1,20 +1,21 @@
 <!doctype html>
 <html lang="es">
 <head>
+  <meta name="referrer" content="same-origin" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>MISIÓN13 — Tienda Oficial de Figuras Articuladas (Vista Previa)</title>
+  <title>MISIÓN13 · Vista previa de la colección</title>
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="styles.css?v=20261215a" />
 </head>
 <body>
   <!-- Announcement Bar -->
-  <div class="announce-bar" id="announce-bar"></div>
+  <div class="announce-bar" id="announce-bar" data-t="announcement">Vista previa · Precios orientativos · Sin pedidos ni pagos</div>
 
   <!-- Sticky Header -->
   <header class="site-header">
@@ -22,26 +23,25 @@
       <a class="brand-lockup" href="#top" aria-label="MISIÓN13">
         <img src="assets/logo-13-white.png" alt="Logo MISIÓN13" />
         <span class="brand-wordmark">MISIÓN13</span>
-        <span class="preview-pill" data-t="previewBadge">PREVIEW</span>
+        <span class="preview-pill" data-t="previewBadge">VISTA PREVIA</span>
       </a>
 
       <nav class="main-nav" id="main-nav" aria-label="Navegación principal">
         <a href="#catalogo" data-t="navCatalog">Catálogo</a>
-        <a href="#pack-builder" data-nav-section="packBuilder" data-t="navBuilder">Arma Tu Pack</a>
-        <a href="#en-desarrollo" data-nav-section="upcoming" data-t="navUpcoming">En Desarrollo</a>
+        <a href="#pack-builder" data-nav-section="packBuilder" data-t="navBuilder">Packs</a>
+        <a href="#en-desarrollo" data-nav-section="upcoming" data-t="navUpcoming">En desarrollo</a>
         <a href="#escuadron" data-nav-section="squad" data-t="navSquad">Escuadrón</a>
-        <a href="#faq" data-nav-section="faq" data-t="navFaq">FAQ</a>
+        <a href="#faq" data-nav-section="faq" data-t="navFaq">Preguntas</a>
       </nav>
 
       <div class="header-actions">
-        <div class="seg-control" role="group" aria-label="Currency">
-          <button class="seg-btn" type="button" data-cur="MXN">MXN</button>
-          <button class="seg-btn" type="button" data-cur="USD">USD</button>
-          <button class="seg-btn" type="button" data-cur="EUR">EUR</button>
-        </div>
-        <div class="seg-control" role="group" aria-label="Theme">
-          <button class="seg-btn" type="button" data-theme="hybrid" title="Hybrid Light Store">☀️</button>
-          <button class="seg-btn" type="button" data-theme="dark" title="Full Dark Store">🌙</button>
+        <select id="currency" aria-label="Moneda de ejemplo">
+          <option>MXN</option><option>USD</option><option>EUR</option>
+          <option>CLP</option><option>PEN</option><option>HKD</option>
+        </select>
+        <div class="seg-control" role="group" aria-label="Tema / Theme">
+          <button class="seg-btn" type="button" data-theme="hybrid" title="Claro / Light">☀️</button>
+          <button class="seg-btn" type="button" data-theme="dark" title="Oscuro / Dark">🌙</button>
         </div>
         <div class="seg-control" role="group" aria-label="Language">
           <button class="seg-btn" type="button" data-lang="es">ES</button>
@@ -60,74 +60,72 @@
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <div class="eyebrow"><span class="eyebrow-dot"></span><span data-t="heroEyebrow">COLECCIÓN OFICIAL · +5.34M EN YOUTUBE</span></div>
-          <h1 data-t-html="heroH1">FIGURAS ARTICULADAS <span>HECHAS PARA JUGAR.</span></h1>
-          <p class="hero-lead" data-t-html="heroLead">
-            Escuadrón Base 13, <strong>Filo Oscuro</strong>, <strong>Clone #8</strong>, <strong>Aracno</strong> y <strong>Unidad 9</strong>: +30 poses, Tarjeta VIP #013 (<strong>15% OFF ×3</strong> + 6 códigos = <strong>1 figura GRATIS</strong>) y envío rastreado.
-          </p>
+          <div class="eyebrow"><span class="eyebrow-dot"></span><span data-t="heroEyebrow">MISIÓN13 · COLECCIÓN 01</span></div>
+          <h1 data-t-html="heroH1">ELIGE A TU <span>ESCUADRÓN.</span></h1>
+          <p class="hero-lead" data-t-html="heroLead">Compara los seis colores de <strong>Base 13</strong>, descubre a los jefes y mira qué incluye cada pack. La tienda sigue en preparación.</p>
           <div class="hero-ctas">
-            <a class="btn btn-primary" href="#catalogo" data-t="heroCta1">Ver Catálogo →</a>
-            <a class="btn btn-ghost" href="#pack-builder" data-t="heroCta2">Armar Mi Pack</a>
+            <a class="btn btn-primary" href="#catalogo" data-t="heroCta1">Ver catálogo →</a>
+            <a class="btn btn-ghost" href="#pack-builder" data-t="heroCta2">Comparar packs</a>
           </div>
           <div class="hero-metrics">
             <div>
-              <div class="metric-val">5.34M</div>
-              <div class="metric-lbl" data-t="metric1">Fans en @mision13</div>
+              <div class="metric-val">6</div>
+              <div class="metric-lbl" data-t="metric1">Colores Base 13</div>
             </div>
             <div>
-              <div class="metric-val">30+</div>
-              <div class="metric-lbl" data-t="metric2">Poses y movimientos</div>
+              <div class="metric-val">4</div>
+              <div class="metric-lbl" data-t="metric2">Modelos de jefe</div>
             </div>
             <div>
-              <div class="metric-val" id="metric-gift-val">30 DÍAS</div>
-              <div class="metric-lbl" data-t="metric3">Garantía de reemplazo</div>
+              <div class="metric-val">7</div>
+              <div class="metric-lbl" data-t="metric3">Combinaciones de pack</div>
             </div>
           </div>
         </div>
 
         <div class="hero-visual">
-          <img class="hero-video" src="assets/prod-real-trio-rgb.jpg" alt="Pack Trío RGB + Base 13 — Figuras Oficiales MISIÓN13" />
-          <span class="hero-live-pill" data-t="heroLivePill">★ EDICIÓN OFICIAL · @MISION13</span>
+          <img class="hero-video" src="assets/prod-real-trio-rgb.jpg" alt="Trío RGB · MISIÓN13" />
+          <span class="hero-live-pill" data-t="heroLivePill">IMAGEN DE REFERENCIA</span>
           <div class="hero-float-card">
             <div class="hero-float-meta">
-              <small data-t="heroFloatTag">MÁS POPULAR · ENVÍO + BASE GRATIS</small>
-              <strong data-t="heroFloatTitle">Pack Trío RGB + Base "13"</strong>
+              <small data-t="heroFloatTag">3 FIGURAS + 1 BASE</small>
+              <strong data-t="heroFloatTitle">Trío RGB</strong>
             </div>
-            <button class="btn btn-primary btn-sm" type="button" id="hero-inspect-collector" data-t="heroFloatBtn">Ver Pack</button>
+            <button class="btn btn-primary btn-sm" type="button" id="hero-inspect-collector" data-t="heroFloatBtn">Ver pack</button>
           </div>
         </div>
       </div>
     </section>
 
     <!-- Trust / Quality Strip -->
-    <section class="trust-strip" aria-label="Garantías">
+    <section class="trust-strip">
       <div class="container trust-grid">
         <div class="trust-item">
           <div class="trust-icon">✓</div>
           <div>
-            <h3 data-t="trust1T">Escuadrón Base 100% armado</h3>
-            <p data-t="trust1P">Base 13 y Trío RGB llegan armados; Jefes/Mechas son kit fácil de 10 min.</p>
+            <h3 data-t="trust1T">Individuales</h3>
+            <p data-t="trust1P">Elige un color del Escuadrón Base 13.</p>
           </div>
         </div>
         <div class="trust-item">
           <div class="trust-icon">🛡️</div>
           <div>
-            <h3 data-t="trust2T">Garantía gratis 30 días</h3>
-            <p data-t="trust2P">¿Llegó una pieza dañada o faltante? Te la reponemos sin costo en 24h.</p>
+            <h3 data-t="trust2T">Jefes</h3>
+            <p data-t="trust2P">Filo Oscuro, Clone #8, Aracno y Unidad 9.</p>
           </div>
         </div>
         <div class="trust-item">
           <div class="trust-icon">🎁</div>
           <div>
-            <h3 data-t="trust3T">Tarjeta VIP #013 en cada caja</h3>
-            <p data-t="trust3P">15% OFF ×3 usos + junta 6 códigos únicos = 1 figura GRATIS ($0 envío).</p>
+            <h3 data-t="trust3T">Packs fijos</h3>
+            <p data-t="trust3P">Revisa los colores y la cantidad de bases de cada pack.</p>
           </div>
         </div>
         <div class="trust-item">
           <div class="trust-icon">🚚</div>
           <div>
-            <h3 data-t="trust4T">Envío rápido y sin aduanas</h3>
-            <p id="trust-ship-text">MX 2–5 días · US/ES 5–12 días — Packs con envío GRATIS garantizado.</p>
+            <h3 data-t="trust4T">Envío por confirmar</h3>
+            <p data-t="trust4P">Los precios son ejemplos. Las tarifas y fechas aún pueden cambiar.</p>
           </div>
         </div>
       </div>
@@ -138,9 +136,9 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="section-kicker" data-t="catKicker">TIENDA OFICIAL MISIÓN13 · LOTE 1 DEFINITIVO</div>
-            <h2 class="section-title" data-t="catTitle">Elige Tu Escuadrón, Jefes y Packs</h2>
-            <p class="section-sub" data-t="catSub">Precios oficiales definitivos. Toca cualquier figura para ver qué trae la caja, cambiar color o comparar packs con envío gratis.</p>
+            <div class="section-kicker" data-t="catKicker">CATÁLOGO DE MUESTRA</div>
+            <h2 class="section-title" data-t="catTitle">Figuras, packs y accesorios</h2>
+            <p class="section-sub" data-t="catSub">Toca una imagen para ver los detalles. Las imágenes son ilustrativas. Los colores, los acabados y los accesorios finales pueden variar.</p>
           </div>
         </div>
 
@@ -149,22 +147,20 @@
       </div>
     </section>
 
-    <!-- Interactive Squad Bundle Builder -->
+    <!-- Fixed pack comparison -->
     <section class="section section-alt" id="pack-builder" data-section="packBuilder">
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="section-kicker" data-t="bldKicker">¿QUIERES OTROS COLORES? · ARMA TU ESCUADRÓN</div>
-            <h2 class="section-title" data-t="bldTitle">Arma Tu Propio Pack del Escuadrón 13</h2>
-            <p class="section-sub" data-t="bldSub">Combina cualquiera de los 6 colores del Lote 1: Pack de 2 incluye Base Gratis, Pack de 3 incluye Envío + Base Gratis, ¡y el Pack de 6 ahorra frente a dos Packs de 3!</p>
+            <div class="section-kicker" data-t="bldKicker">GUÍA DE PACKS</div>
+            <h2 class="section-title" data-t="bldTitle">Compara las combinaciones</h2>
+            <p class="section-sub" data-t="bldSub">Elige un pack para ver sus figuras y bases. Los colores de cada combinación son fijos.</p>
           </div>
         </div>
 
         <div class="builder-shell">
           <div>
             <div class="tier-list" id="builder-tiers"></div>
-            <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.08em;" data-t="bldPickPrompt">Toca tus colores favoritos:</div>
-            <div class="builder-color-grid" id="builder-colors"></div>
           </div>
 
           <div>
@@ -172,10 +168,10 @@
             <div class="builder-tip" id="builder-tip"></div>
             <div class="builder-summary">
               <div>
-                <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;" data-t="bldTotalLbl">Tu pack personalizado</div>
+                <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;" data-t="bldTotalLbl">Precio de ejemplo</div>
                 <div style="font-family:var(--font-display);font-size:24px;font-weight:700;" id="builder-price"></div>
               </div>
-              <button class="btn btn-primary" type="button" id="builder-add-btn" data-t="bldAddBtn">Añadir Pack al Carrito</button>
+              <button class="btn btn-primary" type="button" id="builder-add-btn" data-t="bldAddBtn">Añadir pack</button>
             </div>
           </div>
         </div>
@@ -187,13 +183,14 @@
       <div class="container">
         <div class="section-head upcoming-head-row">
           <div>
-            <div class="section-kicker" data-t="upKicker">LABORATORIO MISIÓN13 · EN DESARROLLO (LOTE 2)</div>
-            <h2 class="section-title" data-t="upTitle">Próximos Lanzamientos — Vota con tu Wishlist</h2>
-            <p class="section-sub" data-t="upSub">Estos 16 prototipos del catálogo están en desarrollo. Toca "Añadir a Wishlist" en los que más quieras: ¡los más votados entrarán primero a producción!</p>
+            <div class="section-kicker" data-t="upKicker">LABORATORIO MISIÓN13</div>
+            <h2 class="section-title" data-t="upTitle">¿Qué modelo te interesa?</h2>
+            <p class="section-sub" data-t="upSub">Explora 16 ideas y guarda tus favoritas. Tus votos orientan el diseño. No se aceptan reservas.</p>
+            <p class="vote-notice"><span data-t="voteNotice">El navegador guarda una referencia aleatoria por voto. En la vista previa pública se envía con el modelo para contar o retirar tu voto. Los totales se agrupan por país.</span> <a href="https://mision13.com/privacy/" target="_blank" rel="noopener noreferrer" data-t="footerPrivacy">Privacidad</a></p>
           </div>
           <div class="upcoming-meta-pills">
-            <span class="wishlist-total-pill" id="wishlist-total-pill">♡ 0 votos registrados</span>
-            <button class="btn btn-ghost btn-sm" type="button" id="open-wishlist-stats-btn" data-t="upRankBtn">📊 Ver Ranking</button>
+            <span class="wishlist-total-pill" id="wishlist-total-pill" role="status">♡</span>
+            <button class="btn btn-ghost btn-sm" type="button" id="open-wishlist-stats-btn" data-t="upRankBtn">Ver resultados</button>
           </div>
         </div>
         <div class="upcoming-grid" id="upcoming-grid"></div>
@@ -207,36 +204,34 @@
           <img src="assets/parents-real-playtime.jpg" alt="Figuras MISIÓN13 en escena de escritorio — juego creativo" loading="lazy" />
         </div>
         <div>
-          <div class="section-kicker" data-t="parKicker">PARA PADRES Y FANS</div>
-          <h2 class="section-title" data-t="parTitle">De la pantalla al juego real</h2>
-          <p class="section-sub" data-t="parSub" style="margin-bottom:20px;">
-            Pensadas para despertar la imaginación con batallas de escritorio, poses épicas y videos stop-motion — lejos del celular y respaldadas por garantía real.
-          </p>
+          <div class="section-kicker" data-t="parKicker">PARA FAMILIAS</div>
+          <h2 class="section-title" data-t="parTitle">Del boceto al movimiento</h2>
+          <p class="section-sub" data-t="parSub" style="margin-bottom:20px;">Imagina una escena de escritorio, dibuja las poses y explora personajes para tu próximo corto.</p>
           <div class="parents-pillars">
             <div class="pillar-card">
               <span class="pillar-ico">🎬</span>
               <div>
-                <h3 data-t="par1T">Creatividad sin pantallas</h3>
-                <p data-t="par1P">Inventa historias, dibuja poses reales o graba tus propios cortos stop-motion en casa.</p>
+                <h3 data-t="par1T">Planifica la escena</h3>
+                <p data-t="par1P">Elige dos personajes y piensa en qué cambia entre el primer cuadro y el último.</p>
               </div>
             </div>
             <div class="pillar-card">
               <span class="pillar-ico">📦</span>
               <div>
-                <h3 data-t="par2T">Transparencia total en cada caja</h3>
-                <p data-t="par2P">Indicamos claro qué llega 100% armado (Escuadrón 13) y qué es kit rápido sin herramientas (Jefes y Mechas).</p>
+                <h3 data-t="par2T">Edad y seguridad</h3>
+                <p data-t="par2P">Estos modelos pueden contener piezas pequeñas. La edad recomendada y las advertencias de cada producto están pendientes de revisión.</p>
               </div>
             </div>
             <div class="pillar-card">
               <span class="pillar-ico">🛡️</span>
               <div>
-                <h3 data-t="par3T">Garantía de 30 días y soporte directo</h3>
-                <p data-t="par3P">¿Llegó algo dañado o faltante? Escríbenos a 23dream.studio@gmail.com y enviamos repuesto gratis.</p>
+                <h3 data-t="par3T">Disponibilidad</h3>
+                <p data-t="par3P">Aún no hay existencias a la venta. No envíes direcciones ni datos de pago.</p>
               </div>
             </div>
           </div>
           <div style="margin-top:20px;">
-            <a class="btn btn-primary btn-sm" href="#catalogo" data-t="parCta">Elegir Mi Escuadrón →</a>
+            <a class="btn btn-primary btn-sm" href="#catalogo" data-t="parCta">Explorar figuras →</a>
           </div>
         </div>
       </div>
@@ -247,9 +242,9 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="section-kicker" data-t="sqKicker">ARCHIVO OFICIAL · 6 HÉROES</div>
+            <div class="section-kicker" data-t="sqKicker">ARCHIVO DE PERSONAJES</div>
             <h2 class="section-title" data-t="sqTitle">Conoce al Escuadrón</h2>
-            <p class="section-sub" data-t="sqSub">Inspecciona cada personaje del Escuadrón Base 13 y añádelo directo a tu colección.</p>
+            <p class="section-sub" data-t="sqSub">Compara a los seis personajes en la historia. Las puntuaciones son ficticias.</p>
           </div>
         </div>
 
@@ -265,12 +260,9 @@
                 <h3 style="font-family:var(--font-display);font-size:28px;margin:4px 0 0;" id="squad-name"></h3>
               </div>
               <div class="squad-overall">
-                <small data-t="sqRating">RATING</small>
+                <small data-t="sqRating">NIVEL</small>
                 <span id="squad-overall">85</span>
               </div>
-            </div>
-            <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
-              <strong style="color:var(--text);" data-t="sqGear">EQUIPO:</strong> <span id="squad-weapon"></span>
             </div>
             <p style="font-size:14px;color:var(--muted);margin:0 0 18px;" id="squad-bio"></p>
 
@@ -298,9 +290,9 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="section-kicker" data-t="epKicker">FIGURAS REALES EN ACCIÓN · @MISION13</div>
-            <h2 class="section-title" data-t="epTitle">Mira las figuras reales en nuestros episodios</h2>
-            <p class="section-sub" data-t="epSub">Capítulos grabados con figuras físicas reales — toca cualquiera para verlo en YouTube.</p>
+            <div class="section-kicker" data-t="epKicker">EPISODIOS · @MISION13</div>
+            <h2 class="section-title" data-t="epTitle">El Escuadrón en acción</h2>
+            <p class="section-sub" data-t="epSub">Mira las historias en YouTube. Las figuras de los episodios pueden ser distintas a los modelos del catálogo.</p>
           </div>
         </div>
         <div class="episodes-grid" id="episodes-grid"></div>
@@ -312,21 +304,21 @@
       <div class="container">
         <div class="drop-banner">
           <div style="max-width:540px;">
-            <div class="section-kicker" data-t="dropKicker">PRÓXIMOS LANZAMIENTOS &amp; CANALES</div>
-            <h2 class="section-title" data-t="dropTitle">Únete a +6.1M fans oficiales</h2>
-            <p class="section-sub" data-t="dropSub">Anunciamos nuevos personajes, ediciones limitadas y fechas de lanzamiento primero en nuestros 3 canales oficiales.</p>
+            <div class="section-kicker" data-t="dropKicker">MISIÓN13 STUDIO</div>
+            <h2 class="section-title" data-t="dropTitle">Sigue las historias</h2>
+            <p class="section-sub" data-t="dropSub">Encuentra más episodios en nuestros canales.</p>
           </div>
           <div class="social-row">
-            <a class="social-chip" href="https://www.youtube.com/@mision13?sub_confirmation=1" target="_blank" rel="noopener">
-              <strong>YouTube · 5.34M</strong>
+            <a class="social-chip" href="https://www.youtube.com/@mision13" target="_blank" rel="noopener noreferrer">
+              <strong>YouTube</strong>
               <small>@mision13</small>
             </a>
-            <a class="social-chip" href="https://www.tiktok.com/@mision13oficial" target="_blank" rel="noopener">
-              <strong>TikTok · 645K</strong>
+            <a class="social-chip" href="https://www.tiktok.com/@mision13oficial" target="_blank" rel="noopener noreferrer">
+              <strong>TikTok</strong>
               <small>@mision13oficial</small>
             </a>
-            <a class="social-chip" href="https://www.instagram.com/mision13oficial/" target="_blank" rel="noopener">
-              <strong>Instagram · 116K</strong>
+            <a class="social-chip" href="https://www.instagram.com/mision13oficial/" target="_blank" rel="noopener noreferrer">
+              <strong>Instagram</strong>
               <small>@mision13oficial</small>
             </a>
           </div>
@@ -339,8 +331,8 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="section-kicker" data-t="faqKicker">ENVÍOS, GARANTÍA Y DUDAS</div>
-            <h2 class="section-title" data-t="faqTitle">Preguntas Frecuentes</h2>
+            <div class="section-kicker" data-t="faqKicker">SOBRE ESTA VISTA PREVIA</div>
+            <h2 class="section-title" data-t="faqTitle">Preguntas frecuentes</h2>
           </div>
         </div>
         <div class="faq-list" id="faq-list"></div>
@@ -355,13 +347,14 @@
           <img src="assets/logo-13-white.png" alt="MISIÓN13" style="height:26px;" />
           <span class="brand-wordmark" style="font-size:16px;display:inline;">MISIÓN13</span>
         </div>
-        <div data-t="footerNote">Tienda oficial MISIÓN13 (Vista Previa) · Garantía 30 días · Sistema articulado inspirado en Dummy 13 (Gabriel Rosiak / Lucky 13 Toys, CC BY 4.0).</div>
+        <div data-t="footerNote">Vista previa de MISIÓN13 · Referencia del diseño articulado</div>
+        <div class="credit"><a href="https://www.lucky13toys.com/13-series" target="_blank" rel="noopener noreferrer">Dummy 13 by soozafone</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)</div>
       </div>
       <div class="footer-links">
-        <a href="mailto:23dream.studio@gmail.com" data-t="footerSupport">Soporte: 23dream.studio@gmail.com</a>
-        <a href="https://mision13.com/" target="_blank" rel="noopener" data-t="footerLive">Sitio actual mision13.com</a>
-        <a href="https://mision13.com/privacy/" target="_blank" rel="noopener" data-t="footerPrivacy">Privacidad</a>
-        <a href="https://mision13.com/terms/" target="_blank" rel="noopener" data-t="footerTerms">Términos</a>
+        <a href="mailto:23dream.studio@gmail.com" data-t="footerSupport">Soporte de MISIÓN13 Studio</a>
+        <a href="https://mision13.com/" target="_blank" rel="noopener noreferrer" data-t="footerLive">Visitar mision13.com</a>
+        <a href="https://mision13.com/privacy/" target="_blank" rel="noopener noreferrer" data-t="footerPrivacy">Privacidad</a>
+        <a href="https://mision13.com/terms/" target="_blank" rel="noopener noreferrer" data-t="footerTerms">Términos</a>
       </div>
     </div>
   </footer>
@@ -370,46 +363,19 @@
   <div class="overlay" id="overlay"></div>
 
   <!-- Slide-Over Cart Drawer -->
-  <aside class="cart-drawer" id="cart-drawer" aria-label="Carrito de compras">
+  <aside class="cart-drawer" id="cart-drawer" inert role="dialog" aria-modal="true" aria-label="Carrito de prueba">
     <div class="drawer-head">
-      <h2 data-t="cartTitle">Tu Carrito</h2>
+      <h2 data-t="cartTitle">Carrito de prueba</h2>
       <button class="icon-close" id="close-cart-btn" type="button" aria-label="Cerrar">✕</button>
     </div>
-    <div class="ship-meter">
-      <div id="ship-msg"></div>
-      <div class="ship-bar"><div class="ship-fill" id="ship-fill" style="width:0%;"></div></div>
-    </div>
     <div class="cart-items" id="cart-items"></div>
-    <div class="cart-upsell" id="cart-upsell">
-      <img src="assets/prod-real-stand13-hero.jpg" alt="Base Stop-Motion 13" />
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:12px;font-weight:700;" data-t="upsellTitle">Base Stop-Motion "13" (60% OFF)</div>
-        <div style="font-size:11px;color:var(--muted);" id="upsell-sub"></div>
-      </div>
-      <button class="btn btn-primary btn-sm" type="button" id="upsell-add-btn">+ Añadir</button>
-    </div>
-    <div class="cart-upsell cart-bump-mystery" id="cart-mystery-upsell">
-      <img src="assets/squad-yellow.jpg" alt="Figura Misteriosa Extra" />
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:12px;font-weight:700;" data-t="mysteryTitle">+1 Figura Sorpresa Base 13</div>
-        <div style="font-size:11px;color:var(--muted);" id="mystery-sub"></div>
-      </div>
-      <button class="btn btn-primary btn-sm" type="button" id="mystery-add-btn">+ Añadir</button>
-    </div>
     <div class="drawer-foot">
-      <label class="vip-coupon-row" for="vip15-toggle">
-        <input type="checkbox" id="vip15-toggle" />
-        <span data-t="vipCouponLbl">🎟️ Probar código Tarjeta VIP (-15% OFF)</span>
-      </label>
-      <div class="cart-discount-row" id="cart-discount-row" style="display:none;"></div>
-      <div class="cart-ship-row" id="cart-ship-row"></div>
       <div class="subtotal-row">
-        <span data-t="cartSubtotal">Total estimado</span>
-        <span id="cart-subtotal"></span>
+        <span data-t="cartSubtotal">Subtotal de ejemplo</span>
+        <span id="cart-subtotal" aria-live="polite"></span>
       </div>
-      <button class="btn btn-primary btn-full" type="button" id="checkout-demo-btn" data-t="cartCheckout">Finalizar Compra (Vista Previa)</button>
-      <div class="pay-badges" id="cart-pay-badges" aria-label="Métodos de pago"></div>
-      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;" data-t="cartDemoNote">Vista previa interactiva — no realiza cobros reales.</div>
+      <button class="btn btn-primary btn-full" type="button" id="checkout-demo-btn" data-t="cartCheckout">Revisar selección</button>
+      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;" data-t="cartDemoNote">Solo productos. Sin cálculo de envío ni cobro.</div>
     </div>
   </aside>
 
@@ -425,11 +391,9 @@
   <div class="modal" id="checkout-modal" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:480px;text-align:center;">
       <button class="icon-close" id="close-checkout-btn" type="button" style="position:absolute;top:16px;right:16px;" aria-label="Cerrar">✕</button>
-      <div class="section-kicker" style="margin-bottom:8px;" data-t="chkKicker">MODO VISTA PREVIA</div>
-      <h3 style="font-family:var(--font-display);font-size:24px;margin:0 0 10px;" data-t="chkTitle">Así se verá el checkout final</h3>
-      <p style="font-size:14px;color:var(--muted);margin:0 0 16px;" data-t="chkDesc">
-        Esta página es una vista previa interactiva. Al abrir la tienda real, este botón llevará directo al checkout seguro de Shopify con tus datos y envío calculado.
-      </p>
+      <div class="section-kicker" style="margin-bottom:8px;" data-t="chkKicker">VISTA PREVIA</div>
+      <h3 style="font-family:var(--font-display);font-size:24px;margin:0 0 10px;" data-t="chkTitle">Tu selección</h3>
+      <p style="font-size:14px;color:var(--muted);margin:0 0 16px;" data-t="chkDesc">Este resumen es una simulación. No reserva existencias ni genera pedidos o cobros.</p>
       <div id="checkout-summary" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px;font-size:13px;text-align:left;"></div>
       <button class="btn btn-primary btn-full" type="button" id="close-checkout-btn-2" data-t="chkClose">Seguir explorando</button>
     </div>
@@ -439,41 +403,14 @@
   <div class="modal" id="wishlist-stats-modal" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:600px;">
       <button class="icon-close" id="close-wishlist-stats-btn" type="button" style="position:absolute;top:16px;right:16px;" aria-label="Cerrar">✕</button>
-      <div class="section-kicker" style="margin-bottom:6px;" data-t="wlModalKicker">TELEMETRÍA EN VIVO · CLOUDFLARE D1</div>
-      <h3 style="font-family:var(--font-display);font-size:24px;margin:0 0 6px;" data-t="wlModalTitle">Ranking Wishlist — Próximos Productos</h3>
-      <p style="font-size:13px;color:var(--muted);margin:0 0 14px;" id="wl-modal-sub"></p>
+      <div class="section-kicker" style="margin-bottom:6px;" data-t="wlModalKicker">IDEAS EN DESARROLLO</div>
+      <h3 style="font-family:var(--font-display);font-size:24px;margin:0 0 6px;" data-t="wlModalTitle">Votos de la comunidad</h3>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 14px;" id="wl-modal-sub" role="status"></p>
       <div id="wl-leaderboard-body" class="wl-leaderboard-body"></div>
     </div>
   </div>
 
-  <!-- Compact Preview Layout Dock (Bottom-Right, Unobtrusive) -->
-  <div class="director-dock">
-    <div class="director-panel" id="director-panel">
-      <h4 data-t="dirTitle">Probar Secciones en Vivo</h4>
-      <p data-t="dirSub">Activa o desactiva módulos para decidir qué dejar en la web final:</p>
-      <div class="preset-row" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
-        <button class="preset-btn" type="button" data-theme="hybrid" data-t="themeHybrid">☀️ Tienda Clara</button>
-        <button class="preset-btn" type="button" data-theme="dark" data-t="themeDark">🌙 Modo Oscuro</button>
-      </div>
-      <div class="preset-row" style="grid-template-columns:1fr 1fr;">
-        <button class="preset-btn" type="button" data-preset="storeOnly" data-t="preStore">Tienda Pura</button>
-        <button class="preset-btn" type="button" data-preset="full" data-t="preFull">Hub Completo</button>
-      </div>
-      <label class="toggle-row"><span data-t="togBuilder">Arma Tu Pack</span><input type="checkbox" data-toggle-sec="packBuilder" checked /></label>
-      <label class="toggle-row"><span data-t="togUpcoming">En Desarrollo (Wishlist)</span><input type="checkbox" data-toggle-sec="upcoming" checked /></label>
-      <label class="toggle-row"><span data-t="togParents">Para Padres y Juego Real</span><input type="checkbox" data-toggle-sec="parents" checked /></label>
-      <label class="toggle-row"><span data-t="togSquad">Conoce al Escuadrón</span><input type="checkbox" data-toggle-sec="squad" checked /></label>
-      <label class="toggle-row"><span data-t="togEpisodes">Episodios YouTube</span><input type="checkbox" data-toggle-sec="episodes" checked /></label>
-      <label class="toggle-row"><span data-t="togDrops">Próximos Lanzamientos</span><input type="checkbox" data-toggle-sec="drops" checked /></label>
-      <label class="toggle-row"><span data-t="togFaq">Preguntas Frecuentes</span><input type="checkbox" data-toggle-sec="faq" checked /></label>
-      <button class="btn btn-primary btn-sm btn-full" type="button" id="dock-wishlist-stats-btn" style="margin-top:10px;" data-t="dockWlBtn">📊 Ver Ranking Wishlist</button>
-    </div>
-    <button class="director-toggle-btn" id="director-toggle-btn" type="button" title="Preview Controls">
-      <span>⚙️</span><span class="dir-btn-lbl" data-t="dirBtn">Secciones</span>
-    </button>
-  </div>
-
-  <script src="catalog-data.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="catalog-data.js?v=20261215a"></script>
+  <script src="app.js?v=20261215a"></script>
 </body>
 </html>

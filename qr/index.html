@@ -1,280 +1,80 @@
-<!DOCTYPE html>
-<html lang="es">
+<!doctype html>
+<html lang="es" data-initial="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PASE #013 — Tarjeta Coleccionable Oficial MISIÓN13</title>
-  <meta name="description" content="Activa tu Tarjeta Coleccionable VIP #013 de MISIÓN13: 15% OFF x3 usos, comparte por WhatsApp y junta 6 códigos únicos para llevarte 1 figura 100% GRATIS." />
-  <meta name="theme-color" content="#070709" />
-  <link rel="icon" type="image/png" href="/assets/favicon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=IBM+Plex+Mono:wght@500;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="/assets/favicon.png">
+  <title>MISIÓN13 · Colección</title>
   <style>
-    :root { --bg:#08090d; --card:#12151e; --border:rgba(255,255,255,.1); --red:#e11d28; --gold:#f5c542; --green:#10b981; --text:#f8fafc; --muted:#94a3b8; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:Inter,system-ui,sans-serif; background:radial-gradient(circle at top,#1c1015 0%,var(--bg) 52%); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:18px; }
-    .wrap { width:100%; max-width:520px; background:var(--card); border:1px solid var(--border); border-radius:20px; padding:24px 22px; box-shadow:0 24px 60px rgba(0,0,0,.55); }
-    .top { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
-    .top-right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-    .logo { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text); font-family:"Barlow Condensed",sans-serif; font-size:22px; font-weight:800; letter-spacing:.04em; }
-    .logo img { height:30px; }
-    .pill { font-family:"IBM Plex Mono",monospace; font-size:11px; font-weight:700; padding:5px 10px; border-radius:999px; background:rgba(245,197,66,.14); color:var(--gold); border:1px solid rgba(245,197,66,.35); }
-    .lang-seg { display:inline-flex; background:#090b10; border:1px solid var(--border); border-radius:999px; padding:2px; }
-    .lang-btn { border:0; background:transparent; color:var(--muted); font-size:11px; font-weight:800; padding:4px 9px; border-radius:999px; cursor:pointer; }
-    .lang-btn.is-active { background:var(--red); color:#fff; }
-    h1 { font-family:"Barlow Condensed",sans-serif; font-size:34px; line-height:1.05; margin:6px 0 8px; text-transform:uppercase; }
-    h1 span { color:var(--red); }
-    .sub { color:var(--muted); font-size:14px; line-height:1.5; margin:0 0 18px; }
-    .perk-box { background:rgba(255,255,255,.03); border:1px solid var(--border); border-radius:14px; padding:14px 16px; margin-bottom:14px; }
-    .perk-box strong { display:block; font-size:15px; margin-bottom:4px; }
-    .perk-box p { margin:0; font-size:13px; color:var(--muted); line-height:1.45; }
-    .perk-box.highlight { background:linear-gradient(135deg,rgba(225,29,40,.18),rgba(245,197,66,.1)); border-color:rgba(225,29,40,.45); }
-    .code-row { display:flex; gap:8px; margin:14px 0 12px; }
-    .code-input { flex:1; min-width:0; background:#090b10; border:1px solid var(--border); color:#fff; border-radius:10px; padding:12px 14px; font-family:"IBM Plex Mono",monospace; font-size:16px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
-    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:13px 16px; border-radius:12px; border:0; font-weight:800; font-size:14px; cursor:pointer; text-decoration:none; transition:transform .12s; }
-    .btn:active { transform:scale(.98); }
-    .btn-wa { background:#25D366; color:#062311; margin-bottom:10px; }
-    .btn-gold { background:linear-gradient(135deg,#f5c542,#f59e0b); color:#111; margin-top:10px; }
-    .btn-red { background:var(--red); color:#fff; margin-bottom:10px; }
-    .btn-ghost { background:rgba(255,255,255,.06); color:var(--text); border:1px solid var(--border); }
-    .vault-status { font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--gold); margin-top:6px; min-height:18px; line-height:1.45; }
-    .vault-status.is-complete { color:var(--green); font-weight:700; }
-    .vault-actions { display:flex; justify-content:flex-end; margin-top:6px; }
-    .text-link-btn { background:none; border:0; color:var(--muted); font-size:11px; text-decoration:underline; cursor:pointer; padding:2px 0; }
-    .text-link-btn:hover { color:#fff; }
-    .foot { text-align:center; font-size:11px; color:var(--muted); margin-top:16px; }
+    *{box-sizing:border-box}
+    body{background:#0b0d11;color:#f8f8f7;margin:0;font:16px/1.48 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center}
+    main{width:min(100%,560px);padding:clamp(16px,5vw,32px);--ink:#ff5361}
+    nav,footer,header,.meter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    a{color:inherit;text-underline-offset:4px}
+    nav a{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:900}
+    button{color:#cad0db;background:none;border:1px solid #434956;min-width:44px;min-height:44px;cursor:pointer;font:700 14px system-ui;border-radius:7px}
+    button[aria-pressed=true]{background:#f6f7f8;color:#13151b;border-color:#fff}
+    article{overflow:hidden;margin:24px 0 18px;background:#191d25;border:1px solid #363b48;border-radius:18px}
+    header{background:linear-gradient(105deg,#12151a 26%,transparent),url(/assets/hero-clash.jpg) center 34%/cover;position:relative;isolation:isolate;padding:24px;min-height:184px}
+    header:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent,#12151a);z-index:-1}
+    small{color:var(--ink);font:700 13px/1.4 ui-monospace,monospace;letter-spacing:.1em}
+    h1{font-weight:950;font-size:clamp(30px,8vw,46px);line-height:1.04;text-transform:uppercase;margin:10px 0 20px;overflow-wrap:anywhere}
+    .meter i{display:block;flex:1;height:4px;background:#454d59}.meter i.mark{background:var(--ink)}
+    section{padding:22px 24px 26px}h2{font-size:20px;margin:0}p{margin:10px 0 0;color:#d1d7e3}
+    footer{font-size:14px;color:#ccd1d9}footer a{padding:8px 0}
+    @media(max-width:350px){header,section{padding:18px}}
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <div class="top">
-      <a class="logo" href="/"><img src="/assets/logo-13-white.png" alt="MISIÓN13" /><span>MISIÓN13</span></a>
-      <div class="top-right">
-        <span class="pill" id="card-badge">PASE VIP #013</span>
-        <div class="lang-seg" role="group" aria-label="Language">
-          <button type="button" class="lang-btn is-active" data-qr-lang="es">ES</button>
-          <button type="button" class="lang-btn" data-qr-lang="en">EN</button>
-        </div>
-      </div>
+<main id="collection">
+  <nav><a href="/"><img alt="" src="/assets/logo-13-white.png" width="32">MISIÓN13</a>
+    <div role="group" aria-label="Idioma / Language">
+      <button type="button" lang="es" aria-pressed="true">ES</button>
+      <button type="button" lang="en" aria-pressed="false">EN</button>
     </div>
-
-    <h1 id="card-title">¡TARJETA <span>OFICIAL</span> VERIFICADA!</h1>
-    <p class="sub" id="card-sub">
-      Gracias por tu compra, Agente. Raspa tu código de 8 caracteres y aprovecha todos los beneficios de tu Tarjeta Coleccionable VIP #013.
-    </p>
-
-    <div class="perk-box highlight">
-      <strong id="perk1-title">🎁 6 Códigos Únicos = 1 Figura 100% GRATIS (Envío Incluido $0)</strong>
-      <p id="perk1-desc">Registra aquí cualquier combinación de 6 códigos únicos de tus cajas MISIÓN13 (no importa si se repiten diseños de carta). Al completar 6/6, ¡desbloqueas 1 figura Base 13 completamente gratis!</p>
-      <div class="code-row">
-        <input class="code-input" id="code-input" type="text" maxlength="9" placeholder="XXXX-XXXX" aria-label="Tu código de 8 caracteres" />
-        <button class="btn btn-red" id="save-code-btn" type="button" style="width:auto;margin:0;padding:0 18px;">Guardar</button>
-      </div>
-      <div class="vault-status" id="vault-status"></div>
-      <div id="claim-box" style="display:none;">
-        <a class="btn btn-gold" id="claim-btn" href="#">🏆 Reclamar Mi Figura GRATIS ($0 Envío)</a>
-      </div>
-      <div class="vault-actions" id="undo-wrap" style="display:none;">
-        <button type="button" class="text-link-btn" id="undo-code-btn">Eliminar último código</button>
-      </div>
-    </div>
-
-    <div class="perk-box">
-      <strong id="perk2-title">🔥 15% OFF en Tienda (Hasta 3 Usos · ¡Comparte con 2 Amigos!)</strong>
-      <p id="perk2-desc">Usa tu código de 8 caracteres en el checkout para obtener 15% OFF y pásaselo a 2 amigos por WhatsApp para que ellos también tengan 15% OFF.</p>
-    </div>
-
-    <a class="btn btn-wa" id="wa-share-btn" href="#" target="_blank" rel="noopener noreferrer">📲 Compartir mi 15% OFF por WhatsApp</a>
-    <a class="btn btn-red" id="yt-btn" href="https://www.youtube.com/@mision13?sub_confirmation=1" target="_blank" rel="noopener noreferrer">▶ Ver Episodios Secretos en @mision13</a>
-    <a class="btn btn-ghost" id="home-btn" href="/">Ir a mision13.com</a>
-
-    <div class="foot" id="foot-txt">MISIÓN13 Oficial · mision13.com/qr · Soporte: 23dream.studio@gmail.com</div>
-  </main>
-
-  <script>
-    (function () {
-      const CARDS = {
-        es: {
-          "0": { badge: "PASE VIP #013", title: "¡TARJETA <span>OFICIAL</span> VERIFICADA!" },
-          "1": { badge: "CARTA 01/06 · ROJO", title: "CARTA 01: <span>ROJO</span> VERIFICADA" },
-          "2": { badge: "CARTA 02/06 · AZUL", title: "CARTA 02: <span>AZUL</span> VERIFICADA" },
-          "3": { badge: "CARTA 03/06 · VERDE", title: "CARTA 03: <span>VERDE</span> VERIFICADA" },
-          "4": { badge: "CARTA 04/06 · FILO OSCURO", title: "CARTA 04: <span>FILO OSCURO</span>" },
-          "5": { badge: "CARTA 05/06 · ARACNO", title: "CARTA 05: <span>ARACNO</span> BOSS" },
-          "6": { badge: "★ RARA 06/06 · UNIDAD 9", title: "★ CARTA RARA: <span>UNIDAD 9</span>" }
-        },
-        en: {
-          "0": { badge: "VIP PASS #013", title: "OFFICIAL <span>VIP CARD</span> VERIFIED!" },
-          "1": { badge: "CARD 01/06 · RED", title: "CARD 01: <span>RED</span> VERIFIED" },
-          "2": { badge: "CARD 02/06 · BLUE", title: "CARD 02: <span>BLUE</span> VERIFIED" },
-          "3": { badge: "CARD 03/06 · GREEN", title: "CARD 03: <span>GREEN</span> VERIFIED" },
-          "4": { badge: "CARD 04/06 · FILO OSCURO", title: "CARD 04: <span>FILO OSCURO</span>" },
-          "5": { badge: "CARD 05/06 · ARACNO", title: "CARD 05: <span>ARACNO</span> BOSS" },
-          "6": { badge: "★ RARE 06/06 · UNIDAD 9", title: "★ RARE CARD: <span>UNIDAD 9</span>" }
-        }
-      };
-
-      const COPY = {
-        es: {
-          sub: "Gracias por tu compra, Agente. Raspa tu código de 8 caracteres y aprovecha todos los beneficios de tu Tarjeta Coleccionable VIP #013.",
-          p1t: "🎁 6 Códigos Únicos = 1 Figura 100% GRATIS (Envío Incluido $0)",
-          p1d: "Registra aquí cualquier combinación de 6 códigos únicos de tus cajas MISIÓN13 (no importa si se repiten diseños de carta). Al completar 6/6, ¡desbloqueas 1 figura Base 13 completamente gratis!",
-          saveBtn: "Guardar",
-          undoBtn: "Eliminar último código",
-          claimBtn: "🏆 Reclamar Mi Figura GRATIS ($0 Envío)",
-          p2t: "🔥 15% OFF en Tienda (Hasta 3 Usos · ¡Comparte con 2 Amigos!)",
-          p2d: "Usa tu código de 8 caracteres en el checkout para obtener 15% OFF y pásaselo a 2 amigos por WhatsApp para que ellos también tengan 15% OFF.",
-          waBtn: "📲 Compartir mi 15% OFF por WhatsApp",
-          ytBtn: "▶ Ver Episodios Secretos en @mision13",
-          homeBtn: "Ir a mision13.com",
-          foot: "MISIÓN13 Oficial · mision13.com/qr · Soporte: 23dream.studio@gmail.com",
-          errCode: "Escribe los 8 caracteres exactos de tu tarjeta (ej. A7K4-9P2X).",
-          dupCode: "Ese código ya estaba guardado en tu progreso.",
-          emptyProg: "Progreso: 0/6 códigos guardados · Ingresa tu código raspado arriba.",
-          doneProg: (list) => `🎉 ¡6/6 COMPLETADOS! Códigos: ${list}. Toca el botón dorado abajo para reclamar tu figura Base 13 GRATIS ($0 envío).`,
-          curProg: (n, list) => `Progreso guardado en este dispositivo: ${n}/6 códigos (${list})`,
-          waWithCode: (c) => `🔥 ¡Mira la figura oficial de MISIÓN13 que me llegó! Te regalo mi código ${c} para tener 15% OFF en tu figura oficial 👉 https://mision13.com`,
-          waNoCode: "🔥 ¡Mira las figuras articuladas oficiales de MISIÓN13 que me llegaron! Checa la colección aquí 👉 https://mision13.com",
-          claimSubj: "Reclamo 6/6 Códigos VIP #013 — Figura Base 13 GRATIS",
-          claimBody: (list) => `Hola MISIÓN13,\n\nCompleté mis 6 códigos únicos VIP #013:\n${list}\n\nColor Base 13 que elijo (Rojo/Azul/Verde/Blanco/Negro/Amarillo):\nDirección completa de envío:\n`
-        },
-        en: {
-          sub: "Thank you for your purchase, Agent. Scratch off your 8-character code to unlock every perk on your Official VIP Collector Card #013.",
-          p1t: "🎁 6 Unique Codes = 1 Figure 100% FREE ($0 Shipping Included)",
-          p1d: "Log any 6 unique scratch codes from your MISIÓN13 boxes right here (duplicate card artworks still count!). Hit 6/6 to unlock 1 Core Squad 13 figure completely free!",
-          saveBtn: "Save",
-          undoBtn: "Remove last code",
-          claimBtn: "🏆 Claim My FREE Figure ($0 Shipping)",
-          p2t: "🔥 15% OFF Storewide (Up to 3 Uses · Share With 2 Friends!)",
-          p2d: "Enter your 8-character code at checkout for 15% OFF, then send it to 2 friends on WhatsApp so they get 15% OFF too.",
-          waBtn: "📲 Share My 15% OFF on WhatsApp",
-          ytBtn: "▶ Watch Secret Episodes on @mision13",
-          homeBtn: "Visit mision13.com",
-          foot: "MISIÓN13 Official · mision13.com/qr · Support: 23dream.studio@gmail.com",
-          errCode: "Enter all 8 characters from your card (e.g. A7K4-9P2X).",
-          dupCode: "That code is already saved in your progress.",
-          emptyProg: "Progress: 0/6 codes logged · Enter your scratched code above.",
-          doneProg: (list) => `🎉 6/6 UNLOCKED! Codes: ${list}. Tap the gold button below to claim your FREE Core Squad 13 figure ($0 shipping).`,
-          curProg: (n, list) => `Saved on this device: ${n}/6 codes (${list})`,
-          waWithCode: (c) => `🔥 Check out my official MISIÓN13 action figure! Use my code ${c} for 15% OFF your own figure 👉 https://mision13.com`,
-          waNoCode: "🔥 Check out the official articulated MISIÓN13 action figures 👉 https://mision13.com",
-          claimSubj: "VIP #013 6/6 Code Claim — FREE Core Squad 13 Figure",
-          claimBody: (list) => `Hi MISIÓN13,\n\nI completed my 6 unique VIP #013 codes:\n${list}\n\nPreferred Base 13 color (Red/Blue/Green/White/Black/Yellow):\nFull shipping address:\n`
-        }
-      };
-
-      const m = location.pathname.match(/\/qr\/([1-6])/);
-      const cardKey = m ? m[1] : "0";
-      const qLang = new URLSearchParams(location.search).get("lang");
-      let lang = qLang === "en" ? "en" : (qLang === "es" ? "es" : "es");
-      try {
-        const storedLang = localStorage.getItem("mision13_lang");
-        if (!qLang && (storedLang === "en" || storedLang === "es")) lang = storedLang;
-      } catch (_) {}
-
-      const input = document.getElementById("code-input");
-      const status = document.getElementById("vault-status");
-      const waBtn = document.getElementById("wa-share-btn");
-      const claimBox = document.getElementById("claim-box");
-      const claimBtn = document.getElementById("claim-btn");
-      const undoWrap = document.getElementById("undo-wrap");
-
-      let saved = [];
-      try { saved = JSON.parse(localStorage.getItem("m13_qr_codes") || "[]"); } catch (_) {}
-      if (!Array.isArray(saved)) saved = [];
-
-      function norm(v) {
-        const clean = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
-        return clean.length > 4 ? clean.slice(0, 4) + "-" + clean.slice(4) : clean;
-      }
-
-      function renderAll(customErr) {
-        document.documentElement.lang = lang;
-        const c = COPY[lang] || COPY.es;
-        const card = (CARDS[lang] || CARDS.es)[cardKey] || CARDS.es["0"];
-        document.getElementById("card-badge").textContent = card.badge;
-        document.getElementById("card-title").innerHTML = card.title;
-        document.getElementById("card-sub").textContent = c.sub;
-        document.getElementById("perk1-title").textContent = c.p1t;
-        document.getElementById("perk1-desc").textContent = c.p1d;
-        document.getElementById("save-code-btn").textContent = c.saveBtn;
-        document.getElementById("undo-code-btn").textContent = c.undoBtn;
-        claimBtn.textContent = c.claimBtn;
-        document.getElementById("perk2-title").textContent = c.p2t;
-        document.getElementById("perk2-desc").textContent = c.p2d;
-        waBtn.textContent = c.waBtn;
-        document.getElementById("yt-btn").textContent = c.ytBtn;
-        document.getElementById("home-btn").textContent = c.homeBtn;
-        document.getElementById("foot-txt").textContent = c.foot;
-        document.querySelectorAll("[data-qr-lang]").forEach((b) => b.classList.toggle("is-active", b.dataset.qrLang === lang));
-
-        const n = saved.length;
-        status.classList.toggle("is-complete", n >= 6 && !customErr);
-        if (customErr) {
-          status.textContent = customErr;
-        } else if (n >= 6) {
-          status.textContent = c.doneProg(saved.join(", "));
-        } else if (n > 0) {
-          status.textContent = c.curProg(n, saved.join(", "));
-        } else {
-          status.textContent = c.emptyProg;
-        }
-
-        claimBox.style.display = n >= 6 ? "block" : "none";
-        if (n >= 6) {
-          claimBtn.href = `mailto:23dream.studio@gmail.com?subject=${encodeURIComponent(c.claimSubj)}&body=${encodeURIComponent(c.claimBody(saved.join(", ")))}`;
-        }
-        undoWrap.style.display = n > 0 ? "flex" : "none";
-
-        const typed = norm(input.value);
-        const validTyped = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(typed) ? typed : "";
-        const shareCode = saved[saved.length - 1] || validTyped;
-        const msg = shareCode ? c.waWithCode(shareCode) : c.waNoCode;
-        waBtn.href = "https://wa.me/?text=" + encodeURIComponent(msg);
-      }
-
-      document.querySelectorAll("[data-qr-lang]").forEach((b) => {
-        b.addEventListener("click", () => {
-          lang = b.dataset.qrLang;
-          try { localStorage.setItem("mision13_lang", lang); } catch (_) {}
-          renderAll();
-        });
-      });
-
-      input.addEventListener("input", () => { input.value = norm(input.value); renderAll(); });
-
-      document.getElementById("save-code-btn").addEventListener("click", () => {
-        const c = COPY[lang] || COPY.es;
-        const code = norm(input.value);
-        if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
-          renderAll(c.errCode);
-          return;
-        }
-        if (saved.includes(code)) {
-          renderAll(c.dupCode);
-          return;
-        }
-        saved.push(code);
-        try { localStorage.setItem("m13_qr_codes", JSON.stringify(saved)); } catch (_) {}
-        input.value = "";
-        renderAll();
-      });
-
-      document.getElementById("undo-code-btn").addEventListener("click", () => {
-        saved.pop();
-        try { localStorage.setItem("m13_qr_codes", JSON.stringify(saved)); } catch (_) {}
-        renderAll();
-      });
-
-      waBtn.addEventListener("click", () => {
-        try {
-          navigator.sendBeacon("/api/event", new Blob([JSON.stringify({ event: "click_whatsapp_share", target: m ? "qr_" + m[1] : "qr_root", lang, path: location.pathname })], { type: "application/json" }));
-        } catch (_) {}
-      });
-
-      renderAll();
-    })();
-  </script>
-</body>
-</html>
+  </nav>
+  <article>
+    <header><div><small id="series">MISIÓN13</small><h1 id="design">Colección</h1>
+      <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div></header>
+    <section aria-live="polite">
+      <h2 id="status">Canjes inactivos</h2>
+      <p id="info">Este QR identifica el diseño de la tarjeta. No verifica su autenticidad ni activa descuentos o premios.</p>
+      <p id="safety">Guarda tu tarjeta. No compartas códigos, fotos de la tarjeta ni datos personales. Si necesitas ayuda, pídele a una persona adulta que consulte el sitio oficial.</p>
+    </section>
+  </article>
+  <footer><a id="home" href="/">Ir a MISIÓN13</a><a id="privacy" href="/privacy/">Privacidad</a><a id="terms" href="/terms/">Términos</a></footer>
+</main>
+<script>
+  const id=Number(location.pathname.match(/^\/qr\/([1-6])\/?$/)?.[1]||0);
+  const root=document.documentElement;
+  const item=name=>document.getElementById(name);
+  const original=["status","info","safety","home","privacy","terms"].map(key=>[key,item(key).textContent]);
+  const en=["Redemption is closed","This QR identifies a card design. It does not authenticate the card or activate discounts or rewards.",
+    "Keep your card. Never share codes, photos of your card or personal details. If you need help, ask an adult to visit our official site.",
+    "Visit MISIÓN13","Privacy","Terms"];
+  function show(lang) {
+    const english=lang==="en";
+    root.lang=english?"en":"es";
+    const title=[english?"Collection":"Colección",english?"Red":"Rojo",english?"Blue":"Azul",english?"Green":"Verde","Filo Oscuro","Aracno","Unidad 9"][id];
+    item("collection").style.setProperty("--ink",["#ff7883","#ff7883","#72bdff","#5fe197","#fdb667","#c8d0dd","#cd9aff"][id]);
+    item("series").textContent=id?(english?"CARD":"TARJETA")+" 0"+id+" / 06":"MISIÓN13";
+    item("design").textContent=title;
+    document.title="MISIÓN13 · "+title;
+    document.querySelectorAll("i").forEach((el,n)=>el.classList.toggle("mark",n===id-1));
+    original.forEach(([key,label],n)=>item(key).textContent=english?en[n]:label);
+    document.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.lang===root.lang)));
+    for(const key of ["home","privacy","terms"]) {
+      const url=new URL(item(key).href);
+      url.searchParams.set("lang",root.lang);
+      if(new URLSearchParams(location.search).has("qa")) url.searchParams.set("qa","1");
+      item(key).href=url.href;
+    }
+  }
+  const query=new URLSearchParams(location.search).get("lang");
+  show(["es","en"].includes(query)?query:root.dataset.initial);
+  document.querySelectorAll("button").forEach(b=>b.onclick=()=>show(b.lang));
+</script>
+</body></html>

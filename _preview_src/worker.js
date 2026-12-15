@@ -1,141 +1,136 @@
-/**
- * MISIÓN13 Preview Worker — Serves website_preview Static Assets with X-Robots-Tag: noindex
- * + Live D1-Backed Wishlist Telemetry API (/api/wishlist) for upcoming catalog demand voting!
- */
-
-function detectDevice(ua) {
-  const s = (ua || "").toLowerCase();
-  if (/ipad|tablet|playbook|silk/.test(s)) return "tablet";
-  if (/mobi|android|iphone|ipod/.test(s)) return "mobile";
-  return "desktop";
+// Both Workers use the same D1. Only the preview host accepts new wishlist choices.
+const PREVIEW = true;
+const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
+const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
+const EVENTS = new Set("page_view click_youtube click_tiktok click_instagram click_episode select_squad switch_language open_faq click_email".split(" "));
+const TARGETS = new Set("header bio_strip giveaway_hub footer faq es en faq_1 faq_2 faq_3 mbhdH_FcwjY RBx3NTSNVbM w7hNFUkl_4k red white pink yellow blue green".split(" "));
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const noStore = {"Cache-Control":"no-store", "X-Robots-Tag":"noindex, nofollow"};
+const reply = (status, value) => value === undefined ? new Response(null,{status,headers:noStore}) :
+  Response.json(value,{status,headers:noStore});
+const country = req => /^[A-Z]{2}$/.test(req.cf?.country || "") ? req.cf.country : "XX";
+function device(req) {
+  const ua = req.headers.get("User-Agent") || "";
+  return /ipad|tablet|playbook|silk/i.test(ua) ? "tablet" : /mobi|android|iphone|ipod/i.test(ua) ? "mobile" : "desktop";
 }
-
-function cleanStr(val, maxLen) {
-  if (typeof val !== "string") return "";
-  return val.trim().slice(0, maxLen);
+async function checked(stmt) {
+  if ((await stmt.run()).success === false) throw Error("storage");
 }
-
-let wishlistTableReady = false;
-async function ensureWishlistTable(db) {
-  if (wishlistTableReady || !db) return;
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS wishlist_votes (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        sku TEXT NOT NULL,
-        action TEXT NOT NULL DEFAULT 'add',
-        country TEXT,
-        device TEXT,
-        lang TEXT,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-      )`
-    )
-    .run();
-  await db
-    .prepare(`CREATE INDEX IF NOT EXISTS idx_wishlist_sku ON wishlist_votes (sku)`)
-    .run();
-  wishlistTableReady = true;
+async function log(db, req, event, target, lang, path) {
+  await checked(db.prepare("INSERT INTO events (event,target,lang,path,country,device,referrer_host) VALUES (?,?,?,?,?,?,?)")
+    .bind(event,target,lang,path,country(req),device(req),""));
 }
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-
-    if (url.pathname === "/api/wishlist") {
-      const headers = {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store",
-        "X-Robots-Tag": "noindex, nofollow"
-      };
-      if (request.method === "OPTIONS") {
-        return new Response(null, { status: 204, headers });
-      }
-      if (!env.DB) {
-        return new Response(JSON.stringify({ totals: {}, clicks: {}, total_votes: 0, note: "no_db" }), {
-          status: 200,
-          headers
-        });
-      }
-      await ensureWishlistTable(env.DB);
-
-      if (request.method === "GET") {
-        const rowsRes = await env.DB.prepare(
-          `SELECT sku,
-                  MAX(0, SUM(CASE WHEN action = 'add' THEN 1 WHEN action = 'remove' THEN -1 ELSE 0 END)) AS votes,
-                  SUM(CASE WHEN action = 'add' THEN 1 ELSE 0 END) AS total_clicks
-           FROM wishlist_votes
-           GROUP BY sku
-           ORDER BY votes DESC, total_clicks DESC`
-        ).all();
-        const countryRes = await env.DB.prepare(
-          `SELECT country,
-                  SUM(CASE WHEN action = 'add' THEN 1 WHEN action = 'remove' THEN -1 ELSE 0 END) AS net_votes
-           FROM wishlist_votes
-           WHERE country != ''
-           GROUP BY country
-           HAVING net_votes > 0
-           ORDER BY net_votes DESC
-           LIMIT 15`
-        ).all();
-        const totals = {};
-        const clicks = {};
-        let totalVotes = 0;
-        for (const r of rowsRes.results || []) {
-          const v = Number(r.votes) || 0;
-          totals[r.sku] = v;
-          clicks[r.sku] = Number(r.total_clicks) || 0;
-          totalVotes += v;
-        }
-        const byCountry = {};
-        for (const r of countryRes.results || []) {
-          byCountry[r.country] = Number(r.net_votes) || 0;
-        }
-        return new Response(
-          JSON.stringify({ totals, clicks, total_votes: totalVotes, by_country: byCountry, updated_at: new Date().toISOString() }),
-          { status: 200, headers }
-        );
-      }
-
-      if (request.method === "POST") {
-        let body;
-        try {
-          body = await request.json();
-        } catch {
-          return new Response(JSON.stringify({ error: "bad_json" }), { status: 400, headers });
-        }
-        const sku = cleanStr(body && body.sku, 48);
-        if (!/^[a-zA-Z0-9_-]{2,48}$/.test(sku)) {
-          return new Response(JSON.stringify({ error: "invalid_sku" }), { status: 400, headers });
-        }
-        const action = body && body.action === "remove" ? "remove" : "add";
-        const lang = cleanStr(body && body.lang, 10).toLowerCase();
-        const country = cleanStr((request.cf && request.cf.country) || "", 8).toUpperCase();
-        const device = detectDevice(request.headers.get("User-Agent"));
-
-        await env.DB.prepare(
-          "INSERT INTO wishlist_votes (sku, action, country, device, lang) VALUES (?, ?, ?, ?, ?)"
-        )
-          .bind(sku, action, country, device, lang)
-          .run();
-
-        const cntRow = await env.DB.prepare(
-          `SELECT MAX(0, SUM(CASE WHEN action = 'add' THEN 1 WHEN action = 'remove' THEN -1 ELSE 0 END)) AS votes
-           FROM wishlist_votes WHERE sku = ?`
-        )
-          .bind(sku)
-          .first();
-
-        return new Response(
-          JSON.stringify({ ok: true, sku, action, count: Number(cntRow && cntRow.votes) || 0 }),
-          { status: 200, headers }
-        );
-      }
-      return new Response(null, { status: 405, headers });
+async function collector(req, env, ctx, url, id) {
+  if (!["GET","HEAD"].includes(req.method)) return reply(405);
+  // Use a fresh request. Conditional headers, ranges and the visitor query must never reach the asset lookup.
+  const asset = await env.ASSETS.fetch(new Request(new URL("/qr/",url.origin)));
+  if (asset.status !== 200 || !asset.headers.get("Content-Type")?.includes("text/html")) return reply(503);
+  const html = await asset.text();
+  if (!html.includes('id="collection"')) return reply(503);
+  const lang = url.searchParams.get("lang");
+  const first = req.headers.get("Accept-Language") || "";
+  const language = ["en","es"].includes(lang) ? lang : /^en\b/i.test(first) ? "en" : "es";
+  const automated = /bot|spider|crawl|preview|headless|facebookexternalhit|whatsapp|curl|wget|lighthouse/i.test(req.headers.get("User-Agent") || "") ||
+    ["purpose","sec-purpose","x-purpose"].some(k=>/prefetch|prerender|preview/i.test(req.headers.get(k)||""));
+  if (id && req.method === "GET" && !automated && HOSTS.has(url.host) && !url.searchParams.has("qa")) {
+    ctx.waitUntil(log(env.DB, req, "scan_qr", "qr_"+id, language, "/qr/"+id)
+      .catch(()=>console.warn("QR counter unavailable")));
+  }
+  return new Response(req.method==="HEAD" ? null : html.replace('data-initial="es"', 'data-initial="'+language+'"'),{
+    headers:{...noStore,"Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
+      "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}
+  });
+}
+let ready = false;
+async function init(db) {
+  if (ready) return;
+  await checked(db.prepare("CREATE TABLE IF NOT EXISTS wishlist_votes (id INTEGER PRIMARY KEY AUTOINCREMENT,sku TEXT NOT NULL,action TEXT NOT NULL DEFAULT 'add',country TEXT,device TEXT,lang TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)"));
+  await checked(db.prepare("CREATE TABLE IF NOT EXISTS wishlist_choices (vote_id TEXT PRIMARY KEY,sku TEXT NOT NULL,country TEXT NOT NULL,active INTEGER NOT NULL,added INTEGER NOT NULL)"));
+  await checked(db.prepare("CREATE INDEX IF NOT EXISTS choices_counts ON wishlist_choices(sku,country,active,added)"));
+  ready = true;
+}
+async function summary(db) {
+  // Historical rows remain unchanged. One grouped result supplies all three totals.
+  const rows = await db.prepare(`
+    SELECT sku,country,MAX(0,SUM(CASE action WHEN 'add' THEN 1 WHEN 'remove' THEN -1 ELSE 0 END)) AS votes,
+      SUM(CASE WHEN action='add' THEN 1 ELSE 0 END) AS clicks FROM wishlist_votes GROUP BY sku,country
+    UNION ALL SELECT sku,country,SUM(active),SUM(added) FROM wishlist_choices GROUP BY sku,country`).all();
+  if (!rows.results || rows.success === false) throw Error("storage");
+  const totals = {}, clicks = {}, by_country = {};
+  let total_votes = 0;
+  for (const row of rows.results) {
+    if (!SKUS.has(row.sku)) continue;
+    const cc = /^[A-Z]{2}$/.test(row.country || "") ? row.country : "XX";
+    const n = Number(row.votes);
+    totals[row.sku] = (totals[row.sku]||0)+n;
+    clicks[row.sku] = (clicks[row.sku]||0)+Number(row.clicks);
+    total_votes += n;
+    if (n) by_country[cc] = (by_country[cc]||0)+n;
+  }
+  return {totals,clicks,by_country,total_votes,updated_at:new Date().toISOString()};
+}
+async function wishlist(db, req, data) {
+  const {sku,action,vote_id} = data;
+  if (!SKUS.has(sku) || !["add","remove"].includes(action) || typeof vote_id!=="string" || !UUID.test(vote_id)) return reply(400);
+  await init(db);
+  // One token per selection. A remove also cancels a delayed initial request.
+  const insert = "INSERT INTO wishlist_choices(vote_id,sku,country,active,added) VALUES (?,?,?,?,?) ";
+  const add = action==="add" ? 1 : 0;
+  const conflict = add ? "ON CONFLICT(vote_id) DO NOTHING" :
+    "ON CONFLICT(vote_id) DO UPDATE SET active=0 WHERE sku=excluded.sku";
+  await checked(db.prepare(insert+conflict).bind(vote_id,sku,country(req),add,add));
+  const saved = await db.prepare("SELECT sku,active FROM wishlist_choices WHERE vote_id=?").bind(vote_id).first();
+  if (saved?.sku!==sku || saved.active!==add) return reply(409,{error:"retired_selection"});
+  const count = (await summary(db)).totals[sku]||0;
+  return reply(200,{ok:true,sku,action,count});
+}
+async function api(req,env,url) {
+  const wish = url.pathname==="/api/wishlist";
+  if (!wish && (PREVIEW || url.pathname!=="/api/event")) return reply(404);
+  if (wish && req.method==="GET") {
+    await init(env.DB);
+    return reply(200,await summary(env.DB));
+  }
+  if (req.method!=="POST" || (wish && !PREVIEW)) return reply(405);
+  if (url.protocol!=="https:" || !HOSTS.has(url.host) || req.headers.get("Origin")!==url.origin) return reply(403);
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||"")) return reply(415);
+  if (Number(req.headers.get("Content-Length"))>2048) return reply(413);
+  let data;
+  try {
+    const reader=req.body.getReader();
+    const chunks=[];
+    let size=0;
+    while (true) {
+      const {value,done}=await reader.read();
+      if (done) break;
+      if ((size+=value.byteLength)>2048) { await reader.cancel(); return reply(413); }
+      chunks.push(value);
     }
-
-    const resp = await env.ASSETS.fetch(request);
-    const out = new Response(resp.body, resp);
-    out.headers.set("X-Robots-Tag", "noindex, nofollow");
-    return out;
+    data=JSON.parse(await new Blob(chunks).text());
+  } catch { return reply(400); }
+  if (!data || !["es","en"].includes(data.lang)) return reply(400);
+  if (wish) return wishlist(env.DB,req,data);
+  if (!EVENTS.has(data.event)) return reply(400);
+  const path=["/privacy/","/terms/","/"].includes(data.path) ? data.path : "/";
+  await log(env.DB,req,data.event,TARGETS.has(data.target)?data.target:"",data.lang,path);
+  return reply(204);
+}
+export default {
+  async fetch(req,env,ctx) {
+    const url=new URL(req.url);
+    if (url.pathname.startsWith("/api/")) {
+      try { return await api(req,env,url); }
+      catch { console.warn("API storage unavailable"); return reply(503,{error:"storage_unavailable"}); }
+    }
+    if (!PREVIEW && /^\/qr(?:\/|$)/.test(url.pathname)) {
+      const route=url.pathname.match(/^\/qr(?:\/([1-6]))?\/?$/);
+      if (!route) return reply(404);
+      return collector(req,env,ctx,url,route[1]);
+    }
+    const asset=await env.ASSETS.fetch(req);
+    if (!PREVIEW) return asset;
+    const response=new Response(asset.body,asset);
+    response.headers.set("X-Robots-Tag","noindex, nofollow");
+    return response;
   }
 };

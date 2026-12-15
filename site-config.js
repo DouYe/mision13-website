@@ -174,31 +174,31 @@ window.MISION13_CONFIG = {
     es: [
       {
         q: "¿Qué pasó con la tienda anterior de mision13.com?",
-        a: "Cerramos la etapa anterior para reconstruir la tienda oficial desde cero: estamos pasando a figuras nuevas de molde de inyección (más resistentes y ya armadas) y envíos más rápidos desde bodegas locales. Por ahora no aceptamos pedidos en la web hasta el relanzamiento."
+        a: "La tienda anterior cerró. Estamos preparando una nueva colección. Por ahora no aceptamos pedidos, preventas ni pagos."
       },
       {
-        q: "¿Cómo funcionarán los sorteos para suscriptores en el relanzamiento?",
-        a: "Cuando relancemos la nueva tienda oficial, anunciaremos sorteos especiales directamente en nuestro canal de YouTube @mision13, TikTok e Instagram @mision13oficial. ¡Asegúrate de estar suscrito con la campanita activa!"
+        q: "¿Para qué sirve el QR de la tarjeta?",
+        a: "Muestra el diseño de la tarjeta. Los canjes están inactivos. Guarda tu tarjeta y no compartas fotos ni códigos."
       },
       {
         q: "¿Tuviste un pedido pendiente en la tienda anterior?",
         aHtml:
-          'La tienda anterior cerró definitivamente y no tenemos acceso a esos pagos ni a sus reembolsos — para recuperar tu dinero te recomendamos abrir cuanto antes una disputa o contracargo con tu banco o PayPal por pedido no recibido. Aun así, si tu pedido nunca se envió, escríbenos a <a href="mailto:23dream.studio@gmail.com?subject=Pedido%20tienda%20anterior%20MISI%C3%93N13">23dream.studio@gmail.com</a> con tu número de pedido y captura de compra para anotarte y poder ayudarte cuando salga nuestro primer lote renovado.'
+          'La persona adulta que hizo la compra puede consultar al vendedor y a su proveedor de pago sobre las opciones y los plazos disponibles. Para orientación general, puede escribir a <a href="mailto:23dream.studio@gmail.com">23dream.studio@gmail.com</a> sin enviar capturas, códigos, documentos, datos de pago ni direcciones.'
       }
     ],
     en: [
       {
         q: "What happened to the old mision13.com store?",
-        a: "We closed the previous store to rebuild our official shop from the ground up — upgrading to brand-new injection-molded figures (stronger and pre-assembled) and faster local fulfillment. No orders are currently being taken on this site until relaunch."
+        a: "The previous shop closed. We are preparing a new collection. Orders, preorders and payments are closed."
       },
       {
-        q: "How will the relaunch subscriber giveaways work?",
-        a: "When the revamped store launches, we'll announce special subscriber giveaways directly on YouTube (@mision13), TikTok, and Instagram (@mision13oficial). Subscribe and turn on notifications so you don't miss it."
+        q: "What does the card QR do?",
+        a: "It shows the card design. Redemption is closed. Keep your card and do not share photos or codes."
       },
       {
         q: "Had an undelivered order from the previous store?",
         aHtml:
-          'The previous store permanently closed and we do not have access to those payments or refunds — to recover your money, please open a dispute or chargeback with your bank or PayPal as soon as possible for an undelivered order. Even so, if your order was never shipped, email us at <a href="mailto:23dream.studio@gmail.com?subject=Previous%20Store%20Order%20MISION13">23dream.studio@gmail.com</a> with your order number and purchase screenshot so we can log your case and help out once our new batch launches.'
+          'The adult who placed the order can ask the seller and payment provider about options and deadlines. For general guidance, an adult can email <a href="mailto:23dream.studio@gmail.com">23dream.studio@gmail.com</a> without screenshots, codes, ID documents, payment details or addresses.'
       }
     ]
   },
@@ -212,14 +212,14 @@ window.MISION13_CONFIG = {
     es: {
       pageTitle: "MISIÓN13 — Nueva Era · Web Oficial en Reconstrucción",
       pageDesc:
-        "Sitio oficial de MISIÓN13 (@mision13). Estamos reconstruyendo mision13.com desde cero para 2027: nuevas series con figuras reales, nueva tienda y sorteos para suscriptores.",
+        "Sitio oficial de MISIÓN13 (@mision13). Descubre los episodios, conoce al escuadrón y sigue el desarrollo de la colección.",
       navSubscribe: "Suscribirse",
       statusPill: "WEB EN RECONSTRUCCIÓN · 2027",
       heroEyebrow: "SITIO OFICIAL DE MISIÓN13",
       heroTitleLine1: "MISIÓN13:",
       heroTitleLine2: "NUEVA ERA",
       heroLead:
-        "Estamos reconstruyendo <strong>mision13.com</strong> desde cero para todo lo que llega en <strong>2027</strong>: nuevas <strong>series con figuras reales</strong>, una <strong>tienda renovada</strong> y <strong>sorteos especiales para suscriptores</strong> en el relanzamiento.",
+        "Estamos preparando nuevas <strong>series con figuras reales</strong> y una <strong>colección de MISIÓN13</strong>. La tienda sigue cerrada.",
       ctaWatch: "Ver episodios",
       ctaSquad: "Conoce al escuadrón",
       heroCaptionTag: "FIGURA FÍSICA · ESCUADRÓN OFICIAL",
@@ -241,11 +241,11 @@ window.MISION13_CONFIG = {
       card2Body:
         "Nuevos episodios cada semana en español e inglés: retos interactivos, misterios y batallas stop-motion en @mision13.",
 
-      card3Badge: "LANZAMIENTO LOTE 1 · 2027",
-      card3Title: "Nueva Tienda + Tarjetas VIP #013",
-      card3Subtitle: "Figuras 100% armadas · 6 códigos = 1 GRATIS",
+      card3Badge: "EN DESARROLLO",
+      card3Title: "La colección MISIÓN13",
+      card3Subtitle: "Tienda cerrada",
       card3Body:
-        "Figuras Base 13 armadas, 4 Jefes Boss (Filo Oscuro, Clone #8, Aracno y Unidad 9) y Tarjeta Coleccionable VIP #013 en cada caja (15% OFF ×3 usos + 6 códigos = 1 figura gratis).",
+        "Conoce a Base 13, Filo Oscuro, Clone #8, Aracno y Unidad 9. Por ahora no hay ventas, preventas ni canjes.",
 
       squadEyebrow: "6 COLORES BASE · FOTOS REALES DE ESTUDIO",
       squadTitle: "Conoce al Escuadrón",
@@ -265,10 +265,10 @@ window.MISION13_CONFIG = {
       faqEyebrow: "RESPUESTAS CLARAS",
       faqTitle: "Preguntas Frecuentes",
 
-      giveawayEyebrow: "RELANZAMIENTO 2027",
-      giveawayTitle: "Sorteos especiales para suscriptores",
+      giveawayEyebrow: "REDES OFICIALES",
+      giveawayTitle: "Sigue las misiones",
       giveawayDesc:
-        "Todos los avisos de la nueva tienda oficial, nuevos episodios y sorteos de relanzamiento saldrán primero en nuestras 3 redes oficiales. ¡Únete ahora!",
+        "Encuentra los nuevos episodios y las noticias del estudio en nuestras tres cuentas oficiales.",
       giveawayYtLabel: "Suscribirme en YouTube",
       giveawayYtCount: "5.34M suscriptores",
       giveawayTtLabel: "Seguir en TikTok",
@@ -287,14 +287,14 @@ window.MISION13_CONFIG = {
     en: {
       pageTitle: "MISIÓN13 — New Era · Official Website Under Reconstruction",
       pageDesc:
-        "Official home of MISIÓN13 (@mision13). We are rebuilding mision13.com from scratch for 2027: new real-figure episodes, a revamped store, and subscriber giveaways.",
+        "Official home of MISIÓN13 (@mision13). Watch episodes, meet the squad and follow the collection in development.",
       navSubscribe: "Subscribe",
       statusPill: "SITE REBUILD IN PROGRESS · 2027",
       heroEyebrow: "OFFICIAL HOME OF MISIÓN13",
       heroTitleLine1: "MISIÓN13:",
       heroTitleLine2: "NEW ERA",
       heroLead:
-        "We are rebuilding <strong>mision13.com</strong> from scratch for everything coming in <strong>2027</strong>: brand-new <strong>real-figure episodes</strong>, a <strong>revamped store</strong>, and <strong>subscriber giveaways</strong> when we relaunch.",
+        "New <strong>real-figure episodes</strong> and a <strong>MISIÓN13 collection</strong> are in development. The store is closed.",
       ctaWatch: "Watch episodes",
       ctaSquad: "Meet the Squad",
       heroCaptionTag: "PHYSICAL FIGURE · OFFICIAL SQUAD",
@@ -316,11 +316,11 @@ window.MISION13_CONFIG = {
       card2Body:
         "New bilingual Shorts dropping weekly in Spanish & English—interactive challenges, mysteries, and real stop-motion clashes on @mision13.",
 
-      card3Badge: "BATCH 1 LAUNCH · 2027",
-      card3Title: "New Store + VIP Cards #013",
-      card3Subtitle: "Pre-built figures · 6 codes = 1 FREE",
+      card3Badge: "IN DEVELOPMENT",
+      card3Title: "The MISIÓN13 collection",
+      card3Subtitle: "Store closed",
       card3Body:
-        "Pre-assembled Core Squad 13, 4 Boss Kits (Filo Oscuro, Clone #8, Aracno & Unidad 9), plus a VIP Collector Card #013 in every box (15% OFF ×3 uses + 6 codes = 1 FREE figure).",
+        "Meet Base 13, Filo Oscuro, Clone #8, Aracno and Unidad 9. Sales, preorders and redemptions are closed.",
 
       squadEyebrow: "6 CORE COLORS · REAL STUDIO PHOTOS",
       squadTitle: "Meet the Squad",
@@ -340,10 +340,10 @@ window.MISION13_CONFIG = {
       faqEyebrow: "STRAIGHT ANSWERS",
       faqTitle: "Frequently Asked Questions",
 
-      giveawayEyebrow: "2027 RELAUNCH",
-      giveawayTitle: "Subscriber giveaways when we relaunch",
+      giveawayEyebrow: "OFFICIAL CHANNELS",
+      giveawayTitle: "Follow the missions",
       giveawayDesc:
-        "Every revamped store launch, new episode, and subscriber giveaway announcement will drop first on our 3 official channels. Follow along so you don't miss out!",
+        "Find new episodes and studio updates on our three official accounts.",
       giveawayYtLabel: "Subscribe on YouTube",
       giveawayYtCount: "5.34M subscribers",
       giveawayTtLabel: "Follow on TikTok",

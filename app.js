@@ -40,19 +40,15 @@
   }
 
   function trackEvent(name, props) {
+    if (new URLSearchParams(location.search).has("qa")) return;
     try {
       const a = cfg.analytics || {};
       if (a.firstPartyEndpoint && typeof window !== "undefined" && window.location.protocol.startsWith("http")) {
-        let refHost = "";
-        try {
-          if (document.referrer) refHost = new URL(document.referrer).hostname.slice(0, 100);
-        } catch (_) {}
         const payload = JSON.stringify({
           event: String(name || "").slice(0, 64),
           target: extractTarget(props),
           lang: (props && props.lang) || currentLang || "",
-          path: (window.location.pathname || "/").slice(0, 120),
-          referrer_host: refHost
+          path: (window.location.pathname || "/").slice(0, 120)
         });
         if (navigator.sendBeacon) {
           navigator.sendBeacon(a.firstPartyEndpoint, new Blob([payload], { type: "application/json" }));
