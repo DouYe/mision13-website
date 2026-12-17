@@ -4,15 +4,19 @@ Zero-dependency Cloudflare Workers Static Assets Direct Upload deploy script.
 Deploys BOTH:
   1. mision13-website  (https://mision13.com)         with D1 + /api/* + /qr/*
   2. mision13-preview  (https://preview.mision13.com) with D1 + /api/wishlist + noindex
-Runs in GitHub Actions on every push to main (Python 3 stdlib only, ~10 seconds).
+Runs in GitHub Actions on pushes to main. Pass --check to validate both sites offline.
 """
 
+import argparse
 import base64
 import hashlib
+import html
 import json
 import os
+import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
@@ -86,6 +90,59 @@ def build_multipart(parts):
     return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
 
 
+# The two sites use literal assets/ paths. Keep exact older files used by shared
+# links and previous Shopify imports without publishing unrelated directory contents.
+LEGACY_MEDIA = Path(__file__).with_name("legacy_media.json")
+MEDIA_REF = re.compile(r"\bassets/[\w./-]+\.(?:ico|png|jpe?g|webp|svg|woff2)\b", re.I)
+CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
+
+
+def check_copy(raw):
+    text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
+    for address in CONTACT.findall(text.lower()):
+        if not (address == "mision13store@outlook.com" or address.endswith("@mision13.com")):
+            raise ValueError("Review the customer contact before publishing")
+    if re.search(r"(?i)(?:\btel\s*:|\+852(?:[\s().-]*\d){8}|https?://(?:localhost|127\.0\.0\.1|admin\.shopify\.com)\b)", text):
+        # Keep matches out of deployment logs.
+        raise ValueError("Review personal contact information or an internal link")
+    return text
+
+
+def check_media(ext, data):
+    # Common containers for EXIF, IPTC, text, comments and XMP. This is a
+    # backstop, not a replacement for checking the actual image before commit.
+    if ext in {".jpeg", ".jpg"}:
+        if (not data.startswith(b"\xff\xd8\xff") or not data.endswith(b"\xff\xd9") or
+                any(m in data for m in (b"\xff\xe1", b"\xff\xed", b"\xff\xfe"))):
+            raise ValueError("Check JPEG data and remove embedded metadata")
+    elif ext == ".png":
+        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Expected PNG data")
+        pos = 8
+        while pos + 12 <= len(data):
+            size = int.from_bytes(data[pos:pos+4], "big")
+            kind = data[pos+4:pos+8]
+            pos += size + 12
+            if kind in {b"eXIf", b"tEXt", b"zTXt", b"iTXt"}:
+                raise ValueError("Remove embedded PNG metadata")
+            if kind == b"IEND" and size == 0 and pos == len(data):
+                return
+        raise ValueError("Invalid PNG length")
+    elif ext == ".webp":
+        if data[:4] != b"RIFF" or data[8:12] != b"WEBP" or b"EXIF" in data or b"XMP " in data:
+            raise ValueError("Check WebP data and remove embedded metadata")
+    elif ext == ".svg":
+        check_copy(data)
+    elif ext == ".woff2" and not data.startswith(b"wOF2"):
+        raise ValueError("Expected WOFF2 data")
+
+
+def checked_file(root, path):
+    if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+        raise ValueError("Missing or invalid website input")
+    return path.read_bytes()
+
+
 def collect_assets(root: Path, skip_dirs):
     manifest = {}
     hash_to_file = {}
@@ -97,6 +154,13 @@ def collect_assets(root: Path, skip_dirs):
                       "site-config.js","sitemap.xml"})
     fonts = ("inter","chakra-petch") if root.name == "_preview_src" else ("inter","barlow-condensed","ibm-plex-mono")
     pages.update("assets/"+family+"-LICENSE.txt" for family in fonts)
+    fixed = {name: checked_file(root, root/name) for name in sorted(pages)}
+    referenced = set()
+    for name, data in fixed.items():
+        if name.endswith((".js", ".html", ".css", ".xml", "robots.txt")):
+            referenced.update(MEDIA_REF.findall(check_copy(data)))
+    legacy = json.loads(LEGACY_MEDIA.read_text(encoding="utf-8"))
+    prefix = "_preview_src/" if root.name == "_preview_src" else ""
     for path in sorted(root.rglob("*")):
         if not path.is_file():
             continue
@@ -106,12 +170,18 @@ def collect_assets(root: Path, skip_dirs):
         if rel.name in EXCLUDED_FILES or rel.name.startswith("."):
             continue
         ext = path.suffix.lower()
-        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-            raise ValueError("Static asset points outside the website")
-        if rel.as_posix() not in pages and not (
-                rel.parts[0] == "assets" and ext in {".ico",".png",".jpg",".jpeg",".webp",".svg",".woff2"}):
+        name = rel.as_posix()
+        if name in fixed:
+            raw_bytes = fixed[name]
+        elif name in referenced or prefix + name in legacy:
+            if rel.parts[0] != "assets" or ext not in {".ico",".png",".jpg",".jpeg",".webp",".svg",".woff2"}:
+                raise ValueError("Unexpected media path")
+            raw_bytes = checked_file(root, path)
+            if name not in referenced and hashlib.sha256(raw_bytes).hexdigest() != legacy[prefix + name]:
+                raise ValueError("Review the changed historical media file")
+            check_media(ext, raw_bytes)
+        else:
             continue
-        raw_bytes = path.read_bytes()
         ext_no_dot = ext[1:] if ext.startswith(".") else ""
         b64_str = base64.b64encode(raw_bytes).decode("ascii")
         file_hash = hashlib.sha256((b64_str + ext_no_dot).encode("utf-8")).hexdigest()[:32]
@@ -119,15 +189,34 @@ def collect_assets(root: Path, skip_dirs):
         ctype = CONTENT_TYPE_MAP[ext]
         manifest[web_path] = {"hash": file_hash, "size": len(raw_bytes)}
         hash_to_file[file_hash] = (web_path, ctype, b64_str.encode("ascii"))
-    if any("/" + page not in manifest for page in pages):
-        raise ValueError("Missing a required public page or script")
+    if any("/" + name not in manifest for name in pages | referenced):
+        raise ValueError("Missing a referenced asset, page or script")
     return manifest, hash_to_file
 
 
-def deploy_worker(token, account_id, worker_name, src_dir: Path, skip_dirs, not_found_mode, run_worker_first):
-    worker_bytes = (src_dir / "worker.js").read_bytes()
-    manifest, hash_to_file = collect_assets(src_dir, skip_dirs)
-    print(f"[{worker_name}] Collected {len(manifest)} static assets from {src_dir}")
+def prepare_sites(root):
+    # Validate both bundles before sending either one. Keep exactly the checked
+    # bytes in memory so the upload cannot pick up newly copied files.
+    headers = checked_file(root, root / "_headers").decode("utf-8")
+    if "Referrer-Policy: no-referrer" not in headers or "frame-ancestors 'none'" not in headers:
+        raise ValueError("Website privacy headers missing")
+    prepared = []
+    for preview in (False, True):
+        src = root / "_preview_src" if preview else root
+        if src.is_symlink() or not src.resolve().is_relative_to(root.resolve()):
+            raise ValueError("Invalid site location")
+        worker = checked_file(src, src / "worker.js")
+        expected = b"const PREVIEW = true;" if preview else b"const PREVIEW = false;"
+        if worker.count(expected) != 1:
+            raise ValueError("Wrong Worker for this site")
+        manifest, hashed = collect_assets(src, EXCLUDED_DIRS)
+        prepared.append((worker, manifest, hashed, headers))
+    return prepared
+
+
+def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
+    worker_bytes, manifest, hash_to_file, headers = prepared
+    print(f"[{worker_name}] Collected {len(manifest)} static assets")
 
     session_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}/assets-upload-session"
     _, session_res = cf_request("POST", session_url, token, body={"manifest": manifest})
@@ -168,7 +257,7 @@ def deploy_worker(token, account_id, worker_name, src_dir: Path, skip_dirs, not_
             "jwt": completion_jwt,
             "config": {
                 # The direct-upload API expects the rule text in metadata, never as a public file.
-                "_headers": (Path(__file__).resolve().parents[2] / "_headers").read_text(encoding="utf-8"),
+                "_headers": headers,
                 "html_handling": "auto-trailing-slash",
                 "not_found_handling": not_found_mode,
                 "run_worker_first": run_worker_first,
@@ -190,26 +279,31 @@ def deploy_worker(token, account_id, worker_name, src_dir: Path, skip_dirs, not_
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Review both sites offline, without uploading")
+    options = parser.parse_args()
+    root = Path(__file__).resolve().parents[2]
+    brand, preview = prepare_sites(root)
+    if options.check:
+        print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
+        return
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     if not token or not account_id:
         print("Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID", file=sys.stderr)
         sys.exit(1)
 
-    root = Path(__file__).resolve().parents[2]
     deploy_worker(
-        token, account_id, MAIN_WORKER, root, EXCLUDED_DIRS,
+        token, account_id, MAIN_WORKER, brand,
         not_found_mode="404-page",
         run_worker_first=["/api/*", "/qr", "/qr/*"],
     )
 
-    preview_dir = root / "_preview_src"
-    if preview_dir.is_dir() and (preview_dir / "worker.js").is_file():
-        deploy_worker(
-            token, account_id, PREVIEW_WORKER, preview_dir, {"__pycache__", ".git"},
-            not_found_mode="404-page",
-            run_worker_first=True,
-        )
+    deploy_worker(
+        token, account_id, PREVIEW_WORKER, preview,
+        not_found_mode="404-page",
+        run_worker_first=True,
+    )
 
 
 if __name__ == "__main__":

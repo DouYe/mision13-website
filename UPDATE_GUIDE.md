@@ -1,28 +1,35 @@
-# MISIÓN13 Website — Beginner's 60-Second Update Guide
+# MISIÓN13 website updates
 
-This folder (`D:\AI\Mison13 YouTube\website\`) is a **zero-build static website** stored on GitHub (`DouYe/mision13-website`) and automatically hosted globally on **Cloudflare Workers Static Assets** (`https://mision13.com`, `$0/mo`).
+The main site and the sample catalog use separate Cloudflare Workers. A push to `main` publishes both through the existing GitHub Actions workflow. Treat a push as a public change. The catalog is a demo and does not submit an order to Shopify.
 
-Every time you commit and push changes to `main`, GitHub Actions automatically publishes the live site to Cloudflare in ~10 seconds.
+## Where to edit
 
-## How to Change Anything on the Website (No Coding Required)
+| Change | Files |
+| --- | --- |
+| Episodes, squad, brand contacts, Spanish and English text | `site-config.js`, `index.html` and `app.js` |
+| Practices and legal text | `privacy/index.html` and `terms/index.html` |
+| Printed card lookup | `qr/index.html` and `worker.js` |
+| Catalog, packs and five currency examples | `_preview_src/catalog-data.js` |
+| Basket, language, currency and missing photo labels | `_preview_src/app.js`, `_preview_src/index.html` and `_preview_src/styles.css` |
+| Hosting | `_headers`, the two copies of `worker.js` and `.github/scripts/deploy_cloudflare.py` |
 
-Open **`site-config.js`** — every piece of text, episode, character, FAQ, and link lives in that single file:
+Keep the two Workers synchronized except for the `PREVIEW` flag. Review both language versions, matching links and sample prices whenever a listing changes. Use the Shopify variant and warehouse listing IDs to check the selected item. A successful website deployment does not change inventory, payments, shipping or selling permissions.
 
-1. **Swap Any of the 3 YouTube Episode Cards:**
-   - Copy the 11-character video ID from YouTube (e.g., `c5n3gyWrMzQ`).
-   - Update `youtubeId`, `url`, `tag`, `title`, and `blurb` inside `episodes` in `site-config.js`.
-   - Clicking any card opens the native YouTube app directly so fans can Like, Comment, and Subscribe!
-2. **View Live Traffic & Click Behavior (`$0/mo`, Zero Cookies, COPPA-Safe):**
-   - **Visitors, Countries, Devices & Speed:** Open [dash.cloudflare.com](https://dash.cloudflare.com) -> **Analytics & Logs -> Web Analytics** -> `mision13.com`.
-   - **Exact Button, Episode & Squad Clicks:** Open [dash.cloudflare.com](https://dash.cloudflare.com) -> **Storage & Databases -> D1 SQL Database** -> **`mision13-analytics`** -> `events` table (records anonymous `page_view`, `click_episode`, `click_youtube`, `click_tiktok`, `click_instagram`, `select_squad`, `switch_language`, `open_faq`, `click_email`).
-3. **Edit Characters ("Meet the Squad"):**
-   - Update names, overall rating, gear, bios, or `power` / `speed` / `control` numbers inside `squad` in `site-config.js`.
-4. **Update Follower Numbers or FAQ:**
-   - Edit `stats`, `copy.*.giveaway*Count`, and `faq` in `site-config.js`.
+## Before publishing
 
-## Local Preview (Test Before Publishing)
-Run in PowerShell inside `D:\AI\Mison13 YouTube\website`:
+1. Use clean, rights-cleared images. Inspect the pixels, packaging, file names, metadata and visible contact information. Keep drafts, private originals and account exports outside this repository. Git history can retain previous uploads.
+2. Reference new media with a literal `assets/filename.ext` path. The publisher includes linked files, required pages and font licenses. It also preserves specific previously shared media in `.github/scripts/legacy_media.json` by path and exact digest. Check any older Shopify image dependency before replacing or retiring such a file. Never add a directory wildcard.
+3. From the website directory, use Python 3.10 or newer to check both sites without uploading.
+
 ```powershell
-python -m http.server 8719
+python -B .github/scripts/deploy_cloudflare.py --check
 ```
-Then open `http://127.0.0.1:8719/` in any browser.
+
+This offline check catches missing assets, common embedded image metadata, personal contact patterns and local links. It cannot verify everything visible in an image or interpret legal disclosures. The uploader checks both bundles before connecting. A provider error can still interrupt publication between sites.
+
+4. For a static layout check on your own machine, run `python -m http.server 8719 --bind 127.0.0.1`. Open [the main page](http://127.0.0.1:8719/?qa=1) or [the sample catalog](http://127.0.0.1:8719/_preview_src/?qa=1). Stop the server with Ctrl+C. Worker routes, country detection and storage services require separate testing.
+5. Inspect the staged file list before publishing. After an authorized push, wait for both Workers to succeed, verify both public pages, and check a previous open basket after reload. Check ordinary and narrow screens, English and Spanish, a missing image, currency changes, the privacy link and a bad card link. Recheck any updated links after caches settle.
+
+## Measurement
+
+Cloudflare Web Analytics measures visits. Store only the fields described in the privacy notice. Use `?qa=1` for manual checks where available. Do not add a real vote, a personal address or a live checkout link to a test. When a third-party script changes, check browser policy errors before broadening its permitted source.
