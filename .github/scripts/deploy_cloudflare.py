@@ -89,11 +89,11 @@ def build_multipart(parts):
 def collect_assets(root: Path, skip_dirs):
     manifest = {}
     hash_to_file = {}
-    pages = {"index.html", "app.js", "robots.txt", "styles.css"}
+    pages = {"index.html", "404.html", "app.js", "robots.txt", "styles.css"}
     if root.name == "_preview_src":
         pages.add("catalog-data.js")
     else:
-        pages.update({"404.html","privacy/index.html","terms/index.html","qr/index.html",
+        pages.update({"privacy/index.html","terms/index.html","qr/index.html",
                       "site-config.js","sitemap.xml"})
     fonts = ("inter","chakra-petch") if root.name == "_preview_src" else ("inter","barlow-condensed","ibm-plex-mono")
     pages.update("assets/"+family+"-LICENSE.txt" for family in fonts)
@@ -167,6 +167,8 @@ def deploy_worker(token, account_id, worker_name, src_dir: Path, skip_dirs, not_
         "assets": {
             "jwt": completion_jwt,
             "config": {
+                # The direct-upload API expects the rule text in metadata, never as a public file.
+                "_headers": (Path(__file__).resolve().parents[2] / "_headers").read_text(encoding="utf-8"),
                 "html_handling": "auto-trailing-slash",
                 "not_found_handling": not_found_mode,
                 "run_worker_first": run_worker_first,
@@ -205,7 +207,7 @@ def main():
     if preview_dir.is_dir() and (preview_dir / "worker.js").is_file():
         deploy_worker(
             token, account_id, PREVIEW_WORKER, preview_dir, {"__pycache__", ".git"},
-            not_found_mode="none",
+            not_found_mode="404-page",
             run_worker_first=True,
         )
 

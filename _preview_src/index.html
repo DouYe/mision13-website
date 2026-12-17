@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="preload" href="assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=20261217a" />
+  <link rel="stylesheet" href="styles.css?v=20261217b" />
 </head>
 <body>
   <!-- Announcement Bar -->
@@ -35,7 +35,7 @@
       <div class="header-actions">
         <select id="currency" aria-label="Moneda de ejemplo">
           <option>MXN</option><option>USD</option><option>EUR</option>
-          <option>CLP</option><option>PEN</option>
+          <option>CLP</option><option>PEN</option><option value="auto">Auto</option>
         </select>
         <div class="seg-control" role="group" aria-label="Tema / Theme">
           <button class="seg-btn" type="button" data-theme="hybrid" title="Claro / Light">☀️</button>
@@ -91,7 +91,7 @@
           <span class="hero-live-pill" data-t="heroLivePill">IMAGEN DE REFERENCIA</span>
           <div class="hero-float-card">
             <div class="hero-float-meta">
-              <small data-t="heroFloatTag">3 FIGURAS + 1 BASE</small>
+              <small data-t="heroFloatTag">3 FIGURAS + 1 SOPORTE</small>
               <strong data-t="heroFloatTitle">Trío RGB</strong>
             </div>
             <button class="btn btn-primary btn-sm" type="button" id="hero-inspect-collector" data-t="heroFloatBtn">Ver pack</button>
@@ -121,7 +121,7 @@
           <div class="trust-icon">🎁</div>
           <div>
             <h3 data-t="trust3T">Packs fijos</h3>
-            <p data-t="trust3P">Revisa los colores y la cantidad de bases de cada pack.</p>
+            <p data-t="trust3P">Revisa los colores y la cantidad de soportes de cada pack.</p>
           </div>
         </div>
         <div class="trust-item">
@@ -158,7 +158,7 @@
           <div>
             <div class="section-kicker" data-t="bldKicker">GUÍA DE PACKS</div>
             <h2 class="section-title" data-t="bldTitle">Compara las combinaciones</h2>
-            <p class="section-sub" data-t="bldSub">Elige un pack para ver sus figuras y bases. Los colores de cada combinación son fijos.</p>
+            <p class="section-sub" data-t="bldSub">Elige un pack para ver sus figuras y soportes. Los colores de cada combinación son fijos.</p>
           </div>
         </div>
 
@@ -374,10 +374,14 @@
     </div>
     <label class="cart-market"><span data-t="currency">Moneda de ejemplo</span>
       <select id="cart-currency" aria-label="Moneda de ejemplo">
-        <option>MXN</option><option>USD</option><option>EUR</option><option>CLP</option><option>PEN</option>
+        <option>MXN</option><option>USD</option><option>EUR</option><option>CLP</option><option>PEN</option><option value="auto">Auto</option>
       </select>
     </label>
     <div class="cart-items" id="cart-items"></div>
+    <div class="cart-check" id="cart-check" hidden>
+      <span id="cart-units"></span>
+      <button type="button" class="remove-line" id="cart-clear"></button>
+    </div>
     <div class="sr-cart" role="status" id="cart-status"></div>
     <div class="drawer-foot">
       <div class="subtotal-row">
@@ -421,7 +425,7 @@
     </div>
   </div>
 
-  <script src="catalog-data.js?v=20261217a"></script>
-  <script src="app.js?v=20261217a"></script>
+  <script src="catalog-data.js?v=20261217b"></script>
+  <script src="app.js?v=20261217b"></script>
 </body>
 </html>

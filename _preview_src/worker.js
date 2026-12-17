@@ -23,7 +23,8 @@ async function previewHome(req,env,url) {
   return new Response(req.method === "HEAD" ? null : html, {headers:{
     ...noStore, "Content-Type":"text/html; charset=utf-8", "Referrer-Policy":"no-referrer",
     "X-Content-Type-Options":"nosniff", "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-    "Content-Security-Policy":"base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+    "X-Frame-Options":"DENY",
+    "Content-Security-Policy":"default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
 function device(req) {
@@ -44,6 +45,10 @@ async function collector(req, env, ctx, url, id) {
   if (asset.status !== 200 || !asset.headers.get("Content-Type")?.includes("text/html")) return reply(503);
   const html = await asset.text();
   if (!html.includes('id="collection"')) return reply(503);
+  const script = html.match(/<script>([\s\S]+?)<\/script>/)?.[1];
+  if (!script) return reply(503);
+  const sha = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(script.replace(/\r\n?/g,"\n")));
+  const scriptHash = btoa(String.fromCharCode(...new Uint8Array(sha)));
   const lang = url.searchParams.get("lang");
   const first = req.headers.get("Accept-Language") || "";
   const language = ["en","es"].includes(lang) ? lang : /^en\b/i.test(first) ? "en" : "es";
@@ -55,7 +60,9 @@ async function collector(req, env, ctx, url, id) {
   }
   return new Response(req.method==="HEAD" ? null : html.replace('data-initial="es"', 'data-initial="'+language+'"'),{
     headers:{...noStore,"Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
-      "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}
+      "Cache-Control":"no-store, no-transform", "X-Frame-Options":"DENY",
+      "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
+      "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-"+scriptHash+"'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}
   });
 }
 let ready = false;

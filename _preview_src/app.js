@@ -17,6 +17,11 @@
       "ariaClose": "Cerrar",
       "currency": "Moneda de ejemplo",
       "samplePrices": "Precios de referencia",
+      "automatic": "Restablecer moneda automática",
+      "clearCart": "Vaciar carrito",
+      "undo": "Deshacer",
+      "figures": "Figuras",
+      "stands": "Soportes",
       "outsideMarket": "Tu mercado no tiene precios locales. Mostramos un ejemplo en USD.",
       "cartEdit": "Editar selección",
       "remove": "Quitar",
@@ -33,7 +38,7 @@
       "metric1": "Colores Base 13",
       "metric2": "Modelos de jefe",
       "metric3": "Combinaciones de pack",
-      "heroFloatTag": "3 FIGURAS + 1 BASE",
+      "heroFloatTag": "3 FIGURAS + 1 SOPORTE",
       "heroFloatTitle": "Trío RGB",
       "heroFloatBtn": "Ver pack",
       "heroLivePill": "IMAGEN DE REFERENCIA",
@@ -42,7 +47,7 @@
       "trust2T": "Jefes",
       "trust2P": "Filo Oscuro, Clone #8, Aracno y Unidad 9.",
       "trust3T": "Packs fijos",
-      "trust3P": "Revisa los colores y la cantidad de bases de cada pack.",
+      "trust3P": "Revisa los colores y la cantidad de soportes de cada pack.",
       "trust4T": "Envío por confirmar",
       "trust4P": "Los precios son ejemplos. Las tarifas y fechas aún pueden cambiar.",
       "catKicker": "CATÁLOGO DE MUESTRA",
@@ -50,7 +55,7 @@
       "catSub": "Toca una imagen para ver los detalles. Las imágenes son ilustrativas. Los colores, los acabados y los accesorios finales pueden variar.",
       "bldKicker": "GUÍA DE PACKS",
       "bldTitle": "Compara las combinaciones",
-      "bldSub": "Elige un pack para ver sus figuras y bases. Los colores de cada combinación son fijos.",
+      "bldSub": "Elige un pack para ver sus figuras y soportes. Los colores de cada combinación son fijos.",
       "bldTotalLbl": "Precio de ejemplo",
       "bldAddBtn": "Añadir pack",
       "upKicker": "LABORATORIO MISIÓN13",
@@ -113,6 +118,7 @@
       "local": "Lista local · Sin voto público",
       "saved": "en tu lista",
       "saving": "Guardando…",
+      "changed": "Tu selección cambió. Revísala y elige de nuevo si quieres.",
       "failed": "No pudimos confirmar tu cambio. Inténtalo de nuevo.",
       "stale": "No se pudo actualizar el recuento.",
       "votes": "Votos registrados",
@@ -144,6 +150,11 @@
       "ariaClose": "Close",
       "currency": "Example currency",
       "samplePrices": "Sample prices",
+      "automatic": "Reset to automatic currency",
+      "clearCart": "Clear cart",
+      "undo": "Undo",
+      "figures": "Figures",
+      "stands": "Stands",
       "outsideMarket": "Local prices are unavailable for this market. Showing a USD example.",
       "cartEdit": "Edit selection",
       "remove": "Remove",
@@ -240,6 +251,7 @@
       "local": "Local wishlist · No public vote",
       "saved": "saved",
       "saving": "Saving…",
+      "changed": "Your selection changed. Review it and choose again if needed.",
       "failed": "We could not confirm your change. Try again.",
       "stale": "Unable to refresh vote counts.",
       "votes": "Recorded votes",
@@ -327,6 +339,19 @@
   }
   const packs = [...bySku.values()].filter(item => item.components);
   const parts = item => item.components.map(sku => bySku.get(sku));
+  // A bundle counts as one cart line. Show what the buyer would actually receive.
+  function physicalSummary() {
+    let figures = 0, stands = 0;
+    for (const [sku,qty] of state.cart) {
+      const item = bySku.get(sku);
+      for (const p of item.components ? parts(item) : [item]) {
+        if (p.product.category === "accessories") stands += qty;
+        else figures += qty;
+      }
+    }
+    return t("figures") + " " + figures + " · " + t("stands") + " " + stands;
+  }
+  let lastCleared;
   const title = item => label(item.product.title) + (item.label ? " · " + label(item.label) : "");
   const price = item => item.product.prices[state.currency];
   const unitCents = item => Math.round(price(item) * 100);
@@ -349,7 +374,7 @@
       sel.value = state.currency;
       sel.setAttribute("aria-label",t("currency"));
       for (const opt of sel.options || []) {
-        opt.title = t("countries")[opt.value];
+        opt.title = opt.value === "auto" ? t("automatic") : t("countries")[opt.value];
         opt.setAttribute("aria-label",opt.value + " · " + opt.title);
       }
     }
@@ -408,6 +433,10 @@
         redirect: "error", signal: controller.signal,
         ...(payload && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
       });
+      if (payload && response.status === 409) {
+        const conflict = await response.json();
+        if (conflict?.error === "retired_selection") return {retired:true};
+      }
       if (!response.ok) throw Error("Unavailable");
       const data = await response.json();
       if (!data || data.error || data.note === "no_db") throw Error("Offline");
@@ -453,6 +482,12 @@
       try { record = JSON.parse(localStorage.getItem(key)); } catch (error) {
         if (!(error instanceof SyntaxError)) throw error;
       }
+      // A second tab can act before this tab receives the storage event.
+      if (typeof record?.active === "boolean" && record.active !== active) {
+        loadSelection();
+        failures.set(sku,"changed");
+        return;
+      }
       const oldId = isId(record?.id) ? record.id : null;
       // Without an ID a legacy selection can be cleared locally only.
       const id = oldId || (!active && live ? crypto.randomUUID() : null);
@@ -460,6 +495,19 @@
       if (live && id) {
         storage = false;
         const data = await requestVotes({ sku, action, lang: state.lang, vote_id: id });
+        // An explicitly retired reference can never be accepted. Reset it only
+        // on confirmed conflict. A network failure still retries the same ID.
+        storage = true;
+        const newest = JSON.parse(localStorage.getItem(key));
+        if (newest?.id !== id || newest.active !== active || data.retired) {
+          if (data.retired && newest?.id === id && newest.active === active) {
+            localStorage.setItem(key,JSON.stringify({active:false,id:null}));
+          }
+          loadSelection();
+          failures.set(sku,"changed");
+          return;
+        }
+        storage = false;
         if (data.ok !== true || data.sku !== sku || data.action !== action || !validCount(data.count)) throw Error("Unconfirmed");
         if (counts) counts.set(sku, data.count);
       }
@@ -665,7 +713,7 @@
       return `<span class="parts-grid" style="--part-cols:${cells.length === 8 ? 4 : 2}">${cells.map(part => imageFor(part, true)).join("")}</span>`;
     }
     if (item.image) return `<img src="${item.image}" alt="${escape(title(item))}" loading="lazy">`;
-    return `<span class="pending-photo">${small ? "" : `<small>${t("unpictured")}</small>`}${label(item.label)}</span>`;
+    return `<span class="pending-photo">${small ? "" : `<small>${t("unpictured")}</small>`}${label(item.label || item.product.title)}</span>`;
   }
 
   function contents(item) {
@@ -681,9 +729,11 @@
   function selector(item) {
     const choices = item.product.variants;
     if (choices.length === 1) return "";
-    return `<select class="variant-select" aria-label="${t("variant")} · ${escape(label(item.product.title))}">
+    return `<label class="variant-picker">
+      <span aria-hidden="true">${escape(label(item.label))}</span>
+      <select class="variant-select" aria-label="${t("variant")} · ${escape(label(item.product.title))}">
        ${choices.map(v => `<option value="${v.sku}" ${item.sku === v.sku ? "selected" : ""}>${label(v.label)}</option>`).join("")}
-     </select>`;
+     </select></label>`;
   }
 
   function paintCard(card, item) {
@@ -788,6 +838,7 @@
   }
   function addToCart(sku) {
     if (!bySku.has(sku)) return;
+    lastCleared = null;
     const n = Math.min(maxPerVariant, (state.cart.get(sku) || 0) + 1);
     state.cart.set(sku,n);
     rememberCart();
@@ -800,7 +851,10 @@
 
   function renderCart() {
     const count = [...state.cart.values()].reduce((sum, n) => sum + n, 0);
-    byId("header-cart-count").textContent = String(count);
+    byId("header-cart-count").textContent = count > 99 ? "99+" : String(count);
+    byId("cart-check").hidden = !count && !lastCleared;
+    byId("cart-units").textContent = count ? physicalSummary() : "";
+    byId("cart-clear").textContent = t(count ? "clearCart" : "undo");
     byId("open-cart-btn").setAttribute("aria-label",t("ariaCartBtn") + " (" + count + ")");
     byId("cart-subtotal").textContent = money(subtotal());
     byId("checkout-demo-btn").disabled = !count;
@@ -842,6 +896,19 @@
     }
   }
 
+  byId("cart-clear").onclick = () => {
+    if (state.cart.size) {
+      lastCleared = new Map(state.cart);
+      state.cart.clear();
+    } else if (lastCleared) {
+      for (const [sku,qty] of lastCleared) state.cart.set(sku,qty);
+      lastCleared = null;
+    } else return;
+    rememberCart();
+    renderCart();
+    byId("cart-status").textContent = state.cart.size ? physicalSummary() : t("emptyCart");
+    byId("cart-clear").focus({preventScroll:true});
+  };
   function openSummary() {
     if (!state.cart.size) return;
     byId("checkout-summary").innerHTML = [...state.cart].map(([sku, qty]) => {
@@ -849,7 +916,7 @@
       return `<p>${qty}× ${title(item)}<br><small>${sku}</small>
         ${item.components ? `<br><small>${contents(item)}</small>` : ""}
         <br><strong>${cost(item,qty)}</strong></p>`;
-    }).join("") + `<hr><strong>${t("cartSubtotal")} · ${money(subtotal())}</strong>`;
+    }).join("") + `<hr><p>${physicalSummary()}</p><strong>${t("cartSubtotal")} · ${money(subtotal())}</strong>`;
     openOverlay("checkout-modal");
   }
 
@@ -883,6 +950,10 @@
     document.querySelectorAll(".modal, #cart-drawer").forEach(el => el.inert = true);
     document.querySelectorAll("header, main, footer").forEach(el => el.inert = false);
     document.body.style.overflow = "";
+    if (lastCleared) {
+      lastCleared = null;
+      byId("cart-check").hidden = true;
+    }
     const back = focusBefore?.isConnected ? focusBefore : focusKey && document.querySelector(focusKey);
     (back || byId("open-cart-btn")).focus({preventScroll:true});
   }
@@ -936,10 +1007,16 @@
   document.querySelectorAll(".icon-close, #overlay, #close-checkout-btn-2").forEach(b => b.onclick = closeAllOverlays);
   byId("currency").onchange = byId("cart-currency").onchange = e => {
     const code = e.target.value;
-    if (!formats.has(code)) { e.target.value = state.currency; return; }
-    state.currency = code;
-    usingFallback = false;
-    writePref("m13_preview_currency",code);
+    if (code === "auto") {
+      state.currency = guessedMarket || DATA.defaultCurrency;
+      usingFallback = !guessedMarket;
+      try { localStorage.removeItem(prefKey("m13_preview_currency")); } catch {}
+    } else {
+      if (!formats.has(code)) { e.target.value = state.currency; return; }
+      state.currency = code;
+      usingFallback = false;
+      writePref("m13_preview_currency",code);
+    }
     clearPreset("currency");
     applyStaticText();
     renderProducts();

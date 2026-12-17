@@ -29,7 +29,7 @@
 </head>
 <body>
 <main id="collection">
-  <nav><a href="/"><img alt="" src="/assets/logo-13-white.png" width="32">MISIÓN13</a>
+  <nav><a id="brand" href="/"><img alt="" src="/assets/logo-13-white.png" width="32">MISIÓN13</a>
     <div role="group" aria-label="Idioma / Language">
       <button type="button" lang="es" aria-pressed="true">ES</button>
       <button type="button" lang="en" aria-pressed="false">EN</button>
@@ -66,7 +66,7 @@
     document.querySelectorAll("i").forEach((el,n)=>el.classList.toggle("mark",n===id-1));
     original.forEach(([key,label],n)=>item(key).textContent=english?en[n]:label);
     document.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.lang===root.lang)));
-    for(const key of ["home","privacy","terms"]) {
+    for(const key of ["brand","home","privacy","terms"]) {
       const url=new URL(item(key).href);
       url.searchParams.set("lang",root.lang);
       if(new URLSearchParams(location.search).has("qa")) url.searchParams.set("qa","1");
