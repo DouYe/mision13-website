@@ -24,7 +24,7 @@ async function previewHome(req,env,url) {
     ...noStore, "Content-Type":"text/html; charset=utf-8", "Referrer-Policy":"no-referrer",
     "X-Content-Type-Options":"nosniff", "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
     "X-Frame-Options":"DENY",
-    "Content-Security-Policy":"default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    "Content-Security-Policy":"default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
 function device(req) {
@@ -154,7 +154,18 @@ export default {
     }
     if (!PREVIEW && /^\/qr(?:\/|$)/.test(url.pathname)) {
       const route=url.pathname.match(/^\/qr(?:\/([1-6]))?\/?$/);
-      if (!route) return reply(404);
+      if (!route) {
+        if (!["GET","HEAD"].includes(req.method)) return reply(404);
+        // A damaged or old print should still lead back to the brand, without logging a scan.
+        const page = await env.ASSETS.fetch(new Request(new URL("/404",url.origin)));
+        if (page.status !== 200 || !page.headers.get("Content-Type")?.includes("text/html")) return reply(404);
+        return new Response(req.method === "HEAD" ? null : page.body, {status:404,headers:{
+          ...noStore, "Cache-Control":"no-store, no-transform", "Content-Type":"text/html; charset=utf-8",
+          "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
+          "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
+          "Content-Security-Policy":"default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        }});
+      }
       return collector(req,env,ctx,url,route[1]);
     }
     if (PREVIEW && ["/","/index.html"].includes(url.pathname) && ["GET","HEAD"].includes(req.method)) {
