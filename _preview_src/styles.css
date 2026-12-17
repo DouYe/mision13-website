@@ -1875,7 +1875,7 @@ button.product-media, button.upcoming-media {
   gap: 2px;
   background: #171923;
 }
-.parts-grid img:first-child:nth-last-child(3) { grid-row: span 2; }
+.parts-grid > :first-child:nth-last-child(3) { grid-row: span 2; }
 .product-media img,.parts-grid img,.preview-photo img,.slot-card img {
   width: 100%;
   height: 100%;
@@ -1908,7 +1908,29 @@ button.product-media, button.upcoming-media {
   font-weight:700;
 }
 .pending-photo small { color:#ffc45c; font-size:11px; text-transform:uppercase; }
-.compact .pending-photo { font-size:10px; }
+.pending-photo { min-width:0; max-width:100%; overflow-wrap:anywhere; line-height:1.22; }
+.compact .pending-photo, .parts-grid .pending-photo { font-size:10px; padding:1px; }
+.slot-card .pending-photo { width:100%; height:auto; aspect-ratio:1; font-size:12px; padding:2px; }
+/* A cart mosaic can leave just 11px per part. Keep the full component list alongside. */
+.compact .parts-grid .pending-photo {
+  font-size:0; padding:0;
+  background:linear-gradient(135deg,#303545 47%,#808597 48% 52%,#303545 53%);
+}
+.brand-lockup img { max-width:64px; object-fit:contain; }
+.brand-lockup img.photo-offline { display:none; }
+.site-header .brand-lockup img.photo-offline + .brand-wordmark { display:inline; font-size:12px; }
+.modal-thumb-btn[aria-pressed=true] { border-color:var(--crimson); opacity:1; }
+.modal-thumb-btn { position:relative; }
+.hero-visual, .parents-media, .squad-portrait, .idea-gallery { position:relative; }
+img.photo-offline { visibility:hidden; }
+:root { --unavailable:"Foto no disponible"; --unavailable-short:"Sin foto"; }
+:root[lang=en] { --unavailable:"Photo unavailable"; --unavailable-short:"No photo"; }
+:is(.hero-visual,.parents-media,.squad-portrait,.upcoming-media,.idea-gallery,.modal-thumb-btn):has(> .photo-offline)::before {
+  content:var(--unavailable); position:absolute; inset:0; display:grid; place-items:center;
+  text-align:center; background:radial-gradient(ellipse at top,#373946,#111118);
+  color:#fff; font:600 14px/1.3 var(--font-display); padding:4px; pointer-events:none;
+}
+.modal-thumb-btn:has(> .photo-offline)::before { content:var(--unavailable-short); font-size:10px; }
 .tier-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .tier-name,.tier-price { display:block; }
 .slot-card { cursor:default; }

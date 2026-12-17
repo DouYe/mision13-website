@@ -9,7 +9,13 @@
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="preload" href="assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=20261217f" />
+  <style>
+    /* Works even if styles.css or either script is unavailable. */
+    body:not(.app-ready) > :is(header,footer,.cart-drawer,.overlay,.modal),
+    body:not(.app-ready) main > :not(.load-notice) { display:none }
+    body:not(.app-ready) .load-notice { max-width:40rem; margin:2rem auto; padding:1rem; font:1rem/1.5 system-ui }
+  </style>
+  <link rel="stylesheet" href="styles.css?v=20261217g" />
 </head>
 <body>
   <!-- Announcement Bar -->
@@ -58,8 +64,8 @@
 
   <main id="top">
     <div class="container load-notice" role="status">
-      <p>Si el catálogo no aparece, activa JavaScript y vuelve a cargar la página. La tienda sigue cerrada.</p>
-      <p lang="en">If the catalog doesn’t appear, enable JavaScript and reload this page. The store is closed.</p>
+      <p>Si no ves el catálogo, revisa tu conexión, activa JavaScript y recarga la página. La tienda sigue cerrada.</p>
+      <p lang="en">If the catalog doesn’t appear, check your connection, enable JavaScript and reload. The store is closed.</p>
       <a href="https://mision13.com/">MISIÓN13</a>
     </div>
     <!-- Hero -->
@@ -433,6 +439,6 @@
   </div>
 
   <script src="catalog-data.js?v=20261217e"></script>
-  <script src="app.js?v=20261217f"></script>
+  <script src="app.js?v=20261217g"></script>
 </body>
 </html>

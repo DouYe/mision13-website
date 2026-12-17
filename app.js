@@ -1,5 +1,16 @@
 /* MISIÓN13 — Auto-Lang, Link-in-Bio, Click-Out Episodes, 7-Color Squad & Privacy-Safe Event Tracking */
 (function () {
+  // A failed logo must never force a header action off a narrow screen.
+  const flagImage = img => {
+    if (img?.tagName === "IMG") img.classList.add("photo-offline");
+  };
+  document.addEventListener("error", e => flagImage(e.target), true);
+  document.addEventListener("load", e => {
+    if (e.target?.tagName === "IMG") e.target.classList.remove("photo-offline");
+  }, true);
+  document.querySelectorAll("img").forEach(img => {
+    if (img.complete && !img.naturalWidth) flagImage(img);
+  });
   const cfg = window.MISION13_CONFIG;
   if (!cfg) return;
   const qaMode = new URLSearchParams(location.search).has("qa");
@@ -208,6 +219,7 @@
       btn.addEventListener("click", function () {
         activeSquadIndex = idx;
         renderSquad();
+        tabsHost.children[idx]?.focus({preventScroll:true});
         trackEvent("select_squad", { character: char.id, lang: currentLang });
       });
       tabsHost.appendChild(btn);
@@ -330,6 +342,22 @@
 
     const dict = cfg.copy[currentLang] || cfg.copy.es;
 
+    // Use the selected language for controls and image descriptions too.
+    const pair = (es,en) => currentLang === "en" ? en : es;
+    for (const [selector,es,en] of [
+      [".lang-toggle","Idioma","Language"],
+      ["#links","Enlaces oficiales","Official links"],
+      ["#squad-tabs","Seleccionar personaje","Choose a character"],
+      [".squad-meters","Estadísticas de combate","Combat stats"],
+      [".footer-links","Enlaces oficiales y legales","Official and legal links"]
+    ]) document.querySelector(selector)?.setAttribute("aria-label",pair(es,en));
+    for (const [selector,es,en] of [
+      [".brand-logo","MISIÓN13","MISIÓN13"],
+      [".poster-frame img","Figura de Rojo de MISIÓN13","Red figure from MISIÓN13"],
+      ['img[src$="/card-series.jpg"]',"Escena de la serie con figuras de MISIÓN13","A scene from the MISIÓN13 figure series"],
+      ['img[src$="/card-store.jpg"]',"Figura de MISIÓN13 en un estudio oscuro","MISIÓN13 figure in a dark studio"]
+    ]) document.querySelectorAll(selector).forEach(img=>img.alt=pair(es,en));
+
     if (document.body.dataset.page === "home") {
       document.title = dict.pageTitle;
       const metaDesc = document.querySelector('meta[name="description"]');
@@ -337,6 +365,8 @@
     }
 
     document.querySelectorAll("[data-lang-switch]").forEach((btn) => {
+      btn.lang = btn.dataset.langSwitch;
+      btn.setAttribute("aria-label",btn.lang === "en" ? "English" : "Español");
       const isActive = btn.dataset.langSwitch === currentLang;
       btn.classList.toggle("is-active", isActive);
       btn.setAttribute("aria-pressed", String(isActive));

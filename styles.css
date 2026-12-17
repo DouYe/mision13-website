@@ -1338,6 +1338,35 @@ a {
 /* --------------------------------------------------------------------------
    Responsive Breakpoints
    -------------------------------------------------------------------------- */
+/* A missing portrait keeps its caption. A missing logo leaves the name. */
+.brand-link .brand-logo { max-width:64px; }
+img.photo-offline { visibility:hidden; }
+.brand-link .brand-logo.photo-offline { display:none; }
+.brand-logo.photo-offline + .brand-wordmark { display:inline; }
+@media (max-width:540px) {
+  .brand-logo.photo-offline + .brand-wordmark { font-size:14px; letter-spacing:0; }
+  .header-actions { gap:8px; }
+}
+:root { --photo-error:"Foto no disponible"; }
+:root[lang=en] { --photo-error:"Photo unavailable"; }
+:is(.poster-frame,.card-media,.squad-portrait-box):has(> .photo-offline)::before {
+  content:var(--photo-error); position:absolute; inset:0; display:grid; place-items:center;
+  color:#fff; background:radial-gradient(ellipse at top,#353742,#0f0f15);
+  text-align:center; font:600 15px/1.25 var(--font-body); pointer-events:none;
+}
+.lang-btn, .brand-wordmark { white-space:nowrap; }
+@media (max-width: 400px) {
+  .header-inner { gap:6px; }
+  .site-header .brand-logo { height:28px; max-width:50px; }
+  .site-header .header-actions { gap:5px; }
+  .site-header .lang-btn { padding:8px; }
+  .site-header .btn-sm { padding:9px; gap:5px; }
+}
+@media (max-width: 350px) {
+  .site-header .btn-sm svg { display:none; }
+  .site-header .btn-sm { font-size:.8rem; }
+}
+
 @media (max-width: 920px) {
   .hero {
     padding: 32px 0 28px;

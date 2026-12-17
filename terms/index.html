@@ -9,7 +9,15 @@
   <meta name="theme-color" content="#070709" />
   <link rel="icon" type="image/png" href="../assets/favicon.png" />
   <link rel="preload" href="../assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="../styles.css?v=20261217b" />
+  <style>
+    /* Preserve readable text and working links if the stylesheet fails. */
+    :where(img) { max-width:100%; height:auto }
+    :where(svg) { max-width:1.25em; height:auto }
+    :where(body) { overflow-wrap:anywhere }
+    .hidden { display:none }
+    body:not(:has([data-lang-block].hidden)) .lang-toggle { display:none }
+  </style>
+  <link rel="stylesheet" href="../styles.css?v=20261217g" />
 </head>
 <body data-page="terms">
   <header class="site-header">
@@ -31,7 +39,7 @@
     <div class="container">
       <article class="legal-card">
         <!-- SPANISH VERSION -->
-        <div data-lang-block="es">
+        <div data-lang-block="es" lang="es">
           <a class="legal-back" href="../">← Volver a mision13.com</a>
           <h1>Términos de Uso</h1>
           <p class="legal-updated">Última actualización: 15 de diciembre de 2026 · mision13.com</p>
@@ -70,7 +78,7 @@
         </div>
 
         <!-- ENGLISH VERSION -->
-        <div data-lang-block="en" class="hidden">
+        <div data-lang-block="en" lang="en">
           <a class="legal-back" href="../">← Back to mision13.com</a>
           <h1>Terms of Use</h1>
           <p class="legal-updated">Last updated: December 15, 2026 · mision13.com</p>
@@ -121,6 +129,6 @@
   </footer>
 
   <script src="../site-config.js?v=20261217b"></script>
-  <script src="../app.js?v=20261217b"></script>
+  <script src="../app.js?v=20261217g"></script>
 </body>
 </html>

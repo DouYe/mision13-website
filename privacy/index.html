@@ -9,7 +9,15 @@
   <meta name="theme-color" content="#070709" />
   <link rel="icon" type="image/png" href="../assets/favicon.png" />
   <link rel="preload" href="../assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="../styles.css?v=20261217b" />
+  <style>
+    /* Preserve readable text and working links if the stylesheet fails. */
+    :where(img) { max-width:100%; height:auto }
+    :where(svg) { max-width:1.25em; height:auto }
+    :where(body) { overflow-wrap:anywhere }
+    .hidden { display:none }
+    body:not(:has([data-lang-block].hidden)) .lang-toggle { display:none }
+  </style>
+  <link rel="stylesheet" href="../styles.css?v=20261217g" />
 </head>
 <body data-page="privacy">
   <header class="site-header">
@@ -31,10 +39,10 @@
     <div class="container">
       <article class="legal-card">
         <!-- SPANISH VERSION -->
-        <div data-lang-block="es">
+        <div data-lang-block="es" lang="es">
           <a class="legal-back" href="../">← Volver a mision13.com</a>
           <h1>Política de Privacidad</h1>
-          <p class="legal-updated">Última actualización: 15 de diciembre de 2026 · mision13.com</p>
+          <p class="legal-updated">Última actualización el 17 de diciembre de 2026 · mision13.com</p>
 
           <p>
             Esta Política de Privacidad explica cómo <strong>MISIÓN13 Studio</strong> («nosotros») recopila, utiliza y
@@ -51,12 +59,16 @@
               Solo recibiremos tu correo si nos escribes directamente por correo electrónico.
             </li>
             <li>
-              <strong>Preferencia de idioma:</strong> Guardamos tu idioma elegido (Español o Inglés) únicamente de forma
-              local en tu navegador (<code>localStorage</code>). No utilizamos cookies publicitarias ni rastreadores de
-              terceros en esta página.
+              <strong>Idioma y precios.</strong> Si lo permites, el navegador guarda tus preferencias en el almacenamiento local (<code>localStorage</code>). No usamos cookies publicitarias ni rastreadores de publicidad de terceros en estas páginas. Sugerimos una moneda según la región aproximada de la solicitud o la configuración del navegador. Puedes cambiar la moneda y el idioma por separado. Los enlaces entre el sitio y el catálogo indican el idioma que elegiste.
             </li>
             <li>
-              <strong>Medición del sitio.</strong> Cloudflare procesa las solicitudes. Registramos visitas, clics y aperturas del QR por diseño, fecha, país, idioma y tipo de dispositivo. La tabla de eventos no guarda direcciones IP ni códigos. El QR no solicita datos de envío. En la vista previa, cada selección en la lista de deseos tiene un identificador aleatorio distinto. Se guarda en el navegador y se envía con la referencia del producto para contar o retirar la selección. Las cifras públicas agrupan los países con pocos votos. Para mostrar precios de ejemplo, usamos la región aproximada de la solicitud o el idioma del navegador. Puedes elegir otra moneda. El sitio recuerda tus preferencias y guarda los productos y las cantidades de prueba en esta pestaña cuando lo permite el navegador. Si borras el almacenamiento del navegador, perderás la opción de retirar esa selección.
+              <strong>Carrito de prueba.</strong> Esta pestaña guarda las referencias y cantidades de los productos cuando el navegador lo permite. Puedes vaciar el carrito. La vista previa no envía tu pedido a una tienda ni pide datos de pago.
+            </li>
+            <li>
+              <strong>Lista de deseos.</strong> El navegador guarda una referencia aleatoria por selección. La envía junto con el modelo para sumar o retirar tu voto. El servicio registra el país aproximado y si la selección sigue activa. Las cifras públicas agrupan los países con pocos votos. Para retirar un voto, usa el mismo navegador antes de borrar los datos del sitio. Borrar los datos no retira el voto.
+            </li>
+            <li>
+              <strong>Medición del sitio.</strong> Cloudflare procesa las solicitudes y nos ayuda a medir el rendimiento. Registramos visitas, clics y aperturas de códigos QR por diseño, fecha, país, idioma y tipo de dispositivo. Nuestra tabla de eventos no guarda direcciones IP ni códigos de tarjetas. La página del QR no pide datos de envío.
             </li>
             <li>
               <strong>Enlaces a YouTube, TikTok e Instagram:</strong> Al hacer clic en un episodio o red social, se abre
@@ -100,10 +112,10 @@
         </div>
 
         <!-- ENGLISH VERSION -->
-        <div data-lang-block="en" class="hidden">
+        <div data-lang-block="en" lang="en">
           <a class="legal-back" href="../">← Back to mision13.com</a>
           <h1>Privacy Policy</h1>
-          <p class="legal-updated">Last updated: December 15, 2026 · mision13.com</p>
+          <p class="legal-updated">Last updated December 17, 2026 · mision13.com</p>
 
           <p>
             This Privacy Policy describes how <strong>MISIÓN13 Studio</strong> ("we", "us") handles information across our
@@ -119,11 +131,16 @@
               your email address if you choose to contact us directly by email.
             </li>
             <li>
-              <strong>Language Preference:</strong> Your selected display language (ES/EN) is stored locally in your
-              browser (<code>localStorage</code>). We do not run third-party ad trackers on this teaser site.
+              <strong>Language and prices.</strong> When permitted, your browser saves your preferences in local storage (<code>localStorage</code>). We do not use advertising cookies or third-party ad trackers on these pages. We suggest a currency based on the approximate region of the request or your browser settings. You can change language and currency separately. Links between the site and catalog carry your language choice.
             </li>
             <li>
-              <strong>Site measurement.</strong> Cloudflare processes requests. We record page views, clicks and QR visits by design, time, country, language and device type. The events table does not store IP addresses or card codes. The QR page does not request delivery details. On the preview site each wishlist selection has a separate random reference stored in your browser and sent with the product reference to count or remove that selection. Public totals combine countries with small vote counts. We use the approximate region of the request or your browser locale to suggest example prices. You can choose another currency. If storage is available, the site remembers your preferences and keeps demo item IDs and quantities in this tab. Clearing browser storage removes your ability to undo that selection.
+              <strong>Demo cart.</strong> When your browser allows it, this tab stores product references and quantities. You can empty the cart. The preview doesn’t send an order to a store or ask for payment details.
+            </li>
+            <li>
+              <strong>Wishlist.</strong> Your browser stores a random reference for each selection and sends it with the product reference to count or withdraw your vote. The service records the approximate country and whether the selection is still active. Public totals group countries with few votes. To withdraw a vote, use the same browser before clearing site data. Clearing site data alone won’t withdraw it.
+            </li>
+            <li>
+              <strong>Site measurement.</strong> Cloudflare processes requests and helps us measure performance. We record visits, clicks and QR scans by design, time, country, language and device type. Our events table does not store IP addresses or card codes. The QR page does not ask for delivery details.
             </li>
             <li>
               <strong>External Links to YouTube, TikTok &amp; Instagram:</strong> Clicking an episode or social button
@@ -176,6 +193,6 @@
   </footer>
 
   <script src="../site-config.js?v=20261217b"></script>
-  <script src="../app.js?v=20261217b"></script>
+  <script src="../app.js?v=20261217g"></script>
 </body>
 </html>

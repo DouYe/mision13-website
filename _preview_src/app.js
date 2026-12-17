@@ -1,7 +1,10 @@
 /* MISIÓN13 · Demo catalog. The preview never sends a cart or personal details. */
 (function () {
   const DATA = window.MISION13_PREVIEW;
-  if (!DATA) return;
+  // The stylesheet is render-blocking. If it failed, keep the static recovery
+  // message instead of exposing unstyled overlays and unusable cart controls.
+  if (!DATA || (window.getComputedStyle &&
+      !window.getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim())) return;
   const I18N = {
     "es": {
       "pageTitle": "MISIÓN13 · Vista previa de la colección",
@@ -20,6 +23,8 @@
       "automatic": "Automática",
       "language": "Idioma",
       "noPhoto": "Sin foto",
+      "failedPhoto": "No se pudo cargar la foto",
+      "photo": "Foto",
       "familyPhoto": "Figuras MISIÓN13 en una escena de escritorio",
       "counted": "Solo se cuentan los soportes de stop motion de la lista.",
       "unitGear": "Accesorios de Unidad 9 por confirmar.",
@@ -167,6 +172,8 @@
       "automatic": "Automatic",
       "language": "Language",
       "noPhoto": "No photo",
+      "failedPhoto": "Photo unavailable",
+      "photo": "Photo",
       "familyPhoto": "MISIÓN13 figures in a tabletop scene",
       "counted": "Only listed stop-motion stands are counted.",
       "unitGear": "Unidad 9 accessories are unconfirmed.",
@@ -455,6 +462,11 @@
     });
     for (const key of ["lang","theme"]) {
       document.querySelectorAll(`[data-${key}]`).forEach(b => {
+        if (key === "theme") {
+          const light = b.dataset.theme === "hybrid";
+          b.title = state.lang === "en" ? (light ? "Light theme" : "Dark theme") : (light ? "Tema claro" : "Tema oscuro");
+          b.setAttribute("aria-label",b.title);
+        }
         b.classList.toggle("is-active", b.dataset[key] === state[key]);
         b.setAttribute("aria-pressed", String(b.dataset[key] === state[key]));
       });
@@ -616,7 +628,7 @@
       grid.lang = state.lang;
       grid.innerHTML = ideas.map(u => `
         <article class="upcoming-card">
-          <button type="button" class="upcoming-media" data-idea="${u.sku}">
+          <button type="button" class="upcoming-media" data-idea="${u.sku}" aria-label="${escape(label(u.title))}">
             <img src="${u.image}" alt="${escape(label(u.title))}" loading="lazy" />
             <span class="upcoming-dev-pill">${label(u.category)}</span>
             <span class="upcoming-vote-pill" data-score="${u.sku}"></span>
@@ -640,12 +652,18 @@
     byId("modal-amount").textContent = t("illustration");
     const box = byId("modal-content");
     box.innerHTML = `<div class="modal-grid"><div>
-      <img class="modal-img" id="idea-image" src="${pictures[0]}" alt="${escape(label(idea.title))}" />
-      ${pictures.length > 1 ? `<div class="modal-thumbs">${pictures.map((g,i) => `<button type="button" class="modal-thumb-btn" data-ug="${i}" aria-label="${i+1}"><img src="${g}" alt="" /></button>`).join("")}</div>` : ""}
+      <div class="idea-gallery"><img class="modal-img" id="idea-image" src="${pictures[0]}" alt="${escape(label(idea.title))}" /></div>
+      ${pictures.length > 1 ? `<div class="modal-thumbs">${pictures.map((g,i) => `<button type="button" class="modal-thumb-btn" data-ug="${i}" aria-label="${t("photo")} ${i+1}" aria-pressed="${i === 0}"><img src="${g}" alt="" /></button>`).join("")}</div>` : ""}
       </div><div><div class="section-kicker">${label(idea.category)} · ${sku}</div>
       <h2>${label(idea.title)}</h2><p>${label(idea.blurb)}</p><p>${t("pending")}</p>
       ${wishButton(sku)}</div></div>`;
-    box.querySelectorAll("[data-ug]").forEach(b => b.onclick = () => byId("idea-image").src = pictures[Number(b.dataset.ug)]);
+    const thumbs = box.querySelectorAll("[data-ug]");
+    thumbs.forEach(b => b.onclick = () => {
+      thumbs.forEach(thumb => thumb.setAttribute("aria-pressed",String(thumb === b)));
+      const image = byId("idea-image");
+      image.alt = label(idea.title) + " · " + t("photo") + " " + (Number(b.dataset.ug)+1);
+      image.src = pictures[Number(b.dataset.ug)];
+    });
     updateWish(sku);
     openOverlay("product-modal");
   }
@@ -730,7 +748,10 @@
         </div>
       `;
       const thumb = a.querySelector("img");
-      if (thumb) thumb.onerror = () => { thumb.onerror = null; thumb.src = "assets/squad-red.jpg"; };
+      if (thumb) thumb.onerror = () => {
+        thumb.onerror = null;
+        if (!thumb.src.endsWith("/squad-red.jpg")) thumb.src = "assets/squad-red.jpg";
+      };
       host.appendChild(a);
     });
   }
@@ -764,15 +785,33 @@
   }
 
   // A broken image must not erase the variant or hide the rest of a pack.
-  document.addEventListener("error", e => {
-    const img = e.target;
-    if (img?.tagName !== "IMG" || !img.closest(".product-media,.preview-photo,.slot-card")) return;
+  function photoFailed(img) {
+    if (img?.tagName !== "IMG") return;
+    if (!img.closest(".product-media,.preview-photo,.slot-card")) {
+      // Keep gallery and squad images mounted so the next selection can load.
+      img.classList.add("photo-offline");
+      return;
+    }
     const tile = document.createElement("span");
     tile.className = "pending-photo";
-    tile.textContent = img.closest(".compact,.parts-grid,.slot-card") ? t("noPhoto") : img.alt || t("unpictured");
-    tile.setAttribute("aria-label", t("unpictured") + " · " + img.alt);
+    const small = img.closest(".compact,.parts-grid,.slot-card");
+    tile.setAttribute("role","img");
+    tile.setAttribute("aria-label", t("failedPhoto") + " · " + img.alt);
+    if (!small) {
+      const hint = document.createElement("small");
+      hint.textContent = t("failedPhoto");
+      tile.appendChild(hint);
+    }
+    tile.append(small ? t("noPhoto") : img.alt);
     img.replaceWith(tile);
+  }
+  document.addEventListener("error", e => photoFailed(e.target), true);
+  document.addEventListener("load", e => {
+    if (e.target?.tagName === "IMG") e.target.classList.remove("photo-offline");
   }, true);
+  document.querySelectorAll("img").forEach(img => {
+    if (img.complete && !img.naturalWidth) photoFailed(img);
+  });
 
   // Build a pack thumbnail from actual components, so no photo implies a
   // different selection. Unphotographed colors use a labeled typographic tile.
