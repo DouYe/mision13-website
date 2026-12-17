@@ -418,9 +418,10 @@
   function applyStaticText() {
     document.documentElement.lang = state.lang;
     document.title = t("pageTitle");
-    byId("language-group").setAttribute("aria-label", t("language"));
-    byId("hero-trio").alt = label(bySku.get("M13-BUNDLE-TRIO-RGB").product.title) + " · MISIÓN13";
-    byId("family-photo").alt = t("familyPhoto");
+    // A visitor can have the previous markup during a rolling asset update.
+    byId("language-group")?.setAttribute("aria-label", t("language"));
+    byId("hero-trio")?.setAttribute("alt",label(bySku.get("M13-BUNDLE-TRIO-RGB").product.title) + " · MISIÓN13");
+    byId("family-photo")?.setAttribute("alt",t("familyPhoto"));
     document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
     document.querySelectorAll("[data-t-html]").forEach(el => el.innerHTML = t(el.dataset.tHtml));
     for (const [id, key] of [["main-nav", "ariaNav"], ["cart-drawer", "ariaCartDrawer"],
@@ -431,13 +432,17 @@
     for (const id of ["currency","cart-currency"]) {
       const sel = byId(id);
       const automaticLabel = t("automatic") + " · " + (guessedMarket || DATA.defaultCurrency);
-      for (const opt of sel.options || []) {
-        opt.textContent = opt.value === "auto" ? automaticLabel : opt.value + " · " + t("countries")[opt.value];
+      const code = byId(id + "-code");
+      if (code) {
+        // Older native options derive the value from the label. Never rename them.
+        for (const opt of sel.options || []) {
+          opt.textContent = opt.value === "auto" ? automaticLabel : opt.value + " · " + t("countries")[opt.value];
+        }
+        code.textContent = state.currency;
       }
       sel.value = state.currency;
       sel.setAttribute("aria-label",t("currency"));
       sel.title = automaticMarket ? automaticLabel : t("countries")[state.currency] + " · " + state.currency;
-      byId(id + "-code").textContent = state.currency;
     }
     byId("market-note").textContent = automaticMarket && !guessedMarket ? t("outsideMarket") :
       t("samplePrices") + " · " + t("countries")[state.currency] + " (" + state.currency + ")" +

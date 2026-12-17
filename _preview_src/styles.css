@@ -1978,7 +1978,10 @@ body:not(.app-ready) :is(.hero-ctas, .header-actions, .main-nav, #hero-inspect-c
   pointer-events: none;
 }
 .price-picker:focus-within { outline: 3px solid #398ae6; outline-offset: 2px; }
-.price-picker select:is(#currency,#cart-currency) {
+/* If the previous script is still cached, let the browser show its own selected currency. */
+.price-picker:has(> span:empty) { display: contents; }
+.price-picker:has(> span:empty)::after { display: none; }
+.price-picker > span:not(:empty) + select:is(#currency,#cart-currency) {
   position: absolute;
   inset: 0;
   opacity: 0;
