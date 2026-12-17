@@ -10,7 +10,6 @@ Runs in GitHub Actions on every push to main (Python 3 stdlib only, ~10 seconds)
 import base64
 import hashlib
 import json
-import mimetypes
 import os
 import sys
 import urllib.error
@@ -64,8 +63,8 @@ def cf_request(method, url, token, body=None, content_type=None):
             raw = resp.read().decode("utf-8")
             return resp.status, json.loads(raw)
     except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")
-        print(f"HTTP {e.code} on {method} {url}:\n{err_body}", file=sys.stderr)
+        # Public logs should never receive provider response bodies or upload URLs.
+        print(f"Cloudflare returned HTTP {e.code} during {method}", file=sys.stderr)
         sys.exit(1)
 
 
@@ -90,6 +89,14 @@ def build_multipart(parts):
 def collect_assets(root: Path, skip_dirs):
     manifest = {}
     hash_to_file = {}
+    pages = {"index.html", "app.js", "robots.txt", "styles.css"}
+    if root.name == "_preview_src":
+        pages.add("catalog-data.js")
+    else:
+        pages.update({"404.html","privacy/index.html","terms/index.html","qr/index.html",
+                      "site-config.js","sitemap.xml"})
+    fonts = ("inter","chakra-petch") if root.name == "_preview_src" else ("inter","barlow-condensed","ibm-plex-mono")
+    pages.update("assets/"+family+"-LICENSE.txt" for family in fonts)
     for path in sorted(root.rglob("*")):
         if not path.is_file():
             continue
@@ -98,15 +105,22 @@ def collect_assets(root: Path, skip_dirs):
             continue
         if rel.name in EXCLUDED_FILES or rel.name.startswith("."):
             continue
-        raw_bytes = path.read_bytes()
         ext = path.suffix.lower()
+        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError("Static asset points outside the website")
+        if rel.as_posix() not in pages and not (
+                rel.parts[0] == "assets" and ext in {".ico",".png",".jpg",".jpeg",".webp",".svg",".woff2"}):
+            continue
+        raw_bytes = path.read_bytes()
         ext_no_dot = ext[1:] if ext.startswith(".") else ""
         b64_str = base64.b64encode(raw_bytes).decode("ascii")
         file_hash = hashlib.sha256((b64_str + ext_no_dot).encode("utf-8")).hexdigest()[:32]
         web_path = "/" + "/".join(rel.parts)
-        ctype = CONTENT_TYPE_MAP.get(ext) or mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        ctype = CONTENT_TYPE_MAP[ext]
         manifest[web_path] = {"hash": file_hash, "size": len(raw_bytes)}
         hash_to_file[file_hash] = (web_path, ctype, b64_str.encode("ascii"))
+    if any("/" + page not in manifest for page in pages):
+        raise ValueError("Missing a required public page or script")
     return manifest, hash_to_file
 
 
@@ -118,7 +132,7 @@ def deploy_worker(token, account_id, worker_name, src_dir: Path, skip_dirs, not_
     session_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}/assets-upload-session"
     _, session_res = cf_request("POST", session_url, token, body={"manifest": manifest})
     if not session_res.get("success"):
-        print(f"[{worker_name}] Upload session failed:", session_res, file=sys.stderr)
+        print(f"[{worker_name}] Upload session failed", file=sys.stderr)
         sys.exit(1)
 
     result = session_res["result"]
@@ -136,7 +150,7 @@ def deploy_worker(token, account_id, worker_name, src_dir: Path, skip_dirs, not_
         body, mp_ctype = build_multipart(parts)
         status, up_res = cf_request("POST", upload_url, upload_jwt, body=body, content_type=mp_ctype)
         if not up_res.get("success"):
-            print(f"[{worker_name}] Bucket {idx} upload failed:", up_res, file=sys.stderr)
+            print(f"[{worker_name}] Bucket {idx} upload failed", file=sys.stderr)
             sys.exit(1)
         if up_res.get("result") and up_res["result"].get("jwt"):
             completion_jwt = up_res["result"]["jwt"]
@@ -168,7 +182,7 @@ def deploy_worker(token, account_id, worker_name, src_dir: Path, skip_dirs, not_
     deploy_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}"
     status, dep_res = cf_request("PUT", deploy_url, token, body=deploy_body, content_type=deploy_ctype)
     if not dep_res.get("success"):
-        print(f"[{worker_name}] Worker deployment failed:", dep_res, file=sys.stderr)
+        print(f"[{worker_name}] Worker deployment failed", file=sys.stderr)
         sys.exit(1)
     print(f"[{worker_name}] Deployed successfully (HTTP {status})!")
 

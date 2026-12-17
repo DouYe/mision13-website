@@ -16,6 +16,14 @@
       "ariaCartDrawer": "Carrito de prueba",
       "ariaClose": "Cerrar",
       "currency": "Moneda de ejemplo",
+      "samplePrices": "Precios de referencia",
+      "outsideMarket": "Tu mercado no tiene precios locales. Mostramos un ejemplo en USD.",
+      "cartEdit": "Editar selección",
+      "remove": "Quitar",
+      "removed": "Artículo eliminado",
+      "limit": "Máximo de 50 por versión",
+      "unit": "por unidad",
+      "countries": {"MXN":"México","USD":"Estados Unidos","EUR":"España","CLP":"Chile","PEN":"Perú"},
       "announcement": "Vista previa · Precios orientativos · Sin pedidos ni pagos",
       "heroEyebrow": "MISIÓN13 · COLECCIÓN 01",
       "heroH1": "ELIGE A TU <span>ESCUADRÓN.</span>",
@@ -48,7 +56,7 @@
       "upKicker": "LABORATORIO MISIÓN13",
       "upTitle": "¿Qué modelo te interesa?",
       "upSub": "Explora 16 ideas y guarda tus favoritas. Tus votos orientan el diseño. No se aceptan reservas.",
-      "voteNotice": "El navegador guarda una referencia aleatoria por voto. En la vista previa pública se envía con el modelo para contar o retirar tu voto. Los totales se agrupan por país.",
+      "voteNotice": "El navegador guarda una referencia aleatoria por voto. En la vista previa pública se envía con el modelo para contar o retirar tu voto. Los totales públicos combinan los grupos pequeños.",
       "upRankBtn": "Ver resultados",
       "wlAdd": "♡ Añadir a mi lista",
       "wlAdded": "♥ Quitar de mi lista",
@@ -135,6 +143,14 @@
       "ariaCartDrawer": "Demo cart",
       "ariaClose": "Close",
       "currency": "Example currency",
+      "samplePrices": "Sample prices",
+      "outsideMarket": "Local prices are unavailable for this market. Showing a USD example.",
+      "cartEdit": "Edit selection",
+      "remove": "Remove",
+      "removed": "Item removed",
+      "limit": "Maximum of 50 per variant",
+      "unit": "each",
+      "countries": {"MXN":"Mexico","USD":"United States","EUR":"Spain","CLP":"Chile","PEN":"Peru"},
       "announcement": "Preview · Sample prices · Orders and payments closed",
       "heroEyebrow": "MISIÓN13 · COLLECTION 01",
       "heroH1": "PICK YOUR <span>SQUAD.</span>",
@@ -167,7 +183,7 @@
       "upKicker": "MISIÓN13 LAB",
       "upTitle": "Which ideas do you like?",
       "upSub": "Explore 16 ideas and save your favorites. Votes guide design decisions. Reservations are closed.",
-      "voteNotice": "Your browser stores a random reference for each vote. On the public preview, it is sent with the model to count or remove your vote. Totals are grouped by country.",
+      "voteNotice": "Your browser stores a random reference for each vote. On the public preview, it is sent with the model to count or remove your vote. Small groups are combined in public totals.",
       "upRankBtn": "View results",
       "wlAdd": "♡ Add to wishlist",
       "wlAdded": "♥ Remove from list",
@@ -244,17 +260,46 @@
   };
 
   const byId = id => document.getElementById(id);
+  // Market and language are independent. The edge only supplies a price-list hint.
+  // A supported explicit selection always wins, including when storage is blocked.
+  const formats = new Map([["USD","en-US"],["MXN","es-MX"],["EUR","es-ES"],["PEN","es-PE"],["CLP","es-CL"]]);
+  const browserTags = typeof navigator === "undefined" ? [] :
+    [navigator.language, ...(navigator.languages || [])].filter(Boolean);
+  const prefKey = key => qaMode ? "m13_check_" + key : key;
+  const readPref = key => { try { return localStorage.getItem(prefKey(key)); } catch { return null; } };
+  const writePref = (key, value) => { try { localStorage.setItem(prefKey(key),value); } catch {} };
+  const params = new URLSearchParams(window.location.search || "");
+  const qaMode = params.has("qa");
+  const language = [(params.get("lang") || "").toLowerCase(), readPref("mision13_lang"),
+    ...browserTags.map(tag => tag.toLowerCase().split("-")[0])].find(v => v === "es" || v === "en");
+  const hint = document.documentElement.dataset.market;
+  const localeMarket = () => {
+    for (const tag of browserTags) {
+      try {
+        const region = new Intl.Locale(tag).region;
+        if (region) return [...formats].find(([,locale]) => locale.endsWith("-" + region))?.[0];
+      } catch {}
+    }
+  };
+  const explicitMarket = [(params.get("currency") || "").toUpperCase(), readPref("m13_preview_currency")]
+    .find(code => formats.has(code));
+  const guessedMarket = formats.has(hint) ? hint : (hint === "other" ? null : localeMarket());
+  let usingFallback = !explicitMarket && !guessedMarket;
   const state = {
-    lang: DATA.defaultLang, currency: DATA.defaultCurrency, theme: "hybrid",
+    lang: language || DATA.defaultLang, currency: explicitMarket || guessedMarket || DATA.defaultCurrency,
+    theme: readPref("m13_preview_theme") === "dark" ? "dark" : "hybrid",
     category: "all", activeSquadIdx: 0, currentPack: "M13-BUNDLE-TRIO-RGB",
     selections: new Map(), cart: new Map()
   };
   const t = key => I18N[state.lang][key];
   const label = pair => pair[state.lang];
-  const money = n => new Intl.NumberFormat(state.lang === "es" ? "es-MX" : "en-US", {
-    style: "currency", currency: state.currency, currencyDisplay: "code",
-    minimumFractionDigits: Number.isInteger(n) ? 0 : 2
-  }).format(n);
+  const moneyFormats = new Map([...formats].map(([currency,locale]) => {
+    const digits = currency === "CLP" || currency === "MXN" ? 0 : 2;
+    return [currency, new Intl.NumberFormat(locale, {
+      style:"currency", currency, currencyDisplay:"code", minimumFractionDigits:digits, maximumFractionDigits:digits
+    })];
+  }));
+  const money = n => moneyFormats.get(state.currency).format(n);
   const bySku = new Map();
   for (const product of DATA.products) {
     for (const variant of product.variants) {
@@ -262,6 +307,23 @@
       bySku.set(variant.sku, { ...variant, product });
     }
     state.selections.set(product.id, product.variants[0].sku);
+  }
+  // A tab may retain demo quantities on refresh. Never restore prices or personal data.
+  const cartKey = qaMode ? "m13_check_cart" : "m13_demo_cart_1";
+  const maxPerVariant = 50;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(cartKey));
+    if (Array.isArray(saved)) for (const entry of saved.slice(0, bySku.size)) {
+      if (!Array.isArray(entry) || entry.length !== 2) continue;
+      const [sku,qty] = entry;
+      if (bySku.has(sku) && Number.isInteger(qty) && qty > 0 && qty <= maxPerVariant) state.cart.set(sku,qty);
+    }
+  } catch {}
+  function rememberCart() {
+    try {
+      if (state.cart.size) sessionStorage.setItem(cartKey,JSON.stringify([...state.cart]));
+      else sessionStorage.removeItem(cartKey);
+    } catch {}
   }
   const packs = [...bySku.values()].filter(item => item.components);
   const parts = item => item.components.map(sku => bySku.get(sku));
@@ -282,7 +344,23 @@
       byId(id).setAttribute("aria-label", t(key));
     }
     document.querySelectorAll(".icon-close").forEach(b => b.setAttribute("aria-label", t("ariaClose")));
-    byId("currency").value = state.currency;
+    for (const id of ["currency","cart-currency"]) {
+      const sel = byId(id);
+      sel.value = state.currency;
+      sel.setAttribute("aria-label",t("currency"));
+      for (const opt of sel.options || []) {
+        opt.title = t("countries")[opt.value];
+        opt.setAttribute("aria-label",opt.value + " · " + opt.title);
+      }
+    }
+    byId("market-note").textContent = usingFallback ? t("outsideMarket") :
+      t("samplePrices") + " · " + t("countries")[state.currency] + " (" + state.currency + ")";
+    document.querySelectorAll('a[href^="https://mision13.com/"]').forEach(a => {
+      const link = new URL(a.href);
+      link.searchParams.set("lang", state.lang);
+      if (qaMode) link.searchParams.set("qa","1");
+      a.href = link.href;
+    });
     for (const key of ["lang","theme"]) {
       document.querySelectorAll(`[data-${key}]`).forEach(b => {
         b.classList.toggle("is-active", b.dataset[key] === state[key]);
@@ -294,15 +372,15 @@
 
   // A vote is scoped to one idea and one add/remove cycle. A failed attempt keeps
   // its UUID for safe retries. Never write a public vote from a local preview.
-  const live = window.location.origin === "https://preview.mision13.com";
+  const live = !qaMode && window.location.origin === "https://preview.mision13.com";
   const ideas = DATA.upcomingProducts;
   const pending = new Set();
   const failures = new Map();
   const selected = new Set();
   const recognized = sku => ideas.some(idea => idea.sku === sku);
-  const storageKey = sku => "m13_vote_2_" + sku;
+  const storageKey = sku => (qaMode ? "m13_check_vote_" : "m13_vote_2_") + sku;
   const isId = id => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
-  const legacy = "m13_wishlist_skus";
+  const legacy = qaMode ? "m13_check_legacy" : "m13_wishlist_skus";
   function loadSelection() {
     selected.clear();
     let old;
@@ -486,7 +564,12 @@
       b.type = "button";
       b.className = "squad-tab" + (idx === state.activeSquadIdx ? " is-active" : "");
       b.innerHTML = `<span class="color-chip${m.id === "white" ? " is-light-swatch" : ""}" style="background:${m.accent}"></span><span>${m.name[state.lang]}</span>`;
-      b.addEventListener("click", () => { state.activeSquadIdx = idx; renderSquad(); });
+      b.setAttribute("aria-pressed",String(idx === state.activeSquadIdx));
+      b.addEventListener("click", () => {
+        state.activeSquadIdx = idx;
+        renderSquad();
+        tabs.children[idx].focus({preventScroll:true});
+      });
       tabs.appendChild(b);
     });
 
@@ -519,7 +602,7 @@
       a.rel = "noopener noreferrer";
       a.innerHTML = `
         <div class="ep-thumb">
-          <img src="https://i.ytimg.com/vi/${ep.youtubeId}/hqdefault.jpg" alt="" loading="lazy" />
+          <img src="${ep.thumb}" alt="" loading="lazy" />
           <div class="ep-play"><span>▶</span></div>
         </div>
         <div class="ep-body">
@@ -529,6 +612,8 @@
           <span class="ep-cta">${t("watchYt")}</span>
         </div>
       `;
+      const thumb = a.querySelector("img");
+      if (thumb) thumb.onerror = () => { thumb.onerror = null; thumb.src = "assets/squad-red.jpg"; };
       host.appendChild(a);
     });
   }
@@ -560,6 +645,17 @@
       host.querySelector(`[data-filter="${state.category}"]`).focus();
     });
   }
+
+  // A broken image must not erase the variant or hide the rest of a pack.
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (img?.tagName !== "IMG" || !img.closest(".product-media,.preview-photo,.slot-card")) return;
+    const tile = document.createElement("span");
+    tile.className = "pending-photo";
+    tile.textContent = img.alt || t("unpictured");
+    tile.setAttribute("aria-label", t("unpictured") + " · " + img.alt);
+    img.replaceWith(tile);
+  }, true);
 
   // Build a pack thumbnail from actual components, so no photo implies a
   // different selection. Unphotographed colors use a labeled typographic tile.
@@ -608,6 +704,7 @@
         </div>
       </div>`;
     card.querySelector(".product-media").onclick = card.querySelector(".product-title").onclick = () => openProductModal(sku);
+    card.querySelector(".btn").setAttribute("aria-label", t("addBtn") + " · " + title(item));
     card.querySelector(".btn").onclick = () => addToCart(sku);
     const pick = card.querySelector("select");
     if (pick) pick.onchange = () => {
@@ -678,16 +775,33 @@
     byId("builder-add-btn").onclick = () => addToCart(active.sku);
   }
 
+  function focusCart(sku, button) {
+    const list = byId("cart-items");
+    const row = [...list.querySelectorAll(".cart-item")].find(x => x.dataset.sku === sku);
+    const target = row && (row.querySelector(button) || row.querySelector("[data-dec]"));
+    if (target) {
+      const btn = target.disabled ? row.querySelector("[data-remove]") : target;
+      btn.focus({preventScroll:true});
+      btn.scrollIntoView({block:"nearest"});
+    }
+    else byId("close-cart-btn").focus({preventScroll:true});
+  }
   function addToCart(sku) {
     if (!bySku.has(sku)) return;
-    state.cart.set(sku, Math.min(99, (state.cart.get(sku) || 0) + 1));
+    const n = Math.min(maxPerVariant, (state.cart.get(sku) || 0) + 1);
+    state.cart.set(sku,n);
+    rememberCart();
     renderCart();
     openOverlay("cart-drawer");
+    const row = [...byId("cart-items").querySelectorAll(".cart-item")].find(x => x.dataset.sku === sku);
+    row?.scrollIntoView({block:"nearest"});
+    byId("cart-status").textContent = title(bySku.get(sku)) + " × " + n + (n === maxPerVariant ? " · " + t("limit") : "");
   }
 
   function renderCart() {
     const count = [...state.cart.values()].reduce((sum, n) => sum + n, 0);
     byId("header-cart-count").textContent = String(count);
+    byId("open-cart-btn").setAttribute("aria-label",t("ariaCartBtn") + " (" + count + ")");
     byId("cart-subtotal").textContent = money(subtotal());
     byId("checkout-demo-btn").disabled = !count;
     const list = byId("cart-items");
@@ -696,21 +810,34 @@
       const item = bySku.get(sku);
       const row = document.createElement("div");
       row.className = "cart-item";
+      row.dataset.sku = sku;
       row.innerHTML = `<div class="preview-photo compact">${imageFor(item,true)}</div>
         <div><strong>${title(item)}</strong>
         <div class="cart-ref">${sku}</div>
+        ${item.components ? `<div class="cart-ref">${contents(item)}</div>` : ""}
+        <div class="cart-unit">${cost(item,1)} · ${t("unit")}</div>
         <div class="cart-qty">
-          <button type="button" data-dec aria-label="${t("less")}">−</button>${n}
-          <button type="button" data-inc aria-label="${t("more")}" ${n===99?"disabled":""}>+</button>
+          <button type="button" data-dec aria-label="${t("less")} · ${escape(title(item))}" ${n===1?"disabled":""}>−</button><span>${n}</span>
+          <button type="button" data-inc aria-label="${t("more")} · ${escape(title(item))}" ${n===maxPerVariant?"disabled":""}>+</button>
           <strong>${cost(item,n)}</strong>
-        </div></div>`;
-      const change = qty => {
+        </div>
+        <button type="button" class="remove-line" data-remove aria-label="${t("remove")} · ${escape(title(item))}">${t("remove")}</button>
+        ${n===maxPerVariant?`<span class="cart-ref"> · ${t("limit")}</span>`:""}
+        </div>`;
+      const change = (qty,control) => {
+        if (state.cart.get(sku) !== n || qty < 0 || qty > maxPerVariant) return;
+        const pos = [...state.cart.keys()].indexOf(sku);
         if (qty === 0) state.cart.delete(sku);
         else state.cart.set(sku, qty);
+        rememberCart();
         renderCart();
+        const next = [...state.cart.keys()];
+        focusCart(qty ? sku : next[pos] || next[pos-1],qty > 0 && qty < maxPerVariant ? control : "[data-dec]");
+        byId("cart-status").textContent = title(item) + (qty ? " × " + qty : " · " + t("removed"));
       };
-      row.querySelector("[data-dec]").onclick = () => change(n-1);
-      row.querySelector("[data-inc]").onclick = () => change(n+1);
+      row.querySelector("[data-dec]").onclick = () => { if (n > 1) change(n-1,"[data-dec]"); };
+      row.querySelector("[data-inc]").onclick = () => change(n+1,"[data-inc]");
+      row.querySelector("[data-remove]").onclick = () => change(0,"[data-dec]");
       list.appendChild(row);
     }
   }
@@ -719,14 +846,25 @@
     if (!state.cart.size) return;
     byId("checkout-summary").innerHTML = [...state.cart].map(([sku, qty]) => {
       const item = bySku.get(sku);
-      return `<p>${qty}× ${title(item)}<br><small>${sku}</small><br><strong>${cost(item,qty)}</strong></p>`;
+      return `<p>${qty}× ${title(item)}<br><small>${sku}</small>
+        ${item.components ? `<br><small>${contents(item)}</small>` : ""}
+        <br><strong>${cost(item,qty)}</strong></p>`;
     }).join("") + `<hr><strong>${t("cartSubtotal")} · ${money(subtotal())}</strong>`;
     openOverlay("checkout-modal");
   }
 
-  let focusBefore;
+  let focusBefore, focusKey;
+  const focusSource = () => {
+    const active = document.activeElement;
+    const card = active?.closest?.(".product-card");
+    if (card) return "#" + card.id + (active.classList.contains("btn") ? " .btn" : " .product-media");
+    return active?.id ? "#" + active.id : null;
+  };
   function openOverlay(id) {
-    if (!byId("overlay").classList.contains("is-open")) focusBefore = document.activeElement;
+    if (!byId("overlay").classList.contains("is-open")) {
+      focusBefore = document.activeElement;
+      focusKey = focusSource();
+    }
     document.querySelectorAll(".modal, #cart-drawer").forEach(el => {
       el.classList.toggle("is-open", el.id === id);
       el.inert = el.id !== id;
@@ -734,15 +872,19 @@
     byId("overlay").classList.add("is-open");
     document.querySelectorAll("header, main, footer").forEach(el => el.inert = true);
     document.body.style.overflow = "hidden";
+    const panel = byId(id).querySelector(".modal-card");
+    if (panel) panel.scrollTop = 0;
+    if (id === "cart-drawer") byId(id).scrollTop = 0;
     byId(id).querySelector(".icon-close").focus({preventScroll:true});
   }
   function closeAllOverlays() {
     if (!byId("overlay").classList.contains("is-open")) return;
     document.querySelectorAll(".modal, #cart-drawer, #overlay").forEach(el => el.classList.remove("is-open"));
-    byId("cart-drawer").inert = true;
+    document.querySelectorAll(".modal, #cart-drawer").forEach(el => el.inert = true);
     document.querySelectorAll("header, main, footer").forEach(el => el.inert = false);
     document.body.style.overflow = "";
-    focusBefore?.focus({preventScroll:true});
+    const back = focusBefore?.isConnected ? focusBefore : focusKey && document.querySelector(focusKey);
+    (back || byId("open-cart-btn")).focus({preventScroll:true});
   }
 
   function renderAll() {
@@ -765,16 +907,47 @@
     if (e.target.classList.contains("modal")) closeAllOverlays();
   });
   window.addEventListener("storage", e => {
-    if (!e.key || e.key === legacy || e.key.startsWith("m13_vote_2_")) {
+    if (!e.key || e.key === legacy || e.key.startsWith(storageKey(""))) {
       loadSelection();
       renderUpcoming();
       syncWishlistCounts();
     }
   });
-  document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { state.lang = b.dataset.lang; renderAll(); });
-  document.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => { state.theme = b.dataset.theme; applyStaticText(); });
+  function clearPreset(key) {
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has(key)) {
+        url.searchParams.delete(key);
+        history.replaceState(history.state,"",url);
+      }
+    } catch {}
+  }
+  document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
+    state.lang = b.dataset.lang;
+    writePref("mision13_lang",state.lang);
+    clearPreset("lang");
+    renderAll();
+  });
+  document.querySelectorAll("[data-theme]").forEach(b => b.onclick = () => {
+    state.theme = b.dataset.theme;
+    writePref("m13_preview_theme",state.theme);
+    applyStaticText();
+  });
   document.querySelectorAll(".icon-close, #overlay, #close-checkout-btn-2").forEach(b => b.onclick = closeAllOverlays);
-  byId("currency").onchange = e => { state.currency = e.target.value; renderAll(); };
+  byId("currency").onchange = byId("cart-currency").onchange = e => {
+    const code = e.target.value;
+    if (!formats.has(code)) { e.target.value = state.currency; return; }
+    state.currency = code;
+    usingFallback = false;
+    writePref("m13_preview_currency",code);
+    clearPreset("currency");
+    applyStaticText();
+    renderProducts();
+    renderBuilder();
+    renderCart();
+    byId("cart-status").textContent = "";
+  };
+  byId("edit-selection").onclick = () => openOverlay("cart-drawer");
   byId("open-cart-btn").onclick = () => openOverlay("cart-drawer");
   byId("hero-inspect-collector").onclick = () => openProductModal("M13-BUNDLE-TRIO-RGB");
   byId("open-wishlist-stats-btn").onclick = () => {
@@ -784,5 +957,6 @@
   };
   byId("checkout-demo-btn").onclick = openSummary;
   renderAll();
+  document.body.classList.add("app-ready");
   syncWishlistCounts();
 })();

@@ -2,11 +2,14 @@
 (function () {
   const cfg = window.MISION13_CONFIG;
   if (!cfg) return;
+  const qaMode = new URLSearchParams(location.search).has("qa");
+  const languageKey = qaMode ? "m13_check_mision13_lang" : "mision13_lang";
 
   /* ------------------------------------------------------------------------
      1. Privacy-Safe Traffic Counter & Click Event Tracker (Zero Cookies)
      ------------------------------------------------------------------------ */
   function initAnalytics() {
+    if (qaMode) return;
     const a = cfg.analytics || {};
     // Optional Cloudflare Web Analytics beacon (pageviews, countries, devices)
     if (a.cloudflareToken && a.cloudflareToken.trim() !== "") {
@@ -40,7 +43,7 @@
   }
 
   function trackEvent(name, props) {
-    if (new URLSearchParams(location.search).has("qa")) return;
+    if (qaMode) return;
     try {
       const a = cfg.analytics || {};
       if (a.firstPartyEndpoint && typeof window !== "undefined" && window.location.protocol.startsWith("http")) {
@@ -78,7 +81,7 @@
     const q = (params.get("lang") || "").toLowerCase();
     if (q === "en" || q === "es") return q;
     try {
-      const saved = localStorage.getItem("mision13_lang");
+      const saved = localStorage.getItem(languageKey);
       if (saved === "en" || saved === "es") return saved;
     } catch (_) {}
     if (cfg.autoDetectBrowserLang && typeof navigator !== "undefined") {
@@ -114,11 +117,12 @@
       thumbBox.className = "episode-thumb-box";
 
       const img = document.createElement("img");
-      img.src = "https://i.ytimg.com/vi/" + encodeURIComponent(ep.youtubeId) + "/hqdefault.jpg";
+      img.src = ep.thumb || "assets/squad-red.jpg";
       img.alt = ep.title[currentLang] || ep.title.es;
       img.loading = "lazy";
       img.onerror = function () {
-        img.src = "assets/squad-red.jpg";
+        img.onerror = null;
+        img.src = "/assets/squad-red.jpg";
       };
 
       const playPill = document.createElement("span");
@@ -301,11 +305,28 @@
     currentLang = lang === "en" ? "en" : "es";
     if (isManualSwitch) {
       try {
-        localStorage.setItem("mision13_lang", currentLang);
+        localStorage.setItem(languageKey, currentLang);
       } catch (_) {}
       trackEvent("switch_language", { lang: currentLang });
     }
     document.documentElement.lang = currentLang;
+    // Carry the language across the two sites without passing any other visitor data.
+    document.querySelectorAll("a[data-collection], a[href]").forEach(link => {
+      const raw = link.getAttribute("href");
+      if (!raw || raw.startsWith("#")) return;
+      const url = new URL(raw,location.href);
+      if (link.hasAttribute("data-collection") ||
+          (url.origin === location.origin && ["/", "/privacy/", "/terms/"].includes(url.pathname))) {
+        url.searchParams.set("lang",currentLang);
+        if (qaMode) url.searchParams.set("qa","1");
+        link.href = url.href;
+      }
+    });
+    if (new URLSearchParams(location.search).has("lang")) {
+      const url = new URL(location.href);
+      url.searchParams.set("lang",currentLang);
+      try { history.replaceState(history.state,"",url); } catch {}
+    }
 
     const dict = cfg.copy[currentLang] || cfg.copy.es;
 

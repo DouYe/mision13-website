@@ -8,7 +8,7 @@
 window.MISION13_CONFIG = {
   // 1. OFFICIAL LINKS & CONTACT (Spanish primary channel @mision13)
   domain: "mision13.com",
-  contactEmail: "23dream.studio@gmail.com",
+  contactEmail: "mision13store@outlook.com",
   socials: {
     youtube: "https://www.youtube.com/@mision13?sub_confirmation=1",
     youtubeChannel: "https://www.youtube.com/@mision13",
@@ -35,6 +35,7 @@ window.MISION13_CONFIG = {
   episodes: [
     {
       youtubeId: "mbhdH_FcwjY",
+      thumb: "assets/episode-mbhdH_FcwjY.jpg",
       url: "https://www.youtube.com/shorts/mbhdH_FcwjY",
       tag: { es: "FIGURAS REALES · 11.2M+ VISTAS", en: "REAL FIGURES · 11.2M+ VIEWS" },
       title: {
@@ -48,6 +49,7 @@ window.MISION13_CONFIG = {
     },
     {
       youtubeId: "RBx3NTSNVbM",
+      thumb: "assets/episode-RBx3NTSNVbM.jpg",
       url: "https://www.youtube.com/shorts/RBx3NTSNVbM",
       tag: { es: "FIGURAS REALES · 6.7M+ VISTAS", en: "REAL FIGURES · 6.7M+ VIEWS" },
       title: {
@@ -61,6 +63,7 @@ window.MISION13_CONFIG = {
     },
     {
       youtubeId: "w7hNFUkl_4k",
+      thumb: "assets/episode-w7hNFUkl_4k.jpg",
       url: "https://www.youtube.com/shorts/w7hNFUkl_4k",
       tag: { es: "FIGURAS REALES · 3.5M+ VISTAS", en: "REAL FIGURES · 3.5M+ VIEWS" },
       title: {
@@ -183,7 +186,7 @@ window.MISION13_CONFIG = {
       {
         q: "¿Tuviste un pedido pendiente en la tienda anterior?",
         aHtml:
-          'La persona adulta que hizo la compra puede consultar al vendedor y a su proveedor de pago sobre las opciones y los plazos disponibles. Para orientación general, puede escribir a <a href="mailto:23dream.studio@gmail.com">23dream.studio@gmail.com</a> sin enviar capturas, códigos, documentos, datos de pago ni direcciones.'
+          'La persona adulta que hizo la compra puede consultar al vendedor y a su proveedor de pago sobre las opciones y los plazos disponibles. Para orientación general, puede escribir a <a href="mailto:mision13store@outlook.com">mision13store@outlook.com</a> sin enviar capturas, códigos, documentos, datos de pago ni direcciones.'
       }
     ],
     en: [
@@ -198,7 +201,7 @@ window.MISION13_CONFIG = {
       {
         q: "Had an undelivered order from the previous store?",
         aHtml:
-          'The adult who placed the order can ask the seller and payment provider about options and deadlines. For general guidance, an adult can email <a href="mailto:23dream.studio@gmail.com">23dream.studio@gmail.com</a> without screenshots, codes, ID documents, payment details or addresses.'
+          'The adult who placed the order can ask the seller and payment provider about options and deadlines. For general guidance, an adult can email <a href="mailto:mision13store@outlook.com">mision13store@outlook.com</a> without screenshots, codes, ID documents, payment details or addresses.'
       }
     ]
   },
@@ -244,6 +247,7 @@ window.MISION13_CONFIG = {
       card3Badge: "EN DESARROLLO",
       card3Title: "La colección MISIÓN13",
       card3Subtitle: "Tienda cerrada",
+      collectionLink: "Ver catálogo de muestra →",
       card3Body:
         "Conoce a Base 13, Filo Oscuro, Clone #8, Aracno y Unidad 9. Por ahora no hay ventas, preventas ni canjes.",
 
@@ -319,6 +323,7 @@ window.MISION13_CONFIG = {
       card3Badge: "IN DEVELOPMENT",
       card3Title: "The MISIÓN13 collection",
       card3Subtitle: "Store closed",
+      collectionLink: "View collection preview →",
       card3Body:
         "Meet Base 13, Filo Oscuro, Clone #8, Aracno and Unidad 9. Sales, preorders and redemptions are closed.",
 

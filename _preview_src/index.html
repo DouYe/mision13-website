@@ -1,17 +1,15 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-market="auto">
 <head>
-  <meta name="referrer" content="same-origin" />
+  <meta name="referrer" content="no-referrer" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>MISIÓN13 · Vista previa de la colección</title>
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261215a" />
+  <link rel="preload" href="assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css?v=20261217a" />
 </head>
 <body>
   <!-- Announcement Bar -->
@@ -37,7 +35,7 @@
       <div class="header-actions">
         <select id="currency" aria-label="Moneda de ejemplo">
           <option>MXN</option><option>USD</option><option>EUR</option>
-          <option>CLP</option><option>PEN</option><option>HKD</option>
+          <option>CLP</option><option>PEN</option>
         </select>
         <div class="seg-control" role="group" aria-label="Tema / Theme">
           <button class="seg-btn" type="button" data-theme="hybrid" title="Claro / Light">☀️</button>
@@ -56,6 +54,11 @@
   </header>
 
   <main id="top">
+    <div class="container load-notice" role="status">
+      <p>Si el catálogo no aparece, activa JavaScript y vuelve a cargar la página. La tienda sigue cerrada.</p>
+      <p lang="en">If the catalog doesn’t appear, enable JavaScript and reload this page. The store is closed.</p>
+      <a href="https://mision13.com/">MISIÓN13</a>
+    </div>
     <!-- Hero -->
     <section class="hero">
       <div class="container hero-grid">
@@ -139,6 +142,7 @@
             <div class="section-kicker" data-t="catKicker">CATÁLOGO DE MUESTRA</div>
             <h2 class="section-title" data-t="catTitle">Figuras, packs y accesorios</h2>
             <p class="section-sub" data-t="catSub">Toca una imagen para ver los detalles. Las imágenes son ilustrativas. Los colores, los acabados y los accesorios finales pueden variar.</p>
+            <p id="market-note" class="market-note" role="status"></p>
           </div>
         </div>
 
@@ -186,7 +190,7 @@
             <div class="section-kicker" data-t="upKicker">LABORATORIO MISIÓN13</div>
             <h2 class="section-title" data-t="upTitle">¿Qué modelo te interesa?</h2>
             <p class="section-sub" data-t="upSub">Explora 16 ideas y guarda tus favoritas. Tus votos orientan el diseño. No se aceptan reservas.</p>
-            <p class="vote-notice"><span data-t="voteNotice">El navegador guarda una referencia aleatoria por voto. En la vista previa pública se envía con el modelo para contar o retirar tu voto. Los totales se agrupan por país.</span> <a href="https://mision13.com/privacy/" target="_blank" rel="noopener noreferrer" data-t="footerPrivacy">Privacidad</a></p>
+            <p class="vote-notice"><span data-t="voteNotice">El navegador guarda una referencia aleatoria por voto. En la vista previa pública se envía con el modelo para contar o retirar tu voto. Los totales públicos combinan los grupos pequeños.</span> <a href="https://mision13.com/privacy/" target="_blank" rel="noopener noreferrer" data-t="footerPrivacy">Privacidad</a></p>
           </div>
           <div class="upcoming-meta-pills">
             <span class="wishlist-total-pill" id="wishlist-total-pill" role="status">♡</span>
@@ -351,7 +355,7 @@
         <div class="credit"><a href="https://www.lucky13toys.com/13-series" target="_blank" rel="noopener noreferrer">Dummy 13 by soozafone</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)</div>
       </div>
       <div class="footer-links">
-        <a href="mailto:23dream.studio@gmail.com" data-t="footerSupport">Soporte de MISIÓN13 Studio</a>
+        <a href="mailto:mision13store@outlook.com" data-t="footerSupport">Soporte de MISIÓN13 Studio</a>
         <a href="https://mision13.com/" target="_blank" rel="noopener noreferrer" data-t="footerLive">Visitar mision13.com</a>
         <a href="https://mision13.com/privacy/" target="_blank" rel="noopener noreferrer" data-t="footerPrivacy">Privacidad</a>
         <a href="https://mision13.com/terms/" target="_blank" rel="noopener noreferrer" data-t="footerTerms">Términos</a>
@@ -368,7 +372,13 @@
       <h2 data-t="cartTitle">Carrito de prueba</h2>
       <button class="icon-close" id="close-cart-btn" type="button" aria-label="Cerrar">✕</button>
     </div>
+    <label class="cart-market"><span data-t="currency">Moneda de ejemplo</span>
+      <select id="cart-currency" aria-label="Moneda de ejemplo">
+        <option>MXN</option><option>USD</option><option>EUR</option><option>CLP</option><option>PEN</option>
+      </select>
+    </label>
     <div class="cart-items" id="cart-items"></div>
+    <div class="sr-cart" role="status" id="cart-status"></div>
     <div class="drawer-foot">
       <div class="subtotal-row">
         <span data-t="cartSubtotal">Subtotal de ejemplo</span>
@@ -395,7 +405,8 @@
       <h3 style="font-family:var(--font-display);font-size:24px;margin:0 0 10px;" data-t="chkTitle">Tu selección</h3>
       <p style="font-size:14px;color:var(--muted);margin:0 0 16px;" data-t="chkDesc">Este resumen es una simulación. No reserva existencias ni genera pedidos o cobros.</p>
       <div id="checkout-summary" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px;font-size:13px;text-align:left;"></div>
-      <button class="btn btn-primary btn-full" type="button" id="close-checkout-btn-2" data-t="chkClose">Seguir explorando</button>
+      <button class="btn btn-primary btn-full" type="button" id="edit-selection" data-t="cartEdit">Editar selección</button>
+      <button class="btn btn-full" type="button" id="close-checkout-btn-2" data-t="chkClose">Seguir explorando</button>
     </div>
   </div>
 
@@ -410,7 +421,7 @@
     </div>
   </div>
 
-  <script src="catalog-data.js?v=20261215a"></script>
-  <script src="app.js?v=20261215a"></script>
+  <script src="catalog-data.js?v=20261217a"></script>
+  <script src="app.js?v=20261217a"></script>
 </body>
 </html>

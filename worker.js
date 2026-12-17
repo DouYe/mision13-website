@@ -9,6 +9,23 @@ const noStore = {"Cache-Control":"no-store", "X-Robots-Tag":"noindex, nofollow"}
 const reply = (status, value) => value === undefined ? new Response(null,{status,headers:noStore}) :
   Response.json(value,{status,headers:noStore});
 const country = req => /^[A-Z]{2}$/.test(req.cf?.country || "") ? req.cf.country : "XX";
+// Never echo a country, visitor header or arbitrary query value into HTML.
+const MARKETS = new Map([["MX","MXN"],["US","USD"],["ES","EUR"],["CL","CLP"],["PE","PEN"]]);
+async function previewHome(req,env,url) {
+  // A cached conditional response could retain the previous visitor's market.
+  const asset = await env.ASSETS.fetch(new Request(new URL("/",url.origin)));
+  if (asset.status !== 200 || !asset.headers.get("Content-Type")?.includes("text/html")) {
+    return reply(503);
+  }
+  const cc = country(req);
+  const hint = MARKETS.get(cc) || (cc === "XX" ? "auto" : "other");
+  const html = (await asset.text()).replace('data-market="auto"', 'data-market="'+hint+'"');
+  return new Response(req.method === "HEAD" ? null : html, {headers:{
+    ...noStore, "Content-Type":"text/html; charset=utf-8", "Referrer-Policy":"no-referrer",
+    "X-Content-Type-Options":"nosniff", "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
+    "Content-Security-Policy":"base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+  }});
+}
 function device(req) {
   const ua = req.headers.get("User-Agent") || "";
   return /ipad|tablet|playbook|silk/i.test(ua) ? "tablet" : /mobi|android|iphone|ipod/i.test(ua) ? "mobile" : "desktop";
@@ -67,7 +84,13 @@ async function summary(db) {
     total_votes += n;
     if (n) by_country[cc] = (by_country[cc]||0)+n;
   }
-  return {totals,clicks,by_country,total_votes,updated_at:new Date().toISOString()};
+  // Retain the existing totals contract without exposing rare locations in the public API.
+  const published = {};
+  for (const [code,n] of Object.entries(by_country)) {
+    const group = MARKETS.has(code) && n >= 10 ? code : "OTHER";
+    published[group] = (published[group] || 0) + n;
+  }
+  return {totals,clicks,by_country:published,total_votes,updated_at:new Date().toISOString()};
 }
 async function wishlist(db, req, data) {
   const {sku,action,vote_id} = data;
@@ -126,6 +149,9 @@ export default {
       const route=url.pathname.match(/^\/qr(?:\/([1-6]))?\/?$/);
       if (!route) return reply(404);
       return collector(req,env,ctx,url,route[1]);
+    }
+    if (PREVIEW && ["/","/index.html"].includes(url.pathname) && ["GET","HEAD"].includes(req.method)) {
+      return previewHome(req,env,url);
     }
     const asset=await env.ASSETS.fetch(req);
     if (!PREVIEW) return asset;

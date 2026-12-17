@@ -2,6 +2,43 @@
    MISIÓN13 — Darkroom Physical Cinema Design System (Zero-Build Static CSS)
    ========================================================================== */
 
+/* Local Latin subsets. See each font family's LICENSE.txt file in assets. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("assets/inter-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("assets/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/barlow-condensed-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("assets/barlow-condensed-latin-800-normal.woff2") format("woff2");
+}
+
 :root {
   --bg-void: #070709;
   --bg-surface: #0e1015;
@@ -591,6 +628,19 @@ a {
   margin: 0 0 6px;
 }
 
+.collection-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  color: var(--ink-primary);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--crimson-bright);
+  text-underline-offset: 5px;
+}
+.collection-link:hover, .collection-link:focus-visible { text-decoration-thickness: 3px; }
 .card-desc {
   margin: 0;
   color: var(--ink-secondary);
