@@ -17,7 +17,12 @@
       "ariaClose": "Cerrar",
       "currency": "Moneda de ejemplo",
       "samplePrices": "Precios de referencia",
-      "automatic": "Restablecer moneda automática",
+      "automatic": "Automática",
+      "language": "Idioma",
+      "noPhoto": "Sin foto",
+      "familyPhoto": "Figuras MISIÓN13 en una escena de escritorio",
+      "counted": "Solo se cuentan los soportes de stop motion de la lista.",
+      "unitGear": "Accesorios de Unidad 9 por confirmar.",
       "clearCart": "Vaciar carrito",
       "undo": "Deshacer",
       "undoEdit": "Deshacer cambio",
@@ -159,7 +164,12 @@
       "ariaClose": "Close",
       "currency": "Example currency",
       "samplePrices": "Sample prices",
-      "automatic": "Reset to automatic currency",
+      "automatic": "Automatic",
+      "language": "Language",
+      "noPhoto": "No photo",
+      "familyPhoto": "MISIÓN13 figures in a tabletop scene",
+      "counted": "Only listed stop-motion stands are counted.",
+      "unitGear": "Unidad 9 accessories are unconfirmed.",
       "clearCart": "Clear cart",
       "undo": "Undo",
       "undoEdit": "Undo change",
@@ -314,7 +324,7 @@
   const explicitMarket = [(params.get("currency") || "").toUpperCase(), readPref("m13_preview_currency")]
     .find(code => formats.has(code));
   const guessedMarket = formats.has(hint) ? hint : (hint === "other" ? null : localeMarket());
-  let usingFallback = !explicitMarket && !guessedMarket;
+  let automaticMarket = !explicitMarket;
   const state = {
     lang: language || DATA.defaultLang, currency: explicitMarket || guessedMarket || DATA.defaultCurrency,
     theme: readPref("m13_preview_theme") === "dark" ? "dark" : "hybrid",
@@ -408,6 +418,9 @@
   function applyStaticText() {
     document.documentElement.lang = state.lang;
     document.title = t("pageTitle");
+    byId("language-group").setAttribute("aria-label", t("language"));
+    byId("hero-trio").alt = label(bySku.get("M13-BUNDLE-TRIO-RGB").product.title) + " · MISIÓN13";
+    byId("family-photo").alt = t("familyPhoto");
     document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
     document.querySelectorAll("[data-t-html]").forEach(el => el.innerHTML = t(el.dataset.tHtml));
     for (const [id, key] of [["main-nav", "ariaNav"], ["cart-drawer", "ariaCartDrawer"],
@@ -417,15 +430,18 @@
     document.querySelectorAll(".icon-close").forEach(b => b.setAttribute("aria-label", t("ariaClose")));
     for (const id of ["currency","cart-currency"]) {
       const sel = byId(id);
+      const automaticLabel = t("automatic") + " · " + (guessedMarket || DATA.defaultCurrency);
+      for (const opt of sel.options || []) {
+        opt.textContent = opt.value === "auto" ? automaticLabel : opt.value + " · " + t("countries")[opt.value];
+      }
       sel.value = state.currency;
       sel.setAttribute("aria-label",t("currency"));
-      for (const opt of sel.options || []) {
-        opt.title = opt.value === "auto" ? t("automatic") : t("countries")[opt.value];
-        opt.setAttribute("aria-label",opt.value + " · " + opt.title);
-      }
+      sel.title = automaticMarket ? automaticLabel : t("countries")[state.currency] + " · " + state.currency;
+      byId(id + "-code").textContent = state.currency;
     }
-    byId("market-note").textContent = usingFallback ? t("outsideMarket") :
-      t("samplePrices") + " · " + t("countries")[state.currency] + " (" + state.currency + ")";
+    byId("market-note").textContent = automaticMarket && !guessedMarket ? t("outsideMarket") :
+      t("samplePrices") + " · " + t("countries")[state.currency] + " (" + state.currency + ")" +
+      (automaticMarket ? " · " + t("automatic") : "");
     document.querySelectorAll('a[href^="https://mision13.com/"]').forEach(a => {
       const link = new URL(a.href);
       link.searchParams.set("lang", state.lang);
@@ -748,7 +764,7 @@
     if (img?.tagName !== "IMG" || !img.closest(".product-media,.preview-photo,.slot-card")) return;
     const tile = document.createElement("span");
     tile.className = "pending-photo";
-    tile.textContent = img.alt || t("unpictured");
+    tile.textContent = img.closest(".compact,.parts-grid,.slot-card") ? t("noPhoto") : img.alt || t("unpictured");
     tile.setAttribute("aria-label", t("unpictured") + " · " + img.alt);
     img.replaceWith(tile);
   }, true);
@@ -761,7 +777,8 @@
       return `<span class="parts-grid" style="--part-cols:${cells.length === 8 ? 4 : 2}">${cells.map(part => imageFor(part, true)).join("")}</span>`;
     }
     if (item.image) return `<img src="${item.image}" alt="${escape(title(item))}" loading="lazy">`;
-    return `<span class="pending-photo">${small ? "" : `<small>${t("unpictured")}</small>`}${label(item.label || item.product.title)}</span>`;
+    if (small) return `<span class="pending-photo">${t("noPhoto")}</span>`;
+    return `<span class="pending-photo"><small>${t("unpictured")}</small>${label(item.label || item.product.title)}</span>`;
   }
 
   function packSize(item) {
@@ -771,17 +788,24 @@
       stands + " " + (stands === 1 ? t("stand") : t("stands").toLowerCase());
   }
 
-  function contents(item) {
+  // A model may be shown using a stand. Count separately listed stands only.
+  const hasUnit9 = item => item.product.id === "dummy-9" ||
+    Boolean(item.components && parts(item).some(part => part.product.id === "dummy-9"));
+  const gearNote = () => t("unitGear") + " " + t("counted");
+  const firstUnit9 = () => [...state.cart.keys()].find(sku => hasUnit9(bySku.get(sku)));
+  function contents(item, showNote = true) {
+    const note = showNote && hasUnit9(item) ? " " + gearNote() : "";
     if (!item.components) {
       if (item.product.category === "accessories") return t("standOnly");
-      return t(item.product.id === "spider-mech" ? "oneSet" : "oneFigure");
+      return t(item.product.id === "spider-mech" ? "oneSet" : "oneFigure") + note;
     }
     const colors = [], others = [];
     for (const part of parts(item)) {
       if (part.product.category === "core") colors.push(label(part.label));
       else if (part.product.category !== "accessories") others.push(title(part));
     }
-    return [packSize(item), "Base 13 (" + colors.join(", ") + ")", ...others].join(" · ");
+    return [packSize(item), "Base 13 (" + colors.join(", ") + ")", ...others].join(" · ") +
+      (note ? "." + note : "");
   }
 
   function selector(item, inCart = 0) {
@@ -809,7 +833,7 @@
       </button>
       <div class="product-body">
         <h3 class="product-title">${label(p.title)}</h3>
-        <p class="product-sub">${item.components ? packSize(item) : contents(item)}</p>
+        <p class="product-sub">${item.components ? packSize(item) : hasUnit9(item) ? t("unitGear") : contents(item)}</p>
         ${selector(item)}
         <div class="product-foot">
           <div class="price-stack"><span class="price-now">${money(price(item))}</span></div>
@@ -821,8 +845,7 @@
     card.querySelector(".btn").onclick = () => addToCart(sku);
     const pick = card.querySelector("select");
     if (pick) pick.onchange = () => {
-      state.selections.set(p.id, pick.value);
-      paintCard(card, bySku.get(pick.value));
+      syncChoice(pick.value);
       card.querySelector("select").focus({ preventScroll: true });
     };
   }
@@ -858,9 +881,7 @@
     byId("modal-add-btn").onclick = () => addToCart(sku);
     const pick = box.querySelector("select");
     if (pick) pick.onchange = () => {
-      state.selections.set(item.product.id, pick.value);
-      const card = byId("card-" + item.product.id);
-      if (card) paintCard(card, bySku.get(pick.value));
+      syncChoice(pick.value);
       openProductModal(pick.value, true);
     };
     if (update) pick?.focus({ preventScroll: true });
@@ -876,8 +897,7 @@
         <span class="tier-price">${money(price(item))}</span>
       </button>`).join("");
     host.querySelectorAll("button").forEach(b => b.onclick = () => {
-      state.currentPack = b.dataset.pack;
-      renderBuilder();
+      syncChoice(b.dataset.pack);
       host.querySelector(`[data-pack="${state.currentPack}"]`).focus({ preventScroll: true });
     });
     const slots = byId("builder-slots");
@@ -972,6 +992,7 @@
     byId("checkout-demo-btn").disabled = !count;
     const list = byId("cart-items");
     list.innerHTML = !count ? `<p>${t("emptyCart")}</p>` : "";
+    const noteSku = firstUnit9();
     for (const [sku, n] of state.cart) {
       const item = bySku.get(sku);
       const row = document.createElement("div");
@@ -981,7 +1002,8 @@
         <div><strong>${escape(label(item.product.title))}</strong>
         ${selector(item,n)}
         <div class="cart-ref">${sku}</div>
-        ${item.components || item.product.category === "accessories" ? `<div class="cart-ref">${contents(item)}</div>` : ""}
+        ${item.components || item.product.category === "accessories" ? `<div class="cart-ref">${contents(item,false)}</div>` : ""}
+        ${sku === noteSku ? `<div class="cart-ref">${gearNote()}</div>` : ""}
         <div class="cart-unit">${cost(item,1)} · ${t("unit")}</div>
         <div class="cart-qty">
           <button type="button" data-dec aria-label="${t("less")} · ${escape(title(item))}" ${n===1?"disabled":""}>−</button><span>${n}</span>
@@ -1032,9 +1054,10 @@
     byId("checkout-summary").innerHTML = [...state.cart].map(([sku, qty]) => {
       const item = bySku.get(sku);
       return `<p>${qty}× ${title(item)}<br><small>${sku}</small>
-        ${item.components || item.product.category === "accessories" ? `<br><small>${contents(item)}</small>` : ""}
+        ${item.components || item.product.category === "accessories" ? `<br><small>${contents(item,false)}</small>` : ""}
         <br><strong>${cost(item,qty)}</strong></p>`;
-    }).join("") + `<hr><p>${physicalSummary()}</p><strong>${t("cartSubtotal")} · ${money(subtotal())}</strong>`;
+    }).join("") + `<hr><p>${physicalSummary()}${firstUnit9() ? `<br><small>${gearNote()}</small>` : ""}</p>
+        <strong>${t("cartSubtotal")} · ${money(subtotal())}</strong>`;
     openOverlay("checkout-modal");
   }
 
@@ -1129,12 +1152,12 @@
     const code = e.target.value;
     if (code === "auto") {
       state.currency = guessedMarket || DATA.defaultCurrency;
-      usingFallback = !guessedMarket;
+      automaticMarket = true;
       try { localStorage.removeItem(prefKey("m13_preview_currency")); } catch {}
     } else {
       if (!formats.has(code)) { e.target.value = state.currency; return; }
       state.currency = code;
-      usingFallback = false;
+      automaticMarket = false;
       writePref("m13_preview_currency",code);
     }
     clearPreset("currency");

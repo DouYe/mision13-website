@@ -115,7 +115,7 @@ window.MISION13_PREVIEW = {
       tag: { es: "EN DESARROLLO · IDEA", en: "IN DEVELOPMENT · CONCEPT" },
       category: { es: "EXHIBIDOR", en: "DISPLAY" },
       image: "assets/prod-real-pod-hero.jpg",
-      title: { es: "Cápsula Vitrina Oficial \"13\"", en: "Official \"13\" Display Pod" },
+      title: { es: "Cápsula Vitrina \"13\"", en: "\"13\" Display Pod" },
       blurb: { es: "Vitrina hexagonal con puertas transparentes y soporte integrado para exhibir tu figura favorita.", en: "Hexagonal showcase capsule with clear double doors and built-in action stand." }
     },
     {

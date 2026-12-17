@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="preload" href="assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=20261217d" />
+  <link rel="stylesheet" href="styles.css?v=20261217e" />
 </head>
 <body>
   <!-- Announcement Bar -->
@@ -33,17 +33,20 @@
       </nav>
 
       <div class="header-actions">
-        <select id="currency" aria-label="Moneda de ejemplo">
-          <option>MXN</option><option>USD</option><option>EUR</option>
-          <option>CLP</option><option>PEN</option><option value="auto">Auto</option>
-        </select>
+        <span class="price-picker">
+          <span aria-hidden="true" id="currency-code">USD</span>
+          <select id="currency" aria-label="Moneda de ejemplo">
+            <option value="MXN">MXN</option><option value="USD">USD</option><option value="EUR">EUR</option>
+            <option value="CLP">CLP</option><option value="PEN">PEN</option><option value="auto">Auto</option>
+          </select>
+        </span>
         <div class="seg-control" role="group" aria-label="Tema / Theme">
           <button class="seg-btn" type="button" data-theme="hybrid" title="Claro / Light">☀️</button>
           <button class="seg-btn" type="button" data-theme="dark" title="Oscuro / Dark">🌙</button>
         </div>
-        <div class="seg-control" role="group" aria-label="Language">
-          <button class="seg-btn" type="button" data-lang="es">ES</button>
-          <button class="seg-btn" type="button" data-lang="en">EN</button>
+        <div class="seg-control" role="group" id="language-group" aria-label="Idioma">
+          <button class="seg-btn" type="button" lang="es" aria-label="Español" data-lang="es">ES</button>
+          <button class="seg-btn" type="button" lang="en" aria-label="English" data-lang="en">EN</button>
         </div>
         <button class="cart-trigger" id="open-cart-btn" type="button" aria-label="Carrito">
           <span aria-hidden="true">🛒</span>
@@ -87,7 +90,7 @@
         </div>
 
         <div class="hero-visual">
-          <img class="hero-video" src="assets/prod-real-trio-rgb.jpg" alt="Trío RGB · MISIÓN13" />
+          <img id="hero-trio" class="hero-video" src="assets/prod-real-trio-rgb.jpg" alt="Trío RGB · MISIÓN13" />
           <span class="hero-live-pill" data-t="heroLivePill">IMAGEN DE REFERENCIA</span>
           <div class="hero-float-card">
             <div class="hero-float-meta">
@@ -205,7 +208,7 @@
     <section class="section" id="para-padres" data-section="parents">
       <div class="container parents-shell">
         <div class="parents-media">
-          <img src="assets/parents-real-playtime.jpg" alt="Figuras MISIÓN13 en escena de escritorio — juego creativo" loading="lazy" />
+          <img id="family-photo" src="assets/parents-real-playtime.jpg" alt="Figuras MISIÓN13 en escena de escritorio — juego creativo" loading="lazy" />
         </div>
         <div>
           <div class="section-kicker" data-t="parKicker">PARA FAMILIAS</div>
@@ -373,9 +376,13 @@
       <button class="icon-close" id="close-cart-btn" type="button" aria-label="Cerrar">✕</button>
     </div>
     <label class="cart-market"><span data-t="currency">Moneda de ejemplo</span>
-      <select id="cart-currency" aria-label="Moneda de ejemplo">
-        <option>MXN</option><option>USD</option><option>EUR</option><option>CLP</option><option>PEN</option><option value="auto">Auto</option>
-      </select>
+      <span class="price-picker">
+        <span aria-hidden="true" id="cart-currency-code">USD</span>
+        <select id="cart-currency" aria-label="Moneda de ejemplo">
+          <option value="MXN">MXN</option><option value="USD">USD</option><option value="EUR">EUR</option>
+          <option value="CLP">CLP</option><option value="PEN">PEN</option><option value="auto">Auto</option>
+        </select>
+      </span>
     </label>
     <div class="cart-items" id="cart-items"></div>
     <div class="cart-check" id="cart-check" hidden>
@@ -425,7 +432,7 @@
     </div>
   </div>
 
-  <script src="catalog-data.js?v=20261217d"></script>
-  <script src="app.js?v=20261217d"></script>
+  <script src="catalog-data.js?v=20261217e"></script>
+  <script src="app.js?v=20261217e"></script>
 </body>
 </html>
