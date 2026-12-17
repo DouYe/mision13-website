@@ -45,7 +45,7 @@
       "trust1T": "Individuales",
       "trust1P": "Elige un color del Escuadrón Base 13.",
       "trust2T": "Jefes",
-      "trust2P": "Filo Oscuro, Clone #8, Aracno y Unidad 9.",
+      "trust2P": "Filo Oscuro, Clone 8, Aracno y Unidad 9.",
       "trust3T": "Packs fijos",
       "trust3P": "Revisa los colores y la cantidad de soportes de cada pack.",
       "trust4T": "Envío por confirmar",
@@ -111,10 +111,13 @@
       "watchYt": "Ver en YouTube →",
       "addToCartFull": "Añadir a la prueba",
       "illustration": "Referencia visual",
+      "standOnly": "Un soporte para figuras. La figura se vende por separado.",
+      "oneFigure": "Una figura del color seleccionado.",
+      "oneSet": "Una unidad del color seleccionado.",
       "unpictured": "Imagen pendiente",
       "model": "Modelo",
       "variant": "Versión",
-      "previewOnly": "Precio de ejemplo · Sin venta",
+      "stand": "soporte",
       "local": "Lista local · Sin voto público",
       "saved": "en tu lista",
       "saving": "Guardando…",
@@ -176,9 +179,9 @@
       "heroFloatBtn": "View pack",
       "heroLivePill": "REFERENCE IMAGE",
       "trust1T": "Single figures",
-      "trust1P": "Pick a Core Squad 13 color.",
+      "trust1P": "Choose one of six Base 13 colors.",
       "trust2T": "Bosses",
-      "trust2P": "Filo Oscuro, Clone #8, Aracno and Unidad 9.",
+      "trust2P": "Filo Oscuro, Clone 8, Aracno and Unidad 9.",
       "trust3T": "Fixed packs",
       "trust3P": "Check the colors and number of stands in each pack.",
       "trust4T": "Shipping to be confirmed",
@@ -244,10 +247,13 @@
       "watchYt": "Watch on YouTube →",
       "addToCartFull": "Add to demo cart",
       "illustration": "Visual reference",
+      "standOnly": "One display stand. Figure sold separately.",
+      "oneFigure": "One figure in the selected color.",
+      "oneSet": "One set in the selected color.",
       "unpictured": "Image pending",
       "model": "Model",
       "variant": "Version",
-      "previewOnly": "Sample price · Preview only",
+      "stand": "stand",
       "local": "Local wishlist · No public vote",
       "saved": "saved",
       "saving": "Saving…",
@@ -569,6 +575,8 @@
     const idea = ideas.find(u => u.sku === sku);
     if (!idea) return;
     const pictures = idea.gallery || [idea.image];
+    byId("product-modal").setAttribute("aria-label",label(idea.title));
+    byId("modal-amount").textContent = t("illustration");
     const box = byId("modal-content");
     box.innerHTML = `<div class="modal-grid"><div>
       <img class="modal-img" id="idea-image" src="${pictures[0]}" alt="${escape(label(idea.title))}" />
@@ -716,14 +724,24 @@
     return `<span class="pending-photo">${small ? "" : `<small>${t("unpictured")}</small>`}${label(item.label || item.product.title)}</span>`;
   }
 
+  function packSize(item) {
+    const pieces = parts(item);
+    const stands = pieces.filter(p => p.product.category === "accessories").length;
+    return (pieces.length - stands) + " " + t("figures").toLowerCase() + " + " +
+      stands + " " + (stands === 1 ? t("stand") : t("stands").toLowerCase());
+  }
+
   function contents(item) {
-    if (!item.components) return item.label ? label(item.label) : label(item.product.title);
-    const lines = new Map();
-    for (const part of parts(item)) {
-      const name = part.product.category === "core" ? label(part.label) : title(part);
-      lines.set(name, (lines.get(name) || 0) + 1);
+    if (!item.components) {
+      if (item.product.category === "accessories") return t("standOnly");
+      return t(item.product.id === "spider-mech" ? "oneSet" : "oneFigure");
     }
-    return [...lines].map(([name, qty]) => (qty === 1 ? "" : qty + "× ") + name).join(" + ");
+    const colors = [], others = [];
+    for (const part of parts(item)) {
+      if (part.product.category === "core") colors.push(label(part.label));
+      else if (part.product.category !== "accessories") others.push(title(part));
+    }
+    return [packSize(item), "Base 13 (" + colors.join(", ") + ")", ...others].join(" · ");
   }
 
   function selector(item) {
@@ -746,7 +764,7 @@
       </button>
       <div class="product-body">
         <h3 class="product-title">${label(p.title)}</h3>
-        <p class="product-sub">${item.components ? contents(item) : t("illustration")}</p>
+        <p class="product-sub">${item.components ? packSize(item) : contents(item)}</p>
         ${selector(item)}
         <div class="product-foot">
           <div class="price-stack"><span class="price-now">${money(price(item))}</span></div>
@@ -781,14 +799,16 @@
     const item = bySku.get(sku);
     if (!item) return;
     const box = byId("modal-content");
+    byId("product-modal").setAttribute("aria-label",title(item));
+    byId("modal-amount").textContent = t("bldTotalLbl") + " · " + money(price(item));
     box.innerHTML = `<div class="modal-grid">
         <div class="preview-photo">${imageFor(item)}</div>
         <div><div class="section-kicker">${t("illustration")}</div>
         <h2>${label(item.product.title)}</h2>${selector(item)}
-        <p>${contents(item)}</p><p class="product-sub">${sku}</p>
-        <p>${t("previewOnly")}</p>
+        <p class="modal-includes">${contents(item)}</p>
         <button class="btn btn-primary btn-full" id="modal-add-btn" type="button">${t("addToCartFull")} · ${money(price(item))}</button>
-        <p class="product-sub safety">${t("par2P")}</p></div>
+        <p class="product-sub safety">${t("par2P")}</p>
+        <p class="product-sub">${sku}</p></div>
       </div>`;
     byId("modal-add-btn").onclick = () => addToCart(sku);
     const pick = box.querySelector("select");
@@ -868,7 +888,7 @@
       row.innerHTML = `<div class="preview-photo compact">${imageFor(item,true)}</div>
         <div><strong>${title(item)}</strong>
         <div class="cart-ref">${sku}</div>
-        ${item.components ? `<div class="cart-ref">${contents(item)}</div>` : ""}
+        ${item.components || item.product.category === "accessories" ? `<div class="cart-ref">${contents(item)}</div>` : ""}
         <div class="cart-unit">${cost(item,1)} · ${t("unit")}</div>
         <div class="cart-qty">
           <button type="button" data-dec aria-label="${t("less")} · ${escape(title(item))}" ${n===1?"disabled":""}>−</button><span>${n}</span>
@@ -914,7 +934,7 @@
     byId("checkout-summary").innerHTML = [...state.cart].map(([sku, qty]) => {
       const item = bySku.get(sku);
       return `<p>${qty}× ${title(item)}<br><small>${sku}</small>
-        ${item.components ? `<br><small>${contents(item)}</small>` : ""}
+        ${item.components || item.product.category === "accessories" ? `<br><small>${contents(item)}</small>` : ""}
         <br><strong>${cost(item,qty)}</strong></p>`;
     }).join("") + `<hr><p>${physicalSummary()}</p><strong>${t("cartSubtotal")} · ${money(subtotal())}</strong>`;
     openOverlay("checkout-modal");

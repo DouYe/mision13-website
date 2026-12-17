@@ -14,7 +14,7 @@ window.MISION13_PREVIEW = {
     },
     {
       id: "squad-base", handle: "escuadron-base-13", category: "core",
-      title: {"es": "Escuadrón Base 13", "en": "Core Squad 13"},
+      title: {"es": "Escuadrón Base 13", "en": "Base 13 Figure"},
       prices: {"MXN": 399.0, "USD": 19.99, "EUR": 19.99, "CLP": 18990.0, "PEN": 74.9},
       variants: [
         {"sku": "M13-688-51-RED", "image": "assets/squad-red.jpg", "label": {"es": "Rojo", "en": "Red"}},
@@ -37,7 +37,7 @@ window.MISION13_PREVIEW = {
     },
     {
       id: "clone-8", handle: "clone-8-edicion-tactica", category: "bosses",
-      title: {"es": "Clone #8", "en": "Clone #8"},
+      title: {"es": "Clone 8", "en": "Clone 8"},
       prices: {"MXN": 599.0, "USD": 29.99, "EUR": 28.99, "CLP": 28990.0, "PEN": 112.9},
       variants: [
         {"sku": "M13-688-C2-BLACK", "image": "assets/prod-real-clone8-hero.jpg", "label": {"es": "Negro Mate", "en": "Matte Black"}},
@@ -61,7 +61,7 @@ window.MISION13_PREVIEW = {
       prices: {"MXN": 579.0, "USD": 28.99, "EUR": 27.99, "CLP": 27990.0, "PEN": 109.9},
       variants: [
         {"sku": "M13-688-95-PURPLE", "image": "assets/prod-real-dummy9-hero.jpg", "label": {"es": "Morado Translúcido", "en": "Translucent Purple"}},
-        {"sku": "M13-688-91-CLEAR", "image": "assets/prod-real-dummy9-clear-hero.jpg", "label": {"es": "Cristal Translúcido", "en": "Crystal Clear"}},
+        {"sku": "M13-688-91-CLEAR", "image": "assets/prod-real-dummy9-clear-hero.jpg", "label": {"es": "Cristal Translúcido", "en": "Translucent Crystal"}},
         {"sku": "M13-688-92-RED", "label": {"es": "Rojo Translúcido", "en": "Translucent Red"}},
       ]
     },
@@ -77,7 +77,7 @@ window.MISION13_PREVIEW = {
     },
     {
       id: "pack-squad-6", handle: "pack-escuadron-completo-6", category: "bundles",
-      title: {"es": "Escuadrón completo", "en": "Full Squad"},
+      title: {"es": "Escuadrón de seis", "en": "Six-Figure Squad"},
       prices: {"MXN": 1599.0, "USD": 79.99, "EUR": 79.99, "CLP": 76990.0, "PEN": 299.9},
       variants: [
         {"sku": "M13-BUNDLE-SQUAD-6", "components": ["M13-688-51-RED", "M13-688-51-BLUE", "M13-688-51-GREEN", "M13-688-51-WHITE", "M13-688-51-BLACK", "M13-688-51-YELLOW", "M13-688-25-STAND", "M13-688-25-STAND"]},
@@ -85,7 +85,7 @@ window.MISION13_PREVIEW = {
     },
     {
       id: "pack-boss-vault", handle: "boveda-boss-3-mas-3", category: "bundles",
-      title: {"es": "Bóveda Boss 3+3", "en": "Boss Vault 3+3"},
+      title: {"es": "Bóveda Boss 3 + 3", "en": "Boss Vault 3 + 3"},
       prices: {"MXN": 1999.0, "USD": 99.99, "EUR": 99.99, "CLP": 95990.0, "PEN": 374.9},
       variants: [
         {"sku": "M13-BUNDLE-BOSS-VAULT", "components": ["M13-688-51-RED", "M13-688-51-BLUE", "M13-688-51-GREEN", "M13-688-Y1-REDBLK", "M13-688-65-BLACK", "M13-688-95-PURPLE", "M13-688-25-STAND", "M13-688-25-STAND"]},
@@ -93,7 +93,7 @@ window.MISION13_PREVIEW = {
     },
     {
       id: "action-stand-13", handle: "base-stop-motion-13", category: "accessories",
-      title: {"es": "Base Stop-Motion 13", "en": "Stop-Motion Stand 13"},
+      title: {"es": "Soporte para stop motion", "en": "Stop-Motion Stand 13"},
       prices: {"MXN": 199.0, "USD": 9.99, "EUR": 9.99, "CLP": 9990.0, "PEN": 36.9},
       variants: [
         {"sku": "M13-688-25-STAND", "image": "assets/prod-real-stand13-hero.jpg"},

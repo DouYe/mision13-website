@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="preload" href="assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="styles.css?v=20261217b" />
+  <link rel="stylesheet" href="styles.css?v=20261217c" />
 </head>
 <body>
   <!-- Announcement Bar -->
@@ -114,7 +114,7 @@
           <div class="trust-icon">🛡️</div>
           <div>
             <h3 data-t="trust2T">Jefes</h3>
-            <p data-t="trust2P">Filo Oscuro, Clone #8, Aracno y Unidad 9.</p>
+            <p data-t="trust2P">Filo Oscuro, Clone 8, Aracno y Unidad 9.</p>
           </div>
         </div>
         <div class="trust-item">
@@ -396,7 +396,7 @@
   <!-- Product Quick-View Modal -->
   <div class="modal" id="product-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <button class="icon-close" id="close-modal-btn" type="button" style="position:absolute;top:16px;right:16px;" aria-label="Cerrar">✕</button>
+      <div class="dialog-bar"><strong id="modal-amount"></strong><button class="icon-close" id="close-modal-btn" type="button" aria-label="Cerrar">✕</button></div>
       <div id="modal-content"></div>
     </div>
   </div>
@@ -404,8 +404,7 @@
   <!-- Preview Checkout Notice Modal -->
   <div class="modal" id="checkout-modal" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:480px;text-align:center;">
-      <button class="icon-close" id="close-checkout-btn" type="button" style="position:absolute;top:16px;right:16px;" aria-label="Cerrar">✕</button>
-      <div class="section-kicker" style="margin-bottom:8px;" data-t="chkKicker">VISTA PREVIA</div>
+      <div class="dialog-bar"><span class="section-kicker" data-t="chkKicker">VISTA PREVIA</span><button class="icon-close" id="close-checkout-btn" type="button" aria-label="Cerrar">✕</button></div>
       <h3 style="font-family:var(--font-display);font-size:24px;margin:0 0 10px;" data-t="chkTitle">Tu selección</h3>
       <p style="font-size:14px;color:var(--muted);margin:0 0 16px;" data-t="chkDesc">Este resumen es una simulación. No reserva existencias ni genera pedidos o cobros.</p>
       <div id="checkout-summary" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px;font-size:13px;text-align:left;"></div>
@@ -417,15 +416,14 @@
   <!-- Live Wishlist Demand Leaderboard Modal -->
   <div class="modal" id="wishlist-stats-modal" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:600px;">
-      <button class="icon-close" id="close-wishlist-stats-btn" type="button" style="position:absolute;top:16px;right:16px;" aria-label="Cerrar">✕</button>
-      <div class="section-kicker" style="margin-bottom:6px;" data-t="wlModalKicker">IDEAS EN DESARROLLO</div>
+      <div class="dialog-bar"><span class="section-kicker" data-t="wlModalKicker">IDEAS EN DESARROLLO</span><button class="icon-close" id="close-wishlist-stats-btn" type="button" aria-label="Cerrar">✕</button></div>
       <h3 style="font-family:var(--font-display);font-size:24px;margin:0 0 6px;" data-t="wlModalTitle">Votos de la comunidad</h3>
       <p style="font-size:13px;color:var(--muted);margin:0 0 14px;" id="wl-modal-sub" role="status"></p>
       <div id="wl-leaderboard-body" class="wl-leaderboard-body"></div>
     </div>
   </div>
 
-  <script src="catalog-data.js?v=20261217b"></script>
-  <script src="app.js?v=20261217b"></script>
+  <script src="catalog-data.js?v=20261217c"></script>
+  <script src="app.js?v=20261217c"></script>
 </body>
 </html>
