@@ -20,6 +20,12 @@
       "automatic": "Restablecer moneda automática",
       "clearCart": "Vaciar carrito",
       "undo": "Deshacer",
+      "undoEdit": "Deshacer cambio",
+      "undoRemove": "Recuperar artículo",
+      "switchVariant": "Cambiar versión",
+      "combined": "Cantidades sumadas",
+      "restored": "Carrito restaurado",
+      "sessionWarning": "No pudimos guardar los cambios en esta pestaña. Si recargas, podrías perderlos.",
       "figures": "Figuras",
       "stands": "Soportes",
       "outsideMarket": "Tu mercado no tiene precios locales. Mostramos un ejemplo en USD.",
@@ -156,6 +162,12 @@
       "automatic": "Reset to automatic currency",
       "clearCart": "Clear cart",
       "undo": "Undo",
+      "undoEdit": "Undo change",
+      "undoRemove": "Undo removal",
+      "switchVariant": "Change version",
+      "combined": "Quantities combined",
+      "restored": "Cart restored",
+      "sessionWarning": "Changes couldn’t be saved in this tab. Reloading may lose them.",
       "figures": "Figures",
       "stands": "Stands",
       "outsideMarket": "Local prices are unavailable for this market. Showing a USD example.",
@@ -329,6 +341,7 @@
   // A tab may retain demo quantities on refresh. Never restore prices or personal data.
   const cartKey = qaMode ? "m13_check_cart" : "m13_demo_cart_1";
   const maxPerVariant = 50;
+  let sessionWarning = false;
   try {
     const saved = JSON.parse(sessionStorage.getItem(cartKey));
     if (Array.isArray(saved)) for (const entry of saved.slice(0, bySku.size)) {
@@ -337,11 +350,22 @@
       if (bySku.has(sku) && Number.isInteger(qty) && qty > 0 && qty <= maxPerVariant) state.cart.set(sku,qty);
     }
   } catch {}
+  // Only stored cart lines supply these defaults. Never remember a separate browsing history.
+  for (const sku of state.cart.keys()) {
+    const item = bySku.get(sku);
+    state.selections.set(item.product.id, sku);
+    if (item.components) state.currentPack = sku;
+  }
   function rememberCart() {
     try {
       if (state.cart.size) sessionStorage.setItem(cartKey,JSON.stringify([...state.cart]));
       else sessionStorage.removeItem(cartKey);
-    } catch {}
+      sessionWarning = false;
+    } catch {
+      sessionWarning = true;
+      // Prefer an empty reload to showing a stale selection after a failed write.
+      try { sessionStorage.removeItem(cartKey); } catch {}
+    }
   }
   const packs = [...bySku.values()].filter(item => item.components);
   const parts = item => item.components.map(sku => bySku.get(sku));
@@ -357,7 +381,23 @@
     }
     return t("figures") + " " + figures + " · " + t("stands") + " " + stands;
   }
-  let lastCleared;
+  let lastChange;
+  function rememberEdit(label, sku) {
+    lastChange = {label, sku, lines:new Map(state.cart), choices:new Map(state.selections), pack:state.currentPack};
+  }
+  function syncChoice(sku) {
+    const item = bySku.get(sku);
+    const key = item.product.id;
+    if (state.selections.get(key) !== sku) {
+      state.selections.set(key, sku);
+      const card = byId("card-" + key);
+      if (card) paintCard(card, item);
+    }
+    if (item.components && state.currentPack !== sku) {
+      state.currentPack = sku;
+      renderBuilder();
+    }
+  }
   const title = item => label(item.product.title) + (item.label ? " · " + label(item.label) : "");
   const price = item => item.product.prices[state.currency];
   const unitCents = item => Math.round(price(item) * 100);
@@ -370,7 +410,7 @@
     document.title = t("pageTitle");
     document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
     document.querySelectorAll("[data-t-html]").forEach(el => el.innerHTML = t(el.dataset.tHtml));
-    for (const [id, key] of [["main-nav", "ariaNav"], ["open-cart-btn", "ariaCartBtn"], ["cart-drawer", "ariaCartDrawer"],
+    for (const [id, key] of [["main-nav", "ariaNav"], ["cart-drawer", "ariaCartDrawer"],
                             ["currency", "currency"], ["product-modal", "model"], ["checkout-modal", "chkTitle"], ["wishlist-stats-modal", "wlModalTitle"]]) {
       byId(id).setAttribute("aria-label", t(key));
     }
@@ -744,13 +784,18 @@
     return [packSize(item), "Base 13 (" + colors.join(", ") + ")", ...others].join(" · ");
   }
 
-  function selector(item) {
+  function selector(item, inCart = 0) {
     const choices = item.product.variants;
     if (choices.length === 1) return "";
+    const aria = inCart ? t("switchVariant") + " · " + title(item) : t("variant") + " · " + label(item.product.title);
     return `<label class="variant-picker">
       <span aria-hidden="true">${escape(label(item.label))}</span>
-      <select class="variant-select" aria-label="${t("variant")} · ${escape(label(item.product.title))}">
-       ${choices.map(v => `<option value="${v.sku}" ${item.sku === v.sku ? "selected" : ""}>${label(v.label)}</option>`).join("")}
+      <select class="variant-select" aria-label="${escape(aria)}">
+       ${choices.map(v => {
+          const same = item.sku === v.sku;
+          const tooMany = inCart && !same && (state.cart.get(v.sku) || 0) + inCart > maxPerVariant;
+          return `<option value="${v.sku}" ${same ? "selected" : tooMany ? "disabled" : ""}>${escape(label(v.label))}${tooMany ? " · " + t("limit") : ""}</option>`;
+       }).join("")}
      </select></label>`;
   }
 
@@ -848,31 +893,78 @@
   function focusCart(sku, button) {
     const list = byId("cart-items");
     const row = [...list.querySelectorAll(".cart-item")].find(x => x.dataset.sku === sku);
-    const target = row && (row.querySelector(button) || row.querySelector("[data-dec]"));
+    const target = row && row.querySelector(button);
     if (target) {
-      const btn = target.disabled ? row.querySelector("[data-remove]") : target;
+      const btn = target.disabled ? row.querySelector(button === "[data-dec]" ? "[data-inc]" : "[data-dec]") : target;
       btn.focus({preventScroll:true});
+      if (button === "select") row.scrollIntoView({block:"nearest"});
       btn.scrollIntoView({block:"nearest"});
     }
     else byId("close-cart-btn").focus({preventScroll:true});
   }
   function addToCart(sku) {
     if (!bySku.has(sku)) return;
-    lastCleared = null;
+    lastChange = null;
     const n = Math.min(maxPerVariant, (state.cart.get(sku) || 0) + 1);
+    // Last added is also the selected variant on a reload.
+    state.cart.delete(sku);
     state.cart.set(sku,n);
     rememberCart();
     renderCart();
     openOverlay("cart-drawer");
+    syncChoice(sku);
     const row = [...byId("cart-items").querySelectorAll(".cart-item")].find(x => x.dataset.sku === sku);
     row?.scrollIntoView({block:"nearest"});
     byId("cart-status").textContent = title(bySku.get(sku)) + " × " + n + (n === maxPerVariant ? " · " + t("limit") : "");
   }
 
+  function replaceVariant(sku, to, qty) {
+    const before = bySku.get(sku);
+    const after = bySku.get(to);
+    const already = state.cart.get(to) || 0;
+    if (!before || !after || before.product !== after.product || sku === to ||
+        !Number.isInteger(qty) || qty < 1 || qty !== state.cart.get(sku) ||
+        already + qty > maxPerVariant) return false;
+    rememberEdit("undoEdit", sku);
+    state.cart.delete(sku);
+    state.cart.delete(to);
+    state.cart.set(to, already + qty);
+    rememberCart();
+    syncChoice(to);
+    renderCart();
+    focusCart(to, "select");
+    byId("cart-status").textContent = (already ? t("combined") + " · " : "") +
+      title(after) + " × " + (already + qty);
+    return true;
+  }
+  function changeQuantity(sku, previous, qty, control) {
+    const item = bySku.get(sku);
+    if (!item || state.cart.get(sku) !== previous || !Number.isInteger(qty) ||
+        qty < 0 || qty > maxPerVariant || qty === previous) return;
+    if (qty === 0) {
+      rememberEdit("undoRemove", sku);
+      state.cart.delete(sku);
+      const remaining = [...state.cart.keys()].reverse().find(key => bySku.get(key).product === item.product);
+      if (remaining) syncChoice(remaining);
+    } else {
+      lastChange = null;
+      state.cart.set(sku, qty);
+    }
+    rememberCart();
+    renderCart();
+    if (qty) focusCart(sku, control);
+    else byId(state.cart.size ? "cart-undo" : "cart-clear").focus();
+    byId("cart-status").textContent = title(item) + (qty ? " × " + qty : " · " + t("removed"));
+  }
+
   function renderCart() {
     const count = [...state.cart.values()].reduce((sum, n) => sum + n, 0);
     byId("header-cart-count").textContent = count > 99 ? "99+" : String(count);
-    byId("cart-check").hidden = !count && !lastCleared;
+    byId("cart-check").hidden = !count && !lastChange;
+    byId("cart-undo").hidden = !count || !lastChange;
+    byId("cart-undo").textContent = lastChange ? t(lastChange.label) : "";
+    byId("cart-storage").hidden = !sessionWarning;
+    byId("cart-storage").textContent = sessionWarning ? t("sessionWarning") : "";
     byId("cart-units").textContent = count ? physicalSummary() : "";
     byId("cart-clear").textContent = t(count ? "clearCart" : "undo");
     byId("open-cart-btn").setAttribute("aria-label",t("ariaCartBtn") + " (" + count + ")");
@@ -886,7 +978,8 @@
       row.className = "cart-item";
       row.dataset.sku = sku;
       row.innerHTML = `<div class="preview-photo compact">${imageFor(item,true)}</div>
-        <div><strong>${title(item)}</strong>
+        <div><strong>${escape(label(item.product.title))}</strong>
+        ${selector(item,n)}
         <div class="cart-ref">${sku}</div>
         ${item.components || item.product.category === "accessories" ? `<div class="cart-ref">${contents(item)}</div>` : ""}
         <div class="cart-unit">${cost(item,1)} · ${t("unit")}</div>
@@ -898,35 +991,40 @@
         <button type="button" class="remove-line" data-remove aria-label="${t("remove")} · ${escape(title(item))}">${t("remove")}</button>
         ${n===maxPerVariant?`<span class="cart-ref"> · ${t("limit")}</span>`:""}
         </div>`;
-      const change = (qty,control) => {
-        if (state.cart.get(sku) !== n || qty < 0 || qty > maxPerVariant) return;
-        const pos = [...state.cart.keys()].indexOf(sku);
-        if (qty === 0) state.cart.delete(sku);
-        else state.cart.set(sku, qty);
-        rememberCart();
-        renderCart();
-        const next = [...state.cart.keys()];
-        focusCart(qty ? sku : next[pos] || next[pos-1],qty > 0 && qty < maxPerVariant ? control : "[data-dec]");
-        byId("cart-status").textContent = title(item) + (qty ? " × " + qty : " · " + t("removed"));
+      const pick = row.querySelector("select");
+      if (pick) pick.onchange = () => {
+        if (!replaceVariant(sku, pick.value, n)) pick.value = sku;
       };
-      row.querySelector("[data-dec]").onclick = () => { if (n > 1) change(n-1,"[data-dec]"); };
-      row.querySelector("[data-inc]").onclick = () => change(n+1,"[data-inc]");
-      row.querySelector("[data-remove]").onclick = () => change(0,"[data-dec]");
+      row.querySelector("[data-dec]").onclick = () => { if (n > 1) changeQuantity(sku,n,n-1,"[data-dec]"); };
+      row.querySelector("[data-inc]").onclick = () => changeQuantity(sku,n,n+1,"[data-inc]");
+      row.querySelector("[data-remove]").onclick = () => changeQuantity(sku,n,0);
       list.appendChild(row);
     }
   }
 
+  function undoCartChange() {
+    if (!lastChange) return;
+    const restore = lastChange;
+    lastChange = null;
+    state.cart = restore.lines;
+    state.selections = restore.choices;
+    state.currentPack = restore.pack;
+    rememberCart();
+    renderProducts();
+    renderBuilder();
+    renderCart();
+    byId("cart-status").textContent = t("restored") + " · " + physicalSummary();
+    if (restore.sku) focusCart(restore.sku, restore.label === "undoEdit" ? "select" : "[data-inc]");
+    else byId("close-cart-btn").focus();
+  }
+  byId("cart-undo").onclick = undoCartChange;
   byId("cart-clear").onclick = () => {
-    if (state.cart.size) {
-      lastCleared = new Map(state.cart);
-      state.cart.clear();
-    } else if (lastCleared) {
-      for (const [sku,qty] of lastCleared) state.cart.set(sku,qty);
-      lastCleared = null;
-    } else return;
+    if (!state.cart.size) { undoCartChange(); return; }
+    rememberEdit("undo");
+    state.cart.clear();
     rememberCart();
     renderCart();
-    byId("cart-status").textContent = state.cart.size ? physicalSummary() : t("emptyCart");
+    byId("cart-status").textContent = t("emptyCart");
     byId("cart-clear").focus({preventScroll:true});
   };
   function openSummary() {
@@ -970,9 +1068,11 @@
     document.querySelectorAll(".modal, #cart-drawer").forEach(el => el.inert = true);
     document.querySelectorAll("header, main, footer").forEach(el => el.inert = false);
     document.body.style.overflow = "";
-    if (lastCleared) {
-      lastCleared = null;
-      byId("cart-check").hidden = true;
+    byId("cart-status").textContent = "";
+    if (lastChange) {
+      lastChange = null;
+      byId("cart-undo").hidden = true;
+      byId("cart-check").hidden = !state.cart.size;
     }
     const back = focusBefore?.isConnected ? focusBefore : focusKey && document.querySelector(focusKey);
     (back || byId("open-cart-btn")).focus({preventScroll:true});
