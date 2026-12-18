@@ -7,6 +7,54 @@
       !window.getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim())) return;
   const I18N = {
     "es": {
+      "offerKicker": "Simulador",
+      "offerTitle": "¿Una, dos o tres?",
+      "offerIntro": "Descuentos de prueba · Solo Base 13 individual",
+      "regular": "Precio normal",
+      "event": "Simular oferta",
+      "eventLabel": "Ejemplo de oferta",
+      "eventNotice": "Oferta de prueba · Sin registro, pedidos ni pagos",
+      "alone": "Si lo pides solo",
+      "noOrders": "Sin pedidos ni pagos.",
+      "vsParts": "menos que por separado",
+      "noStand": "Soporte por separado",
+      "welcomeScope": "Ejemplo de bienvenida por email para adultos.",
+      "welcome": "Bienvenida",
+      "wed": "Miércoles",
+      "both": "Con ambos",
+      "previewOnly": "Simulación sin registro. No hay promociones activas ni pedidos.",
+      "single": "Una figura",
+      "justOne": "Elige 1 de 6 colores",
+      "redBlue": "Rojo y azul + soporte",
+      "rgbSet": "Rojo, azul y verde + soporte",
+      "together": "Envío estándar incluido",
+      "free": "Gratis",
+      "shipping": "Envío estándar",
+      "shippingFrom": "Envío estándar gratis desde",
+      "noTax": "Estimación sin impuestos adicionales",
+      "estimate": "Total estimado",
+      "delivered": "Con envío",
+      "choose": "Elegir color",
+      "seeDuo": "Ver dúo",
+      "seeTrio": "Ver trío",
+      "moreSingle": "más que una con envío",
+      "lessSingle": "menos que una con envío",
+      "discountDemo": "Descuento de prueba",
+      "separate": "Por separado",
+      "difference": "Ahorro en productos",
+      "remaining": "para el envío gratis",
+      "addPack": "Cambiar al pack",
+      "replaceSingle": "Conserva tu color y añade una figura y un soporte.",
+      "addColor": "Una figura más con el mismo soporte.",
+      "addSupport": "Mismos colores y un soporte más.",
+      "sameParts": "Mismos colores y soporte.",
+      "upgradePrice": "más con envío",
+      "upgradeSaving": "menos con envío",
+      "samePrice": "Mismo total con envío",
+      "packChanged": "Pack seleccionado",
+      "duoIncludes": "Dúo con soporte y envío estándar",
+      "savedAlready": "Base 13 · Ahorro de prueba",
+      "priceRegion": "Precios de ejemplo",
       "pageTitle": "MISIÓN13 · Vista previa de la colección",
       "previewBadge": "VISTA PREVIA",
       "navCatalog": "Catálogo",
@@ -49,8 +97,8 @@
       "heroEyebrow": "MISIÓN13 · COLECCIÓN 01",
       "heroH1": "ELIGE A TU <span>ESCUADRÓN.</span>",
       "heroLead": "Compara los seis colores de <strong>Base 13</strong>, descubre a los jefes y mira qué incluye cada pack. La tienda sigue en preparación.",
-      "heroCta1": "Ver catálogo →",
-      "heroCta2": "Comparar packs",
+      "heroCta1": "Comparar precios →",
+      "heroCta2": "Ver catálogo",
       "metric1": "Colores Base 13",
       "metric2": "Modelos de jefe",
       "metric3": "Combinaciones de pack",
@@ -59,12 +107,12 @@
       "heroFloatBtn": "Ver pack",
       "heroLivePill": "IMAGEN DE REFERENCIA",
       "trust1T": "Individuales",
-      "trust1P": "Elige un color del Escuadrón Base 13.",
+      "trust1P": "Elige uno de los seis colores de Base 13.",
       "trust2T": "Jefes",
       "trust2P": "Filo Oscuro, Clone 8, Aracno y Unidad 9.",
       "trust3T": "Packs fijos",
       "trust3P": "Revisa los colores y la cantidad de soportes de cada pack.",
-      "trust4T": "Envío por confirmar",
+      "trust4T": "Envío estimado",
       "trust4P": "Los precios son ejemplos. Las tarifas y fechas aún pueden cambiar.",
       "catKicker": "CATÁLOGO DE MUESTRA",
       "catTitle": "Figuras, packs y accesorios",
@@ -117,7 +165,7 @@
       "cartTitle": "Carrito de prueba",
       "cartSubtotal": "Subtotal de ejemplo",
       "cartCheckout": "Revisar selección",
-      "cartDemoNote": "Solo productos. Sin cálculo de envío ni cobro.",
+      "cartDemoNote": "Simulación sin cobro. No incluye impuestos adicionales.",
       "chkKicker": "VISTA PREVIA",
       "chkTitle": "Tu selección",
       "chkDesc": "Este resumen es una simulación. No reserva existencias ni genera pedidos o cobros.",
@@ -156,6 +204,54 @@
       }
     },
     "en": {
+      "offerKicker": "Price preview",
+      "offerTitle": "One, two or three?",
+      "offerIntro": "Try extras on single Base 13 figures only",
+      "regular": "Regular price",
+      "event": "Try event prices",
+      "eventLabel": "Event example",
+      "eventNotice": "Event example · No signup, orders or payments",
+      "alone": "On its own",
+      "noOrders": "Preview only. No orders or payments.",
+      "vsParts": "less than buying separately",
+      "noStand": "Stand sold separately",
+      "welcomeScope": "Email welcome example for adults.",
+      "welcome": "Email welcome",
+      "wed": "Wednesday",
+      "both": "With both",
+      "previewOnly": "Preview only. No signup, live offers or orders.",
+      "single": "Single figure",
+      "justOne": "Choose 1 of 6 colors",
+      "redBlue": "Red and blue + stand",
+      "rgbSet": "Red, blue and green + stand",
+      "together": "Standard shipping included",
+      "free": "Free",
+      "shipping": "Standard shipping",
+      "shippingFrom": "Free standard shipping from",
+      "noTax": "Estimate before any additional taxes",
+      "estimate": "Estimated total",
+      "delivered": "With shipping",
+      "choose": "Choose color",
+      "seeDuo": "View Duo",
+      "seeTrio": "View Trio",
+      "moreSingle": "more than a single, shipped",
+      "lessSingle": "less than a single, shipped",
+      "discountDemo": "Sample discount",
+      "separate": "Separately",
+      "difference": "Item savings",
+      "remaining": "to free shipping",
+      "addPack": "Switch to pack",
+      "replaceSingle": "Keep your color and add a figure and a stand.",
+      "addColor": "One more figure with the same stand.",
+      "addSupport": "Same colors plus a stand.",
+      "sameParts": "Same colors and stand.",
+      "upgradePrice": "more with shipping",
+      "upgradeSaving": "less with shipping",
+      "samePrice": "Same total with shipping",
+      "packChanged": "Switched to pack",
+      "duoIncludes": "Duo with stand and standard shipping",
+      "savedAlready": "Base 13 · Sample savings",
+      "priceRegion": "Example prices",
       "pageTitle": "MISIÓN13 · Collection preview",
       "previewBadge": "PREVIEW",
       "navCatalog": "Catalog",
@@ -198,8 +294,8 @@
       "heroEyebrow": "MISIÓN13 · COLLECTION 01",
       "heroH1": "PICK YOUR <span>SQUAD.</span>",
       "heroLead": "Explore the six <strong>Base 13</strong> colors, meet the Bosses and see what's in each pack. The store is still in development.",
-      "heroCta1": "View catalog →",
-      "heroCta2": "Compare packs",
+      "heroCta1": "Compare prices →",
+      "heroCta2": "View catalog",
       "metric1": "Base 13 colors",
       "metric2": "Boss models",
       "metric3": "Pack combinations",
@@ -213,7 +309,7 @@
       "trust2P": "Filo Oscuro, Clone 8, Aracno and Unidad 9.",
       "trust3T": "Fixed packs",
       "trust3P": "Check the colors and number of stands in each pack.",
-      "trust4T": "Shipping to be confirmed",
+      "trust4T": "Shipping estimates",
       "trust4P": "Prices are examples. Rates and dates may change.",
       "catKicker": "PREVIEW CATALOG",
       "catTitle": "Figures, packs and accessories",
@@ -266,7 +362,7 @@
       "cartTitle": "Demo cart",
       "cartSubtotal": "Sample subtotal",
       "cartCheckout": "Review selection",
-      "cartDemoNote": "Merchandise only. No shipping quote or payment.",
+      "cartDemoNote": "Preview only. No charge. Excludes additional taxes.",
       "chkKicker": "PREVIEW",
       "chkTitle": "Your selection",
       "chkDesc": "This is a demo summary. It does not reserve stock, create an order or take payment.",
@@ -346,7 +442,10 @@
       style:"currency", currency, currencyDisplay:"code", minimumFractionDigits:digits, maximumFractionDigits:digits
     })];
   }));
-  const money = n => moneyFormats.get(state.currency).format(n);
+  // Whole-peso shelf prices stay compact. Keep centavos on discounted amounts.
+  const pesos = new Intl.NumberFormat("es-MX",{style:"currency", currency:"MXN", currencyDisplay:"code"});
+  const money = n => state.currency==="MXN" && !Number.isInteger(n) ? pesos.format(n) :
+    moneyFormats.get(state.currency).format(n);
   const bySku = new Map();
   for (const product of DATA.products) {
     for (const variant of product.variants) {
@@ -377,11 +476,13 @@
     try {
       if (state.cart.size) sessionStorage.setItem(cartKey,JSON.stringify([...state.cart]));
       else sessionStorage.removeItem(cartKey);
+      if (state.cart.size && examples >= 0) sessionStorage.setItem(offerKey, String(examples));
+      else sessionStorage.removeItem(offerKey);
       sessionWarning = false;
     } catch {
       sessionWarning = true;
       // Prefer an empty reload to showing a stale selection after a failed write.
-      try { sessionStorage.removeItem(cartKey); } catch {}
+      try { sessionStorage.removeItem(cartKey); sessionStorage.removeItem(offerKey); } catch {}
     }
   }
   const packs = [...bySku.values()].filter(item => item.components);
@@ -407,6 +508,7 @@
     const key = item.product.id;
     if (state.selections.get(key) !== sku) {
       state.selections.set(key, sku);
+      if (eligible(item)) renderOffers();
       const card = byId("card-" + key);
       if (card) paintCard(card, item);
     }
@@ -416,11 +518,154 @@
     }
   }
   const title = item => label(item.product.title) + (item.label ? " · " + label(item.label) : "");
-  const price = item => item.product.prices[state.currency];
-  const unitCents = item => Math.round(price(item) * 100);
-  const cost = (item, qty) => money(unitCents(item) * qty / 100);
-  const subtotal = () => [...state.cart].reduce((sum, [sku, qty]) => sum + unitCents(bySku.get(sku)) * qty, 0) / 100;
+  // Preview math only. No browser state is proof of eligibility at checkout.
+  const duoSku = "M13-BUNDLE-DUO-RB", trioSku = "M13-BUNDLE-TRIO-RGB";
+  const regularCents = item => Math.round(item.product.prices[state.currency] * 100);
+  const delivery = () => DATA.delivery?.[state.currency];
+  const offersReady = () => Boolean(byId("precios") && byId("cart-delivery") && delivery() &&
+    DATA.products.every(p => Number.isFinite(p.eventPrices?.[state.currency]) && p.eventPrices[state.currency] > 0));
+  const eligible = item => item.product.id === "squad-base";
+  const offerKey = cartKey + "_example_v2";
+  const priceExamples = [0,5,10,15];
+  let examples = -1;
+  if (offersReady() && state.cart.size) {
+    try {
+      const saved = sessionStorage.getItem(offerKey);
+      if (priceExamples.map(String).includes(saved)) examples = Number(saved);
+    } catch {}
+  }
+  const eventCents = item => Math.round((item.product.eventPrices?.[state.currency] ?? item.product.prices[state.currency]) * 100);
+  const sampleCents = (item, pct) => {
+    if (!priceExamples.includes(pct)) return regularCents(item);
+    const raw = eventCents(item);
+    // Convert CLP to whole pesos before rounding a per-figure example.
+    const step = state.currency === "CLP" ? 100 : 1;
+    return eligible(item) ?
+      raw - Math.round(raw / step * pct / 100) * step : raw;
+  };
+  const unitCents = item => sampleCents(item,examples);
+  const price = item => unitCents(item) / 100;
+  const amount = cents => money(cents / 100);
+  const cost = (item, qty) => amount(unitCents(item) * qty);
+  function quote(lines, pct = examples) {
+    let regular = 0, goods = 0, packsOnly = true, bases = 0;
+    for (const [sku,n] of lines) {
+      const item = bySku.get(sku);
+      regular += (priceExamples.includes(pct) ? eventCents(item) : regularCents(item))*n;
+      goods += sampleCents(item,pct)*n;
+      if (!item.components) packsOnly = false;
+      if (eligible(item)) bases += n;
+    }
+    const rate = delivery();
+    const threshold = rate ? Math.round(rate.threshold * 100) : 0;
+    const left = goods && !packsOnly ? Math.max(0, threshold - goods) : 0;
+    const shipping = left ? Math.round(rate.fee * 100) : 0;
+    return { regular, goods, bases, saved:regular-goods, shipping, left, threshold, total:goods+shipping };
+  }
+  const subtotal = () => quote(state.cart).goods / 100;
+  const oneOf = sku => new Map([[sku,1]]);
+  const lineQuote = item => quote(oneOf(item.sku));
+  const packParts = item => parts(item).reduce((sum,p) => sum+unitCents(p),0);
+  const currentSingle = () => bySku.get(state.selections.get("squad-base"));
   const escape = text => String(text).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+
+  // An event example is opt-in. The default is the actually assigned market catalog.
+  function optionButtons(scope, showExtras = true) {
+    const mode = (key,value,on) => `<button type="button" id="${scope}-${key}" data-try="${value}" aria-pressed="${on}">${t(key)}</button>`;
+    const choice = (key, value) => {
+      const on = examples === value || examples === 15;
+      return `<button type="button" id="${scope}-${key}" data-try="${value}" aria-pressed="${on}">
+        <span aria-hidden="true">${on ? "✓" : "+"}</span>${t(key)} <b>−${value}%</b></button>`;
+    };
+    const modes = `<div class="offer-choices offer-mode" role="group" aria-label="${t("priceRegion")}">${mode("regular",-1,examples<0)}${mode("event",0,examples>=0)}</div>`;
+    if (examples < 0) return modes;
+    return modes + (showExtras ? `<div class="try-label">${t("offerIntro")}</div>
+      <div class="offer-choices" role="group" aria-label="${t("offerIntro")}">${choice("welcome",5)}${choice("wed",10)}</div>` : "");
+  }
+  function priceLabel() {
+    return examples === 15 ? t("both") : examples === 5 ? t("welcome") : examples === 10 ? t("wed") : t("single");
+  }
+  function optionPrompt() {
+    if (examples < 0) return t("noOrders");
+    if (examples === 0) return t("welcomeScope");
+    return "Base 13 · " + priceLabel() + " · −" + examples + "% · " + cost(currentSingle(),1);
+  }
+  function bindExamples(host) {
+    host.querySelectorAll("[data-try]").forEach(btn => btn.onclick = () => {
+      const value = Number(btn.dataset.try);
+      if (!offersReady() || ![-1,0,5,10].includes(value)) return;
+      if (value <= 0) {
+        if (value === 0 && examples > 0) return;
+        examples = value;
+      } else {
+        if (examples < 0) return;
+        const active = examples === value || examples === 15;
+        examples += active ? -value : value;
+      }
+      if (state.cart.size) rememberCart();
+      renderOffers();
+      renderProducts();
+      renderBuilder();
+      renderCart();
+      const message = optionPrompt();
+      byId("price-status").textContent = message;
+      byId("cart-status").textContent = message;
+      byId(btn.id)?.focus({preventScroll:true});
+    });
+  }
+  const positiveDelta = (delta,more,less) => delta === 0 ? t("samePrice") :
+    amount(Math.abs(delta)) + " " + t(delta>0 ? more : less);
+
+  function renderOffers() {
+    if (!offersReady()) return;
+    const base = currentSingle(), duo = bySku.get(duoSku), trio = bySku.get(trioSku);
+    const region = automaticMarket && !guessedMarket ? t("outsideMarket") : t("countries")[state.currency];
+    const single = lineQuote(base);
+    byId("precios").hidden = false;
+    byId("offer-region").textContent = t(examples < 0 ? "offerKicker" : "eventLabel") + " · " + region;
+    const announcement = byId("announce-bar");
+    if (announcement) announcement.textContent = examples < 0 ? t("announcement") : t("eventNotice");
+    byId("offer-title").textContent = t("offerTitle");
+    byId("compare-link").href = "#precios";
+    const hero = byId("hero-prices");
+    hero.hidden = false;
+    hero.innerHTML = `<span>Base 13 <b>${cost(base,1)}</b> + ${amount(single.shipping)} ${t("shipping").toLowerCase()}</span>
+      <span>${t("duoIncludes")} <b>${cost(duo,1)}</b></span>`;
+    const head = byId("price-options");
+    head.innerHTML = `${optionButtons("lineup")}
+      <div class="examples-label">${optionPrompt()}</div>`;
+    bindExamples(head);
+    const host = byId("price-lineup");
+    host.innerHTML = [base,duo,trio].map((item,i) => {
+      const q = lineQuote(item);
+      const shots = i === 0 ? [item] : parts(item).filter(p=>eligible(p));
+      const info = i ? positiveDelta(q.total-single.total,"moreSingle","lessSingle") :
+        t("delivered") + " · " + amount(q.total);
+      const partsNote = i ? (packParts(item)>q.goods ? `<span class="vs-parts">${amount(packParts(item)-q.goods)} ${t("vsParts")}</span>` : "") : `<span class="stand-note">${t("noStand")}</span>`;
+      return `<article class="offer-card${i===1 ? " feature-duo" : ""}">
+        <div class="offer-top"><div><h3>${label(item.product.title)}</h3>
+          <p>${t(["justOne","redBlue","rgbSet"][i])}</p></div>
+          <div class="figure-line" aria-hidden="true">${shots.map(part=>imageFor(part,true)).join("")}</div>
+        </div>
+        <div class="offer-value">${amount(q.goods)}</div>
+        <div class="offer-freight${q.shipping ? "" : " zero-fee"}">${q.shipping ? "+ " + amount(q.shipping) + " " + t("shipping").toLowerCase() : t("together")}</div>
+        <p class="offer-delta">${info}${partsNote}</p>
+        <button type="button" id="price-view-${i}" data-price-view="${item.sku}" class="btn btn-full ${i===1 ? "btn-primary" : "offer-secondary"}">${t(["choose","seeDuo","seeTrio"][i])}<span aria-hidden="true">→</span></button>
+      </article>`;
+    }).join("");
+    host.querySelectorAll("[data-price-view]").forEach(btn => btn.onclick = () => openProductModal(btn.dataset.priceView));
+    byId("offer-terms").textContent = t("shippingFrom") + " " + money(delivery().threshold) +
+      " · " + t("noTax") + ". " + t("previewOnly");
+  }
+  function shippingLabel(item, full = false) {
+    if (!offersReady()) return "";
+    const q = lineQuote(item);
+    const note = q.shipping ? t("alone") + " · " + t("shipping") + " +" + amount(q.shipping) : t("together");
+    const saved = item.components ? packParts(item) - q.goods : 0;
+    const detail = full && saved > 0 ? `<p class="parts-value">${t("separate")} · ${amount(q.goods+saved)}<br>${t("difference")} · ${amount(saved)}</p>` : "";
+    const deal = examples < 0 ? "" : `<span class="sample-line">${t("eventLabel")}${q.saved ? " · −" + examples + "%" : ""}</span>`;
+    return `<div class="shipping-label">${deal}<span class="${q.shipping ? "" : "zero-fee"}">${note}</span>${full && q.shipping ? `<span>${t("delivered")} · ${amount(q.total)}</span>` : ""}${detail}</div>`;
+  }
 
   function applyStaticText() {
     document.documentElement.lang = state.lang;
@@ -879,6 +1124,7 @@
         <h3 class="product-title">${label(p.title)}</h3>
         <p class="product-sub">${item.components ? packSize(item) : hasUnit9(item) ? t("unitGear") : contents(item)}</p>
         ${selector(item)}
+        ${shippingLabel(item)}
         <div class="product-foot">
           <div class="price-stack"><span class="price-now">${money(price(item))}</span></div>
           <button class="btn btn-primary btn-sm" type="button">${t("addBtn")}</button>
@@ -918,6 +1164,7 @@
         <div><div class="section-kicker">${t("illustration")}</div>
         <h2>${label(item.product.title)}</h2>${selector(item)}
         <p class="modal-includes">${contents(item)}</p>
+        ${shippingLabel(item,true)}
         <button class="btn btn-primary btn-full" id="modal-add-btn" type="button">${t("addToCartFull")} · ${money(price(item))}</button>
         <p class="product-sub safety">${t("par2P")}</p>
         <p class="product-sub">${sku}</p></div>
@@ -951,13 +1198,14 @@
     </div>`).join("");
     byId("builder-tip").textContent = contents(active);
     byId("builder-price").textContent = money(price(active));
+    if (byId("builder-offer")) byId("builder-offer").innerHTML = shippingLabel(active,true);
     byId("builder-add-btn").onclick = () => addToCart(active.sku);
   }
 
   function focusCart(sku, button) {
     const list = byId("cart-items");
     const row = [...list.querySelectorAll(".cart-item")].find(x => x.dataset.sku === sku);
-    const target = row && row.querySelector(button);
+    const target = row && (row.querySelector(button) || row.querySelector("[data-inc]"));
     if (target) {
       const btn = target.disabled ? row.querySelector(button === "[data-dec]" ? "[data-inc]" : "[data-dec]") : target;
       btn.focus({preventScroll:true});
@@ -1021,6 +1269,86 @@
     byId("cart-status").textContent = title(item) + (qty ? " × " + qty : " · " + t("removed"));
   }
 
+  // For a simple selection, offer one exact, reversible upgrade. Never drop
+  // another color, an extra stand or an unrelated line to make a saving appear.
+  function suggestedPack(lines) {
+    if (!lines.size || lines.size > 4) return null;
+    const selected = [];
+    for (const [sku,qty] of lines) {
+      if (qty !== 1) return null;
+      const item = bySku.get(sku);
+      selected.push(...(item.components || [sku]));
+    }
+    const unique = new Set(selected);
+    if (unique.size !== selected.length || !selected.some(s=>eligible(bySku.get(s)))) return null;
+    const hasStand = selected.some(s=>bySku.get(s).product.category==="accessories");
+    const original = quote(lines);
+    for (const sku of [duoSku,trioSku]) {
+      if (lines.has(sku)) continue;
+      const pack = bySku.get(sku);
+      if (selected.some(part=>!pack.components.includes(part))) continue;
+      const gains = pack.components.filter(key=>!unique.has(key)&&eligible(bySku.get(key))).length;
+      if (gains>1) continue;
+      const proposed = quote(oneOf(sku)), delta = proposed.total - original.total;
+      if (!gains && hasStand && delta >= 0) continue;
+      const key = gains ? hasStand ? "addColor" : "replaceSingle" : hasStand ? "sameParts" : "addSupport";
+      return {sku,delta,proposed,key};
+    }
+    return null;
+  }
+  function deliveryHtml(q,bar=false) {
+    const message = q.left ? amount(q.left)+" "+t("remaining") : t("together");
+    return `${examples === 0 || (examples > 0 && !q.saved) ? `<div class="sample-note">${t("eventLabel")}</div>` : ""}${q.saved ? `<div class="offer-row sample-line"><span>${t("savedAlready")} · ${examples}%</span><b>${amount(q.saved)}</b></div>` : ""}
+      <div class="offer-row"><span>${t("shipping")}</span><b class="${q.shipping ? "" : "zero-fee"}">${q.shipping ? amount(q.shipping) : t("free")}</b></div>
+      <div class="offer-row estimate"><span>${t("estimate")}</span><b>${amount(q.total)}</b></div>
+      ${bar ? `<div class="shipping-progress${q.left ? "" : " met"}">
+        <progress aria-hidden="true" max="${q.threshold}" value="${q.threshold-q.left}"></progress>${message}</div>` : ""}`;
+  }
+  function cartOffers(list) {
+    const area = byId("cart-delivery");
+    if (!offersReady()) return;
+    area.hidden = !state.cart.size;
+    const q = quote(state.cart);
+    area.innerHTML = area.hidden ? "" : deliveryHtml(q,true);
+    const pick = suggestedPack(state.cart);
+    const box = document.createElement("div");
+    box.className = "cart-offers";
+    if (pick) {
+      const next = bySku.get(pick.sku);
+      const tile = document.createElement("div");
+      tile.className = "cart-switch";
+      const deltaText = positiveDelta(pick.delta,"upgradePrice","upgradeSaving");
+      const buttonPrice = pick.delta ? (pick.delta < 0 ? "−" : "+") + amount(Math.abs(pick.delta)) : t("samePrice");
+      tile.innerHTML = `<div class="switch-heading"><strong>${title(next)}</strong>
+        <b>${amount(pick.proposed.total)}</b></div>
+        <div>${t(next.sku===duoSku?"redBlue":"rgbSet")} · ${t("delivered")}</div>
+        <div>${t(pick.key)}</div>
+        <button type="button" class="btn btn-full offer-secondary" id="switch-pack" aria-label="${t("addPack")} · ${escape(deltaText)}">
+          ${t("addPack")} · ${buttonPrice}
+        </button>`;
+      tile.querySelector("button").onclick = () => switchToPack(pick.sku);
+      box.appendChild(tile);
+    }
+    const controls = document.createElement("div");
+    controls.className = "cart-simulator";
+    controls.innerHTML = `${optionButtons("cart", q.bases > 0)}
+      <p>${examples < 0 ? t("noOrders") : t("previewOnly")}</p>`;
+    bindExamples(controls);
+    box.appendChild(controls);
+    list.appendChild(box);
+  }
+  function switchToPack(sku) {
+    if (!offersReady() || suggestedPack(state.cart)?.sku !== sku) return;
+    const previous = state.cart.keys().next().value;
+    rememberEdit("undoEdit",previous);
+    state.cart = oneOf(sku);
+    rememberCart();
+    syncChoice(sku);
+    renderCart();
+    byId("cart-status").textContent = t("packChanged") + " · " + title(bySku.get(sku));
+    byId("cart-undo").focus();
+  }
+
   function renderCart() {
     const count = [...state.cart.values()].reduce((sum, n) => sum + n, 0);
     byId("header-cart-count").textContent = count > 99 ? "99+" : String(count);
@@ -1066,6 +1394,7 @@
       row.querySelector("[data-remove]").onclick = () => changeQuantity(sku,n,0);
       list.appendChild(row);
     }
+    cartOffers(list);
   }
 
   function undoCartChange() {
@@ -1075,6 +1404,7 @@
     state.cart = restore.lines;
     state.selections = restore.choices;
     state.currentPack = restore.pack;
+    renderOffers();
     rememberCart();
     renderProducts();
     renderBuilder();
@@ -1101,7 +1431,8 @@
         ${item.components || item.product.category === "accessories" ? `<br><small>${contents(item,false)}</small>` : ""}
         <br><strong>${cost(item,qty)}</strong></p>`;
     }).join("") + `<hr><p>${physicalSummary()}${firstUnit9() ? `<br><small>${gearNote()}</small>` : ""}</p>
-        <strong>${t("cartSubtotal")} · ${money(subtotal())}</strong>`;
+        <strong>${t("cartSubtotal")} · ${money(subtotal())}</strong>
+        ${offersReady() ? deliveryHtml(quote(state.cart)) + `<p><small>${t("noTax")}. ${t("previewOnly")}</small></p>` : ""}`;
     openOverlay("checkout-modal");
   }
 
@@ -1147,6 +1478,7 @@
 
   function renderAll() {
     applyStaticText();
+    renderOffers();
     renderFilters();
     renderProducts();
     renderBuilder();
@@ -1206,6 +1538,7 @@
     }
     clearPreset("currency");
     applyStaticText();
+    renderOffers();
     renderProducts();
     renderBuilder();
     renderCart();

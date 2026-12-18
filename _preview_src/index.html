@@ -15,7 +15,7 @@
     body:not(.app-ready) main > :not(.load-notice) { display:none }
     body:not(.app-ready) .load-notice { max-width:40rem; margin:2rem auto; padding:1rem; font:1rem/1.5 system-ui }
   </style>
-  <link rel="stylesheet" href="styles.css?v=20261217g" />
+  <link rel="stylesheet" href="styles.css?v=20261217r2" />
 </head>
 <body>
   <!-- Announcement Bar -->
@@ -75,9 +75,10 @@
           <div class="eyebrow"><span class="eyebrow-dot"></span><span data-t="heroEyebrow">MISIÓN13 · COLECCIÓN 01</span></div>
           <h1 data-t-html="heroH1">ELIGE A TU <span>ESCUADRÓN.</span></h1>
           <p class="hero-lead" data-t-html="heroLead">Compara los seis colores de <strong>Base 13</strong>, descubre a los jefes y mira qué incluye cada pack. La tienda sigue en preparación.</p>
+          <p id="hero-prices" class="hero-prices" hidden></p>
           <div class="hero-ctas">
-            <a class="btn btn-primary" href="#catalogo" data-t="heroCta1">Ver catálogo →</a>
-            <a class="btn btn-ghost" href="#pack-builder" data-t="heroCta2">Comparar packs</a>
+            <a class="btn btn-primary" id="compare-link" href="#catalogo" data-t="heroCta1">Ver catálogo →</a>
+            <a class="btn btn-ghost" href="#catalogo" data-t="heroCta2">Comparar packs</a>
           </div>
           <div class="hero-metrics">
             <div>
@@ -109,37 +110,16 @@
       </div>
     </section>
 
-    <!-- Trust / Quality Strip -->
-    <section class="trust-strip">
-      <div class="container trust-grid">
-        <div class="trust-item">
-          <div class="trust-icon">✓</div>
-          <div>
-            <h3 data-t="trust1T">Individuales</h3>
-            <p data-t="trust1P">Elige un color del Escuadrón Base 13.</p>
-          </div>
+    <!-- Prices are examples. Never contact Shopify or collect an email here. -->
+    <section id="precios" class="offer-strip" aria-labelledby="offer-title" hidden>
+      <div class="container">
+        <div class="offer-head">
+          <div><div class="section-kicker" id="offer-region"></div><h2 id="offer-title"></h2></div>
+          <div class="offer-controls" id="price-options"></div>
         </div>
-        <div class="trust-item">
-          <div class="trust-icon">🛡️</div>
-          <div>
-            <h3 data-t="trust2T">Jefes</h3>
-            <p data-t="trust2P">Filo Oscuro, Clone 8, Aracno y Unidad 9.</p>
-          </div>
-        </div>
-        <div class="trust-item">
-          <div class="trust-icon">🎁</div>
-          <div>
-            <h3 data-t="trust3T">Packs fijos</h3>
-            <p data-t="trust3P">Revisa los colores y la cantidad de soportes de cada pack.</p>
-          </div>
-        </div>
-        <div class="trust-item">
-          <div class="trust-icon">🚚</div>
-          <div>
-            <h3 data-t="trust4T">Envío por confirmar</h3>
-            <p data-t="trust4P">Los precios son ejemplos. Las tarifas y fechas aún pueden cambiar.</p>
-          </div>
-        </div>
+        <div id="price-lineup" class="price-lineup"></div>
+        <p id="offer-terms" class="offer-terms"></p>
+        <div id="price-status" role="status" class="sr-cart"></div>
       </div>
     </section>
 
@@ -179,6 +159,7 @@
           <div>
             <div class="builder-slots" id="builder-slots"></div>
             <div class="builder-tip" id="builder-tip"></div>
+            <div id="builder-offer"></div>
             <div class="builder-summary">
               <div>
                 <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;" data-t="bldTotalLbl">Precio de ejemplo</div>
@@ -403,8 +384,9 @@
         <span data-t="cartSubtotal">Subtotal de ejemplo</span>
         <span id="cart-subtotal" aria-live="polite"></span>
       </div>
+      <div id="cart-delivery" hidden></div>
       <button class="btn btn-primary btn-full" type="button" id="checkout-demo-btn" data-t="cartCheckout">Revisar selección</button>
-      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;" data-t="cartDemoNote">Solo productos. Sin cálculo de envío ni cobro.</div>
+      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;" data-t="cartDemoNote">Simulación sin pedidos ni pagos.</div>
     </div>
   </aside>
 
@@ -438,7 +420,7 @@
     </div>
   </div>
 
-  <script src="catalog-data.js?v=20261217e"></script>
-  <script src="app.js?v=20261217g"></script>
+  <script src="catalog-data.js?v=20261217r2"></script>
+  <script src="app.js?v=20261217r2"></script>
 </body>
 </html>

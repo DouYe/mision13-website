@@ -247,9 +247,9 @@ window.MISION13_CONFIG = {
       card3Badge: "EN DESARROLLO",
       card3Title: "La colección MISIÓN13",
       card3Subtitle: "Tienda cerrada",
-      collectionLink: "Ver catálogo de muestra →",
+      collectionLink: "Comparar figuras y envío →",
       card3Body:
-        "Conoce a Base 13, Filo Oscuro, Clone #8, Aracno y Unidad 9. Por ahora no hay ventas, preventas ni canjes.",
+        "Compara una figura Base 13 con el Dúo y el Trío RGB en tu moneda. Prueba el carrito sin hacer un pedido. Por ahora no hay ventas, preventas ni canjes.",
 
       squadEyebrow: "6 COLORES BASE · FOTOS REALES DE ESTUDIO",
       squadTitle: "Conoce al Escuadrón",
@@ -323,9 +323,9 @@ window.MISION13_CONFIG = {
       card3Badge: "IN DEVELOPMENT",
       card3Title: "The MISIÓN13 collection",
       card3Subtitle: "Store closed",
-      collectionLink: "View collection preview →",
+      collectionLink: "Compare figures and shipping →",
       card3Body:
-        "Meet Base 13, Filo Oscuro, Clone #8, Aracno and Unidad 9. Sales, preorders and redemptions are closed.",
+        "Compare one Base 13 figure with the Duo and RGB Trio in your currency. Try the basket without placing an order. Sales, preorders and redemptions are closed.",
 
       squadEyebrow: "6 CORE COLORS · REAL STUDIO PHOTOS",
       squadTitle: "Meet the Squad",
