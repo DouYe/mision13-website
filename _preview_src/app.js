@@ -19,6 +19,7 @@
       "vsParts": "menos que por separado",
       "noStand": "Soporte por separado",
       "welcomeScope": "Ejemplo de bienvenida por email para adultos.",
+      "pilotScope": "Solo cambia el precio de Base 13, Dúo, Trío y soporte. Es una simulación.",
       "welcome": "Bienvenida",
       "wed": "Miércoles",
       "both": "Con ambos",
@@ -216,6 +217,7 @@
       "vsParts": "less than buying separately",
       "noStand": "Stand sold separately",
       "welcomeScope": "Email welcome example for adults.",
+      "pilotScope": "Only Base 13, Duo, Trio and stand prices change in this example.",
       "welcome": "Email welcome",
       "wed": "Wednesday",
       "both": "With both",
@@ -526,15 +528,22 @@
     DATA.products.every(p => Number.isFinite(p.eventPrices?.[state.currency]) && p.eventPrices[state.currency] > 0));
   const eligible = item => item.product.id === "squad-base";
   const offerKey = cartKey + "_example_v2";
-  const priceExamples = [0,5,10,15];
+  // Extra incentive examples are for local rehearsal. Query strings and saved carts cannot enable them.
+  const localOfferLab = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(window.location.origin);
+  const priceExamples = localOfferLab ? [0,5,10,15] : [0];
+  const pilotProducts = new Set(["squad-base","pack-duo-base-13","pack-trio-rgb","action-stand-13"]);
+  const inExample = item => localOfferLab || state.currency !== "USD" || pilotProducts.has(item.product.id);
   let examples = -1;
   if (offersReady() && state.cart.size) {
     try {
       const saved = sessionStorage.getItem(offerKey);
       if (priceExamples.map(String).includes(saved)) examples = Number(saved);
+      else if (saved !== null) sessionStorage.removeItem(offerKey);
     } catch {}
   }
-  const eventCents = item => Math.round((item.product.eventPrices?.[state.currency] ?? item.product.prices[state.currency]) * 100);
+  const eventCents = item => inExample(item)
+    ? Math.round((item.product.eventPrices?.[state.currency] ?? item.product.prices[state.currency]) * 100)
+    : regularCents(item);
   const sampleCents = (item, pct) => {
     if (!priceExamples.includes(pct)) return regularCents(item);
     const raw = eventCents(item);
@@ -578,7 +587,7 @@
         <span aria-hidden="true">${on ? "✓" : "+"}</span>${t(key)} <b>−${value}%</b></button>`;
     };
     const modes = `<div class="offer-choices offer-mode" role="group" aria-label="${t("priceRegion")}">${mode("regular",-1,examples<0)}${mode("event",0,examples>=0)}</div>`;
-    if (examples < 0) return modes;
+    if (!localOfferLab || examples < 0) return modes;
     return modes + (showExtras ? `<div class="try-label">${t("offerIntro")}</div>
       <div class="offer-choices" role="group" aria-label="${t("offerIntro")}">${choice("welcome",5)}${choice("wed",10)}</div>` : "");
   }
@@ -587,13 +596,14 @@
   }
   function optionPrompt() {
     if (examples < 0) return t("noOrders");
+    if (!localOfferLab) return t(state.currency === "USD" ? "pilotScope" : "previewOnly");
     if (examples === 0) return t("welcomeScope");
     return "Base 13 · " + priceLabel() + " · −" + examples + "% · " + cost(currentSingle(),1);
   }
   function bindExamples(host) {
     host.querySelectorAll("[data-try]").forEach(btn => btn.onclick = () => {
       const value = Number(btn.dataset.try);
-      if (!offersReady() || ![-1,0,5,10].includes(value)) return;
+      if (!offersReady() || ![-1,0,5,10].includes(value) || (!localOfferLab && value > 0)) return;
       if (value <= 0) {
         if (value === 0 && examples > 0) return;
         examples = value;
@@ -663,7 +673,7 @@
     const note = q.shipping ? t("alone") + " · " + t("shipping") + " +" + amount(q.shipping) : t("together");
     const saved = item.components ? packParts(item) - q.goods : 0;
     const detail = full && saved > 0 ? `<p class="parts-value">${t("separate")} · ${amount(q.goods+saved)}<br>${t("difference")} · ${amount(saved)}</p>` : "";
-    const deal = examples < 0 ? "" : `<span class="sample-line">${t("eventLabel")}${q.saved ? " · −" + examples + "%" : ""}</span>`;
+    const deal = examples < 0 || !inExample(item) ? "" : `<span class="sample-line">${t("eventLabel")}${q.saved ? " · −" + examples + "%" : ""}</span>`;
     return `<div class="shipping-label">${deal}<span class="${q.shipping ? "" : "zero-fee"}">${note}</span>${full && q.shipping ? `<span>${t("delivered")} · ${amount(q.total)}</span>` : ""}${detail}</div>`;
   }
 
@@ -1298,7 +1308,8 @@
   }
   function deliveryHtml(q,bar=false) {
     const message = q.left ? amount(q.left)+" "+t("remaining") : t("together");
-    return `${examples === 0 || (examples > 0 && !q.saved) ? `<div class="sample-note">${t("eventLabel")}</div>` : ""}${q.saved ? `<div class="offer-row sample-line"><span>${t("savedAlready")} · ${examples}%</span><b>${amount(q.saved)}</b></div>` : ""}
+    const sample = examples >= 0 && !q.saved && [...state.cart.keys()].some(sku => inExample(bySku.get(sku)));
+    return `${sample ? `<div class="sample-note">${t("eventLabel")}</div>` : ""}${q.saved ? `<div class="offer-row sample-line"><span>${t("savedAlready")} · ${examples}%</span><b>${amount(q.saved)}</b></div>` : ""}
       <div class="offer-row"><span>${t("shipping")}</span><b class="${q.shipping ? "" : "zero-fee"}">${q.shipping ? amount(q.shipping) : t("free")}</b></div>
       <div class="offer-row estimate"><span>${t("estimate")}</span><b>${amount(q.total)}</b></div>
       ${bar ? `<div class="shipping-progress${q.left ? "" : " met"}">

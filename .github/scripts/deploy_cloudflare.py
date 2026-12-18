@@ -105,6 +105,12 @@ def check_copy(raw):
     if re.search(r"(?i)(?:\btel\s*:|\+852(?:[\s().-]*\d){8}|https?://(?:localhost|127\.0\.0\.1|admin\.shopify\.com)\b)", text):
         # Keep matches out of deployment logs.
         raise ValueError("Review personal contact information or an internal link")
+    # These public Workers are informational only. Consent and discounts belong in Shopify.
+    if re.search(r"""(?ix)
+        <\s*form\b | contact\[email\] | \btype\s*=\s*['"]?email\b
+        | /discount/ | [?&]discount= | \bM13[A-Z0-9]{10,22}\b
+    """, text):
+        raise ValueError("Review an unexpected form, discount link or possible offer code")
     return text
 
 
@@ -206,6 +212,8 @@ def prepare_sites(root):
         if src.is_symlink() or not src.resolve().is_relative_to(root.resolve()):
             raise ValueError("Invalid site location")
         worker = checked_file(src, src / "worker.js")
+        if "form-action 'none'" not in headers or "form-action 'none'" not in check_copy(worker):
+            raise ValueError("Website must keep online forms disabled")
         expected = b"const PREVIEW = true;" if preview else b"const PREVIEW = false;"
         if worker.count(expected) != 1:
             raise ValueError("Wrong Worker for this site")

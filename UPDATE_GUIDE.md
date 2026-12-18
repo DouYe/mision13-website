@@ -2,6 +2,8 @@
 
 The main site and the sample catalog use separate Cloudflare Workers. A push to `main` publishes both through the existing GitHub Actions workflow. Treat a push as a public change. The catalog is a demo and does not submit an order to Shopify.
 
+The public catalog starts on regular prices. Its optional US example changes only Base 13, Duo, Trio and the stand. Extra signup and Wednesday examples are available only when served on loopback for local testing. A QA parameter on a public URL does not unlock them. Keep the two sites free of email forms, discount links and real codes. The deployment check flags those patterns in website assets. Keep buyer consent, private discounts and redemption in Shopify.
+
 ## Where to edit
 
 | Change | Files |
