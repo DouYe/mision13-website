@@ -232,6 +232,7 @@ body:has(#episodes-grid:empty) .first-nav{display:none}
 .launch-interact .age-note,#manage-notice {margin-top:13px;font-size:.83rem;color:#b6b4bc;line-height:1.55}
 #minor-message p {line-height:1.55;margin-bottom:15px}
 #member-panel .drop-cta {width:100%;text-align:center}
+.account-privacy {display:inline-block;padding:10px 0;line-height:1.5}
 #signup-message:focus,#account:focus,#minor-message:focus {outline:none}
 #notice-email[aria-invalid=true] {border-color:#ff858a}
 @media(max-width:1050px) {

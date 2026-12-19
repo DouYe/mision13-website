@@ -23,6 +23,7 @@
     consent:["I’m 18 or older and want one email from MISIÓN13 when the shop opens.","Tengo 18 años o más y quiero recibir un correo de MISIÓN13 cuando abra la tienda."],
     send:["Notify me","Avisarme"],
     privacy:["Privacy","Privacidad"],
+    accountPrivacy:["Privacy and data deletion","Privacidad y eliminación de datos"],
     cancel:["Cancel this alert by email","Cancelar el aviso por correo"],
     enter:["Sign in or create an account","Iniciar sesión o crear cuenta"],
     host:["Shopify manages your MISIÓN13 account. Signing in won’t subscribe you to the launch alert.","Shopify gestiona tu cuenta de MISIÓN13. Registrarte no activa los avisos de apertura."],
@@ -56,7 +57,7 @@
     $("notice-submit").disabled=email.disabled=consent.disabled=sending;
     form.setAttribute("aria-busy",String(sending));
     $("notice-submit").textContent=label(sending?"busy":"send");
-    $("manage-notice").hidden=login||adult!==true;
+    $("manage-notice").hidden=login||adult!==true||result!=="saved";
     const feedback=$("signup-message");
     feedback.textContent=login||!result?"":label(result);
     feedback.classList.toggle("bad",!!result&&result!=="saved");
