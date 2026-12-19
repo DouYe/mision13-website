@@ -27,7 +27,9 @@ async function googleJSON(url, options) {
   const r = await fetch(url,{...options,redirect:"error",signal:AbortSignal.timeout(8000)});
   if (!r.ok) {
     if (r.status === 401) bearer = undefined;
-    throw Error("provider");
+    const error=Error("provider");
+    error.providerStatus=r.status;
+    throw error;
   }
   return r.json();
 }
@@ -67,15 +69,19 @@ export async function verifySheet(secret) {
   const cfg = config(secret);
   await readIndex(cfg,{Authorization:await authorization(cfg)},false);
 }
-async function register(cfg, email, lang, ref) {
+async function register(cfg, email, lang, ref, check) {
+  check.step=4;
   const headers = {Authorization:await authorization(cfg),"Content-Type":"application/json"};
+  check.step=5;
   const existing = await readIndex(cfg,headers,true);
   if (existing.includes(ref)) return;
+  check.step=6;
   const testDomain = /@example\.(?:com|org|net)$/.test(email);
   const row = [new Date().toISOString(),email,lang,testDomain?"Test":"Requested","18+ / shop-opening-v1",ref];
   const saved = await googleJSON(sheetBase(cfg)+"/Signups!A1:F:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&includeValuesInResponse=true&responseValueRenderOption=UNFORMATTED_VALUE",
     {method:"POST",headers,body:JSON.stringify({majorDimension:"ROWS",values:[row]})});
   const changed = saved.updates;
+  check.step=7;
   if (saved.spreadsheetId !== cfg.sheet || changed?.updatedRows !== 1 || changed.updatedColumns !== row.length
       || !row.every((value,i)=>changed.updatedData?.values?.[0]?.[i]===value)) throw Error("write");
 }
@@ -153,19 +159,30 @@ export async function join(req,env) {
   if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers.get("Content-Type")||"")) return respond(415,"invalid");
   const data = await payload(req);
   if (!data) return respond(400,"invalid");
+  const check={step:1};
   try {
     const cfg = config(env.LAUNCH_SHEETS_AUTH);
+    check.step=2;
     const [client,ref] = await digests(cfg.pepper,req.headers.get("CF-Connecting-IP")||"unknown",data.email);
+    check.step=3;
     const lock = await acquire(env.DB,client,ref);
     if (lock==="limited") return respond(429,"later");
     if (lock==="busy") return respond(409,"retry");
     try {
       if (lock!=="ok") return respond(429,"later");
-      await register(cfg,data.email,data.lang,ref);
+      await register(cfg,data.email,data.lang,ref,check);
       return respond(200,"saved");
     } finally {
       try { await env.DB.prepare("DELETE FROM opening_guard WHERE id=?").bind("busy:"+ref).run(); }
       catch { /* expires even if cleanup fails */ }
     }
-  } catch { return respond(503,"retry"); }
+  } catch (err) {
+    const response=respond(503,"retry");
+    // Only the reserved synthetic check receives a coarse, non-personal failure code.
+    if (/^m13-qa-[a-z0-9-]+@example\.com$/.test(data.email)) {
+      const code=Number(err.providerStatus)||(["TypeError","RangeError","ReferenceError","SyntaxError","DataError","NotSupportedError","InvalidAccessError","OperationError","TimeoutError"].indexOf(err.name)+1);
+      response.headers.set("X-Opening-Stage",check.step+"."+code);
+    }
+    return response;
+  }
 }
