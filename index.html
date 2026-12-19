@@ -1,27 +1,28 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <meta name="color-scheme" content="dark"/>
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MISIÓN13 — Nueva Era · Web Oficial en Reconstrucción</title>
+  <title>MISIÓN13 | Avance de la colección</title>
   <meta
     name="description"
-    content="Sitio oficial de MISIÓN13 (@mision13). Descubre los episodios, conoce al escuadrón y sigue el desarrollo de la colección."
+    content="Conoce las figuras de MISIÓN13 y guarda tus favoritas. La tienda aún no abre."
   />
   <meta name="theme-color" content="#070709" />
 
   <!-- Open Graph / Social Previews -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://mision13.com/" />
-  <meta property="og:title" content="MISIÓN13: NUEVA ERA — Web Oficial 2027" />
+  <meta property="og:title" content="MISIÓN13 | Avance de la colección" />
   <meta
     property="og:description"
-    content="Sitio oficial de MISIÓN13 (@mision13). Descubre los episodios, conoce al escuadrón y sigue el desarrollo de la colección."
+    content="Conoce las figuras de MISIÓN13 y guarda tus favoritas. La tienda aún no abre."
   />
   <meta property="og:image" content="https://mision13.com/assets/og-cover.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="MISIÓN13: NUEVA ERA — Web Oficial 2027" />
+  <meta name="twitter:title" content="MISIÓN13 | Avance de la colección" />
   <meta name="twitter:image" content="https://mision13.com/assets/og-cover.jpg" />
 
   <link rel="icon" type="image/png" href="assets/favicon.png" />
@@ -39,10 +40,11 @@
     body:has(#episodes-grid:empty) :is(.lang-toggle,.hero-ctas,#episodios,#escuadron,#faq) { display:none }
     body:has(#episodes-grid:not(:empty)) .basic-catalog { display:none }
   </style>
-  <link rel="stylesheet" href="styles.css?v=20261217g" />
+  <link rel="stylesheet" href="styles.css?v=d7ece7eefd03" />
+  <link rel="stylesheet" href="launch.css?v=1fc38ec3f121">
 </head>
 <body data-page="home">
-  <!-- Top Bar -->
+  <a class="skip-first" href="#collection" data-drop="jump" data-i18n="basic_jump">Ir a las figuras / Skip to figures</a>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand-link" href="./" aria-label="MISIÓN13">
@@ -50,89 +52,134 @@
         <span class="brand-wordmark">MISIÓN13</span>
       </a>
 
+      <nav class="first-nav"><a data-drop="first" data-i18n="basic_first" data-explore href="#collection">Colección</a><a data-drop="episodes" data-i18n="basic_episodes" href="#episodios">Episodios</a><a href="#faq" data-drop="faq" data-i18n="basic_faq">Preguntas</a></nav>
       <div class="header-actions">
         <div class="lang-toggle" role="group" aria-label="Idioma / Language">
           <button type="button" class="lang-btn is-active" data-lang-switch="es" aria-pressed="true">ES</button>
           <button type="button" class="lang-btn" data-lang-switch="en" aria-pressed="false">EN</button>
         </div>
 
-        <a
-          class="btn btn-primary btn-sm"
-          data-link="youtube"
-          data-track="click_youtube"
-          data-placement="header"
-          href="https://www.youtube.com/@mision13?sub_confirmation=1"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/>
-          </svg>
-          <span data-i18n="navSubscribe">Suscribirse</span>
-        </a>
-      </div>
+        <a id="top-account" class="top-account" href="#account" aria-label="Iniciar sesión" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span data-opening="login">Iniciar sesión</span></a>
+        <button type="button" class="top-saved" id="view-saved" data-go="saved" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M12 21 3.9 13C-1.7 7 6-1 12 5.6 18-1 25.7 7 20.1 13Z"/></svg><span data-drop="saved">Mi lista</span><b data-count>0</b></button>
+</div>
     </div>
   </header>
 
   <main>
-    <!-- Hero Section -->
-    <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="status-pill">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span data-i18n="statusPill">WEB EN RECONSTRUCCIÓN · 2027</span>
-          </div>
-
-          <p class="eyebrow" data-i18n="heroEyebrow">SITIO OFICIAL DE MISIÓN13</p>
-          <h1 class="hero-title">
-            <span data-i18n="heroTitleLine1">MISIÓN13:</span>
-            <span class="accent" data-i18n="heroTitleLine2">NUEVA ERA</span>
-          </h1>
-
-          <p class="hero-lead" data-i18n-html="heroLead">
-            Estamos preparando nuevas <strong>series con figuras reales</strong> y una <strong>colección de MISIÓN13</strong>. La tienda sigue cerrada.
-          </p>
-
-          <p class="basic-catalog">
-            <a class="collection-link" href="https://preview.mision13.com/" data-collection>Catálogo de muestra · <span lang="en">Sample catalog</span></a>
-          </p>
-          <div class="hero-ctas">
-            <a class="btn btn-primary" href="#episodios">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M8 5v14l11-7z"/>
-              </svg>
-              <span data-i18n="ctaWatch">Ver episodios</span>
-            </a>
-
-            <a class="btn btn-secondary" href="#escuadron">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/>
-              </svg>
-              <span data-i18n="ctaSquad">Conoce al escuadrón</span>
-            </a>
-          </div>
+    <section class="first-look" id="proyectos" aria-labelledby="drop-title">
+  <div class="container first-stage">
+    <div class="duel">
+      <img src="assets/hero-clash.jpg" alt="Rojo se enfrenta al Coleccionista" width="768" height="1130" fetchpriority="high" id="duel-pic">
+      <span class="scene-caption" data-drop="scene" data-i18n="basic_scene">ROJO VS. EL COLECCIONISTA</span>
+    </div>
+    <div class="first-copy">
+      <p class="drop-kicker"><i></i><span data-drop="teaser" data-i18n="basic_teaser">TIENDA MISIÓN13 · AVANCE</span></p>
+      <h1 id="drop-title"><span data-drop="headline1" data-i18n="basic_headline1">DE LA PANTALLA</span> <em data-drop="headline2" data-i18n="basic_headline2">A TU REPISA.</em></h1>
+      <p class="drop-lead" data-drop="lead" data-i18n="basic_lead">Descubre las primeras 13 piezas mientras preparamos la tienda. <span lang="en">Explore the first 13 pieces while we get the shop ready.</span></p>
+      <div class="drop-actions"><a class="drop-cta primary" data-explore href="#collection"><span data-drop="explore" data-i18n="basic_explore">Ver figuras / View figures</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a><a class="drop-cta secondary join-link" hidden href="#launch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M3 6l9 7 9-7"/></svg><span data-drop="notify">Avisarme al abrir</span></a></div>
+    </div>
+  </div>
+</section>
+<section id="collection" class="container drops" aria-labelledby="static-title" tabindex="-1">
+  <div id="first-static">
+    <h2 id="static-title">Colección 01 <span lang="en">/ Collection 01</span></h2>
+    <div class="collection-note">
+      <p>Vista básica. Aún no hay ventas. Activa JavaScript y vuelve a cargar la página para guardar tus favoritas o pedir un aviso de apertura.</p>
+      <p lang="en">Basic view. Orders are closed. Enable JavaScript and reload to save favorites or request a shop opening alert.</p>
+    </div>
+    <div class="drop-grid"><figure class="figure"><div class="shot"><img src="catalog/assets/squad-red.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Base 13 · Rojo<span lang="en">Base 13 · Red</span></figcaption></figure>
+<figure class="figure"><div class="shot"><img src="catalog/assets/squad-blue.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Base 13 · Azul<span lang="en">Base 13 · Blue</span></figcaption></figure>
+<figure class="figure"><div class="shot"><img src="catalog/assets/squad-green.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Base 13 · Verde<span lang="en">Base 13 · Green</span></figcaption></figure>
+<figure class="figure"><div class="shot"><img src="catalog/assets/squad-white.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Base 13 · Blanco<span lang="en">Base 13 · White</span></figcaption></figure>
+<figure class="figure"><div class="shot light"><img src="catalog/assets/real-squad-dark.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Base 13 · Negro<span lang="en">Base 13 · Black</span></figcaption></figure>
+<figure class="figure"><div class="shot"><img src="catalog/assets/squad-yellow.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Base 13 · Amarillo<span lang="en">Base 13 · Yellow</span></figcaption></figure>
+<figure class="figure"><div class="shot light"><img src="catalog/assets/prod-real-filo-oscuro-hero.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Filo Oscuro</figcaption></figure>
+<figure class="figure"><div class="shot light"><img src="catalog/assets/prod-real-clone8-hero.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Clone 8</figcaption></figure>
+<figure class="figure"><div class="shot light"><img src="catalog/assets/prod-real-spidermech-hero.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Aracno Spider-Mech</figcaption></figure>
+<figure class="figure"><div class="shot light"><img src="catalog/assets/prod-real-dummy9-hero.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Unidad 9</figcaption></figure>
+<figure class="figure"><div class="shot twin"><img src="catalog/assets/squad-red.jpg" alt="" loading="lazy" decoding="async"><img src="catalog/assets/squad-blue.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Dúo Base 13<span lang="en">Base 13 Duo</span></figcaption></figure>
+<figure class="figure"><div class="shot light"><img src="catalog/assets/prod-real-trio-rgb.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Trío RGB<span lang="en">RGB Trio</span></figcaption></figure>
+<figure class="figure"><div class="shot light"><img src="catalog/assets/prod-real-stand13-hero.jpg" alt="" loading="lazy" decoding="async"></div><figcaption>Soporte para stop motion<span lang="en">Stop-Motion Stand 13</span></figcaption></figure></div>
+  </div>
+  <div id="first-interactive" hidden>
+  <div class="gallery-intro">
+    <div><p class="drop-kicker"><i></i><span data-drop="line">COLECCIÓN 01</span></p><h2 id="collection-title" data-drop="choose">Elige tu escuadrón</h2></div>
+    <div class="drop-filters" role="group" id="filters">
+      <button type="button" data-pane="first" aria-pressed="true"><span data-drop="first" data-i18n="basic_first">Colección</span> <small>13</small></button>
+      <button type="button" data-pane="ideas" aria-pressed="false"><span data-drop="ideas">Conceptos</span> <small>16</small></button>
+      <button type="button" data-pane="saved" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M12 21 3.9 13C-1.7 7 6-1 12 5.6 18-1 25.7 7 20.1 13Z"/></svg> <span data-drop="saved">Mi lista</span> <small data-count>0</small></button>
+    </div>
+  </div>
+  <p class="collection-note" id="collection-note"></p>
+  <div class="drop-grid" id="lineup"></div>
+  <div id="empty-list" hidden><span data-drop="empty">Elige el corazón de una figura para guardarla aquí.</span> <button type="button" class="drop-text" data-go="first" data-drop="explore" data-i18n="basic_explore">Ver colección</button></div>
+  <div class="drop-foot"><button type="button" class="drop-cta secondary" id="more" hidden></button><a class="sample" data-collection href="catalog/"><span data-drop="samples">Ver catálogo de muestra</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a></div>
+  <p class="list-privacy"><span data-drop="localOnly">Tus favoritos solo se guardan en este navegador.</span> <a href="privacy/" data-drop="privacy">Privacidad</a></p>
+  </div>
+</section>
+<section class="container launch-wrap" id="launch" aria-labelledby="launch-title" tabindex="-1" hidden>
+  <div class="launch-card" id="account" tabindex="-1">
+    <div class="launch-copy">
+      <p class="drop-kicker"><i></i><span data-opening="eyebrow">PARA FAMILIAS Y COLECCIONISTAS</span></p>
+      <h2 id="launch-title" data-opening="heading">Entérate el primer día</h2>
+      <p id="opening-description" data-opening="intro">Recibe un solo correo cuando abra la tienda. No necesitas una cuenta.</p>
+      <p class="launch-hint" data-opening="hint">Tu lista se queda en este navegador. Guardar una figura no la reserva.</p>
+    </div>
+    <div class="launch-interact">
+      <nav class="opening-mode" aria-label="Opciones de la tienda">
+        <a href="#launch" id="opening-tab" data-opening="alert">Aviso de apertura</a>
+        <a href="#account" id="account-tab" data-opening="account">Mi cuenta</a>
+      </nav>
+      <div id="age-screen">
+        <label for="age-band" class="mail-label" data-opening="age">¿Cuál es tu rango de edad?</label>
+        <div class="age-line">
+          <select id="age-band" required aria-describedby="age-note" autocomplete="off">
+            <option value="" data-opening="choose">Elige un rango</option>
+            <option value="junior" data-opening="junior">Menos de 13</option>
+            <option value="teen">13–17</option>
+            <option value="adult">18–24</option>
+            <option value="older">25+</option>
+          </select>
+          <button type="button" class="drop-cta primary" id="age-next" data-opening="next">Continuar</button>
         </div>
-
-        <div class="hero-visual">
-          <figure class="poster-frame" style="margin: 0;">
-            <img
-              src="assets/squad-red.jpg"
-              alt="Figura física oficial de Rojo — MISIÓN13"
-              width="640"
-              height="800"
-              fetchpriority="high"
-            />
-            <figcaption class="poster-caption">
-              <span class="poster-tag" data-i18n="heroCaptionTag">FIGURA FÍSICA · ESCUADRÓN OFICIAL</span>
-              <span class="poster-name" data-i18n="heroCaptionText">Rojo — MISIÓN13</span>
-            </figcaption>
-          </figure>
-        </div>
+        <p class="age-note" id="age-note" data-opening="ageNote">Tu rango de edad se comprueba solo en este navegador.</p>
       </div>
-    </section>
+      <div id="minor-message" tabindex="-1" hidden>
+        <p data-opening="minor">Puedes seguir guardando figuras en este dispositivo. Para el aviso o la cuenta, pide ayuda a una persona adulta.</p>
+        <a href="#collection" data-explore class="drop-cta secondary" data-opening="browse">Ver figuras</a>
+      </div>
+      <form id="join-form" method="post" autocomplete="off" novalidate hidden>
+        <label for="notice-email" class="mail-label" data-opening="mail">Correo electrónico</label>
+        <input type="email" id="notice-email" inputmode="email" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="email" required aria-describedby="signup-message">
+        <label class="agree"><input id="consent" type="checkbox" required autocomplete="off"><span data-opening="consent">Tengo 18 años o más y quiero recibir un correo de MISIÓN13 cuando abra la tienda.</span></label>
+        <div class="join-fields">
+          <button type="submit" class="drop-cta primary" id="notice-submit" data-opening="send">Avisarme</button>
+          <a class="privacy-link" href="/privacy/" data-opening="privacy">Privacidad</a>
+        </div>
+      </form>
+      <div id="member-panel" hidden>
+        <a class="drop-cta primary" id="customer-login" data-opening="enter" href="https://shopify.com/79961948326/account" rel="noreferrer noopener">Iniciar sesión o crear cuenta</a>
+        <p class="age-note" data-opening="host">Shopify gestiona tu cuenta de MISIÓN13. Registrarte no activa los avisos de apertura.</p>
+      </div>
+      <p id="signup-message" tabindex="-1" role="status" aria-live="polite"></p>
+      <p id="manage-notice" hidden><a class="privacy-link" data-opening="cancel" href="mailto:mision13store@outlook.com?subject=MISION13%20-%20Cancel%20opening%20alert">Cancelar el aviso por correo</a></p>
+    </div>
+  </div>
+</section>
 
-    <!-- Mobile-First Link-in-Bio Action Strip -->
+<dialog id="details-drop" aria-labelledby="detail-title">
+  <button class="drop-close" type="button" data-dismiss><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+  <div id="detail-photo" class="shot"></div>
+  <div class="details-caption">
+    <p class="drop-kicker" id="detail-type"></p>
+    <h2 id="detail-title"></h2>
+    <p id="detail-description"></p><p class="detail-note" id="detail-note"></p>
+    <button type="button" class="drop-cta primary" id="detail-heart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M12 21 3.9 13C-1.7 7 6-1 12 5.6 18-1 25.7 7 20.1 13Z"/></svg><span></span></button>
+  </div>
+</dialog>
+<div id="drop-feedback" role="status" aria-live="polite"></div>
+
+<!-- Mobile-First Link-in-Bio Action Strip -->
     <section class="bio-strip" id="links" aria-label="Enlaces oficiales">
       <div class="container">
         <div class="bio-box">
@@ -199,50 +246,8 @@
       </div>
     </section>
 
-    <!-- 3 Roadmap Cards -->
-    <section class="section" id="proyectos">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow" data-i18n="comingEyebrow">HOJA DE RUTA 2027</p>
-          <h2 class="section-title" data-i18n="comingTitle">Lo que estamos construyendo</h2>
-          <p class="section-sub" data-i18n="comingSub">
-            Cerramos la etapa anterior para volver más fuertes: historias originales, calidad real y nuevos proyectos hechos desde cero.
-          </p>
-        </div>
 
-        <div class="cards-grid">
-          <article class="teaser-card">
-            <div class="card-media">
-              <img src="assets/card-series.jpg" alt="Escena oficial de la serie con figuras físicas de MISIÓN13" width="860" height="591" loading="lazy" />
-              <span class="card-badge" data-i18n="card2Badge">EPISODIOS SEMANALES</span>
-            </div>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="card2Title">Nuevas Series</h3>
-              <p class="card-subtitle" data-i18n="card2Subtitle">Historias con Figuras Reales</p>
-              <p class="card-desc" data-i18n="card2Body">
-                Nuevos episodios cada semana en español e inglés: retos interactivos, misterios y batallas stop-motion en @mision13.
-              </p>
-            </div>
-          </article>
-
-          <article class="teaser-card">
-            <div class="card-media">
-              <img src="assets/card-store.jpg" alt="Figura coleccionable física MISIÓN13 en estudio oscuro" width="860" height="591" loading="lazy" />
-              <span class="card-badge" data-i18n="card3Badge">EN DESARROLLO</span>
-            </div>
-            <div class="card-body">
-              <h3 class="card-title" data-i18n="card3Title">La colección MISIÓN13</h3>
-              <p class="card-subtitle" data-i18n="card3Subtitle">Tienda cerrada</p>
-              <p class="card-desc" data-i18n="card3Body">Conoce a Base 13, Filo Oscuro, Clone #8, Aracno y Unidad 9. Por ahora no hay ventas, preventas ni canjes.</p>
-              <a class="collection-link" href="https://preview.mision13.com/#precios" data-collection data-i18n="collectionLink">Ver catálogo de muestra →</a>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Native-App Click-Out YouTube Episode Cards + Live Poll Bridge -->
-    <section class="section" id="episodios">
+<section class="section" id="episodios">
       <div class="container">
         <div class="section-head">
           <p class="eyebrow" data-i18n="videoEyebrow">MÍRALOS EN LA APP DE YOUTUBE · @MISION13</p>
@@ -324,77 +329,8 @@
       </div>
     </section>
 
-    <!-- Official channels -->
-    <section class="section" id="sorteos">
-      <div class="container">
-        <div class="giveaway-box">
-          <p class="eyebrow" data-i18n="giveawayEyebrow">REDES OFICIALES</p>
-          <h2 class="section-title" data-i18n="giveawayTitle">Sigue las misiones</h2>
-          <p class="giveaway-desc" data-i18n="giveawayDesc">Encuentra los nuevos episodios y las noticias del estudio en nuestras tres cuentas oficiales.</p>
-
-          <div class="social-cta-grid">
-            <a
-              class="social-cta-card social-cta-card--primary"
-              data-link="youtube"
-              data-track="click_youtube"
-              data-placement="giveaway_hub"
-              href="https://www.youtube.com/@mision13?sub_confirmation=1"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span class="social-cta-top">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/>
-                </svg>
-                <span data-i18n="giveawayYtLabel">Suscribirme en YouTube</span>
-              </span>
-              <span class="social-cta-count" data-i18n="giveawayYtCount">5.34M suscriptores</span>
-            </a>
-
-            <a
-              class="social-cta-card"
-              data-link="tiktok"
-              data-track="click_tiktok"
-              data-placement="giveaway_hub"
-              href="https://www.tiktok.com/@mision13oficial"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span class="social-cta-top">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
-                </svg>
-                <span data-i18n="giveawayTtLabel">Seguir en TikTok</span>
-              </span>
-              <span class="social-cta-count" data-i18n="giveawayTtCount">645K seguidores</span>
-            </a>
-
-            <a
-              class="social-cta-card"
-              data-link="instagram"
-              data-track="click_instagram"
-              data-placement="giveaway_hub"
-              href="https://www.instagram.com/mision13oficial/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span class="social-cta-top">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 2.2c3.2 0 3.6 0 4.9.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1.1.4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1.1.4-2.2.4-1.3.1-1.6.1-4.9.1s-3.6 0-4.9-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1.1-.4-2.2-.1-1.3-.1-1.6-.1-4.8s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1.1-.4 2.2-.4 1.3-.1 1.6-.1 4.9-.1M12 0C8.7 0 8.3 0 7.1.1 5.8.1 4.9.3 4.1.6c-.8.3-1.5.7-2.2 1.4C1.2 2.7.8 3.4.5 4.2.2 5 .1 5.9 0 7.1 0 8.3 0 8.7 0 12s0 3.7.1 4.9c.1 1.3.2 2.1.5 2.9.3.8.7 1.5 1.4 2.2.7.7 1.4 1.1 2.2 1.4.8.3 1.7.5 2.9.5 1.2.1 1.6.1 4.9.1s3.7 0 4.9-.1c1.3-.1 2.1-.2 2.9-.5.8-.3 1.5-.7 2.2-1.4.7-.7 1.1-1.4 1.4-2.2.3-.8.5-1.7.5-2.9.1-1.2.1-1.6.1-4.9s0-3.7-.1-4.9c-.1-1.3-.2-2.1-.5-2.9-.3-.8-.7-1.5-1.4-2.2C21.3 1.3 20.6.9 19.8.6 19 .3 18.1.1 16.9.1 15.7 0 15.3 0 12 0zm0 5.8A6.2 6.2 0 1 0 18.2 12 6.2 6.2 0 0 0 12 5.8zm0 10.2A4 4 0 1 1 16 12a4 4 0 0 1-4 4zm6.4-11.8a1.4 1.4 0 1 0 1.4 1.4 1.4 1.4 0 0 0-1.4-1.4z"/>
-                </svg>
-                <span data-i18n="giveawayIgLabel">Seguir en Instagram</span>
-              </span>
-              <span class="social-cta-count" data-i18n="giveawayIgCount">116K seguidores</span>
-            </a>
-          </div>
-
-          <p class="giveaway-note" data-i18n="giveawayNote">
-            Únicas cuentas oficiales: @mision13 en YouTube · @mision13oficial en TikTok e Instagram.
-          </p>
-        </div>
-      </div>
-    </section>
-  </main>
+    <div id="sorteos"></div>
+</main>
 
   <!-- Footer -->
   <footer class="site-footer">
@@ -418,6 +354,7 @@
         </nav>
       </div>
 
+      <div class="credit"><a href="https://www.lucky13toys.com/13-series" target="_blank" rel="noopener noreferrer">Dummy 13 by soozafone</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)</div>
       <div class="footer-bottom">
         <span data-i18n="footerCopyright">© 2026 MISIÓN13 Studio. Todos los derechos reservados.</span>
         <span>mision13.com</span>
@@ -425,7 +362,10 @@
     </div>
   </footer>
 
-  <script src="site-config.js?v=20261217p"></script>
-  <script src="app.js?v=20261217g"></script>
+  <script src="site-config.js?v=c67ab645a71c"></script>
+  <script src="app.js?v=c8b346290b42"></script>
+  <script src="drop-data.js?v=e14dc4e811f9"></script>
+  <script src="opening.js?v=e43195308222"></script>
+  <script src="teaser.js?v=74df31e2efed"></script>
 </body>
 </html>

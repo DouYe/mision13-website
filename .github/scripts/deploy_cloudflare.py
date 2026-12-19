@@ -31,7 +31,7 @@ EXCLUDED_FILES = {
     ".nojekyll",
     "CNAME",
     "UPDATE_GUIDE.md",
-    "worker.js",
+    "worker.js", "launch.mjs",
     ".gitignore",
     ".assetsignore",
 }
@@ -93,11 +93,11 @@ def build_multipart(parts):
 # The two sites use literal assets/ paths. Keep exact older files used by shared
 # links and previous Shopify imports without publishing unrelated directory contents.
 LEGACY_MEDIA = Path(__file__).with_name("legacy_media.json")
-MEDIA_REF = re.compile(r"\bassets/[\w./-]+\.(?:ico|png|jpe?g|webp|svg|woff2)\b", re.I)
+MEDIA_REF = re.compile(r"\b(?:catalog/)?assets/[\w./-]+\.(?:ico|png|jpe?g|webp|svg|woff2)\b", re.I)
 CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 
 
-def check_copy(raw):
+def check_copy(raw, opening=False):
     text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
     for address in CONTACT.findall(text.lower()):
         if not (address == "mision13store@outlook.com" or address.endswith("@mision13.com")):
@@ -105,7 +105,14 @@ def check_copy(raw):
     if re.search(r"(?i)(?:\btel\s*:|\+852(?:[\s().-]*\d){8}|https?://(?:localhost|127\.0\.0\.1|admin\.shopify\.com)\b)", text):
         # Keep matches out of deployment logs.
         raise ValueError("Review personal contact information or an internal link")
-    # These public Workers are informational only. Consent and discounts belong in Shopify.
+    # One approved opt-in on the main homepage. HTML submission remains disabled
+    # by CSP. Review any future input, destination or discount changes separately.
+    if opening:
+        for tag in ('<form id="join-form" method="post" autocomplete="off" novalidate hidden>',
+                    '<input type="email" id="notice-email" inputmode="email" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="email" required aria-describedby="signup-message">'):
+            if text.count(tag) != 1:
+                raise ValueError("Review the opening opt-in")
+            text = text.replace(tag, "")
     if re.search(r"""(?ix)
         <\s*form\b | contact\[email\] | \btype\s*=\s*['"]?email\b
         | /discount/ | [?&]discount= | \bM13[A-Z0-9]{10,22}\b
@@ -157,14 +164,19 @@ def collect_assets(root: Path, skip_dirs):
         pages.add("catalog-data.js")
     else:
         pages.update({"privacy/index.html","terms/index.html","qr/index.html",
-                      "site-config.js","sitemap.xml"})
+                      "site-config.js","sitemap.xml","teaser.js","opening.js","launch.css","drop-data.js",
+                      "catalog/index.html","catalog/app.js","catalog/styles.css","catalog/catalog-data.js"})
     fonts = ("inter","chakra-petch") if root.name == "_preview_src" else ("inter","barlow-condensed","ibm-plex-mono")
     pages.update("assets/"+family+"-LICENSE.txt" for family in fonts)
     fixed = {name: checked_file(root, root/name) for name in sorted(pages)}
     referenced = set()
     for name, data in fixed.items():
         if name.endswith((".js", ".html", ".css", ".xml", "robots.txt")):
-            referenced.update(MEDIA_REF.findall(check_copy(data)))
+            copy = check_copy(data, opening=(root.name != "_preview_src" and name == "index.html"))
+            for asset in MEDIA_REF.findall(copy):
+                if name.startswith("catalog/") and asset.startswith("assets/"):
+                    asset = "catalog/" + asset
+                referenced.add(asset)
     legacy = json.loads(LEGACY_MEDIA.read_text(encoding="utf-8"))
     prefix = "_preview_src/" if root.name == "_preview_src" else ""
     for path in sorted(root.rglob("*")):
@@ -195,6 +207,25 @@ def collect_assets(root: Path, skip_dirs):
         ctype = CONTENT_TYPE_MAP[ext]
         manifest[web_path] = {"hash": file_hash, "size": len(raw_bytes)}
         hash_to_file[file_hash] = (web_path, ctype, b64_str.encode("ascii"))
+    if root.name != "_preview_src":
+        # Reuse the already-reviewed photo, font and attribution bytes from the
+        # sample storefront. Do not mirror any scripts, pages or dynamic routes.
+        mirrors = {r for r in referenced if r.startswith("catalog/assets/")}
+        mirrors.update("catalog/assets/"+family+"-LICENSE.txt" for family in ("inter","chakra-petch"))
+        for name in sorted(mirrors):
+            rel = Path(name)
+            if rel.parts[:-1] not in (("catalog","assets"), ("catalog","assets","upcoming")):
+                raise ValueError("Unexpected catalog input")
+            ext = rel.suffix.lower()
+            data = checked_file(root, root / "_preview_src" / rel.relative_to("catalog"))
+            if ext != ".txt":
+                if ext not in {".ico",".png",".jpg",".jpeg",".webp",".svg",".woff2"}:
+                    raise ValueError("Unexpected catalog media")
+                check_media(ext,data)
+            encoded = base64.b64encode(data)
+            h = hashlib.sha256(encoded+ext[1:].encode("ascii")).hexdigest()[:32]
+            manifest["/"+name] = {"hash":h,"size":len(data)}
+            hash_to_file[h] = ("/"+name,CONTENT_TYPE_MAP[ext],encoded)
     if any("/" + name not in manifest for name in pages | referenced):
         raise ValueError("Missing a referenced asset, page or script")
     return manifest, hash_to_file
@@ -213,17 +244,25 @@ def prepare_sites(root):
             raise ValueError("Invalid site location")
         worker = checked_file(src, src / "worker.js")
         if "form-action 'none'" not in headers or "form-action 'none'" not in check_copy(worker):
-            raise ValueError("Website must keep online forms disabled")
+            raise ValueError("Keep native form submission disabled")
         expected = b"const PREVIEW = true;" if preview else b"const PREVIEW = false;"
         if worker.count(expected) != 1:
             raise ValueError("Wrong Worker for this site")
         manifest, hashed = collect_assets(src, EXCLUDED_DIRS)
-        prepared.append((worker, manifest, hashed, headers))
+        module = None if preview else checked_file(root, root / "launch.mjs")
+        if preview and (b"LAUNCH_SHEETS_AUTH" in worker or b"launch.mjs" in worker):
+            raise ValueError("Do not bind private launch data to a preview")
+        if not preview and (b'from "./launch.mjs"' not in worker or "/launch.mjs" in manifest):
+            raise ValueError("Invalid signup deployment")
+        prepared.append((worker, manifest, hashed, headers, module))
+    for name, info in prepared[0][1].items():
+        if name.startswith("/catalog/assets/") and prepared[1][1].get(name[len("/catalog"):]) != info:
+            raise ValueError("Catalog media must already be in the reviewed preview")
     return prepared
 
 
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
-    worker_bytes, manifest, hash_to_file, headers = prepared
+    worker_bytes, manifest, hash_to_file, headers, module = prepared
     print(f"[{worker_name}] Collected {len(manifest)} static assets")
 
     session_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}/assets-upload-session"
@@ -256,7 +295,7 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": COMPATIBILITY_DATE,
-        "observability": {"enabled": True, "traces": {"enabled": True}},
+        "observability": {"enabled": worker_name != MAIN_WORKER, "traces": {"enabled": worker_name != MAIN_WORKER}},
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
@@ -273,10 +312,15 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
         },
     }
 
+    if worker_name == MAIN_WORKER:
+        metadata["bindings"].append({"type":"secret_text","name":"LAUNCH_SHEETS_AUTH",
+                                     "text":os.environ["LAUNCH_SHEETS_AUTH"].strip()})
     deploy_parts = [
         ("metadata", None, "application/json", json.dumps(metadata).encode("utf-8")),
         ("worker.js", "worker.js", "application/javascript+module", worker_bytes),
     ]
+    if module:
+        deploy_parts.append(("launch.mjs","launch.mjs","application/javascript+module",module))
     deploy_body, deploy_ctype = build_multipart(deploy_parts)
     deploy_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}"
     status, dep_res = cf_request("PUT", deploy_url, token, body=deploy_body, content_type=deploy_ctype)
@@ -300,11 +344,13 @@ def main():
     if not token or not account_id:
         print("Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID", file=sys.stderr)
         sys.exit(1)
+    if not os.environ.get("LAUNCH_SHEETS_AUTH", "").strip():
+        sys.exit("Missing the private launch binding")
 
     deploy_worker(
         token, account_id, MAIN_WORKER, brand,
         not_found_mode="404-page",
-        run_worker_first=["/api/*", "/qr", "/qr/*"],
+        run_worker_first=["/api/*", "/qr", "/qr/*", "/catalog/"],
     )
 
     deploy_worker(

@@ -10,3 +10,6 @@
   Cache-Control: no-cache
 /terms/
   Cache-Control: no-cache
+/catalog/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache

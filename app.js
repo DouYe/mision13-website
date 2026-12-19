@@ -389,6 +389,9 @@
     renderEpisodes();
     renderSquad();
     renderFaq();
+    const duel=document.getElementById('duel-pic');
+    if(duel)duel.alt=pair('Rojo cruza espadas con el Coleccionista','Red crossing swords with the Collector');
+    window.dispatchEvent(new Event("m13language"));
   }
 
   function hydrateStaticLinksAndTracking() {

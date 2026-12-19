@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="es" data-market="auto">
+<head>
+  <meta name="color-scheme" content="dark"/>
+  <meta name="referrer" content="no-referrer" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>MISIÓN13 · Vista previa de la colección</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preload" href="assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <style>
+    /* Works even if styles.css or either script is unavailable. */
+    body:not(.app-ready) > :is(header,footer,.cart-drawer,.overlay,.modal),
+    body:not(.app-ready) main > :not(.load-notice) { display:none }
+    body:not(.app-ready) .load-notice { max-width:40rem; margin:2rem auto; padding:1rem; font:1rem/1.5 system-ui }
+  </style>
+  <link rel="stylesheet" href="styles.css?v=c1227d660f9c" />
+</head>
+<body>
+  <!-- Announcement Bar -->
+  <nav class="first-return" aria-label="MISIÓN13">
+    <a data-local-home id="first-return" href="/#collection">← Colección</a>
+    <a data-local-home id="first-picks" href="/#wishlist">♡ Mi lista</a>
+    <a data-local-home id="first-message" href="/#launch" hidden>Avisarme al abrir</a>
+  </nav>
+  <div class="announce-bar" id="announce-bar" data-t="announcement">Vista previa · Precios orientativos · Sin pedidos ni pagos</div>
+
+  <!-- Sticky Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-lockup" href="#top" aria-label="MISIÓN13">
+        <img src="assets/logo-13-white.png" alt="Logo MISIÓN13" />
+        <span class="brand-wordmark">MISIÓN13</span>
+        <span class="preview-pill" data-t="previewBadge">VISTA PREVIA</span>
+      </a>
+
+      <nav class="main-nav" id="main-nav" aria-label="Navegación principal">
+        <a href="#catalogo" data-t="navCatalog">Catálogo</a>
+        <a href="#pack-builder" data-nav-section="packBuilder" data-t="navBuilder">Packs</a>
+        <a href="#en-desarrollo" data-nav-section="upcoming" data-t="navUpcoming">En desarrollo</a>
+        <a href="#escuadron" data-nav-section="squad" data-t="navSquad">Escuadrón</a>
+        <a href="#faq" data-nav-section="faq" data-t="navFaq">Preguntas</a>
+      </nav>
+
+      <div class="header-actions">
+        <span class="price-picker">
+          <span aria-hidden="true" id="currency-code"></span>
+          <select id="currency" aria-label="Moneda de ejemplo">
+            <option value="MXN">MXN</option><option value="USD">USD</option><option value="EUR">EUR</option>
+            <option value="CLP">CLP</option><option value="PEN">PEN</option><option value="auto">Auto</option>
+          </select>
+        </span>
+        <div class="seg-control" role="group" aria-label="Tema / Theme">
+          <button class="seg-btn" type="button" data-theme="hybrid" title="Claro / Light">☀️</button>
+          <button class="seg-btn" type="button" data-theme="dark" title="Oscuro / Dark">🌙</button>
+        </div>
+        <div class="seg-control" role="group" id="language-group" aria-label="Idioma">
+          <button class="seg-btn" type="button" lang="es" aria-label="Español" data-lang="es">ES</button>
+          <button class="seg-btn" type="button" lang="en" aria-label="English" data-lang="en">EN</button>
+        </div>
+        <button class="cart-trigger" id="open-cart-btn" type="button" aria-label="Carrito">
+          <span aria-hidden="true">🛒</span>
+          <span class="cart-badge" id="header-cart-count">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="container load-notice" role="status">
+      <p>Si no ves el catálogo, revisa tu conexión, activa JavaScript y recarga la página. La tienda sigue cerrada.</p>
+      <p lang="en">If the catalog doesn’t appear, check your connection, enable JavaScript and reload. The store is closed.</p>
+      <a data-local-home href="/">MISIÓN13</a>
+    </div>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span><span data-t="heroEyebrow">MISIÓN13 · COLECCIÓN 01</span></div>
+          <h1 data-t-html="heroH1">ELIGE A TU <span>ESCUADRÓN.</span></h1>
+          <p class="hero-lead" data-t-html="heroLead">Compara los seis colores de <strong>Base 13</strong>, descubre a los jefes y mira qué incluye cada pack. La tienda sigue en preparación.</p>
+          <p id="hero-prices" class="hero-prices" hidden></p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary" id="compare-link" href="#catalogo" data-t="heroCta1">Ver catálogo →</a>
+            <a class="btn btn-ghost" href="#catalogo" data-t="heroCta2">Comparar packs</a>
+          </div>
+          <div class="hero-metrics">
+            <div>
+              <div class="metric-val">6</div>
+              <div class="metric-lbl" data-t="metric1">Colores Base 13</div>
+            </div>
+            <div>
+              <div class="metric-val">4</div>
+              <div class="metric-lbl" data-t="metric2">Modelos de jefe</div>
+            </div>
+            <div>
+              <div class="metric-val">7</div>
+              <div class="metric-lbl" data-t="metric3">Combinaciones de pack</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <img id="hero-trio" class="hero-video" src="assets/prod-real-trio-rgb.jpg" alt="Trío RGB · MISIÓN13" />
+          <span class="hero-live-pill" data-t="heroLivePill">IMAGEN DE REFERENCIA</span>
+          <div class="hero-float-card">
+            <div class="hero-float-meta">
+              <small data-t="heroFloatTag">3 FIGURAS + 1 SOPORTE</small>
+              <strong data-t="heroFloatTitle">Trío RGB</strong>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button" id="hero-inspect-collector" data-t="heroFloatBtn">Ver pack</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prices are examples. Never contact Shopify or collect an email here. -->
+    <section id="precios" class="offer-strip" aria-labelledby="offer-title" hidden>
+      <div class="container">
+        <div class="offer-head">
+          <div><div class="section-kicker" id="offer-region"></div><h2 id="offer-title"></h2></div>
+          <div class="offer-controls" id="price-options"></div>
+        </div>
+        <div id="price-lineup" class="price-lineup"></div>
+        <p id="offer-terms" class="offer-terms"></p>
+        <div id="price-status" role="status" class="sr-cart"></div>
+      </div>
+    </section>
+
+    <!-- Product Catalog -->
+    <section class="section" id="catalogo">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-t="catKicker">CATÁLOGO DE MUESTRA</div>
+            <h2 class="section-title" data-t="catTitle">Figuras, packs y accesorios</h2>
+            <p class="section-sub" data-t="catSub">Toca una imagen para ver los detalles. Las imágenes son ilustrativas. Los colores, los acabados y los accesorios finales pueden variar.</p>
+            <p id="market-note" class="market-note" role="status"></p>
+          </div>
+        </div>
+
+        <div class="filter-bar" id="filter-bar"></div>
+        <div class="product-grid" id="product-grid"></div>
+      </div>
+    </section>
+
+    <!-- Fixed pack comparison -->
+    <section class="section section-alt" id="pack-builder" data-section="packBuilder">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-t="bldKicker">GUÍA DE PACKS</div>
+            <h2 class="section-title" data-t="bldTitle">Compara las combinaciones</h2>
+            <p class="section-sub" data-t="bldSub">Elige un pack para ver sus figuras y soportes. Los colores de cada combinación son fijos.</p>
+          </div>
+        </div>
+
+        <div class="builder-shell">
+          <div>
+            <div class="tier-list" id="builder-tiers"></div>
+          </div>
+
+          <div>
+            <div class="builder-slots" id="builder-slots"></div>
+            <div class="builder-tip" id="builder-tip"></div>
+            <div id="builder-offer"></div>
+            <div class="builder-summary">
+              <div>
+                <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;" data-t="bldTotalLbl">Precio de ejemplo</div>
+                <div style="font-family:var(--font-display);font-size:24px;font-weight:700;" id="builder-price"></div>
+              </div>
+              <button class="btn btn-primary" type="button" id="builder-add-btn" data-t="bldAddBtn">Añadir pack</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- In Development / Upcoming Catalog — Add to Wishlist Telemetry -->
+    <section class="section" id="en-desarrollo" data-section="upcoming">
+      <div class="container">
+        <div class="section-head upcoming-head-row">
+          <div>
+            <div class="section-kicker" data-t="upKicker">LABORATORIO MISIÓN13</div>
+            <h2 class="section-title" data-t="upTitle">¿Qué modelo te interesa?</h2>
+            <p class="section-sub" data-t="upSub">Explora 16 ideas y guarda tus favoritas en este navegador. No se aceptan reservas.</p>
+            <p class="vote-notice"><span data-t="voteNotice">Tus favoritos solo se guardan en este navegador.</span> <a data-local-home href="/privacy/" data-t="footerPrivacy">Privacidad</a></p>
+          </div>
+          <div class="upcoming-meta-pills">
+            <span class="wishlist-total-pill" id="wishlist-total-pill" role="status">♡</span>
+          </div>
+        </div>
+        <div class="upcoming-grid" id="upcoming-grid"></div>
+      </div>
+    </section>
+
+    <!-- For Parents & Kids -->
+    <section class="section" id="para-padres" data-section="parents">
+      <div class="container parents-shell">
+        <div class="parents-media">
+          <img id="family-photo" src="assets/parents-real-playtime.jpg" alt="Figuras MISIÓN13 en escena de escritorio — juego creativo" loading="lazy" />
+        </div>
+        <div>
+          <div class="section-kicker" data-t="parKicker">PARA FAMILIAS</div>
+          <h2 class="section-title" data-t="parTitle">Del boceto al movimiento</h2>
+          <p class="section-sub" data-t="parSub" style="margin-bottom:20px;">Imagina una escena de escritorio, dibuja las poses y explora personajes para tu próximo corto.</p>
+          <div class="parents-pillars">
+            <div class="pillar-card">
+              <span class="pillar-ico">🎬</span>
+              <div>
+                <h3 data-t="par1T">Planifica la escena</h3>
+                <p data-t="par1P">Elige dos personajes y piensa en qué cambia entre el primer cuadro y el último.</p>
+              </div>
+            </div>
+            <div class="pillar-card">
+              <span class="pillar-ico">📦</span>
+              <div>
+                <h3 data-t="par2T">Edad y seguridad</h3>
+                <p data-t="par2P">Estos modelos pueden contener piezas pequeñas. La edad recomendada y las advertencias de cada producto están pendientes de revisión.</p>
+              </div>
+            </div>
+            <div class="pillar-card">
+              <span class="pillar-ico">🛡️</span>
+              <div>
+                <h3 data-t="par3T">Disponibilidad</h3>
+                <p data-t="par3P">Aún no hay existencias a la venta. No envíes direcciones ni datos de pago.</p>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:20px;">
+            <a class="btn btn-primary btn-sm" href="#catalogo" data-t="parCta">Explorar figuras →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Meet the Squad (6 Real Studio Photos) -->
+    <section class="section section-alt" id="escuadron" data-section="squad">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-t="sqKicker">ARCHIVO DE PERSONAJES</div>
+            <h2 class="section-title" data-t="sqTitle">Conoce al Escuadrón</h2>
+            <p class="section-sub" data-t="sqSub">Compara a los seis personajes en la historia. Las puntuaciones son ficticias.</p>
+          </div>
+        </div>
+
+        <div class="squad-shell" id="squad-shell">
+          <div class="squad-portrait" id="squad-portrait">
+            <img id="squad-img" src="assets/squad-red.jpg" alt="Rojo — MISIÓN13" />
+          </div>
+          <div>
+            <div class="squad-tabs" id="squad-tabs"></div>
+            <div class="squad-header">
+              <div>
+                <div style="font-size:11px;font-weight:800;letter-spacing:.09em;color:#ff6b74;text-transform:uppercase;" id="squad-badge"></div>
+                <h3 style="font-family:var(--font-display);font-size:28px;margin:4px 0 0;" id="squad-name"></h3>
+              </div>
+              <div class="squad-overall">
+                <small data-t="sqRating">NIVEL</small>
+                <span id="squad-overall">85</span>
+              </div>
+            </div>
+            <p style="font-size:14px;color:var(--muted);margin:0 0 18px;" id="squad-bio"></p>
+
+            <div class="stat-row">
+              <div class="stat-meta"><span data-t="statPow">PODER</span><span id="stat-pow-v">88</span></div>
+              <div class="stat-track"><div class="stat-fill" id="stat-pow-b"></div></div>
+            </div>
+            <div class="stat-row">
+              <div class="stat-meta"><span data-t="statSpd">VELOCIDAD</span><span id="stat-spd-v">85</span></div>
+              <div class="stat-track"><div class="stat-fill" id="stat-spd-b"></div></div>
+            </div>
+            <div class="stat-row" style="margin-bottom:20px;">
+              <div class="stat-meta"><span data-t="statCtl">CONTROL</span><span id="stat-ctl-v">82</span></div>
+              <div class="stat-track"><div class="stat-fill" id="stat-ctl-b"></div></div>
+            </div>
+
+            <button class="btn btn-primary btn-sm" type="button" id="squad-buy-btn" data-t="sqBuyBtn">Ver esta figura →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Episodes -->
+    <section class="section" id="episodios" data-section="episodes">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-t="epKicker">EPISODIOS · @MISION13</div>
+            <h2 class="section-title" data-t="epTitle">El Escuadrón en acción</h2>
+            <p class="section-sub" data-t="epSub">Mira las historias en YouTube. Las figuras de los episodios pueden ser distintas a los modelos del catálogo.</p>
+          </div>
+        </div>
+        <div class="episodes-grid" id="episodes-grid"></div>
+      </div>
+    </section>
+
+    <!-- Upcoming Drops & Official Channels -->
+    <section class="section section-alt" id="drops" data-section="drops">
+      <div class="container">
+        <div class="drop-banner">
+          <div style="max-width:540px;">
+            <div class="section-kicker" data-t="dropKicker">MISIÓN13 STUDIO</div>
+            <h2 class="section-title" data-t="dropTitle">Sigue las historias</h2>
+            <p class="section-sub" data-t="dropSub">Encuentra más episodios en nuestros canales.</p>
+          </div>
+          <div class="social-row">
+            <a class="social-chip" href="https://www.youtube.com/@mision13" target="_blank" rel="noopener noreferrer">
+              <strong>YouTube</strong>
+              <small>@mision13</small>
+            </a>
+            <a class="social-chip" href="https://www.tiktok.com/@mision13oficial" target="_blank" rel="noopener noreferrer">
+              <strong>TikTok</strong>
+              <small>@mision13oficial</small>
+            </a>
+            <a class="social-chip" href="https://www.instagram.com/mision13oficial/" target="_blank" rel="noopener noreferrer">
+              <strong>Instagram</strong>
+              <small>@mision13oficial</small>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq" data-section="faq">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <div class="section-kicker" data-t="faqKicker">SOBRE ESTA VISTA PREVIA</div>
+            <h2 class="section-title" data-t="faqTitle">Preguntas frecuentes</h2>
+          </div>
+        </div>
+        <div class="faq-list" id="faq-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <div class="brand-lockup" style="margin-bottom:8px;">
+          <img src="assets/logo-13-white.png" alt="MISIÓN13" style="height:26px;" />
+          <span class="brand-wordmark" style="font-size:16px;display:inline;">MISIÓN13</span>
+        </div>
+        <div data-t="footerNote">Vista previa de MISIÓN13 · Referencia del diseño articulado</div>
+        <div class="credit"><a href="https://www.lucky13toys.com/13-series" target="_blank" rel="noopener noreferrer">Dummy 13 by soozafone</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>)</div>
+      </div>
+      <div class="footer-links">
+        <a href="mailto:mision13store@outlook.com" data-t="footerSupport">Soporte de MISIÓN13 Studio</a>
+        <a data-local-home href="/" data-t="footerLive">Visitar mision13.com</a>
+        <a data-local-home href="/privacy/" data-t="footerPrivacy">Privacidad</a>
+        <a data-local-home href="/terms/" data-t="footerTerms">Términos</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Shared Overlay -->
+  <div class="overlay" id="overlay"></div>
+
+  <!-- Slide-Over Cart Drawer -->
+  <aside class="cart-drawer" id="cart-drawer" inert role="dialog" aria-modal="true" aria-label="Carrito de prueba">
+    <div class="drawer-head">
+      <h2 data-t="cartTitle">Carrito de prueba</h2>
+      <button class="icon-close" id="close-cart-btn" type="button" aria-label="Cerrar">✕</button>
+    </div>
+    <label class="cart-market"><span data-t="currency">Moneda de ejemplo</span>
+      <span class="price-picker">
+        <span aria-hidden="true" id="cart-currency-code"></span>
+        <select id="cart-currency" aria-label="Moneda de ejemplo">
+          <option value="MXN">MXN</option><option value="USD">USD</option><option value="EUR">EUR</option>
+          <option value="CLP">CLP</option><option value="PEN">PEN</option><option value="auto">Auto</option>
+        </select>
+      </span>
+    </label>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="cart-check" id="cart-check" hidden>
+      <span id="cart-units"></span>
+      <button type="button" class="remove-line" id="cart-undo" hidden></button>
+      <button type="button" class="remove-line" id="cart-clear"></button>
+    </div>
+    <div class="sr-cart" role="status" id="cart-status"></div>
+    <div id="cart-storage" role="status" hidden></div>
+    <div class="drawer-foot">
+      <div class="subtotal-row">
+        <span data-t="cartSubtotal">Subtotal de ejemplo</span>
+        <span id="cart-subtotal" aria-live="polite"></span>
+      </div>
+      <div id="cart-delivery" hidden></div>
+      <button class="btn btn-primary btn-full" type="button" id="checkout-demo-btn" data-t="cartCheckout">Revisar selección</button>
+      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;" data-t="cartDemoNote">Simulación sin pedidos ni pagos.</div>
+    </div>
+  </aside>
+
+  <!-- Product Quick-View Modal -->
+  <div class="modal" id="product-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="dialog-bar"><strong id="modal-amount"></strong><button class="icon-close" id="close-modal-btn" type="button" aria-label="Cerrar">✕</button></div>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Preview Checkout Notice Modal -->
+  <div class="modal" id="checkout-modal" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:480px;text-align:center;">
+      <div class="dialog-bar"><span class="section-kicker" data-t="chkKicker">VISTA PREVIA</span><button class="icon-close" id="close-checkout-btn" type="button" aria-label="Cerrar">✕</button></div>
+      <h3 style="font-family:var(--font-display);font-size:24px;margin:0 0 10px;" data-t="chkTitle">Tu selección</h3>
+      <p style="font-size:14px;color:var(--muted);margin:0 0 16px;" data-t="chkDesc">Este resumen es una simulación. No reserva existencias ni genera pedidos o cobros.</p>
+      <div id="checkout-summary" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px;font-size:13px;text-align:left;"></div>
+      <button class="btn btn-primary btn-full" type="button" id="edit-selection" data-t="cartEdit">Editar selección</button>
+      <button class="btn btn-full" type="button" id="close-checkout-btn-2" data-t="chkClose">Seguir explorando</button>
+    </div>
+  </div>
+
+  <script src="/drop-data.js?v=e14dc4e811f9"></script>
+  <script src="catalog-data.js?v=799bf64ecd6c"></script>
+  <script src="app.js?v=98b7aeab0453"></script>
+</body>
+</html>

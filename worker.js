@@ -1,4 +1,5 @@
-// Both Workers use the same D1. Only the preview host accepts new wishlist choices.
+import {join} from "./launch.mjs";
+// The main site keeps hearts in the browser. Only the preview host accepts wishlist votes.
 const PREVIEW = false;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -11,9 +12,9 @@ const reply = (status, value) => value === undefined ? new Response(null,{status
 const country = req => /^[A-Z]{2}$/.test(req.cf?.country || "") ? req.cf.country : "XX";
 // Never echo a country, visitor header or arbitrary query value into HTML.
 const MARKETS = new Map([["MX","MXN"],["US","USD"],["ES","EUR"],["CL","CLP"],["PE","PEN"]]);
-async function previewHome(req,env,url) {
+async function previewHome(req,env,url,assetPath="/") {
   // A cached conditional response could retain the previous visitor's market.
-  const asset = await env.ASSETS.fetch(new Request(new URL("/",url.origin)));
+  const asset = await env.ASSETS.fetch(new Request(new URL(assetPath,url.origin)));
   if (asset.status !== 200 || !asset.headers.get("Content-Type")?.includes("text/html")) {
     return reply(503);
   }
@@ -148,6 +149,10 @@ async function api(req,env,url) {
 export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
+    if (url.pathname.startsWith("/api/launch/")) return join(req,env);
+    if (url.pathname==="/catalog/" && ["GET","HEAD"].includes(req.method)) {
+      return previewHome(req,env,url,"/catalog/");
+    }
     if (url.pathname.startsWith("/api/")) {
       try { return await api(req,env,url); }
       catch { console.warn("API storage unavailable"); return reply(503,{error:"storage_unavailable"}); }

@@ -8,13 +8,33 @@ on:
 
 jobs:
   deploy:
+    permissions:
+      contents: read
+    concurrency: mision13-production
     runs-on: ubuntu-latest
     steps:
       - name: Checkout website
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Deploy static assets & analytics Worker to Cloudflare
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Validate both sites and the opening alert
+        run: |
+          python3 .github/scripts/deploy_cloudflare.py --check
+          node --experimental-sqlite --test .github/scripts/launch.test.mjs
+
+      - name: Verify the private signup headers
+        env:
+          LAUNCH_SHEETS_AUTH: ${{ secrets.LAUNCH_SHEETS_AUTH }}
+        run: node .github/scripts/check_sheet.mjs
+
+      - name: Deploy the static sites and their Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          LAUNCH_SHEETS_AUTH: ${{ secrets.LAUNCH_SHEETS_AUTH }}
         run: python3 .github/scripts/deploy_cloudflare.py
