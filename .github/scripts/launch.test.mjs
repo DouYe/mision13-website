@@ -41,7 +41,7 @@ function setup(){
   const state={env,rows,urls,fail:null};
   globalThis.fetch=async(url,opt)=>{
     urls.push(url);
-    assert.equal(opt.redirect,"error");
+    assert.equal(opt.redirect,"manual");
     if(url==="https://oauth2.googleapis.com/token"){
       return Response.json({access_token:"unit",expires_in:3500});
     }
@@ -59,6 +59,7 @@ function setup(){
     const data=JSON.parse(opt.body);
     assert.equal(data.values.length,1);
     if(state.fail==="service")return Response.json({secret:"private"},{status:403});
+    if(state.fail==="redirect")return Response.redirect("https://example.net",307);
     if(state.fail==="missing")return Response.json({});
     rows.push(data.values[0]);
     if(state.fail==="after")throw Error("timeout after acceptance");
@@ -123,10 +124,11 @@ test("simultaneous requests make a single entry",async()=>{
   assert.equal(s.rows.length,1);
 });
 test("failures do not look like saves. A lost response can be retried safely",async()=>{
-  for(const failure of ["schema","service","missing","after"]){
+  for(const failure of ["schema","service","redirect","missing","after"]){
     const s=setup();s.fail=failure;
     const failed=await join(make(),s.env);
     assert.equal(failed.status,503);assert.deepEqual(await failed.json(),{result:"retry"});
+    assert.equal(s.urls.some(url=>url.startsWith("https://example.net")),false);
     s.fail=null;
     assert.equal((await join(make(),s.env)).status,200);
     assert.equal(s.rows.length,1);
