@@ -163,7 +163,7 @@ def collect_assets(root: Path, skip_dirs):
     if root.name == "_preview_src":
         pages.add("catalog-data.js")
     else:
-        pages.update({"privacy/index.html","terms/index.html","qr/index.html",
+        pages.update({"privacy/index.html","privacy/data-deletion/index.html","terms/index.html","qr/index.html",
                       "site-config.js","sitemap.xml","teaser.js","opening.js","launch.css","drop-data.js",
                       "account.js","account.css","google-button.js",
                       "catalog/index.html","catalog/app.js","catalog/styles.css","catalog/catalog-data.js"})

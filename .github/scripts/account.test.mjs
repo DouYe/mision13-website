@@ -7,6 +7,32 @@ import {Script} from "node:vm";
 import {account} from "../../account.mjs";
 
 const main="https://mision13.com",www="https://www.mision13.com";
+test("Facebook deletion instructions work without authentication or analytics in ES and EN",()=>{
+  const page=name=>readFileSync(new URL("../../"+name,import.meta.url),"utf8");
+  const html=page("privacy/data-deletion/index.html");
+  const privacy=page("privacy/index.html");
+  for (const language of ["es","en"]) {
+    assert.ok(privacy.includes('/privacy/data-deletion/?lang='+language));
+    const block=html.split('data-lang-block="'+language+'"')[1].split("</div>")[0];
+    for(const item of ["facebook.com/settings?tab=applications","mailto:mision13store@outlook.com","/?lang="+language+"#account","/?lang="+language+"#wishlist"])assert.ok(block.includes(item));
+  }
+  assert.doesNotMatch(html,/<form|<iframe|account\.js|<script[^>]+https:/i);
+  const controllers=[];
+  const events=[];
+  const document={body:{dataset:{page:"data-deletion"}},documentElement:{},querySelectorAll:s=>s==="[data-lang-switch]"?
+    [{dataset:{langSwitch:"es"},classList:{toggle(){}},setAttribute(){},addEventListener(_,cb){controllers.push(cb)}}]:[],
+    getElementById:()=>null,querySelector:()=>null,addEventListener(){}};
+  const location={protocol:"https:",href:main+"/privacy/data-deletion/?lang=en",pathname:"/privacy/data-deletion/",search:"?lang=en",origin:main};
+  const window={location,dispatchEvent(){}};
+  new Script(page("site-config.js")).runInNewContext({window});
+  window.MISION13_CONFIG.analytics={firstPartyEndpoint:"/api/event",cloudflareToken:"disabled-by-page"};
+  new Script(page("app.js")).runInNewContext({window,location,document,URL,URLSearchParams,Event,navigator:{language:"en",sendBeacon:()=>events.push("sent")}});
+  assert.equal(document.documentElement.lang,"en");
+  controllers[0]();
+  assert.equal(document.documentElement.lang,"es");
+  assert.deepEqual(events,[]);
+});
+
 test("rotating the open panel redraws one Google button without a prompt or a new session",async()=>{
   const code=readFileSync(new URL("../../google-button.js",import.meta.url),"utf8");
   const origin=main, messages=[], widths=[], calls=[];

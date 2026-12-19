@@ -20,7 +20,7 @@
      1. Privacy-Safe Traffic Counter & Click Event Tracker (Zero Cookies)
      ------------------------------------------------------------------------ */
   function initAnalytics() {
-    if (qaMode) return;
+    if (qaMode || document.body.dataset.page === "data-deletion") return;
     const a = cfg.analytics || {};
     // Optional Cloudflare Web Analytics beacon (pageviews, countries, devices)
     if (a.cloudflareToken && a.cloudflareToken.trim() !== "") {
@@ -54,7 +54,7 @@
   }
 
   function trackEvent(name, props) {
-    if (qaMode) return;
+    if (qaMode || document.body.dataset.page === "data-deletion") return;
     try {
       const a = cfg.analytics || {};
       if (a.firstPartyEndpoint && typeof window !== "undefined" && window.location.protocol.startsWith("http")) {
@@ -328,7 +328,7 @@
       if (!raw || raw.startsWith("#")) return;
       const url = new URL(raw,location.href);
       if (link.hasAttribute("data-collection") ||
-          (url.origin === location.origin && ["/", "/privacy/", "/terms/"].includes(url.pathname))) {
+          (url.origin === location.origin && ["/", "/privacy/", "/privacy/data-deletion/", "/terms/"].includes(url.pathname))) {
         url.searchParams.set("lang",currentLang);
         if (qaMode) url.searchParams.set("qa","1");
         link.href = url.href;

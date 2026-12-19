@@ -9,6 +9,8 @@
   Cross-Origin-Opener-Policy: same-origin-allow-popups
 /privacy/
   Cache-Control: no-cache
+/privacy/data-deletion/
+  Cache-Control: no-cache
 /terms/
   Cache-Control: no-cache
 /catalog/*
