@@ -16,14 +16,15 @@
     body:not(.app-ready) main > :not(.load-notice) { display:none }
     body:not(.app-ready) .load-notice { max-width:40rem; margin:2rem auto; padding:1rem; font:1rem/1.5 system-ui }
   </style>
-  <link rel="stylesheet" href="styles.css?v=c1227d660f9c" />
+  <link rel="stylesheet" href="styles.css?v=4dbbba740c1b" />
 </head>
 <body>
   <!-- Announcement Bar -->
   <nav class="first-return" aria-label="MISIÓN13">
     <a data-local-home id="first-return" href="/#collection">← Colección</a>
     <a data-local-home id="first-picks" href="/#wishlist">♡ Mi lista</a>
-    <a data-local-home id="first-message" href="/#launch" hidden>Avisarme al abrir</a>
+    <a data-local-home id="first-message" href="/#launch" hidden>Avisarme</a>
+    <a data-local-home id="first-account" data-t="account" href="/#account">Cuenta</a>
   </nav>
   <div class="announce-bar" id="announce-bar" data-t="announcement">Vista previa · Precios orientativos · Sin pedidos ni pagos</div>
 
@@ -412,11 +413,12 @@
       <div id="checkout-summary" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:16px;font-size:13px;text-align:left;"></div>
       <button class="btn btn-primary btn-full" type="button" id="edit-selection" data-t="cartEdit">Editar selección</button>
       <button class="btn btn-full" type="button" id="close-checkout-btn-2" data-t="chkClose">Seguir explorando</button>
+      <a class="summary-alert" data-local-home href="/#launch" data-t="openingEmail">Recibir un aviso de apertura (18+)</a>
     </div>
   </div>
 
   <script src="/drop-data.js?v=e14dc4e811f9"></script>
   <script src="catalog-data.js?v=799bf64ecd6c"></script>
-  <script src="app.js?v=b5a0f2f3a39c"></script>
+  <script src="app.js?v=e47826fbbba2"></script>
 </body>
 </html>

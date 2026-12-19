@@ -86,6 +86,9 @@ test("the recovery page and catalog links stay on the origin that owns the wishl
   assert.match(page("index.html"),/data-collection href="catalog\/"/);
   assert.match(page("catalog/index.html"),/href="\/#wishlist"/);
   assert.match(page("catalog/index.html"),/href="\/#launch"/);
+  assert.match(page("catalog/index.html"),/href="\/#account"/);
+  assert.match(page("catalog/index.html"),/class="summary-alert" data-local-home href="\/#launch"/);
+  assert.doesNotMatch(page("catalog/index.html"),/<form\b|href="(?:[^"]*shopify\.com|\/checkout)/i);
   for(const name of ["index.html","404.html","catalog/index.html"]){
     assert.doesNotMatch(page(name),/href="https?:\/\/preview\.mision13\.com/);
   }

@@ -2260,8 +2260,10 @@ body.theme-hybrid { --delivery-ink: #006749; --choice-ink: #a61023; --choice-bg:
 .first-return {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px clamp(15px,5vw,42px);color:#efeff2;background:#09090c;padding:3px 12px;font:600 .86rem/1.25 var(--font-body)}
 .first-return a {color:inherit;display:flex;align-items:center;min-height:40px}
 .first-return a:hover,.first-return a:focus-visible {color:#fff;text-decoration:underline;text-underline-offset:4px}
+.summary-alert {display:flex;min-height:44px;align-items:center;justify-content:center;padding:.45em .2em;text-decoration:underline;text-underline-offset:.22em;line-height:1.4;color:inherit;font-size:.87rem;font-weight:600}
+.summary-alert:hover {text-decoration-thickness:2px}
 #first-picks {color:#ffb7bd}
 body:not(.app-ready) .first-return {display:none}
 #open-wishlist-stats-btn[hidden],.first-return a[hidden] {display:none}
-@media(max-width:460px){.first-return {font-size:.75rem;gap:2px 13px;justify-content:space-evenly;padding:1px 6px}}
-@media(max-width:345px){.first-return {font-size:.70rem;gap:1px 7px}}
+@media(max-width:520px){.first-return {font-size:.75rem;gap:2px 9px;justify-content:space-evenly;padding:1px 6px}}
+@media(max-width:355px){.first-return {font-size:.70rem;gap:1px 5px}}

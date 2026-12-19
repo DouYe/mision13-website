@@ -168,6 +168,8 @@
       "chkTitle": "Tu selección",
       "chkDesc": "Este resumen es una simulación. No reserva existencias ni genera pedidos o cobros.",
       "chkClose": "Seguir explorando",
+      "account": "Cuenta",
+      "openingEmail": "Recibir un aviso de apertura (18+)",
       "addBtn": "+ Añadir",
       "emptyCart": "Tu carrito de prueba está vacío.",
       "watchYt": "Ver en YouTube →",
@@ -359,6 +361,8 @@
       "chkTitle": "Your selection",
       "chkDesc": "This is a demo summary. It does not reserve stock, create an order or take payment.",
       "chkClose": "Keep exploring",
+      "account": "Account",
+      "openingEmail": "Get one email when we open (18+)",
       "addBtn": "+ Add",
       "emptyCart": "Your demo cart is empty.",
       "watchYt": "Watch on YouTube →",
@@ -725,7 +729,9 @@
     }catch{}
     byId('first-return').textContent=es?'← Colección':'← Collection';
     byId('first-picks').textContent=(total?'♥ ':'♡ ')+(es?'Mi lista':'Wishlist')+' ('+total+')';
-    byId('first-message').textContent=es?'Avisarme al abrir':'Launch alert';
+    byId('first-message').textContent=es?'Avisarme':'Launch alert';
+    byId('first-message').setAttribute('aria-label',es?'Avisarme al abrir':'Launch alert');
+    byId('first-account').setAttribute('aria-label',es?'Cuenta · Iniciar sesión o crear cuenta':'Account · Sign in or create an account');
   }
   function enableLaunchBar(){
     byId('first-message').hidden=false;
