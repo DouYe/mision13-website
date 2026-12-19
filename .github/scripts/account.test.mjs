@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync,sign} from "node:crypto";
-import {DatabaseSync} from "node:sqlite";
+import {fixture} from "./session-fixture.mjs";
 import {readFileSync} from "node:fs";
 import {Script} from "node:vm";
 import {account} from "../../account.mjs";
@@ -100,24 +100,6 @@ globalThis.fetch=async (url,opt)=>{
   assert.ok(!new Headers(opt.headers).has("authorization"));
   return Response.json({keys:[key]});
 };
-function fixture(){
-  const raw=new DatabaseSync(":memory:");
-  const db={
-    raw,
-    prepare(sql){
-      const stmt={values:[],bind(...a){stmt.values=a;return stmt;},
-        run(){return {success:true,results:raw.prepare(sql).all(...stmt.values)}},
-        first(){return raw.prepare(sql).get(...stmt.values)}};
-      return stmt;
-    },
-    batch(stmts){
-      raw.exec("BEGIN");
-      try {const res=stmts.map(s=>s.run());raw.exec("COMMIT");return res}
-      catch(e){raw.exec("ROLLBACK");throw e}
-    }
-  };
-  return db;
-}
 function route(db,path,cookies="",body={},extra={},origin=main) {
   const headers={Origin:origin,"Sec-Fetch-Site":"same-origin","Content-Type":"application/json",
     Cookie:cookies,"X-M13-Account":"1",...extra};

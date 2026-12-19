@@ -250,10 +250,11 @@ def prepare_sites(root):
         if worker.count(expected) != 1:
             raise ValueError("Wrong Worker for this site")
         manifest, hashed = collect_assets(src, EXCLUDED_DIRS)
-        server_files = ("launch.mjs", "account.mjs", ".github/auth/google-jose.mjs")
+        server_files = ("launch.mjs", "account.mjs", ".github/auth/google-jose.mjs", ".github/auth/facebook.mjs")
         if any("/"+name in manifest for name in server_files):
             raise ValueError("Server files must stay private")
-        if preview and any(k in worker for k in (b"LAUNCH_SHEETS_AUTH", b"launch.mjs", b"account.mjs")):
+        if preview and any(k in worker for k in (b"LAUNCH_SHEETS_AUTH", b"FACEBOOK_APP_SECRET",
+                                               b"launch.mjs", b"account.mjs", b"facebook.mjs")):
             raise ValueError("Do not bind private integrations to a preview")
         if not preview and any(b'from "./'+n.encode()+b'"' not in worker for n in server_files[:2]):
             raise ValueError("Missing production integration")
@@ -320,6 +321,9 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     }
 
     if worker_name == MAIN_WORKER:
+        # Meta credentials stay in the production dashboard. Carry them forward
+        # during code uploads so CI never needs a copy. Preview inherits nothing.
+        metadata["keep_bindings"] = ["secret_text"]
         metadata["bindings"].append({"type":"secret_text","name":"LAUNCH_SHEETS_AUTH",
                                      "text":os.environ["LAUNCH_SHEETS_AUTH"].strip()})
     deploy_parts = [

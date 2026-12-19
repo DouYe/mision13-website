@@ -1,5 +1,7 @@
 // Website authentication only. No order access, email subscriptions or browser tracking.
 import {createRemoteJWKSet, jwtVerify} from "./.github/auth/google-jose.mjs";
+import {callback, deauthorize, fbCookie, facebookMode, facebookStart, readReturn,
+  facebookUser, removalSubject} from "./.github/auth/facebook.mjs";
 
 const CLIENT_ID = "763927637979-dak5898v8s6bbu7u9j87arkef1pakgmk.apps.googleusercontent.com";
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -16,7 +18,7 @@ const random = n => crypto.getRandomValues(new Uint8Array(n));
 const hash = async value => encode(await crypto.subtle.digest("SHA-256",utf8.encode(value)));
 const now = () => Math.floor(Date.now()/1000);
 
-function respond(status,data,cookies=[]) {
+function responseHeaders(cookies) {
   const headers = new Headers({
     "Cache-Control":"private, no-store, no-transform", "Vary":"Cookie, Origin", "Pragma":"no-cache",
     "X-Content-Type-Options":"nosniff", "X-Robots-Tag":"noindex, nofollow",
@@ -24,12 +26,17 @@ function respond(status,data,cookies=[]) {
     "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
   });
   for (const [name,value="",ttl=0] of cookies) {
-    headers.append("Set-Cookie",name+"="+value+"; Max-Age="+ttl+"; Path=/; Secure; HttpOnly; SameSite=Strict");
+    // Only the temporary OAuth state cookie crosses the top-level return from Facebook.
+    headers.append("Set-Cookie",name+"="+value+"; Max-Age="+ttl+"; Path=/; Secure; HttpOnly; SameSite="+
+      (name===fbCookie?"Lax":"Strict"));
   }
-  return Response.json(data,{status,headers});
+  return headers;
+}
+function respond(status,data,cookies=[]) {
+  return Response.json(data,{status,headers:responseHeaders(cookies)});
 }
 const declined = () => respond(401,{error:"retry"});
-const guest = () => respond(200,{signedIn:false});
+const guest = facebook => respond(200,facebook?{signedIn:false,facebook}:{signedIn:false});
 function cookie(req,name) {
   const list=(req.headers.get("Cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(name+"="));
   return list.length===1 ? list[0].slice(name.length+1) : "";
@@ -51,7 +58,7 @@ function validSeed(seed,t) {
   return created<=t && t<created+AUTH_WINDOW;
 }
 
-async function credential(req) {
+async function smallBody(req) {
   const limit=8192;
   if (!req.body || Number(req.headers.get("Content-Length"))>limit) return;
   const reader=req.body.getReader();
@@ -64,11 +71,16 @@ async function credential(req) {
       if (size+value.byteLength>limit) { await reader.cancel(); return; }
       bytes.set(value,size); size+=value.byteLength;
     }
-    const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(0,size)));
+    return new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(0,size));
+  } catch { return; }
+  finally { reader.releaseLock(); }
+}
+async function credential(req) {
+  try {
+    const data=JSON.parse(await smallBody(req));
     if (typeof data?.credential==="string" && Object.keys(data).length===1 &&
         /^[\w-]{1,1024}\.[\w-]+\.[\w-]+$/.test(data.credential)) return data.credential;
   } catch { return; }
-  finally { reader.releaseLock(); }
 }
 
 async function identity(token,nonce,issued) {
@@ -94,8 +106,8 @@ async function identity(token,nonce,issued) {
   return {sub:claims.sub,email:claims.email};
 }
 
-// Store neither Google tokens nor a readable profile. A random per-login browser
-// secret unlocks this session only. D1 holds a lookup digest and ciphertext.
+// A random per-login browser secret unlocks this session only. D1 holds a
+// lookup digest and Google ciphertext or a keyed, revocable Facebook reference.
 // A signed-out row keeps just the spent nonce until the challenge expires.
 const table = "CREATE TABLE IF NOT EXISTS site_sessions ("+
   "spent TEXT PRIMARY KEY, lookup TEXT UNIQUE, sealed TEXT, expires INTEGER NOT NULL)";
@@ -120,6 +132,13 @@ async function verify(req,db,origin) {
   const secret=encode(random(32)), iv=random(12), t=now(), expires=t+LIFETIME;
   const sealed=encode(iv)+"."+encode(await crypto.subtle.encrypt(cipher(origin,expires,iv),
     await sessionKey(secret),utf8.encode(JSON.stringify(user))));
+  if(!await saveSession(req,db,origin,secret,t,nonce,sealed)) return declined();
+  return respond(200,{signedIn:true,email:user.email,expiresIn:LIFETIME},
+    [[PENDING],...(cookie(req,fbCookie)?[[fbCookie]]:[]),[SESSION,secret,LIFETIME]]);
+}
+
+async function saveSession(req,db,origin,secret,t,nonce,sealed) {
+  const expires=t+LIFETIME;
   const id=await lookup(origin,secret);
   const previous=sessionSecret(req);
   const statements=[
@@ -133,16 +152,19 @@ async function verify(req,db,origin) {
     .bind(t+AUTH_WINDOW,await lookup(origin,previous),id));
   const results=await db.batch(statements);
   if (results.some(row=>row.success===false)) throw Error("storage");
-  if (!results[3].results?.length) return declined();
-  return respond(200,{signedIn:true,email:user.email,expiresIn:LIFETIME},[[PENDING],[SESSION,secret,LIFETIME]]);
+  return !!results[3].results?.length;
 }
 
-async function session(req,db,origin) {
+async function session(req,db,origin,facebook) {
   const secret=sessionSecret(req);
-  if (!secret) return guest();
+  if (!secret) return guest(facebook);
   const row=await db.prepare("SELECT sealed,expires FROM site_sessions WHERE lookup=? AND expires>?")
     .bind(await lookup(origin,secret),now()).first();
-  if (!row) return guest();
+  if (!row) return guest(facebook);
+  if (/^fb:[\w-]{43}$/.test(row.sealed)) {
+    if(!facebook) return guest();
+    return respond(200,{signedIn:true,provider:"facebook",email:"",expiresIn:row.expires-now()});
+  }
   const [iv,body]=row.sealed.split(".");
   const clear=await crypto.subtle.decrypt(cipher(origin,row.expires,decode(iv)),await sessionKey(secret),decode(body));
   return signedIn(JSON.parse(new TextDecoder().decode(clear)),row.expires);
@@ -155,7 +177,51 @@ async function logout(req,db,origin) {
       .bind(now()+AUTH_WINDOW,await lookup(origin,secret)).run();
     if (result.success===false) throw Error("storage");
   }
-  return respond(200,{signedIn:false},[[PENDING],[SESSION]]);
+  return respond(200,{signedIn:false},[[PENDING],[SESSION],...(cookie(req,fbCookie)?[[fbCookie]]:[])]);
+}
+
+async function beginFacebook(origin,lang,page) {
+  const seed=[now(),encode(random(32)),lang,page].join(".");
+  const {url}=await facebookStart(origin,seed);
+  return respond(200,{url},[[fbCookie,seed,AUTH_WINDOW]]);
+}
+
+// Scrub the one-use authorization code in a redirect before loading any page.
+// Never echo query strings, provider errors, credentials or arbitrary destinations.
+async function finishFacebook(req,db,url,key) {
+  const redirect=(target,cookies=[])=>{
+    const headers=responseHeaders(cookies);
+    headers.set("Location",target);
+    return new Response(null,{status:303,headers});
+  };
+  let back="/#facebook-error";
+  try {
+    const flow=await readReturn(url,cookie(req,fbCookie),AUTH_WINDOW);
+    if (!flow) return redirect(back);
+    back=flow.back+"error";
+    if(!flow.code || !facebookMode(key)) return redirect(flow.back+(flow.outcome||"error"),[[fbCookie]]);
+    const sealed=await facebookUser(url.origin,flow.code,key);
+    const secret=encode(random(32)), t=now();
+    if(t>=flow.expires || !await saveSession(req,db,url.origin,secret,t,flow.state,sealed)) {
+      return redirect(back,[[fbCookie]]);
+    }
+    return redirect(flow.back+"ok",[[fbCookie],[PENDING],[SESSION,secret,LIFETIME]]);
+  } catch { return redirect(back,[[fbCookie]]); }
+}
+
+async function disconnectFacebook(req,db,key) {
+  if(req.method!=="POST") return respond(405,{error:"method"});
+  if(req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/x-www-form-urlencoded")
+    return respond(415,{error:"format"});
+  const body=await smallBody(req);
+  const record=body && await removalSubject(body,key);
+  if(!record) return declined();
+  // Retried notifications must not close sessions created after a later reconnection.
+  const result=await db.batch([db.prepare(table), db.prepare(
+    "UPDATE site_sessions SET lookup=NULL,sealed=NULL,expires=? WHERE sealed=? AND expires<=?")
+    .bind(now()+AUTH_WINDOW,record.sealed,record.issued+LIFETIME)]);
+  if(result.some(item=>item.success===false)) throw Error("storage");
+  return respond(200,{success:true});
 }
 
 // Only this small same-origin frame can load Google Identity Services. It is
@@ -181,10 +247,21 @@ function button(req,lang) {
   });
 }
 
-export async function account(req,db) {
+export async function account(req,db,facebookSecret) {
   const url=new URL(req.url);
   const {origin,pathname}=url;
-  if (!ORIGINS.has(origin) || url.search) return respond(403,{error:"origin"});
+  if (!ORIGINS.has(origin)) return respond(403,{error:"origin"});
+  if (pathname===callback) {
+    if (req.method!=="GET") return respond(405,{error:"method"});
+    return finishFacebook(req,db,url,facebookSecret);
+  }
+  if (url.search) return respond(403,{error:"origin"});
+  const facebook=facebookMode(facebookSecret);
+  if (pathname===deauthorize) {
+    if (!facebook) return respond(503,{error:"unavailable"});
+    try { return await disconnectFacebook(req,db,facebookSecret); }
+    catch { return respond(503,{error:"unavailable"}); }
+  }
   const frame=/^\/api\/account\/button\/(en|es)$/.exec(pathname);
   if (frame) return button(req,frame[1]);
   if (req.headers.get("Origin")!==origin ||
@@ -193,10 +270,12 @@ export async function account(req,db) {
   if (req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json" ||
       req.headers.get("X-M13-Account")!=="1") return respond(415,{error:"format"});
   try {
+    const start=/^\/api\/account\/facebook\/begin\/(en|es)\/(home|catalog)$/.exec(pathname);
+    if (start) return facebook?await beginFacebook(origin,start[1],start[2]):respond(503,{error:"unavailable"});
     switch (pathname) {
       case "/api/account/challenge": return await challenge(req,origin);
       case "/api/account/verify": return await verify(req,db,origin);
-      case "/api/account/session": return await session(req,db,origin);
+      case "/api/account/session": return await session(req,db,origin,facebook);
       case "/api/account/logout": return await logout(req,db,origin);
       default: return respond(404,{error:"route"});
     }

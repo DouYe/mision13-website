@@ -152,7 +152,7 @@ export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
     if (url.pathname.startsWith("/api/launch/")) return join(req,env);
-    if (url.pathname.startsWith("/api/account/")) return account(req,env.DB);
+    if (url.pathname.startsWith("/api/account/")) return account(req,env.DB,env.FACEBOOK_APP_SECRET);
     if (url.pathname==="/catalog/" && ["GET","HEAD"].includes(req.method)) {
       return previewHome(req,env,url,"/catalog/");
     }
