@@ -146,7 +146,12 @@
   function selectView(pane,jump,remember=true){
     view=pane;expanded=false;refresh();draw();
     if(remember&&location.hash!==hashes[pane]){
-      try{history.replaceState(history.state,'',location.pathname+location.search+hashes[pane])}catch{}
+      // Changing a collection filter should not add a browser history entry.
+      // replaceState does not emit hashchange, so inform the account panel explicitly.
+      try{
+        history.replaceState(history.state,'',location.pathname+location.search+hashes[pane]);
+        window.dispatchEvent(new Event('m13:collectionchange'));
+      }catch{ location.hash=hashes[pane]; }
     }
     if(jump){$('collection').focus({preventScroll:true});$('collection').scrollIntoView({behavior:reduced()?'instant':'smooth'});}
   }

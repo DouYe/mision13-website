@@ -79,6 +79,24 @@ test("email normalization keeps plus tags and rejects malformed or formula-leadi
   for(const bad of [null,3,"=3@a.com","-a@a.co","+b@a.co","@e.com","no@email","a b@c.co","a..b@example.net","a@e..com","a@-x.com","b\n@example.com","a".repeat(65)+"@example.com","a@a.co,foo@b.co"])
     assert.equal(address(bad),null);
 });
+test("the recovery page and catalog links stay on the origin that owns the wishlist",()=>{
+  const page=name=>readFileSync(new URL("../../"+name,import.meta.url),"utf8");
+  assert.match(page("404.html"),/href="\/catalog\/"/);
+  assert.match(page("404.html"),/href="\/"/);
+  assert.match(page("index.html"),/data-collection href="catalog\/"/);
+  assert.match(page("catalog/index.html"),/href="\/#wishlist"/);
+  assert.match(page("catalog/index.html"),/href="\/#launch"/);
+  for(const name of ["index.html","404.html","catalog/index.html"]){
+    assert.doesNotMatch(page(name),/href="https?:\/\/preview\.mision13\.com/);
+  }
+});
+test("the root and www routes share the private workbook but require their own origin",async()=>{
+  const s=setup(),host="https://www.mision13.com";
+  assert.equal((await join(make(entry,{url:host+path}),s.env)).status,403);
+  assert.equal((await join(make(entry,{url:host+path,headers:{Origin:host}}),s.env)).status,200);
+  assert.equal((await join(make(),s.env)).status,200);
+  assert.equal(s.rows.length,1);
+});
 test("no cross-site, anonymous read, invalid consent, extra fields or oversized bodies",async()=>{
   const s=setup();
   for(const [req,status] of [

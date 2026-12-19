@@ -64,8 +64,14 @@
     email.setAttribute("aria-invalid",String(result==="invalid"));
     consent.setAttribute("aria-invalid",String(result==="unchecked"));
   }
+  function clearEntry() {
+    form.reset();
+    email.value="";
+    consent.checked=false;
+    if(result!=="saved") result="";
+  }
   function mode() {
-    if(previous==="#account"||location.hash==="#account") form.reset();
+    if(previous==="#account"||location.hash==="#account") clearEntry();
     previous=location.hash;
     render();
     if (["#launch","#account"].includes(previous)) {
@@ -100,7 +106,7 @@
       const data=await response.json();
       if(response.status===200 && data.result==="saved"){
         result="saved";
-        form.reset();email.value="";consent.checked=false;
+        clearEntry();
       }else result=response.status===429?"later":response.status===400?"invalid":"again";
     } catch {result="again"}
     finally {
@@ -108,10 +114,11 @@
       if(!member() && location.hash==="#launch") $("signup-message").focus({preventScroll:true});
     }
   });
-  window.addEventListener("pagehide",()=>{form.reset();email.value="";consent.checked=false;select.value=""});
-  window.addEventListener("pageshow",e=>{if(e.persisted)render()});
+  window.addEventListener("pagehide",()=>{clearEntry();select.value=""});
+  window.addEventListener("pageshow",e=>{if(e.persisted){clearEntry();render()}});
   window.addEventListener("m13language",render);
   window.addEventListener("hashchange",mode);
+  window.addEventListener("m13:collectionchange",mode);
   $("launch").hidden=$("top-account").hidden=false;
   document.querySelector(".join-link").hidden=false;
   mode();

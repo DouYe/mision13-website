@@ -715,8 +715,7 @@
     document.body.classList.toggle("theme-hybrid", state.theme === "hybrid");
   }
 
-  // Local first-look catalog. Keep all browser saves visible even though
-
+  // The header counts both collection figures and concepts saved on this origin.
   function updateLaunchBar(){
     const lang=state.lang,es=lang==='es';
     const lineup=window.M13_FIRST_LOOK||DATA.upcomingProducts;
