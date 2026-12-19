@@ -2,21 +2,13 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const copy = {
-    login:["Sign in","Iniciar sesión"],
+    login:["Sign in","Entrar"],
     eyebrow:["PARENTS & COLLECTORS","PARA FAMILIAS Y COLECCIONISTAS"],
     heading:["Be there on day one","Entérate el primer día"],
-    intro:["Get one email when the shop opens. No account needed.","Recibe un solo correo cuando abra la tienda. No necesitas una cuenta."],
+    intro:["One email when the shop opens. No account needed.","Un solo correo cuando abra la tienda. No necesitas una cuenta."],
+    accountEyebrow:["STORE ACCOUNT","CUENTA DE LA TIENDA"],
     accountHeading:["Your MISIÓN13 account","Tu cuenta MISIÓN13"],
-    accountIntro:["Choose Google, Shop or email on the next page. The shop is still closed.","En la siguiente página, elige Google, Shop o tu correo. La tienda sigue cerrada."],
-    hint:["Your wishlist stays in this browser. Saving a figure doesn’t reserve it.","Tu lista se queda en este navegador. Guardar una figura no la reserva."],
-    modes:["Shop options","Opciones de la tienda"],
-    alert:["Launch alert","Aviso de apertura"],
-    account:["My account","Mi cuenta"],
-    age:["What’s your age range?","¿Cuál es tu rango de edad?"],
-    ageNote:["Your age range is checked on this device only.","Tu rango de edad se comprueba solo en este navegador."],
-    choose:["Select a range","Elige un rango"],
-    junior:["Under 13","Menos de 13"],
-    next:["Continue","Continuar"],
+    accountIntro:["Sign in or create your account on Shopify. The shop is still closed.","Entra o crea tu cuenta en Shopify. La tienda aún no abre."],
     minor:["You can still save figures on this device. Ask a parent or guardian for help with an alert or account.","Puedes seguir guardando figuras en este dispositivo. Para el aviso o la cuenta, pide ayuda a una persona adulta."],
     browse:["Explore figures","Ver figuras"],
     mail:["Email address","Correo electrónico"],
@@ -25,8 +17,9 @@
     privacy:["Privacy","Privacidad"],
     accountPrivacy:["Privacy and data deletion","Privacidad y eliminación de datos"],
     cancel:["Cancel this alert by email","Cancelar el aviso por correo"],
-    enter:["Sign in or create an account","Iniciar sesión o crear cuenta"],
-    host:["Shopify manages your MISIÓN13 account. Signing in won’t subscribe you to the launch alert.","Shopify gestiona tu cuenta de MISIÓN13. Iniciar sesión no activa el aviso de apertura."],
+    enter:["Sign in with Google, Shop or email","Entrar con Google, Shop o correo"],
+    more:["Only see Shop? Select “More sign-in options” for Google or email.","¿Solo ves Shop? Elige «Más opciones para iniciar sesión» para usar Google o tu correo."],
+    host:["Signing in won’t subscribe you to the opening alert.","Iniciar sesión no activa el aviso de apertura."],
     invalid:["Check your email address and try again.","Revisa tu correo electrónico e inténtalo otra vez."],
     unchecked:["Please confirm that you want the opening email.","Confirma que quieres recibir el aviso de apertura."],
     busy:["Saving…","Guardando…"],
@@ -36,30 +29,33 @@
   };
   const en = ()=>document.documentElement.lang==="en";
   const label = key=>copy[key][en()?0:1];
-  const form=$("join-form"), email=$("notice-email"), consent=$("consent"), select=$("age-band");
-  let adult=null, result="", previous="", sending=false;
-  // A declined age check survives a page reload in this tab, without storing the selected age band.
-  try { if(sessionStorage.getItem("m13_browse_only")==="1") adult=false; } catch {}
-  const member=()=>location.hash==="#account";
+  const form=$("join-form"), email=$("notice-email"), consent=$("consent");
+  let result="", sending=false;
+  // Respect a previous browse-only choice in this tab. Never infer adult consent from a login.
+  function browseOnly(){
+    try { return sessionStorage.getItem("m13_browse_only")==="1"; } catch { return false; }
+  }
   function render(){
-    const login=member();
+    const limited=browseOnly();
     document.querySelectorAll("[data-opening]").forEach(el=>{el.textContent=label(el.dataset.opening)});
+    document.querySelectorAll("[data-customer-account]").forEach(link=>{
+      const portal=new URL(link.href);
+      portal.search="?locale="+(en()?"en":"es");
+      link.href=portal.href;
+      link.hidden=limited;
+    });
     $("top-account").setAttribute("aria-label",label("login"));
-    document.querySelector(".opening-mode").setAttribute("aria-label",label("modes"));
-    $("launch-title").textContent=label(login?"accountHeading":"heading");
-    $("opening-description").textContent=label(login?"accountIntro":"intro");
-    $("opening-tab").setAttribute("aria-current",login?"false":"page");
-    $("account-tab").setAttribute("aria-current",login?"page":"false");
-    $("age-screen").hidden=adult!==null;
-    $("minor-message").hidden=adult!==false;
-    $("member-panel").hidden=!login||adult!==true;
-    form.hidden=login||adult!==true||result==="saved";
+    $("top-account").title=label("enter");
+    $("launch").hidden=$("account").hidden=limited;
+    $("minor-message").hidden=!limited;
+    document.querySelector(".join-link").hidden=limited;
+    form.hidden=limited||result==="saved";
     $("notice-submit").disabled=email.disabled=consent.disabled=sending;
     form.setAttribute("aria-busy",String(sending));
     $("notice-submit").textContent=label(sending?"busy":"send");
-    $("manage-notice").hidden=login||adult!==true||result!=="saved";
+    $("manage-notice").hidden=limited||result!=="saved";
     const feedback=$("signup-message");
-    feedback.textContent=login||!result?"":label(result);
+    feedback.textContent=limited||!result?"":label(result);
     feedback.classList.toggle("bad",!!result&&result!=="saved");
     email.setAttribute("aria-invalid",String(result==="invalid"));
     consent.setAttribute("aria-invalid",String(result==="unchecked"));
@@ -70,31 +66,19 @@
     consent.checked=false;
     if(result!=="saved") result="";
   }
-  function mode() {
-    if(previous==="#account"||location.hash==="#account") clearEntry();
-    previous=location.hash;
-    render();
-    if (["#launch","#account"].includes(previous)) {
-      $("launch").scrollIntoView({block:"start",behavior:"instant"});
-    }
+  function focusSection(){
+    if (location.hash !== "#launch" && location.hash !== "#account") return;
+    const section=browseOnly() ? $("minor-message") : $(location.hash.slice(1));
+    section.scrollIntoView({block:"start",behavior:"instant"});
   }
-  $("age-next").addEventListener("click",()=>{
-    if (adult!==null || !select.reportValidity()) return;
-    adult=["adult","older"].includes(select.value);
-    select.value="";
-    if(!adult) {try {sessionStorage.setItem("m13_browse_only","1")} catch {}}
-    render();
-    (adult?(member()?$("customer-login"):email):$("minor-message")).focus({preventScroll:true});
-  });
-  select.addEventListener("keydown",e=>{if(e.key==="Enter"&&select.value){e.preventDefault();$("age-next").click()}});
   form.addEventListener("input",()=>{if(!sending && result && result!=="saved"){result=""; render()}});
   form.addEventListener("submit",async e=>{
     e.preventDefault();
-    if(adult!==true || member() || sending || result==="saved")return;
+    if(browseOnly() || sending || result==="saved")return;
     email.value=email.value.trim();
     if(!email.checkValidity()) {result="invalid";render();email.focus();return}
     if(!consent.checked){result="unchecked";render();consent.focus();return}
-    const body=JSON.stringify({email:email.value,adult:true,lang:en()?"en":"es",consent:"shop-opening-v1"});
+    const body=JSON.stringify({email:email.value,adult:consent.checked,lang:en()?"en":"es",consent:"shop-opening-v1"});
     sending=true;result="";render();
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),28000);
@@ -111,15 +95,15 @@
     } catch {result="again"}
     finally {
       clearTimeout(timer); sending=false;render();
-      if(!member() && location.hash==="#launch") $("signup-message").focus({preventScroll:true});
+      if(form.contains(document.activeElement) || location.hash==="#launch") $("signup-message").focus({preventScroll:true});
     }
   });
-  window.addEventListener("pagehide",()=>{clearEntry();select.value=""});
+  window.addEventListener("pagehide",clearEntry);
   window.addEventListener("pageshow",e=>{if(e.persisted){clearEntry();render()}});
   window.addEventListener("m13language",render);
-  window.addEventListener("hashchange",mode);
-  window.addEventListener("m13:collectionchange",mode);
-  $("launch").hidden=$("top-account").hidden=false;
-  document.querySelector(".join-link").hidden=false;
-  mode();
+  window.addEventListener("hashchange",focusSection);
+  render();
+  $("shop-tools").hidden=false;
+  // The product grid above these anchors is populated synchronously by teaser.js.
+  requestAnimationFrame(focusSection);
 })();

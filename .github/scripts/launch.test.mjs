@@ -86,11 +86,82 @@ test("the recovery page and catalog links stay on the origin that owns the wishl
   assert.match(page("index.html"),/data-collection href="catalog\/"/);
   assert.match(page("catalog/index.html"),/href="\/#wishlist"/);
   assert.match(page("catalog/index.html"),/href="\/#launch"/);
-  assert.match(page("catalog/index.html"),/href="\/#account"/);
   assert.match(page("catalog/index.html"),/class="summary-alert" data-local-home href="\/#launch"/);
-  assert.doesNotMatch(page("catalog/index.html"),/<form\b|href="(?:[^"]*shopify\.com|\/checkout)/i);
+  assert.doesNotMatch(page("catalog/index.html"),/<form\b|href="[^"]*\/checkout/i);
   for(const name of ["index.html","404.html","catalog/index.html"]){
     assert.doesNotMatch(page(name),/href="https?:\/\/preview\.mision13\.com/);
+  }
+});
+test("all three account links lead to the store's hosted sign-in without an age form or a provider session URL",()=>{
+  const read=file=>readFileSync(new URL("../../"+file,import.meta.url),"utf8");
+  for(const [file,ids] of [["index.html",["top-account","customer-login"]],["catalog/index.html",["first-account"]]]){
+    const html=read(file);
+    const links=html.match(/<a\b[^>]*href="[^"]*shopify\.com[^"]*"[^>]*>/gi)||[];
+    assert.equal(links.length,ids.length);
+    for(const [i,link] of links.entries()){
+      assert.ok(link.includes('id="'+ids[i]+'"'));
+      assert.ok(link.includes('href="https://shopify.com/79961948326/account?locale=es"'));
+      assert.ok(link.includes('rel="noreferrer noopener"'));
+      assert.doesNotMatch(link,/data-local-home|\/social\/|discount|checkout/);
+    }
+    assert.doesNotMatch(html,/age-(?:screen|next|band)|rango de edad|age range/i);
+  }
+  const form=read("index.html").match(/<form id="join-form"[^]*?<\/form>/)[0];
+  assert.doesNotMatch(form,/shopify\.com|data-customer-account|<select/);
+  assert.match(form,/<input id="consent" type="checkbox" required autocomplete="off">/);
+});
+test("account links switch languages without enrolling anyone or ignoring previous browse-only choices",async()=>{
+  const script=new Script(readFileSync(new URL("../../opening.js",import.meta.url),"utf8"));
+  for(const limited of [false,true]){
+    const events={},nodes=new Map(),sent=[];
+    const get=id=>{
+      if(!nodes.has(id))nodes.set(id,{
+        href:"https://shopify.com/79961948326/account?locale=es",value:"",checked:false,
+        addEventListener(name,fn){events[id+name]=fn;},setAttribute(){},focus(){},
+        scrollIntoView(){},contains(){return false;},classList:{toggle(){}},reset(){},
+        checkValidity(){return this.value.endsWith("@example.com");}
+      });
+      return nodes.get(id);
+    };
+    const document={documentElement:{lang:"es"},getElementById:get,querySelector:get,
+      querySelectorAll:q=>q==="[data-customer-account]"?[get("top-account"),get("customer-login")]:[]};
+    const location={hash:"#account"};
+    const window={addEventListener:(name,fn)=>{events[name]=fn;}};
+    const sessionStorage={getItem:key=>key==="m13_browse_only" && limited?"1":null};
+    const fetch=async (url,opts)=>{
+      sent.push([url,JSON.parse(opts.body)]);
+      return {status:200,json:async()=>({result:"saved"})};
+    };
+    script.runInNewContext({document,window,sessionStorage,location,fetch,URL,requestAnimationFrame:f=>f(),AbortController,setTimeout,clearTimeout});
+    for(const lang of ["es","en","es"]){
+      document.documentElement.lang=lang;
+      events.m13language();
+      for(const id of ["top-account","customer-login"]){
+        assert.equal(get(id).href,"https://shopify.com/79961948326/account?locale="+lang);
+        assert.equal(get(id).hidden,limited);
+      }
+      assert.equal(get("join-form").hidden,limited);
+      assert.equal(get("consent").checked,false);
+    }
+    const submit=()=>events["join-formsubmit"]({preventDefault(){}});
+    get("notice-email").value="local@example.com";
+    await submit();
+    assert.equal(sent.length,0);
+    get("consent").checked=true;
+    events.pagehide();
+    events.pageshow({persisted:true});
+    assert.equal(get("consent").checked,false);
+    assert.equal(get("notice-email").value,"");
+    assert.equal(sent.length,0);
+    get("notice-email").value="local@example.com";
+    get("consent").checked=true;
+    await submit();
+    assert.equal(sent.length,limited?0:1);
+    if(!limited){
+      assert.deepEqual(sent[0],["/api/launch/join",{email:"local@example.com",adult:true,lang:"es",consent:"shop-opening-v1"}]);
+      assert.equal(get("join-form").hidden,true);
+      assert.equal(get("customer-login").hidden,false);
+    }
   }
 });
 test("the root and www routes share the private workbook but require their own origin",async()=>{

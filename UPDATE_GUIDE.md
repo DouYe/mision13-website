@@ -4,7 +4,7 @@ The main site and its `/catalog/` demo share a Cloudflare Worker. The older stan
 
 The sample catalog starts on regular prices. Its optional US example changes only Base 13, Duo, Trio and the stand. The main catalog keeps extra incentives disabled. Only the standalone local rehearsal supports additional examples. Never publish live codes or redemption links.
 
-The main page has one adult opt-in for a single opening email. The catalog points adults back to that form. Preserve the age screen and separate, initially unchecked consent. Account access goes to the existing Shopify customer portal. Signing in and saving a figure do not subscribe the visitor. Keep wishlist storage on the same origin. Only show a social provider when the store supports it.
+Account links in the header, homepage and catalog open the store’s Shopify customer portal directly. Pass only the selected locale. Keep the real sign-in choices on Shopify and name only active options here. Do not copy temporary provider URLs. The account flow has no age question. Respect any prior browse-only selection in the same tab. The single opening email has separate, initially unchecked adult consent. Signing in and saving a figure do not subscribe the visitor. Keep wishlist storage on the same origin.
 
 ## Where to edit
 

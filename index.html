@@ -41,7 +41,7 @@
     body:has(#episodes-grid:not(:empty)) .basic-catalog { display:none }
   </style>
   <link rel="stylesheet" href="styles.css?v=d7ece7eefd03" />
-  <link rel="stylesheet" href="launch.css?v=082476340f50">
+  <link rel="stylesheet" href="launch.css?v=786b109d5830">
 </head>
 <body data-page="home">
   <a class="skip-first" href="#collection" data-drop="jump" data-i18n="basic_jump">Ir a las figuras / Skip to figures</a>
@@ -59,7 +59,7 @@
           <button type="button" class="lang-btn" data-lang-switch="en" aria-pressed="false">EN</button>
         </div>
 
-        <a id="top-account" class="top-account" href="#account" aria-label="Iniciar sesión" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span data-opening="login">Iniciar sesión</span></a>
+        <a id="top-account" class="top-account" href="https://shopify.com/79961948326/account?locale=es" data-customer-account rel="noreferrer noopener" aria-label="Iniciar sesión" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span data-opening="login">Entrar</span></a>
         <button type="button" class="top-saved" id="view-saved" data-go="saved" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M12 21 3.9 13C-1.7 7 6-1 12 5.6 18-1 25.7 7 20.1 13Z"/></svg><span data-drop="saved">Mi lista</span><b data-count>0</b></button>
 </div>
     </div>
@@ -117,37 +117,12 @@
   <p class="list-privacy"><span data-drop="localOnly">Tus favoritos solo se guardan en este navegador.</span> <a href="privacy/" data-drop="privacy">Privacidad</a></p>
   </div>
 </section>
-<section class="container launch-wrap" id="launch" aria-labelledby="launch-title" tabindex="-1" hidden>
-  <div class="launch-card" id="account" tabindex="-1">
-    <div class="launch-copy">
+<div class="container launch-wrap" hidden id="shop-tools">
+  <div class="launch-card">
+    <section id="launch" class="launch-copy" aria-labelledby="launch-title" tabindex="-1">
       <p class="drop-kicker"><i></i><span data-opening="eyebrow">PARA FAMILIAS Y COLECCIONISTAS</span></p>
       <h2 id="launch-title" data-opening="heading">Entérate el primer día</h2>
-      <p id="opening-description" data-opening="intro">Recibe un solo correo cuando abra la tienda. No necesitas una cuenta.</p>
-      <p class="launch-hint" data-opening="hint">Tu lista se queda en este navegador. Guardar una figura no la reserva.</p>
-    </div>
-    <div class="launch-interact">
-      <nav class="opening-mode" aria-label="Opciones de la tienda">
-        <a href="#launch" id="opening-tab" data-opening="alert">Aviso de apertura</a>
-        <a href="#account" id="account-tab" data-opening="account">Mi cuenta</a>
-      </nav>
-      <div id="age-screen">
-        <label for="age-band" class="mail-label" data-opening="age">¿Cuál es tu rango de edad?</label>
-        <div class="age-line">
-          <select id="age-band" required aria-describedby="age-note" autocomplete="off">
-            <option value="" data-opening="choose">Elige un rango</option>
-            <option value="junior" data-opening="junior">Menos de 13</option>
-            <option value="teen">13–17</option>
-            <option value="adult">18–24</option>
-            <option value="older">25+</option>
-          </select>
-          <button type="button" class="drop-cta primary" id="age-next" data-opening="next">Continuar</button>
-        </div>
-        <p class="age-note" id="age-note" data-opening="ageNote">Tu rango de edad se comprueba solo en este navegador.</p>
-      </div>
-      <div id="minor-message" tabindex="-1" hidden>
-        <p data-opening="minor">Puedes seguir guardando figuras en este dispositivo. Para el aviso o la cuenta, pide ayuda a una persona adulta.</p>
-        <a href="#collection" data-explore class="drop-cta secondary" data-opening="browse">Ver figuras</a>
-      </div>
+      <p data-opening="intro">Un solo correo cuando abra la tienda. No necesitas una cuenta.</p>
       <form id="join-form" method="post" autocomplete="off" novalidate hidden>
         <label for="notice-email" class="mail-label" data-opening="mail">Correo electrónico</label>
         <input type="email" id="notice-email" inputmode="email" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="email" required aria-describedby="signup-message">
@@ -157,17 +132,27 @@
           <a class="privacy-link" href="/privacy/" data-opening="privacy">Privacidad</a>
         </div>
       </form>
-      <div id="member-panel" hidden>
-        <a class="drop-cta primary" id="customer-login" data-opening="enter" href="https://shopify.com/79961948326/account" rel="noreferrer noopener">Iniciar sesión o crear cuenta</a>
-        <p class="age-note" data-opening="host">Shopify gestiona tu cuenta de MISIÓN13. Iniciar sesión no activa el aviso de apertura.</p>
-        <a class="privacy-link account-privacy" href="/privacy/" data-opening="accountPrivacy">Privacidad y eliminación de datos</a>
-      </div>
       <p id="signup-message" tabindex="-1" role="status" aria-live="polite"></p>
       <p id="manage-notice" hidden><a class="privacy-link" data-opening="cancel" href="mailto:mision13store@outlook.com?subject=MISION13%20-%20Cancel%20opening%20alert">Cancelar el aviso por correo</a></p>
+    </section>
+    <section id="account" class="launch-copy" aria-labelledby="account-title" tabindex="-1">
+      <p class="drop-kicker"><i></i><span data-opening="accountEyebrow">CUENTA DE LA TIENDA</span></p>
+      <h2 id="account-title" data-opening="accountHeading">Tu cuenta MISIÓN13</h2>
+      <p data-opening="accountIntro">Entra o crea tu cuenta en Shopify. La tienda aún no abre.</p>
+      <a class="drop-cta account-cta" id="customer-login" href="https://shopify.com/79961948326/account?locale=es" data-customer-account rel="noreferrer noopener">
+        <span data-opening="enter">Entrar con Google, Shop o correo</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+      <p class="launch-hint" data-opening="more">¿Solo ves Shop? Elige «Más opciones para iniciar sesión» para usar Google o tu correo.</p>
+      <p class="launch-hint" data-opening="host">Iniciar sesión no activa el aviso de apertura.</p>
+      <a class="privacy-link account-privacy" href="/privacy/" data-opening="accountPrivacy">Privacidad y eliminación de datos</a>
+    </section>
+    <div id="minor-message" tabindex="-1" hidden>
+      <p data-opening="minor">Puedes seguir guardando figuras en este dispositivo. Para el aviso o la cuenta, pide ayuda a una persona adulta.</p>
+      <a href="#collection" data-explore class="drop-cta secondary" data-opening="browse">Ver figuras</a>
     </div>
   </div>
-</section>
-
+</div>
 <dialog id="details-drop" aria-labelledby="detail-title">
   <button class="drop-close" type="button" data-dismiss><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
   <div id="detail-photo" class="shot"></div>
@@ -366,7 +351,7 @@
   <script src="site-config.js?v=c67ab645a71c"></script>
   <script src="app.js?v=c8b346290b42"></script>
   <script src="drop-data.js?v=e14dc4e811f9"></script>
-  <script src="opening.js?v=fbea40fda6c0"></script>
-  <script src="teaser.js?v=e260a6f4a531"></script>
+  <script src="opening.js?v=799d4794969b"></script>
+  <script src="teaser.js?v=1761d111e6b2"></script>
 </body>
 </html>

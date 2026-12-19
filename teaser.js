@@ -147,10 +147,8 @@
     view=pane;expanded=false;refresh();draw();
     if(remember&&location.hash!==hashes[pane]){
       // Changing a collection filter should not add a browser history entry.
-      // replaceState does not emit hashchange, so inform the account panel explicitly.
       try{
         history.replaceState(history.state,'',location.pathname+location.search+hashes[pane]);
-        window.dispatchEvent(new Event('m13:collectionchange'));
       }catch{ location.hash=hashes[pane]; }
     }
     if(jump){$('collection').focus({preventScroll:true});$('collection').scrollIntoView({behavior:reduced()?'instant':'smooth'});}
@@ -161,8 +159,7 @@
       selectView(pane,false,false);
       $('collection').focus({preventScroll:true});
       $('collection').scrollIntoView({behavior:'instant'});
-    }else if(location.hash==='#launch')$('launch').scrollIntoView({behavior:'instant'});
-
+    }
   }
   function toggle(sku){
     if(!map.has(sku)||pending.has(sku))return;
@@ -236,5 +233,5 @@
       $('collection').focus({preventScroll:true});
     });
   });
-  if(['#launch',...Object.values(hashes)].includes(location.hash))requestAnimationFrame(routeView);
+  if(Object.values(hashes).includes(location.hash))requestAnimationFrame(routeView);
 })();
