@@ -22,10 +22,10 @@ jobs:
         with:
           node-version: 24
 
-      - name: Validate both sites and the opening alert
+      - name: Validate both sites, Google sign-in and the opening alert
         run: |
           python3 .github/scripts/deploy_cloudflare.py --check
-          node --experimental-sqlite --test .github/scripts/launch.test.mjs
+          node --experimental-sqlite --test .github/scripts/*.test.mjs
 
       - name: Verify the private signup headers
         env:

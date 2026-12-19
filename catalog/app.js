@@ -168,7 +168,6 @@
       "chkTitle": "Tu selección",
       "chkDesc": "Este resumen es una simulación. No reserva existencias ni genera pedidos o cobros.",
       "chkClose": "Seguir explorando",
-      "account": "Entrar",
       "openingEmail": "Recibir un aviso de apertura (18+)",
       "addBtn": "+ Añadir",
       "emptyCart": "Tu carrito de prueba está vacío.",
@@ -361,7 +360,6 @@
       "chkTitle": "Your selection",
       "chkDesc": "This is a demo summary. It does not reserve stock, create an order or take payment.",
       "chkClose": "Keep exploring",
-      "account": "Sign in",
       "openingEmail": "Get one email when we open (18+)",
       "addBtn": "+ Add",
       "emptyCart": "Your demo cart is empty.",
@@ -669,14 +667,7 @@
 
   function applyStaticText() {
     document.documentElement.lang = state.lang;
-    const account=byId("first-account");
-    if(account && !account.hasAttribute("data-local-home")){
-      const portal=new URL(account.href);
-      portal.search="?locale="+(state.lang==="es"?"es":"en");
-      account.href=portal.href;
-      account.title=state.lang==="es"?"Entrar con Google, Shop o correo":"Sign in with Google, Shop or email";
-      account.setAttribute("aria-label",account.title);
-    }
+    window.dispatchEvent(new Event("m13language"));
     document.title = t("pageTitle");
     // A visitor can have the previous markup during a rolling asset update.
     byId("language-group")?.setAttribute("aria-label", t("language"));

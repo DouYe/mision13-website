@@ -31,7 +31,7 @@ EXCLUDED_FILES = {
     ".nojekyll",
     "CNAME",
     "UPDATE_GUIDE.md",
-    "worker.js", "launch.mjs",
+    "worker.js", "launch.mjs", "account.mjs",
     ".gitignore",
     ".assetsignore",
 }
@@ -165,6 +165,7 @@ def collect_assets(root: Path, skip_dirs):
     else:
         pages.update({"privacy/index.html","terms/index.html","qr/index.html",
                       "site-config.js","sitemap.xml","teaser.js","opening.js","launch.css","drop-data.js",
+                      "account.js","account.css","google-button.js",
                       "catalog/index.html","catalog/app.js","catalog/styles.css","catalog/catalog-data.js"})
     fonts = ("inter","chakra-petch") if root.name == "_preview_src" else ("inter","barlow-condensed","ibm-plex-mono")
     pages.update("assets/"+family+"-LICENSE.txt" for family in fonts)
@@ -249,12 +250,18 @@ def prepare_sites(root):
         if worker.count(expected) != 1:
             raise ValueError("Wrong Worker for this site")
         manifest, hashed = collect_assets(src, EXCLUDED_DIRS)
-        module = None if preview else checked_file(root, root / "launch.mjs")
-        if preview and (b"LAUNCH_SHEETS_AUTH" in worker or b"launch.mjs" in worker):
-            raise ValueError("Do not bind private launch data to a preview")
-        if not preview and (b'from "./launch.mjs"' not in worker or "/launch.mjs" in manifest):
-            raise ValueError("Invalid signup deployment")
-        prepared.append((worker, manifest, hashed, headers, module))
+        server_files = ("launch.mjs", "account.mjs", ".github/auth/google-jose.mjs")
+        if any("/"+name in manifest for name in server_files):
+            raise ValueError("Server files must stay private")
+        if preview and any(k in worker for k in (b"LAUNCH_SHEETS_AUTH", b"launch.mjs", b"account.mjs")):
+            raise ValueError("Do not bind private integrations to a preview")
+        if not preview and any(b'from "./'+n.encode()+b'"' not in worker for n in server_files[:2]):
+            raise ValueError("Missing production integration")
+        modules = {} if preview else {n:checked_file(root, root/n) for n in server_files}
+        site_headers = headers
+        if preview:
+            site_headers = headers.replace(" frame-src 'self';", "").replace("  Cross-Origin-Opener-Policy: same-origin-allow-popups\n", "")
+        prepared.append((worker, manifest, hashed, site_headers, modules))
     for name, info in prepared[0][1].items():
         if name.startswith("/catalog/assets/") and prepared[1][1].get(name[len("/catalog"):]) != info:
             raise ValueError("Catalog media must already be in the reviewed preview")
@@ -262,7 +269,7 @@ def prepare_sites(root):
 
 
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
-    worker_bytes, manifest, hash_to_file, headers, module = prepared
+    worker_bytes, manifest, hash_to_file, headers, modules = prepared
     print(f"[{worker_name}] Collected {len(manifest)} static assets")
 
     session_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}/assets-upload-session"
@@ -319,8 +326,8 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
         ("metadata", None, "application/json", json.dumps(metadata).encode("utf-8")),
         ("worker.js", "worker.js", "application/javascript+module", worker_bytes),
     ]
-    if module:
-        deploy_parts.append(("launch.mjs","launch.mjs","application/javascript+module",module))
+    for name, source in modules.items():
+        deploy_parts.append((name,name,"application/javascript+module",source))
     deploy_body, deploy_ctype = build_multipart(deploy_parts)
     deploy_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/workers/scripts/{worker_name}"
     status, dep_res = cf_request("PUT", deploy_url, token, body=deploy_body, content_type=deploy_ctype)

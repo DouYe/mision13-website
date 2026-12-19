@@ -1,0 +1,12 @@
+{
+  "name": "mision13-auth-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild verify.mjs --bundle --format=esm --platform=browser --target=es2022 --legal-comments=inline --outfile=google-jose.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jose": "6.3.1"
+  }
+}

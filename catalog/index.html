@@ -17,6 +17,7 @@
     body:not(.app-ready) .load-notice { max-width:40rem; margin:2rem auto; padding:1rem; font:1rem/1.5 system-ui }
   </style>
   <link rel="stylesheet" href="styles.css?v=133c2efc2dc3" />
+  <link rel="stylesheet" href="/account.css?v=fc2e4a2d403f">
 </head>
 <body>
   <!-- Announcement Bar -->
@@ -24,7 +25,7 @@
     <a data-local-home id="first-return" href="/#collection">← Colección</a>
     <a data-local-home id="first-picks" href="/#wishlist">♡ Mi lista</a>
     <a data-local-home id="first-message" href="/#launch" hidden>Avisarme</a>
-    <a id="first-account" data-t="account" href="https://shopify.com/79961948326/account?locale=es" rel="noreferrer noopener" hidden>Entrar</a>
+    <a id="first-account" data-account-open href="#account" aria-haspopup="dialog" hidden><span data-account-label>Entrar</span></a>
   </nav>
   <div class="announce-bar" id="announce-bar" data-t="announcement">Vista previa · Precios orientativos · Sin pedidos ni pagos</div>
 
@@ -419,6 +420,7 @@
 
   <script src="/drop-data.js?v=e14dc4e811f9"></script>
   <script src="catalog-data.js?v=799bf64ecd6c"></script>
-  <script src="app.js?v=f17b047a8cd5"></script>
+  <script src="app.js?v=cbc24a704eee"></script>
+  <script src="/account.js?v=36282c27098e"></script>
 </body>
 </html>

@@ -42,6 +42,7 @@
   </style>
   <link rel="stylesheet" href="styles.css?v=d7ece7eefd03" />
   <link rel="stylesheet" href="launch.css?v=786b109d5830">
+  <link rel="stylesheet" href="/account.css?v=fc2e4a2d403f">
 </head>
 <body data-page="home">
   <a class="skip-first" href="#collection" data-drop="jump" data-i18n="basic_jump">Ir a las figuras / Skip to figures</a>
@@ -59,7 +60,7 @@
           <button type="button" class="lang-btn" data-lang-switch="en" aria-pressed="false">EN</button>
         </div>
 
-        <a id="top-account" class="top-account" href="https://shopify.com/79961948326/account?locale=es" data-customer-account rel="noreferrer noopener" aria-label="Iniciar sesión" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span data-opening="login">Entrar</span></a>
+        <a id="top-account" class="top-account" href="#account" data-account-open aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span data-account-label>Entrar</span></a>
         <button type="button" class="top-saved" id="view-saved" data-go="saved" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M12 21 3.9 13C-1.7 7 6-1 12 5.6 18-1 25.7 7 20.1 13Z"/></svg><span data-drop="saved">Mi lista</span><b data-count>0</b></button>
 </div>
     </div>
@@ -136,14 +137,13 @@
       <p id="manage-notice" hidden><a class="privacy-link" data-opening="cancel" href="mailto:mision13store@outlook.com?subject=MISION13%20-%20Cancel%20opening%20alert">Cancelar el aviso por correo</a></p>
     </section>
     <section id="account" class="launch-copy" aria-labelledby="account-title" tabindex="-1">
-      <p class="drop-kicker"><i></i><span data-opening="accountEyebrow">CUENTA DE LA TIENDA</span></p>
+      <p class="drop-kicker"><i></i><span data-opening="accountEyebrow">PARA COLECCIONISTAS</span></p>
       <h2 id="account-title" data-opening="accountHeading">Tu cuenta MISIÓN13</h2>
-      <p data-opening="accountIntro">Entra o crea tu cuenta en Shopify. La tienda aún no abre.</p>
-      <a class="drop-cta account-cta" id="customer-login" href="https://shopify.com/79961948326/account?locale=es" data-customer-account rel="noreferrer noopener">
-        <span data-opening="enter">Entrar con Google, Shop o correo</span>
+      <p data-account-intro>Entra con Google para usar tu correo en el aviso de apertura.</p>
+      <a class="drop-cta account-cta" id="customer-login" href="#account" data-account-open aria-haspopup="dialog">
+        <span data-account-label>Entrar</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
       </a>
-      <p class="launch-hint" data-opening="more">¿Solo ves Shop? Elige «Más opciones para iniciar sesión» para usar Google o tu correo.</p>
       <p class="launch-hint" data-opening="host">Iniciar sesión no activa el aviso de apertura.</p>
       <a class="privacy-link account-privacy" href="/privacy/" data-opening="accountPrivacy">Privacidad y eliminación de datos</a>
     </section>
@@ -351,7 +351,8 @@
   <script src="site-config.js?v=c67ab645a71c"></script>
   <script src="app.js?v=c8b346290b42"></script>
   <script src="drop-data.js?v=e14dc4e811f9"></script>
-  <script src="opening.js?v=799d4794969b"></script>
+  <script src="opening.js?v=52ff7ce5fa80"></script>
   <script src="teaser.js?v=1761d111e6b2"></script>
+  <script src="/account.js?v=36282c27098e"></script>
 </body>
 </html>

@@ -4,7 +4,11 @@ The main site and its `/catalog/` demo share a Cloudflare Worker. The older stan
 
 The sample catalog starts on regular prices. Its optional US example changes only Base 13, Duo, Trio and the stand. The main catalog keeps extra incentives disabled. Only the standalone local rehearsal supports additional examples. Never publish live codes or redemption links.
 
-Account links in the header, homepage and catalog open the store’s Shopify customer portal directly. Pass only the selected locale. Keep the real sign-in choices on Shopify and name only active options here. Do not copy temporary provider URLs. The account flow has no age question. Respect any prior browse-only selection in the same tab. The single opening email has separate, initially unchecked adult consent. Signing in and saving a figure do not subscribe the visitor. Keep wishlist storage on the same origin.
+The header, account panel and catalog open Google sign-in on the current website. Use `/?lang=en#account` or `/?lang=es#account` to open the dialog directly. The Google Auth Platform web client is restricted to `https://mision13.com` and `https://www.mision13.com`. Website sign-in has no age question. Respect any prior browse-only selection in the same tab. The single opening email has separate, initially unchecked adult consent. Signing in and saving a figure do not subscribe the visitor. Keep wishlist storage on the same origin.
+
+The website session is separate from Shopify. It cannot grant access to orders or sign customers in at checkout. Use only the public website client ID for Google Identity Services. Keep the Shopify client separate. The account frame loads only on sign-in intent. The Worker verifies the Google ID token, binds it to the browser challenge and keeps an encrypted session for up to seven days. The encryption key is held by a host-only HttpOnly browser cookie. Signing out clears the encrypted data immediately. Do not expose tokens or session material in logs, static content, analytics or the launch workbook.
+
+The repository includes a pinned server-only bundle of `jose` under `.github/auth/` with its MIT license. To update it, use pnpm 11 in that directory, check the dependency and lockfile changes, run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm run bundle`, then review the generated module. Deployments use the reviewed bundle offline.
 
 ## Where to edit
 
@@ -14,7 +18,8 @@ Account links in the header, homepage and catalog open the store’s Shopify cus
 | Practices and legal text | `privacy/index.html` and `terms/index.html` |
 | Printed card lookup | `qr/index.html` and `worker.js` |
 | Collection, concepts and wishlist | `drop-data.js`, `teaser.js` and `launch.css` |
-| Opening alert and account panel | `index.html`, `opening.js` and `launch.css` |
+| Opening alert | `index.html`, `opening.js` and `launch.css` |
+| Website account | `account.js`, `account.css`, `google-button.js` and `account.mjs` |
 | Alert storage on the main Worker only | `worker.js` and `launch.mjs` |
 | Catalog, packs, basket and five currency examples | `catalog/catalog-data.js`, `catalog/app.js`, `catalog/index.html` and `catalog/styles.css` |
 | Separate preview and shared catalog media | `_preview_src/` |
@@ -30,7 +35,7 @@ The Workers intentionally differ. Never copy the main signup module, credentials
 
 ```powershell
 python -B .github/scripts/deploy_cloudflare.py --check
-node --experimental-sqlite --test .github/scripts/launch.test.mjs
+node --experimental-sqlite --test .github/scripts/launch.test.mjs .github/scripts/account.test.mjs
 ```
 
 This offline check catches missing assets, common embedded image metadata, personal contact patterns and local links. It cannot verify everything visible in an image or interpret legal disclosures. The uploader checks both bundles before connecting. A provider error can still interrupt publication between sites.

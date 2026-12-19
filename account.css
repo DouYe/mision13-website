@@ -1,0 +1,49 @@
+/* Shared by the first look and the demo catalog. */
+body:has(#site-account[open]) {overflow:hidden}
+#site-account, #site-account * {box-sizing:border-box}
+#site-account [hidden] {display:none!important}
+#site-account {
+  position:fixed;inset:0;margin:auto;max-width:none;width:min(432px,calc(100% - 24px));
+  max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);
+  padding:34px clamp(18px,5vw,34px) 25px;border-radius:18px;overflow:auto;
+  overscroll-behavior:contain;border:1px solid #484249;
+  background:radial-gradient(ellipse at 10% -15%,#6d19294f,transparent 58%),#151419;
+  box-shadow:0 24px 100px #0009;color:#faf8f6;
+  font:400 1rem/1.5 var(--font-body);text-align:left;
+}
+#site-account::backdrop {background:#030407cb;backdrop-filter:blur(6px)}
+#site-account :is(a,button) {color:inherit;font:inherit;cursor:pointer}
+#site-account :focus-visible {outline:3px solid #88cbff;outline-offset:3px}
+#site-account button {background:none;border:none;padding:0}
+#site-account .account-close {
+  width:44px;height:44px;display:grid;place-items:center;position:absolute;
+  right:14px;top:16px;color:#d6d4db;border-radius:50%;
+}
+#site-account .account-close:hover {background:#ffffff15;color:white}
+#site-account .account-brand {font:750 .94rem/1 var(--font-body);letter-spacing:.055em;display:flex;gap:9px;align-items:center}
+#site-account .account-brand img {width:41px;height:25px;object-fit:contain}
+#site-account #account-heading {
+  font:800 clamp(1.86rem,6.6vw,2.55rem)/1.05 var(--font-display);
+  text-wrap:balance;text-transform:uppercase;color:#fff;letter-spacing:-.018em;margin:26px 0 10px
+}
+#account-explain,#account-state {font:400 .94rem/1.6 var(--font-body);color:#d1cfd8;overflow-wrap:anywhere;margin:0;}
+#site-account #account-slot {height:56px;margin:20px -6px 0}
+#account-slot iframe {display:block;width:100%;height:56px;border:0;background:transparent}
+#site-account #account-state:not(:empty) {font-size:.86rem;color:#ffb2b4;margin:16px 0}
+#site-account #account-actions {display:grid;gap:12px;margin:24px 0 6px}
+#site-account .account-action,#site-account #account-wishes,#site-account #account-exit {
+  min-height:44px;display:flex;align-items:center;justify-content:center;width:100%;padding:9px 10px;
+  border-radius:8px;font-size:.91rem;text-align:center;line-height:1.4;font-weight:620;text-decoration:none;
+}
+#site-account #account-wishes {border:1px solid #565460}
+#site-account .account-action {background:#d71926;color:#fff}
+#site-account .account-action:hover {background:#e62632}
+#site-account #account-exit {margin-top:5px;color:#e2dee6}
+#site-account :is(#account-wishes,#account-exit):hover {background:#ffffff0d;color:white}
+#site-account .account-foot {border-top:1px solid #39373f;padding-top:17px;margin-top:15px;color:#b7b6c1;font-size:.8rem;line-height:1.55}
+#site-account .account-foot a {text-decoration:underline;text-underline-offset:3px;color:#e5e4e9}
+[data-account-open].has-session svg {color:#ff858a}
+@media(max-width:360px) {
+  #site-account {padding:24px 16px 21px}
+  #site-account .account-close {top:13px;right:9px}
+}

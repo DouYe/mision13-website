@@ -2,13 +2,11 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const copy = {
-    login:["Sign in","Entrar"],
     eyebrow:["PARENTS & COLLECTORS","PARA FAMILIAS Y COLECCIONISTAS"],
     heading:["Be there on day one","Entérate el primer día"],
     intro:["One email when the shop opens. No account needed.","Un solo correo cuando abra la tienda. No necesitas una cuenta."],
-    accountEyebrow:["STORE ACCOUNT","CUENTA DE LA TIENDA"],
+    accountEyebrow:["FOR COLLECTORS","PARA COLECCIONISTAS"],
     accountHeading:["Your MISIÓN13 account","Tu cuenta MISIÓN13"],
-    accountIntro:["Sign in or create your account on Shopify. The shop is still closed.","Entra o crea tu cuenta en Shopify. La tienda aún no abre."],
     minor:["You can still save figures on this device. Ask a parent or guardian for help with an alert or account.","Puedes seguir guardando figuras en este dispositivo. Para el aviso o la cuenta, pide ayuda a una persona adulta."],
     browse:["Explore figures","Ver figuras"],
     mail:["Email address","Correo electrónico"],
@@ -17,8 +15,6 @@
     privacy:["Privacy","Privacidad"],
     accountPrivacy:["Privacy and data deletion","Privacidad y eliminación de datos"],
     cancel:["Cancel this alert by email","Cancelar el aviso por correo"],
-    enter:["Sign in with Google, Shop or email","Entrar con Google, Shop o correo"],
-    more:["Only see Shop? Select “More sign-in options” for Google or email.","¿Solo ves Shop? Elige «Más opciones para iniciar sesión» para usar Google o tu correo."],
     host:["Signing in won’t subscribe you to the opening alert.","Iniciar sesión no activa el aviso de apertura."],
     invalid:["Check your email address and try again.","Revisa tu correo electrónico e inténtalo otra vez."],
     unchecked:["Please confirm that you want the opening email.","Confirma que quieres recibir el aviso de apertura."],
@@ -38,14 +34,7 @@
   function render(){
     const limited=browseOnly();
     document.querySelectorAll("[data-opening]").forEach(el=>{el.textContent=label(el.dataset.opening)});
-    document.querySelectorAll("[data-customer-account]").forEach(link=>{
-      const portal=new URL(link.href);
-      portal.search="?locale="+(en()?"en":"es");
-      link.href=portal.href;
-      link.hidden=limited;
-    });
-    $("top-account").setAttribute("aria-label",label("login"));
-    $("top-account").title=label("enter");
+    $("top-account").hidden=$("customer-login").hidden=limited;
     $("launch").hidden=$("account").hidden=limited;
     $("minor-message").hidden=!limited;
     document.querySelector(".join-link").hidden=limited;

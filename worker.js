@@ -1,4 +1,5 @@
 import {join} from "./launch.mjs";
+import {account} from "./account.mjs";
 // The main site keeps hearts in the browser. Only the preview host accepts wishlist votes.
 const PREVIEW = false;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
@@ -25,7 +26,8 @@ async function previewHome(req,env,url,assetPath="/") {
     ...noStore, "Content-Type":"text/html; charset=utf-8", "Referrer-Policy":"no-referrer",
     "X-Content-Type-Options":"nosniff", "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
     "X-Frame-Options":"DENY",
-    "Content-Security-Policy":"default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    "Cross-Origin-Opener-Policy":"same-origin-allow-popups",
+    "Content-Security-Policy":"default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
 function device(req) {
@@ -150,6 +152,7 @@ export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
     if (url.pathname.startsWith("/api/launch/")) return join(req,env);
+    if (url.pathname.startsWith("/api/account/")) return account(req,env.DB);
     if (url.pathname==="/catalog/" && ["GET","HEAD"].includes(req.method)) {
       return previewHome(req,env,url,"/catalog/");
     }

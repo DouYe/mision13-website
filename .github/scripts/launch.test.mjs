@@ -68,7 +68,7 @@ function setup(){
   return state;
 }
 test("homepage and catalog browser scripts compile and contain no test signup flow",()=>{
-  for(const file of ["app.js","site-config.js","drop-data.js","teaser.js","opening.js","catalog/app.js","catalog/catalog-data.js"]){
+  for(const file of ["app.js","site-config.js","drop-data.js","teaser.js","opening.js","account.js","google-button.js","catalog/app.js","catalog/catalog-data.js"]){
     const code=readFileSync(new URL("../../"+file,import.meta.url),"utf8");
     new Script(code,{filename:file});
     assert.doesNotMatch(code,/\/api\/launch\/(?:wish|status)|test-open|buyer@example|LAUNCH_SHEETS_AUTH|sheets\.googleapis/);
@@ -92,22 +92,23 @@ test("the recovery page and catalog links stay on the origin that owns the wishl
     assert.doesNotMatch(page(name),/href="https?:\/\/preview\.mision13\.com/);
   }
 });
-test("all three account links lead to the store's hosted sign-in without an age form or a provider session URL",()=>{
+test("all three account links open the MISIÓN13 sign-in dialog without sending visitors to a store",()=>{
   const read=file=>readFileSync(new URL("../../"+file,import.meta.url),"utf8");
   for(const [file,ids] of [["index.html",["top-account","customer-login"]],["catalog/index.html",["first-account"]]]){
     const html=read(file);
-    const links=html.match(/<a\b[^>]*href="[^"]*shopify\.com[^"]*"[^>]*>/gi)||[];
+    const links=html.match(/<a\b[^>]*data-account-open[^>]*>/gi)||[];
     assert.equal(links.length,ids.length);
     for(const [i,link] of links.entries()){
       assert.ok(link.includes('id="'+ids[i]+'"'));
-      assert.ok(link.includes('href="https://shopify.com/79961948326/account?locale=es"'));
-      assert.ok(link.includes('rel="noreferrer noopener"'));
+      assert.ok(link.includes('href="#account"'));
+      assert.ok(link.includes('aria-haspopup="dialog"'));
       assert.doesNotMatch(link,/data-local-home|\/social\/|discount|checkout/);
     }
-    assert.doesNotMatch(html,/age-(?:screen|next|band)|rango de edad|age range/i);
+    assert.match(html,/src="\/account\.js\?v=/);
+    assert.doesNotMatch(html,/age-(?:screen|next|band)|rango de edad|age range|shopify\.com|accounts\.google\.com/i);
   }
   const form=read("index.html").match(/<form id="join-form"[^]*?<\/form>/)[0];
-  assert.doesNotMatch(form,/shopify\.com|data-customer-account|<select/);
+  assert.doesNotMatch(form,/shopify\.com|data-account-open|<select/);
   assert.match(form,/<input id="consent" type="checkbox" required autocomplete="off">/);
 });
 test("account links switch languages without enrolling anyone or ignoring previous browse-only choices",async()=>{
@@ -116,7 +117,7 @@ test("account links switch languages without enrolling anyone or ignoring previo
     const events={},nodes=new Map(),sent=[];
     const get=id=>{
       if(!nodes.has(id))nodes.set(id,{
-        href:"https://shopify.com/79961948326/account?locale=es",value:"",checked:false,
+        href:"#account",value:"",checked:false,
         addEventListener(name,fn){events[id+name]=fn;},setAttribute(){},focus(){},
         scrollIntoView(){},contains(){return false;},classList:{toggle(){}},reset(){},
         checkValidity(){return this.value.endsWith("@example.com");}
@@ -124,7 +125,7 @@ test("account links switch languages without enrolling anyone or ignoring previo
       return nodes.get(id);
     };
     const document={documentElement:{lang:"es"},getElementById:get,querySelector:get,
-      querySelectorAll:q=>q==="[data-customer-account]"?[get("top-account"),get("customer-login")]:[]};
+      querySelectorAll:q=>q==="[data-account-open]"?[get("top-account"),get("customer-login")]:[]};
     const location={hash:"#account"};
     const window={addEventListener:(name,fn)=>{events[name]=fn;}};
     const sessionStorage={getItem:key=>key==="m13_browse_only" && limited?"1":null};
@@ -137,7 +138,7 @@ test("account links switch languages without enrolling anyone or ignoring previo
       document.documentElement.lang=lang;
       events.m13language();
       for(const id of ["top-account","customer-login"]){
-        assert.equal(get(id).href,"https://shopify.com/79961948326/account?locale="+lang);
+        assert.equal(get(id).href,"#account");
         assert.equal(get(id).hidden,limited);
       }
       assert.equal(get("join-form").hidden,limited);
