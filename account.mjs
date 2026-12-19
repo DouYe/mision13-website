@@ -166,8 +166,8 @@ function button(req,lang) {
   return new Response(`<!doctype html><html lang="${lang}"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Google · MISIÓN13</title>
-    <style>html,body{margin:0;background:transparent}body{display:grid;place-items:center;height:100vh}</style>
-    </head><body><div id="google"></div><script src="/google-button.js?v=1"></script></body></html>`,{
+    <style>html,body{margin:0;overflow:hidden;background:transparent}body{display:grid;place-items:center;height:100vh}</style>
+    </head><body><div id="google"></div><script src="/google-button.js?v=148411b95454"></script></body></html>`,{
     headers:{
       "Content-Type":"text/html; charset=utf-8","Cache-Control":"private, no-store, no-transform",
       "X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"SAMEORIGIN",

@@ -23,11 +23,12 @@
       document.head.append(tag);
     });
   }
-  let busy=false, renewal;
+  let busy=false, renewal, resize;
   async function complete({credential}) {
     if (!credential || busy) return;
     busy=true;
     clearTimeout(renewal);
+    clearTimeout(resize);
     send("verifying");
     try {
       const data=await post("verify",{credential});
@@ -41,15 +42,27 @@
       client_id:clientId,nonce,callback:complete,ux_mode:"popup",context:"signin",
       auto_select:false,button_auto_select:false,use_fedcm_for_button:false,itp_support:false
     });
-    // Give Google its own real button and account chooser. Never prompt automatically.
-    id.renderButton(host,{
-      type:"standard",theme:"outline",size:"large",shape:"rectangular",text:"signin_with",
-      logo_alignment:"left",locale,width:Math.min(360,document.documentElement.clientWidth-12),
-      click_listener:()=>send("choosing")
+    // GIS fixes the rendered button width in pixels. Redraw it on rotation
+    // without reinitializing Google or requesting another sign-in challenge.
+    let width=0;
+    function draw(){
+      const next=Math.min(360,document.documentElement.clientWidth-12);
+      if (busy || next===width || next<=0) return;
+      width=next;
+      host.replaceChildren();
+      id.renderButton(host,{
+        type:"standard",theme:"outline",size:"large",shape:"rectangular",text:"signin_with",
+        logo_alignment:"left",locale,width,click_listener:()=>send("choosing")
+      });
+      const frame=host.querySelector("iframe");
+      if (!frame) throw Error("button");
+      frame.addEventListener("load",()=>{if(!busy && frame.isConnected)send("ready")},{once:true});
+    }
+    draw();
+    window.addEventListener("resize",()=>{
+      clearTimeout(resize);
+      resize=setTimeout(()=>{try { draw() } catch { send("failure") }},120);
     });
-    const frame=host.querySelector("iframe");
-    if (!frame) throw Error("button");
-    frame.addEventListener("load",()=>send("ready"),{once:true});
     renewal=setTimeout(()=>send("expired"),Math.max(5,expiresIn-10)*1000);
   }
   run().catch(()=>send("failure"));

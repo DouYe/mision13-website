@@ -3,9 +3,65 @@ import assert from "node:assert/strict";
 import {generateKeyPairSync,sign} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
+import {Script} from "node:vm";
 import {account} from "../../account.mjs";
 
 const main="https://mision13.com",www="https://www.mision13.com";
+test("rotating the open panel redraws one Google button without a prompt or a new session",async()=>{
+  const code=readFileSync(new URL("../../google-button.js",import.meta.url),"utf8");
+  const origin=main, messages=[], widths=[], calls=[];
+  let count=0, resize, current, frame, nextTimer=1;
+  const host={
+    replaceChildren(){if (frame) frame.isConnected=false;frame=null;},
+    querySelector(name){assert.equal(name,"iframe");return frame}
+  };
+  const id={
+    initialize(config){count++;current=config;},
+    renderButton(target,config){
+      assert.equal(target,host);
+      assert.equal(config.locale,"es");
+      assert.equal(frame,null);
+      widths.push(config.width);
+      frame={isConnected:true,addEventListener(type,listener){assert.equal(type,"load");listener()}};
+    }
+  };
+  const window={parent:{postMessage(msg,to){assert.equal(to,main);messages.push({...msg})}},
+    google:{accounts:{id}},addEventListener(name,listener){if(name==="resize")resize=listener}};
+  const document={getElementById(){return host},documentElement:{lang:"es",clientWidth:374},
+    createElement(){return {}},head:{append(el){assert.equal(el.src,"https://accounts.google.com/gsi/client?hl=es");el.onload()}}};
+  const fetch=async(url,o)=>{
+    calls.push(url);
+    assert.equal(o.credentials,"same-origin");
+    if(url.endsWith("/challenge"))return Response.json({clientId:"site",nonce:"short-lived",expiresIn:300});
+    assert.equal(JSON.parse(o.body).credential,"unit-test-only");
+    return Response.json({signedIn:true,email:user});
+  };
+  const timers=new Map();
+  new Script(code).runInNewContext({window,document,location:{origin},AbortSignal,fetch,
+    setTimeout(fn,ms){const key=nextTimer++;if(ms<500)timers.set(key,fn);return key},
+    clearTimeout(key){timers.delete(key)}});
+  await new Promise(resolve=>setImmediate(resolve));
+  function rotate(width) {
+    document.documentElement.clientWidth=width;
+    resize();resize();
+    for(const task of timers.values())task();
+    timers.clear();
+  }
+  rotate(274);rotate(274);rotate(374);
+  assert.deepEqual(widths,[360,262,360]);
+  assert.equal(count,1);
+  assert.equal(current.auto_select,false);
+  assert.equal(current.ux_mode,"popup");
+  assert.equal(current.nonce,"short-lived");
+  assert.deepEqual(calls,["/api/account/challenge"]);
+  await current.callback({credential:"unit-test-only"});
+  await current.callback({credential:"unit-test-only"});
+  rotate(274);
+  assert.equal(widths.length,3);
+  assert.deepEqual(calls,["/api/account/challenge","/api/account/verify"]);
+  assert.deepEqual(messages.map(m=>m.state),["ready","ready","ready","verifying","complete"]);
+  for(const message of messages) assert.deepEqual(Object.keys(message),["type","state"]);
+});
 const google="https://www.googleapis.com/oauth2/v3/certs";
 const user="collector@example.com";
 const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
