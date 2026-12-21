@@ -1,5 +1,6 @@
 """Exercise production and preview upload metadata locally, with no network or real credentials."""
 import contextlib
+from fnmatch import fnmatchcase
 import io
 import json
 from pathlib import Path
@@ -25,9 +26,26 @@ def verify():
                 patch.object(deploy, "cf_request", return_value=(200, {"success": True, "result": {"jwt": "offline"}})), \
                 patch.object(deploy, "build_multipart", wraps=deploy.build_multipart) as upload, \
                 contextlib.redirect_stdout(io.StringIO()):
-            deploy.deploy_worker("local", "local", worker, site, "404-page", ["/api/*"])
+            routes = deploy.brand_worker_routes(site[1]) if is_main else True
+            deploy.deploy_worker("local", "local", worker, site, "404-page", routes)
             parts = upload.call_args.args[0]
             metadata = json.loads(next(value for name, _, _, value in parts if name == "metadata"))
+        first = metadata["assets"]["config"]["run_worker_first"]
+        if is_main:
+            def matches(path):
+                return (any(fnmatchcase(path, pat) for pat in first if not pat.startswith("!"))
+                        and not any(fnmatchcase(path, pat[1:]) for pat in first if pat.startswith("!")))
+            for path in ["/api/account/session", "/api/launch/join", "/catalog/", "/qr", "/qr/5",
+                         "/products/mision13-escuadron-clasico", "/collections/iconos",
+                         "/es-mx/collections/iconos", "/en", "/1234/orders/example", "/cart"]:
+                if not matches(path):
+                    raise ValueError(f"Missing Worker route for {path}")
+            for path in ["/", "/privacy/", "/terms/", "/assets/logo.png", "/catalog/assets/pic.jpg",
+                         "/account.js", "/app.js", "/catalog/styles.css", "/sitemap.xml"]:
+                if matches(path):
+                    raise ValueError(f"Unexpected Worker invocation for {path}")
+        elif first is not True:
+            raise ValueError("Preview must retain its own routing")
         if metadata.get("keep_bindings", []) != (["secret_text"] if is_main else []):
             raise ValueError("Only production must preserve its dashboard secrets")
         supplied = {binding["name"] for binding in metadata["bindings"]}

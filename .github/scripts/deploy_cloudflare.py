@@ -341,6 +341,21 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     print(f"[{worker_name}] Deployed successfully (HTTP {status})!")
 
 
+def brand_worker_routes(manifest):
+    # With 404-page, even unknown document navigations can resolve to the HTML
+    # recovery asset before fetch() runs. Check paths before that fallback, but
+    # keep the homepage, static pages and their media on the static fast path.
+    routes = ["/*", "!/", "!/assets/*", "!/catalog/assets/*", "!/privacy/*", "!/terms/*"]
+    for path in sorted(manifest):
+        if path.startswith(("/assets/", "/catalog/assets/", "/privacy/", "/terms/", "/qr/")):
+            continue
+        if path != "/catalog/index.html":
+            routes.append("!" + path)
+    if len(routes) > 100:
+        raise ValueError("Review the selective Worker routing limit")
+    return routes
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Review both sites offline, without uploading")
@@ -361,7 +376,7 @@ def main():
     deploy_worker(
         token, account_id, MAIN_WORKER, brand,
         not_found_mode="404-page",
-        run_worker_first=["/api/*", "/qr", "/qr/*", "/catalog/"],
+        run_worker_first=brand_worker_routes(brand[1]),
     )
 
     deploy_worker(
