@@ -11,6 +11,43 @@ const noStore = {"Cache-Control":"no-store", "X-Robots-Tag":"noindex, nofollow"}
 const reply = (status, value) => value === undefined ? new Response(null,{status,headers:noStore}) :
   Response.json(value,{status,headers:noStore});
 const country = req => /^[A-Z]{2}$/.test(req.cf?.country || "") ? req.cf.country : "XX";
+
+// Retired Shopify links in bios, posts and bookmarks. Keep unrelated missing
+// pages, files, API calls and QR codes intact. No cart or checkout is resumed.
+const collectionRoutes = new Set(["collections", "products", "search", "shop", "store", "tienda", "catalogo"]);
+const supportRoutes = new Set(["orders", "order", "account", "contact", "support", "help", "returns", "tracking", "gift_cards", "gift-cards"]);
+const closedRoutes = new Set(["cart", "carts", "checkout", "checkouts", "discount", "discounts", "password", "blogs", "news", "localization", "challenge", "wallets"]);
+
+function oldShopLink(req, url) {
+  if (PREVIEW || !HOSTS.has(url.host) || !["GET","HEAD"].includes(req.method)) return;
+  const parts = url.pathname.toLowerCase().split("/").filter(Boolean);
+  const locale = /^(?!qr$)[a-z]{2}(?:-[a-z]{4})?(?:-[a-z]{2}|-\d{3})?$/.test(parts[0]) ? parts.shift() : "";
+  // Some order status and checkout URLs include a numeric shop ID.
+  if (/^\d+$/.test(parts[0]) && /^(orders|checkouts|checkout|account|gift_cards)$/.test(parts[1])) parts.shift();
+  const [route, handle = ""] = parts;
+  let target;
+  if (collectionRoutes.has(route)) target = "/#collection";
+  else if (supportRoutes.has(route)) target = "/#faq";
+  else if (closedRoutes.has(route) || (!route && /^(en|es|fr|it|pt|de|zh|ja|ko|nl)(-|$)/.test(locale))) target = "/#proyectos";
+  else if (route === "policies" || route === "pages") {
+    if (/^(privacy|politica-de-privacidad|privacidad)(-|$)/.test(handle)) target = "/privacy/#top";
+    else if (/^(terms|terminos|legal)(-|$)/.test(handle)) target = "/terms/#top";
+    else if (/^(catalog|collection|coleccion|figuras|products|productos|shop|tienda)/.test(handle)) target = "/#collection";
+    else target = "/#faq";
+  } else if (route === "apps" && /^(track|return|parcel|order|aftership|17track)/.test(handle)) target = "/#faq";
+  else return;
+
+  // Never inherit old order tokens, redirect targets, cart state or fragments.
+  const dest = new URL(target, "https://mision13.com");
+  const language = [url.searchParams.get("lang"), url.searchParams.get("locale"), locale]
+    .find(v => v && /^(es|en)(-[a-z]{2}|-\d{3})?$/i.test(v));
+  if (language) dest.searchParams.set("lang", language.slice(0,2).toLowerCase());
+  if (url.searchParams.get("qa") === "1") dest.searchParams.set("qa", "1");
+  return new Response(null, {status:302, headers:{
+    ...noStore, "Location":dest.href, "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff"
+  }});
+}
+
 // Never echo a country, visitor header or arbitrary query value into HTML.
 const MARKETS = new Map([["MX","MXN"],["US","USD"],["ES","EUR"],["CL","CLP"],["PE","PEN"]]);
 async function previewHome(req,env,url,assetPath="/") {
@@ -176,6 +213,8 @@ export default {
       }
       return collector(req,env,ctx,url,route[1]);
     }
+    const redirect = oldShopLink(req,url);
+    if (redirect) return redirect;
     if (PREVIEW && ["/","/index.html"].includes(url.pathname) && ["GET","HEAD"].includes(req.method)) {
       return previewHome(req,env,url);
     }

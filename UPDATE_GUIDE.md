@@ -23,9 +23,12 @@ The repository includes a pinned server-only bundle of `jose` under `.github/aut
 | Alert storage on the main Worker only | `worker.js` and `launch.mjs` |
 | Catalog, packs, basket and five currency examples | `catalog/catalog-data.js`, `catalog/app.js`, `catalog/index.html` and `catalog/styles.css` |
 | Separate preview and shared catalog media | `_preview_src/` |
+| Retired storefront links on the apex and www hosts | `oldShopLink` in `worker.js`, covered by `.github/scripts/store-links.test.mjs` |
 | Hosting | `_headers` and `.github/scripts/deploy_cloudflare.py` |
 
 The Workers intentionally differ. Never copy the main signup module, credentials or any signup records into the preview or static files. Keep private workbook identifiers out of this repository. Review both languages, matching links and sample prices whenever a listing changes. A website deployment does not change inventory, payments, shipping or selling permissions.
+
+While sales are closed, keep public profile links on `https://mision13.com/`. Old collection and product addresses go to the interactive collection. Previous orders and service links go to the FAQ. Storefront redirects are temporary and discard old order, cart and discount information. Revisit these routes before reopening the store. Verify the actual clickable links on all three profiles as well as their visible text.
 
 ## Before publishing
 
@@ -35,7 +38,8 @@ The Workers intentionally differ. Never copy the main signup module, credentials
 
 ```powershell
 python -B .github/scripts/deploy_cloudflare.py --check
-node --experimental-sqlite --test .github/scripts/launch.test.mjs .github/scripts/account.test.mjs
+python -B .github/scripts/verify_bindings.py
+node --experimental-sqlite --test .github/scripts/*.test.mjs
 ```
 
 This offline check catches missing assets, common embedded image metadata, personal contact patterns and local links. It cannot verify everything visible in an image or interpret legal disclosures. The uploader checks both bundles before connecting. A provider error can still interrupt publication between sites.
