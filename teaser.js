@@ -14,10 +14,21 @@
     explore:['Explore figures','Ver figuras'],notify:['Get a launch alert','Avisarme al abrir'],
     first:['Collection','Colección'],episodes:['Episodes','Episodios'],faq:['FAQ','Preguntas'],saved:['Wishlist','Mi lista'],
     ideas:['Concepts','Conceptos'],choose:['Pick your squad','Elige tu escuadrón'],line:['COLLECTION 01','COLECCIÓN 01'],
-    ideasTitle:['What should we make next?','¿Qué hacemos después?'],ideaLine:['IN THE WORKSHOP','EN EL TALLER'],
-    ideaNote:['These 16 ideas are still on the drawing board. Save the ones you’d like to see made.','Estas 16 ideas siguen en desarrollo. Guarda las que te gustaría ver hechas realidad.'],
+    ideasTitle:['Explore the concepts','Explora los conceptos'],ideaLine:['IN THE WORKSHOP','EN EL TALLER'],
+    ideaNote:['Save a design to your list with a heart. Your picks stay in this browser.','Toca el corazón para guardar un diseño en tu lista. Tus favoritos se quedan en este navegador.'],
     wishlistTitle:['Your wishlist','Tu lista de deseos'],wishlistLine:['SAVED ON THIS DEVICE','EN ESTE DISPOSITIVO'],
     listNote:['These picks are saved in this browser. Tap a heart again to remove a pick.','Esta lista se guarda en este navegador. Toca el corazón otra vez para quitar una figura.'],
+    recover:['Missing older favorites?', '¿Faltan favoritos anteriores?'],
+    recoverNote:['If you saved figures at www.mision13.com in this browser, you can copy them here. Both lists stay on this device. Sign-ins stay separate.',
+      'Si guardaste figuras en www.mision13.com en este navegador, puedes copiarlas aquí. Las dos listas se quedan en este dispositivo. Las sesiones son independientes.'],
+    copyList:['Copy older favorites','Copiar favoritos anteriores'],
+    oldPicks:['View previous list','Ver lista anterior'],
+    reading:['Checking this browser…','Buscando en este navegador…'],
+    noneFound:['No older favorites found in this browser.','No se encontraron favoritos anteriores en este navegador.'],
+    alreadyHere:['Those favorites are already on this list.','Esos favoritos ya están en esta lista.'],
+    copied:['Favorites added','Favoritos añadidos'],
+    copyFailed:['Couldn’t finish copying. Open the previous list to check your favorites or try again.',
+      'No se pudo completar la copia. Abre la lista anterior para ver tus favoritos o vuelve a intentarlo.'],
     collectionNote:['Tap a figure for a closer look. Use the heart to save it. Orders are still closed.','Toca una figura para verla de cerca. Usa el corazón para guardarla. Aún no hay ventas.'],
     localOnly:['Hearts are saved only in this browser right now.','Por ahora, los corazones solo se guardan en este navegador.'],
     privacy:['Privacy','Privacidad'],samples:['See sample catalog','Ver catálogo de muestra'],
@@ -45,7 +56,53 @@
   // A lost product file still leaves a readable, bilingual static collection.
   if(map.size!==29)return;
   const heart=$('view-saved').querySelector('svg');
-  const prefix='m13_first_1_';
+  const qaMode=new URLSearchParams(location.search).has('qa');
+  const prefix=qaMode?'m13_check_first_1_':'m13_first_1_';
+  const previous='https://www.mision13.com';
+  const recovery=$('wishlist-recovery');
+  let copyState='',copyCount=0;
+  function recoveryText(){
+    if(!recovery)return;
+    $('old-picks').href=previous+'/?previous=1&lang='+lang+(qaMode?'&qa=1':'')+'#wishlist';
+    $('copy-result').textContent=copyState?t(copyState)+(copyState==='copied'?' · '+copyCount:''):'';
+  }
+  function copyPrevious(){
+    if(location.origin!=='https://mision13.com'||copyState==='reading'||view!=='saved')return;
+    const button=$('copy-previous'),frame=document.createElement('iframe');
+    frame.hidden=true;
+    frame.title=t('oldPicks');
+    frame.referrerPolicy='no-referrer';
+    frame.src=previous+'/previous-wishlist'+(qaMode?'?qa=1':'');
+    copyState='reading';button.disabled=true;recoveryText();
+    function finish(state){
+      clearTimeout(timer);
+      window.removeEventListener('message',receive);
+      window.removeEventListener('pagehide',cancel);
+      frame.remove();
+      copyState=state;button.disabled=false;recoveryText();
+      refresh();draw();
+    }
+    function cancel(){finish('copyFailed')}
+    function receive(e){
+      if(e.origin!==previous||e.source!==frame.contentWindow||e.data?.type!=='m13-previous-picks')return;
+      const ids=e.data.picks;
+      if(!Array.isArray(ids)||ids.length>map.size||!ids.every(id=>map.has(id)))return cancel();
+      copyCount=0;
+      try {
+        for(const sku of new Set(ids)){
+          if(storage(sku).active)continue;
+          localStorage.setItem(prefix+sku,JSON.stringify({active:true,id:null}));
+          copyCount++;
+        }
+      } catch {return cancel()}
+      finish(copyCount?'copied':ids.length?'alreadyHere':'noneFound');
+    }
+    const timer=setTimeout(cancel,8000);
+    window.addEventListener('message',receive);
+    window.addEventListener('pagehide',cancel);
+    document.body.append(frame);
+  }
+  $('copy-previous')?.addEventListener('click',copyPrevious);
   const storage=sku=>{
     let value;
     try{value=JSON.parse(localStorage.getItem(prefix+sku));}catch(e){if(!(e instanceof SyntaxError))throw e;}
@@ -118,6 +175,10 @@
     const previous=document.activeElement;
     const restore=$('lineup').contains(previous)?previous.dataset:null;
     const saved=view==='saved', ideas=view==='ideas';
+    if(recovery){
+      recovery.hidden=!saved||location.origin!=='https://mision13.com';
+      recoveryText();
+    }
     $('collection-title').textContent=t(saved?'wishlistTitle':ideas?'ideasTitle':'choose');
     document.querySelector('.gallery-intro .drop-kicker span').textContent=t(saved?'wishlistLine':ideas?'ideaLine':'line');
     $('collection-note').textContent=t(saved?'listNote':ideas?'ideaNote':'collectionNote');
@@ -154,9 +215,11 @@
     if(jump){$('collection').focus({preventScroll:true});$('collection').scrollIntoView({behavior:reduced()?'instant':'smooth'});}
   }
   function routeView(){
-    const pane=Object.keys(hashes).find(k=>hashes[k]===location.hash);
+    const copy=location.hash==='#copy-wishlist';
+    const pane=copy?'saved':Object.keys(hashes).find(k=>hashes[k]===location.hash);
     if(pane){
       selectView(pane,false,false);
+      if(copy && recovery && !recovery.hidden)recovery.open=true;
       $('collection').focus({preventScroll:true});
       $('collection').scrollIntoView({behavior:'instant'});
     }
@@ -233,5 +296,5 @@
       $('collection').focus({preventScroll:true});
     });
   });
-  if(Object.values(hashes).includes(location.hash))requestAnimationFrame(routeView);
+  if(location.hash==='#copy-wishlist'||Object.values(hashes).includes(location.hash))requestAnimationFrame(routeView);
 })();

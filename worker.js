@@ -38,13 +38,31 @@ function oldShopLink(req, url) {
   else return;
 
   // Never inherit old order tokens, redirect targets, cart state or fragments.
-  const dest = new URL(target, "https://mision13.com");
+  // Let www validate its own existing sign-in before moving a returning visitor.
+  // Anonymous visitors continue directly to the primary address in one hop.
+  const returning = url.origin === "https://www.mision13.com" &&
+    /(?:^|;\s*)__Host-m13-site=[^;]+/.test(req.headers.get("Cookie") || "");
+  const dest = new URL(target, returning ? url.origin : "https://mision13.com");
   const language = [url.searchParams.get("lang"), url.searchParams.get("locale"), locale]
     .find(v => v && /^(es|en)(-[a-z]{2}|-\d{3})?$/i.test(v));
   if (language) dest.searchParams.set("lang", language.slice(0,2).toLowerCase());
   if (url.searchParams.get("qa") === "1") dest.searchParams.set("qa", "1");
   return new Response(null, {status:302, headers:{
     ...noStore, "Location":dest.href, "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff"
+  }});
+}
+
+// This page is only a browser-side reader. It receives no personalized HTML,
+// loads no analytics and cannot send requests to an account, vote or signup API.
+function previousList(req, url) {
+  if (url.origin !== "https://www.mision13.com" || !["GET","HEAD"].includes(req.method)) return reply(404);
+  const body = '<!doctype html><meta charset="utf-8"><title>MISIÓN13</title>' +
+    '<script src="/drop-data.js?v=e14dc4e811f9"></script><script src="/previous-list.js?v=205d05ae2b30"></script>';
+  return new Response(req.method === "HEAD" ? null : body, {headers:{
+    ...noStore, "Cache-Control":"private, no-store, no-transform", "Content-Type":"text/html; charset=utf-8",
+    "X-Content-Type-Options":"nosniff", "Referrer-Policy":"no-referrer",
+    "Cross-Origin-Resource-Policy":"same-site", "Permissions-Policy":"camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy":"default-src 'none'; script-src 'self'; frame-ancestors https://mision13.com; form-action 'none'; base-uri 'none'"
   }});
 }
 
@@ -188,6 +206,7 @@ async function api(req,env,url) {
 export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
+    if (url.pathname==="/previous-wishlist") return previousList(req,url);
     if (url.pathname.startsWith("/api/launch/")) return join(req,env);
     if (url.pathname.startsWith("/api/account/")) return account(req,env.DB,env.FACEBOOK_APP_SECRET);
     if (url.pathname==="/catalog/" && ["GET","HEAD"].includes(req.method)) {

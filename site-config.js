@@ -245,7 +245,7 @@ window.MISION13_CONFIG = {
    },
    {
     "q": "¿Van a salir todos los conceptos?",
-    "a": "Son ideas que estamos explorando. Tus favoritos nos ayudan a elegir qué desarrollar."
+    "a": "Todavía no sabemos cuáles saldrán. Al tocar el corazón, guardas el diseño en este navegador. No se envía ningún voto ni se reserva una figura."
    },
    {
     "q": "¿Cómo funciona el aviso de apertura?",
@@ -271,7 +271,7 @@ window.MISION13_CONFIG = {
    },
    {
     "q": "Will the concepts be released?",
-    "a": "They are ideas we are exploring. Your favorites help us choose what to develop."
+    "a": "We haven't decided which designs we'll release yet. Tap the heart to save a design in this browser. Saving it doesn't send a vote or reserve a figure."
    },
    {
     "q": "How do launch emails work?",

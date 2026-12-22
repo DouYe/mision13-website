@@ -702,6 +702,8 @@
       const link = new URL(a.href);
       link.searchParams.set("lang", state.lang);
       if (qaMode) link.searchParams.set("qa","1");
+      if (window.location.origin==="https://www.mision13.com" && params.get("previous")==="1")
+        link.searchParams.set("previous","1");
       a.href = link.href;
     });
     for (const key of ["lang","theme"]) {
@@ -724,7 +726,7 @@
     const lineup=window.M13_FIRST_LOOK||DATA.upcomingProducts;
     let total=0;
     for(const {sku} of lineup)try{
-      if(JSON.parse(localStorage.getItem('m13_first_1_'+sku))?.active===true)total++;
+      if(JSON.parse(localStorage.getItem(storageKey(sku)))?.active===true)total++;
     }catch{}
     byId('first-return').textContent=es?'← Colección':'← Collection';
     byId('first-picks').textContent=(total?'♥ ':'♡ ')+(es?'Mi lista':'Wishlist')+' ('+total+')';
@@ -735,6 +737,8 @@
     let limited=false;
     try { limited=sessionStorage.getItem('m13_browse_only')==='1'; } catch {}
     byId('first-message').hidden=byId('first-account').hidden=limited;
+    const alertLink=document.querySelector('.summary-alert');
+    if(alertLink)alertLink.hidden=limited;
   }
   window.addEventListener('pageshow',event=>{
     if(event.persisted){enableLaunchBar();loadSelection();renderUpcoming();}
@@ -745,7 +749,7 @@
   const failures = new Map();
   const selected = new Set();
   const recognized = sku => ideas.some(idea => idea.sku === sku);
-  const storageKey = sku => "m13_first_1_" + sku;
+  const storageKey = sku => (qaMode ? "m13_check_first_1_" : "m13_first_1_") + sku;
   const legacy = qaMode ? "m13_check_legacy" : "m13_hidden_legacy";
   function loadSelection() {
     selected.clear();
@@ -798,6 +802,8 @@
       el.setAttribute("aria-pressed", String(saved));
       el.classList.toggle("is-wished", saved);
       el.textContent = t(busy ? "saving" : saved ? "wlAdded" : "wlAdd");
+      const name = label(ideas.find(idea => idea.sku === sku).title);
+      el.setAttribute("aria-label", el.textContent.replace(/^[♡♥]\s*/, "") + " · " + name);
       el.nextElementSibling.textContent = failures.has(sku) ? t(failures.get(sku)) : "";
     }
     document.querySelectorAll(`[data-score="${sku}"]`).forEach(el => {
@@ -977,14 +983,28 @@
     if (img.complete && !img.naturalWidth) photoFailed(img);
   });
 
-  // Build a pack thumbnail from actual components, so no photo implies a
-  // different selection. Unphotographed colors use a labeled typographic tile.
+  // Colors indicate the option only. Never substitute a different product photo.
+  const colorSamples = new Map([
+    ["M13-688-Y2-WHTRED","white-red"], ["M13-688-Y3-WHTBLU","white-blue"],
+    ["M13-688-C1-WHITE","white"], ["M13-688-C4-GRAY","gray"],
+    ["M13-688-62-RED","red"], ["M13-688-64-BLUE","blue"],
+    ["M13-688-92-RED","clear-red"]
+  ]);
   function imageFor(item, small = false) {
     if (item.components) {
       const cells = parts(item);
       return `<span class="parts-grid" style="--part-cols:${cells.length === 8 ? 4 : 2}">${cells.map(part => imageFor(part, true)).join("")}</span>`;
     }
     if (item.image) return `<img src="${item.image}" alt="${escape(title(item))}" loading="lazy">`;
+    const sample = colorSamples.get(item.sku);
+    if (sample) {
+      const note = state.lang === "en" ? "Approximate color" : "Color aproximado";
+      const description = escape([title(item), note, t(small ? "noPhoto" : "unpictured")].join(" · "));
+      return `<span class="pending-photo sample-tile${small ? " is-small" : ""}" role="img" aria-label="${description}">
+        <span class="color-sample ${sample}" aria-hidden="true"></span>
+        ${small ? "" : `<span>${escape(label(item.label))}</span><small>${note}</small><span class="sample-status">${t("unpictured")}</span>`}
+      </span>`;
+    }
     if (small) return `<span class="pending-photo">${t("noPhoto")}</span>`;
     return `<span class="pending-photo"><small>${t("unpictured")}</small>${label(item.label || item.product.title)}</span>`;
   }

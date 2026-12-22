@@ -1704,6 +1704,9 @@ body.theme-hybrid .section:not(.hero) .btn-ghost:hover {
   color: #f8fafc;
   border: 1px solid rgba(255, 255, 255, 0.18);
 }
+.upcoming-vote-pill.is-wished {color:#ffc5d0;border-color:#ff99ad}
+.summary-alert {display:flex;min-height:44px;align-items:center;justify-content:center;padding:.45em .2em;text-decoration:underline;text-underline-offset:.22em;line-height:1.4;color:inherit;font-size:.87rem;font-weight:600}
+.summary-alert:hover {text-decoration-thickness:2px}
 .upcoming-body {
   padding: 13px 14px 14px;
   display: flex;
@@ -1908,6 +1911,33 @@ button.product-media, button.upcoming-media {
   font-weight:700;
 }
 .pending-photo small { color:#ffc45c; font-size:11px; text-transform:uppercase; }
+.pending-photo.sample-tile {width:100%;background:radial-gradient(ellipse at 50% 30%,#283142,#0f1421 85%);gap:5px;line-height:1.16}
+/* The version label and color sample need the entire square on a narrow card. */
+.product-media .sample-tile ~ .card-badge {display:none}
+@media (max-width:374px) {
+  .product-media .sample-tile {gap:3px;font-size:13px;padding:5px}
+  .product-media .sample-tile .color-sample {width:30%;margin-bottom:7px}
+}
+.sample-tile .color-sample {
+  display:block;
+  width:clamp(28px,34%,94px);
+  aspect-ratio:1;
+  flex-shrink:1;
+  border-radius:50%;
+  background:var(--sample);
+  box-shadow:0 0 0 3px #151c2a,0 0 0 4px #ffffff66;
+  margin:6px 0 9px;
+}
+.sample-tile .white {--sample:#f3f4ee}
+.sample-tile .gray {--sample:#747881}
+.sample-tile .blue {--sample:#174ab5}
+.sample-tile .red {--sample:#cc1733}
+.sample-tile .white-red {--sample:linear-gradient(135deg,#f7f7f4 49.7%,#c81532 50.3%)}
+.sample-tile .white-blue {--sample:linear-gradient(135deg,#f7f7f4 49.7%,#2154c8 50.3%)}
+.sample-tile .clear-red {--sample:linear-gradient(#f41832b8,#f41832b8),repeating-conic-gradient(#666 0 25%,#eee 0 50%) 0 0/16px 16px}
+.sample-tile.is-small .color-sample {width:50%;margin:0}
+.sample-tile .sample-status {font:500 12px/1.25 var(--font-body);color:#dae1ec}
+.sample-tile small {font:600 11px/1.25 var(--font-body);letter-spacing:.03em}
 .pending-photo { min-width:0; max-width:100%; overflow-wrap:anywhere; line-height:1.22; }
 .compact .pending-photo, .parts-grid .pending-photo { font-size:10px; padding:1px; }
 .slot-card .pending-photo { width:100%; height:auto; aspect-ratio:1; font-size:12px; padding:2px; }

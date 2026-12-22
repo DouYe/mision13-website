@@ -165,7 +165,7 @@ def collect_assets(root: Path, skip_dirs):
     else:
         pages.update({"privacy/index.html","privacy/data-deletion/index.html","terms/index.html","qr/index.html",
                       "site-config.js","sitemap.xml","teaser.js","opening.js","launch.css","drop-data.js",
-                      "account.js","account.css","google-button.js",
+                      "account.js","account.css","google-button.js","previous-list.js",
                       "catalog/index.html","catalog/app.js","catalog/styles.css","catalog/catalog-data.js"})
     fonts = ("inter","chakra-petch") if root.name == "_preview_src" else ("inter","barlow-condensed","ibm-plex-mono")
     pages.update("assets/"+family+"-LICENSE.txt" for family in fonts)
@@ -262,6 +262,9 @@ def prepare_sites(root):
         site_headers = headers
         if preview:
             site_headers = headers.replace(" frame-src 'self';", "").replace("  Cross-Origin-Opener-Policy: same-origin-allow-popups\n", "")
+        else:
+            # Permit exactly the read-only, same-site wishlist recovery frame.
+            site_headers = headers.replace(" frame-src 'self';", " frame-src 'self' https://www.mision13.com/previous-wishlist;")
         prepared.append((worker, manifest, hashed, site_headers, modules))
     for name, info in prepared[0][1].items():
         if name.startswith("/catalog/assets/") and prepared[1][1].get(name[len("/catalog"):]) != info:

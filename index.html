@@ -30,6 +30,7 @@
   <link rel="canonical" href="https://mision13.com/" />
 
   <!-- Cinema Typography -->
+  <link rel="preload" href="assets/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <style>
     /* Preserve readable text and working links if the stylesheet fails. */
@@ -41,8 +42,8 @@
     body:has(#episodes-grid:not(:empty)) .basic-catalog { display:none }
   </style>
   <link rel="stylesheet" href="styles.css?v=d7ece7eefd03" />
-  <link rel="stylesheet" href="launch.css?v=786b109d5830">
-  <link rel="stylesheet" href="/account.css?v=951b1d55e466">
+  <link rel="stylesheet" href="launch.css?v=4d3fae20d8ab">
+  <link rel="stylesheet" href="/account.css?v=0663c281b6ec">
 </head>
 <body data-page="home">
   <a class="skip-first" href="#collection" data-drop="jump" data-i18n="basic_jump">Ir a las figuras / Skip to figures</a>
@@ -112,6 +113,15 @@
     </div>
   </div>
   <p class="collection-note" id="collection-note"></p>
+  <details id="wishlist-recovery" hidden>
+    <summary data-drop="recover">¿Faltan favoritos anteriores?</summary>
+    <p data-drop="recoverNote"></p>
+    <div>
+      <button type="button" class="drop-cta secondary" id="copy-previous" data-drop="copyList">Copiar favoritos</button>
+      <a id="old-picks" data-drop="oldPicks">Ver lista anterior</a>
+    </div>
+    <p id="copy-result" role="status" aria-live="polite" aria-atomic="true"></p>
+  </details>
   <div class="drop-grid" id="lineup"></div>
   <div id="empty-list" hidden><span data-drop="empty">Elige el corazón de una figura para guardarla aquí.</span> <button type="button" class="drop-text" data-go="first" data-drop="explore" data-i18n="basic_explore">Ver colección</button></div>
   <div class="drop-foot"><button type="button" class="drop-cta secondary" id="more" hidden></button><a class="sample" data-collection href="catalog/"><span data-drop="samples">Ver catálogo de muestra</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a></div>
@@ -348,11 +358,11 @@
     </div>
   </footer>
 
-  <script src="site-config.js?v=c67ab645a71c"></script>
-  <script src="app.js?v=5b75a9fc0a67"></script>
+  <script src="site-config.js?v=b0f8d155f4d3"></script>
+  <script src="app.js?v=24afad87a6b1"></script>
   <script src="drop-data.js?v=e14dc4e811f9"></script>
   <script src="opening.js?v=52ff7ce5fa80"></script>
-  <script src="teaser.js?v=1761d111e6b2"></script>
-  <script src="/account.js?v=dcb90c3b4081"></script>
+  <script src="teaser.js?v=024bc2de4d27"></script>
+  <script src="/account.js?v=5769bddd5dfe"></script>
 </body>
 </html>

@@ -17,6 +17,9 @@ def verify():
         raise ValueError("The Facebook credential must stay in the production dashboard")
     for worker, site in zip((deploy.MAIN_WORKER, deploy.PREVIEW_WORKER), configs, strict=True):
         is_main = worker == deploy.MAIN_WORKER
+        if ("/previous-list.js" in site[1]) != is_main or (
+                "frame-src 'self' https://www.mision13.com/previous-wishlist;" in site[3]) != is_main:
+            raise ValueError("Check previous wishlist reader isolation")
         modules = site[4]
         if (".github/auth/facebook.mjs" in modules) != is_main:
             raise ValueError("Facebook module mounted on the wrong site")
@@ -35,7 +38,7 @@ def verify():
             def matches(path):
                 return (any(fnmatchcase(path, pat) for pat in first if not pat.startswith("!"))
                         and not any(fnmatchcase(path, pat[1:]) for pat in first if pat.startswith("!")))
-            for path in ["/api/account/session", "/api/launch/join", "/catalog/", "/qr", "/qr/5",
+            for path in ["/api/account/session", "/api/launch/join", "/catalog/", "/previous-wishlist", "/qr", "/qr/5",
                          "/products/mision13-escuadron-clasico", "/collections/iconos",
                          "/es-mx/collections/iconos", "/en", "/1234/orders/example", "/cart"]:
                 if not matches(path):

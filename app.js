@@ -331,6 +331,8 @@
           (url.origin === location.origin && ["/", "/privacy/", "/privacy/data-deletion/", "/terms/"].includes(url.pathname))) {
         url.searchParams.set("lang",currentLang);
         if (qaMode) url.searchParams.set("qa","1");
+        if (location.origin==="https://www.mision13.com" && url.origin===location.origin &&
+            new URLSearchParams(location.search).get("previous")==="1") url.searchParams.set("previous","1");
         link.href = url.href;
       }
     });
@@ -431,8 +433,10 @@
     });
   });
 
-  initAnalytics();
   hydrateStaticLinksAndTracking();
   applyLang(currentLang, false);
-  trackEvent("page_view", { lang: currentLang });
+  const recordVisit = () => { initAnalytics(); trackEvent("page_view", { lang: currentLang }); };
+  if(location.origin==="https://www.mision13.com" && document.body.dataset.page==="home")
+    window.addEventListener("m13previous",recordVisit,{once:true});
+  else recordVisit();
 })();

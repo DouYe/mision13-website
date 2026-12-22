@@ -13,7 +13,7 @@
       "regular": "Precio normal",
       "event": "Simular oferta",
       "eventLabel": "Ejemplo de oferta",
-      "eventNotice": "Oferta de prueba · Sin registro, pedidos ni pagos",
+      "eventNotice": "Oferta de prueba · Pedidos y pagos cerrados",
       "alone": "Si lo pides solo",
       "noOrders": "Sin pedidos ni pagos.",
       "vsParts": "menos que por separado",
@@ -23,7 +23,7 @@
       "welcome": "Bienvenida",
       "wed": "Miércoles",
       "both": "Con ambos",
-      "previewOnly": "Simulación sin registro. No hay promociones activas ni pedidos.",
+      "previewOnly": "Catálogo de muestra. Las ofertas y los pedidos están desactivados.",
       "single": "Una figura",
       "justOne": "Elige 1 de 6 colores",
       "redBlue": "Rojo y azul + soporte",
@@ -171,6 +171,7 @@
       "chkTitle": "Tu selección",
       "chkDesc": "Este resumen es una simulación. No reserva existencias ni genera pedidos o cobros.",
       "chkClose": "Seguir explorando",
+      "openingEmail": "Recibir un aviso de apertura (18+)",
       "addBtn": "+ Añadir",
       "emptyCart": "Tu carrito de prueba está vacío.",
       "watchYt": "Ver en YouTube →",
@@ -211,7 +212,7 @@
       "regular": "Regular price",
       "event": "Try event prices",
       "eventLabel": "Event example",
-      "eventNotice": "Event example · No signup, orders or payments",
+      "eventNotice": "Event example · Orders and payments closed",
       "alone": "On its own",
       "noOrders": "Preview only. No orders or payments.",
       "vsParts": "less than buying separately",
@@ -221,7 +222,7 @@
       "welcome": "Email welcome",
       "wed": "Wednesday",
       "both": "With both",
-      "previewOnly": "Preview only. No signup, live offers or orders.",
+      "previewOnly": "Sample catalog. Offers and orders are closed.",
       "single": "Single figure",
       "justOne": "Choose 1 of 6 colors",
       "redBlue": "Red and blue + stand",
@@ -369,6 +370,7 @@
       "chkTitle": "Your selection",
       "chkDesc": "This is a demo summary. It does not reserve stock, create an order or take payment.",
       "chkClose": "Keep exploring",
+      "openingEmail": "Get one email when we open (18+)",
       "addBtn": "+ Add",
       "emptyCart": "Your demo cart is empty.",
       "watchYt": "Watch on YouTube →",
@@ -866,16 +868,24 @@
       el.setAttribute("aria-pressed", String(saved));
       el.classList.toggle("is-wished", saved);
       el.textContent = t(busy ? "saving" : saved ? "wlAdded" : "wlAdd");
+      const name = label(ideas.find(idea => idea.sku === sku).title);
+      el.setAttribute("aria-label", el.textContent.replace(/^[♡♥]\s*/, "") + " · " + name);
       el.nextElementSibling.textContent = failures.has(sku) ? t(failures.get(sku)) : "";
     }
     document.querySelectorAll(`[data-score="${sku}"]`).forEach(el => {
-      el.textContent = counts ? "♡ " + voteCount(sku) : "♡";
+      const heart = saved ? "♥" : "♡";
+      el.textContent = counts ? heart + " · " + votesLabel(voteCount(sku)) : heart;
+      el.classList.toggle("is-wished",saved);
     });
     const note = !live ? t("local") : refreshFailed ? t("stale") : counts
       ? t("votes") + " · " + [...counts.values()].reduce((a,b) => a+b, 0) : "…";
     byId("wishlist-total-pill").textContent = `${note} · ${selected.size} ${t("saved")}`;
   }
 
+  function votesLabel(n) {
+    const word = state.lang === "es" ? "voto" : "vote";
+    return n + " " + word + (n === 1 ? "" : "s");
+  }
   const wishButton = sku => `<button class="wishlist-btn" type="button" data-wl-sku="${sku}"></button><small role="status"></small>`;
   function renderUpcoming() {
     const grid = byId("upcoming-grid");
@@ -942,7 +952,7 @@
     byId("wl-leaderboard-body").innerHTML = rows.map(({u, n, rank}) => `
       <div class="wl-rank-row"><span class="wl-rank-num">${rank ? "#" + rank : "–"}</span>
       <img src="${u.image}" alt=""><strong>${label(u.title)}</strong>
-      <span class="wl-rank-votes">♡ ${n}</span></div>`).join("");
+      <span class="wl-rank-votes">${votesLabel(n)}</span></div>`).join("");
   }
   /* ---------- Meet the Squad ---------- */
   function renderSquad() {
@@ -1068,14 +1078,28 @@
     if (img.complete && !img.naturalWidth) photoFailed(img);
   });
 
-  // Build a pack thumbnail from actual components, so no photo implies a
-  // different selection. Unphotographed colors use a labeled typographic tile.
+  // Colors indicate the option only. Never substitute a different product photo.
+  const colorSamples = new Map([
+    ["M13-688-Y2-WHTRED","white-red"], ["M13-688-Y3-WHTBLU","white-blue"],
+    ["M13-688-C1-WHITE","white"], ["M13-688-C4-GRAY","gray"],
+    ["M13-688-62-RED","red"], ["M13-688-64-BLUE","blue"],
+    ["M13-688-92-RED","clear-red"]
+  ]);
   function imageFor(item, small = false) {
     if (item.components) {
       const cells = parts(item);
       return `<span class="parts-grid" style="--part-cols:${cells.length === 8 ? 4 : 2}">${cells.map(part => imageFor(part, true)).join("")}</span>`;
     }
     if (item.image) return `<img src="${item.image}" alt="${escape(title(item))}" loading="lazy">`;
+    const sample = colorSamples.get(item.sku);
+    if (sample) {
+      const note = state.lang === "en" ? "Approximate color" : "Color aproximado";
+      const description = escape([title(item), note, t(small ? "noPhoto" : "unpictured")].join(" · "));
+      return `<span class="pending-photo sample-tile${small ? " is-small" : ""}" role="img" aria-label="${description}">
+        <span class="color-sample ${sample}" aria-hidden="true"></span>
+        ${small ? "" : `<span>${escape(label(item.label))}</span><small>${note}</small><span class="sample-status">${t("unpictured")}</span>`}
+      </span>`;
+    }
     if (small) return `<span class="pending-photo">${t("noPhoto")}</span>`;
     return `<span class="pending-photo"><small>${t("unpictured")}</small>${label(item.label || item.product.title)}</span>`;
   }

@@ -18,6 +18,7 @@ The repository includes a pinned server-only bundle of `jose` under `.github/aut
 | Practices and legal text | `privacy/index.html` and `terms/index.html` |
 | Printed card lookup | `qr/index.html` and `worker.js` |
 | Collection, concepts and wishlist | `drop-data.js`, `teaser.js` and `launch.css` |
+| Older browser favorites | `account.js`, `previous-list.js`, `worker.js` and `.github/scripts/storefront.test.mjs` |
 | Opening alert | `index.html`, `opening.js` and `launch.css` |
 | Website account | `account.js`, `account.css`, `google-button.js` and `account.mjs` |
 | Alert storage on the main Worker only | `worker.js` and `launch.mjs` |
@@ -29,6 +30,16 @@ The repository includes a pinned server-only bundle of `jose` under `.github/aut
 The Workers intentionally differ. Never copy the main signup module, credentials or any signup records into the preview or static files. Keep private workbook identifiers out of this repository. Review both languages, matching links and sample prices whenever a listing changes. A website deployment does not change inventory, payments, shipping or selling permissions.
 
 While sales are closed, keep public profile links on `https://mision13.com/`. Old collection and product addresses go to the interactive collection. Previous orders and service links go to the FAQ. Storefront redirects are temporary and discard old order, cart and discount information. Revisit these routes before reopening the store. Verify the actual clickable links on all three profiles as well as their visible text.
+
+## Returning visitors
+
+New guests visiting www move to the main address after a successful session check. Existing sessions, demo carts, sign-in callbacks, browse-only tabs and interrupted checks stay on www. The primary wishlist offers a one-time copy from the same browser at `https://mision13.com/#copy-wishlist`. The previous list remains available at `https://www.mision13.com/?previous=1#wishlist`. Keep this fallback available. Storage policy can prevent the copy on some devices.
+
+Only a button click loads the recovery frame. It reads known local product keys on www and sends their active IDs to the primary page. It leaves the original list, accounts and preview votes alone. The receiving page verifies the frame, origin and product list before saving. When changing the lineup, check both the reader and teaser against the same data file and update the versioned references in the Worker.
+
+Use `?qa=1` throughout rehearsal. Both main pages share separate test favorites. The standalone preview keeps rehearsal votes local. Website sessions and the opening-alert form still use their actual services on live pages.
+
+For versions without cleared individual photos, maintain matching approximate swatches in both catalogs. A verified photo in the catalog data takes precedence. Review all seven swatches in English and Spanish at 320 px, including the cart, before replacing them.
 
 ## Before publishing
 

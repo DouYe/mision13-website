@@ -6,6 +6,11 @@
   const en=()=>document.documentElement.lang==="en";
   const text=(a,b)=>en()?a:b;
   const limited=()=>{try{return sessionStorage.getItem("m13_browse_only")==="1"}catch{return false}};
+  const previousOrigin = "https://www.mision13.com";
+  const primaryOrigin = "https://mision13.com";
+  const previous = location.origin === previousOrigin;
+  const query = new URLSearchParams(location.search);
+  const qa = query.has("qa");
   const entries=[...document.querySelectorAll("[data-account-open]")];
   const dialog=document.createElement("dialog");
   dialog.id="site-account";
@@ -90,7 +95,7 @@
     fbStatus.textContent=copy[notice]?.[en()?0:1]||"";
     $("account-actions").hidden=!signed;
     $("account-wishes").textContent=text("View wishlist","Ver mi lista");
-    const home=$("join-form")?"":"/?lang="+lang;
+    const home=$("join-form")?"":"/?lang="+lang+(qa?"&qa=1":"")+(previous?"&previous=1":"");
     $("account-wishes").href=home+"#wishlist";
     $("account-email").hidden=!member?.email || !$("join-form") || $("join-form").hidden || $("notice-email").disabled;
     $("account-email").textContent=text("Use my email for the alert","Usar mi correo para el aviso");
@@ -303,6 +308,80 @@
   });
   window.addEventListener("pageshow",e=>{if(e.persisted) refresh()});
   if(channel) channel.onmessage=e=>{if(e.data==="change"){discardFrame();refresh()}};
+  // An established www session must still be usable (including sign-out). Only
+  // move a fresh guest, once, before any interaction. Never forward arbitrary
+  // parameters, credentials or fragments. Existing email and cart work stays put.
+  function keepHere(){
+    if (query.get("previous")==="1" || limited() || /^#facebook-/.test(location.hash)) return true;
+    if (dialog.open || $("notice-email")?.value || $("consent")?.checked) return true;
+    try {
+      return !!sessionStorage.getItem(qa?"m13_check_cart":"m13_demo_cart_1");
+    } catch { return true; }
+  }
+  function primaryUrl(){
+    const catalog=location.pathname.startsWith("/catalog");
+    const next=new URL(catalog?"/catalog/":"/",primaryOrigin);
+    const language=query.get("lang")?.toLowerCase();
+    if (["en","es"].includes(language)) next.searchParams.set("lang",language);
+    const currency=query.get("currency")?.toUpperCase();
+    if (catalog && ["MXN","USD","EUR","PEN","CLP"].includes(currency)) next.searchParams.set("currency",currency);
+    if (qa) next.searchParams.set("qa","1");
+    const anchor=location.hash.slice(1);
+    if (["wishlist","copy-wishlist","concepts","account","launch","collection","faq","proyectos","episodios",
+         "top","precios","catalogo","pack-builder","en-desarrollo","para-padres","escuadron","links"].includes(anchor))
+      next.hash=anchor;
+    if(!catalog && (!anchor || anchor==="wishlist")){
+      const prefix=qa?"m13_check_first_1_":"m13_first_1_";
+      const saved=window.M13_FIRST_LOOK?.some(({sku})=>{
+        try{return JSON.parse(localStorage.getItem(prefix+sku))?.active===true}
+        catch{return false}
+      });
+      if(saved)next.hash="copy-wishlist";
+    }
+    return next.href;
+  }
+  function previousNotice(){
+    window.dispatchEvent(new Event("m13previous"));
+    if(limited())return;
+    const notice=document.createElement("aside");
+    notice.className="previous-address";
+    const link=document.createElement("a");
+    function translate(){
+      link.href=primaryOrigin+"/?lang="+(en()?"en":"es")+(qa?"&qa=1":"")+"#copy-wishlist";
+      link.textContent=text("Open my main wishlist","Abrir mi lista principal");
+      notice.replaceChildren(text("You’re on the previous address. Your sign-in and demo cart stay here. ",
+        "Estás en la dirección anterior. Tu sesión y tu selección de prueba se quedan aquí. "),link);
+    }
+    translate();
+    window.addEventListener("m13language",translate);
+    document.body.prepend(notice);
+  }
+  async function start(){
+    if(!previous || keepHere()){
+      if(previous)previousNotice();
+      if(!handleHash())refresh();
+      return;
+    }
+    // Use the same validated session check as the normal account header. If the
+    // network is unavailable the old page and its locally saved items still work.
+    const call=++version;
+    const initialTarget=primaryUrl();
+    let touched=!!document.activeElement?.matches("input,textarea,select,[contenteditable=true]");
+    const active=()=>{touched=true};
+    const events=["pointerdown","keydown","input","click","wheel","touchstart","hashchange","pagehide"];
+    for(const name of events)window.addEventListener(name,active,true);
+    try {
+      const value=await request("session");
+      if(call===version && !value && !touched && !keepHere() && initialTarget===primaryUrl()){
+        location.replace(initialTarget);
+        return;
+      }
+      if(call===version)apply(value);
+    } catch { if(call===version)apply(null); }
+    finally {for(const name of events)window.removeEventListener(name,active,true)}
+    previousNotice();
+    if(call===version)handleHash();
+  }
   render();
-  if(!handleHash()) refresh();
+  start();
 })();

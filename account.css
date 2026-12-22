@@ -1,4 +1,6 @@
 /* Shared by the first look and the demo catalog. */
+.previous-address {padding:.65rem 1rem;background:#22222a;color:#eeeef2;font:500 .85rem/1.55 var(--font-body);text-align:center}
+.previous-address a {color:#fff;text-decoration:underline;text-underline-offset:3px;font-weight:700}
 body:has(#site-account[open]) {overflow:hidden}
 #site-account, #site-account * {box-sizing:border-box}
 #site-account [hidden] {display:none!important}
