@@ -60,11 +60,15 @@
   const prefix=qaMode?'m13_check_first_1_':'m13_first_1_';
   const previous='https://www.mision13.com';
   const recovery=$('wishlist-recovery');
-  let copyState='',copyCount=0;
+  let copyState='',copyCount=0,stopCopy=null;
   function recoveryText(){
     if(!recovery)return;
     $('old-picks').href=previous+'/?previous=1&lang='+lang+(qaMode?'&qa=1':'')+'#wishlist';
     $('copy-result').textContent=copyState?t(copyState)+(copyState==='copied'?' · '+copyCount:''):'';
+  }
+  function invalidateCopy(){
+    if(stopCopy)stopCopy();
+    if(copyState){copyState='';recoveryText()}
   }
   function copyPrevious(){
     if(location.origin!=='https://mision13.com'||copyState==='reading'||view!=='saved')return;
@@ -77,10 +81,10 @@
     function finish(state){
       clearTimeout(timer);
       window.removeEventListener('message',receive);
-      window.removeEventListener('pagehide',cancel);
       frame.remove();
+      stopCopy=null;
       copyState=state;button.disabled=false;recoveryText();
-      refresh();draw();
+      if(state){refresh();draw()}
     }
     function cancel(){finish('copyFailed')}
     function receive(e){
@@ -98,8 +102,8 @@
       finish(copyCount?'copied':ids.length?'alreadyHere':'noneFound');
     }
     const timer=setTimeout(cancel,8000);
+    stopCopy=()=>finish('');
     window.addEventListener('message',receive);
-    window.addEventListener('pagehide',cancel);
     document.body.append(frame);
   }
   $('copy-previous')?.addEventListener('click',copyPrevious);
@@ -205,6 +209,7 @@
   }
   const hashes={first:'#collection',ideas:'#concepts',saved:'#wishlist'};
   function selectView(pane,jump,remember=true){
+    if(pane!==view)invalidateCopy();
     view=pane;expanded=false;refresh();draw();
     if(remember&&location.hash!==hashes[pane]){
       // Changing a collection filter should not add a browser history entry.
@@ -226,6 +231,8 @@
   }
   function toggle(sku){
     if(!map.has(sku)||pending.has(sku))return;
+    // An older reply must never restore a pick the visitor just removed.
+    invalidateCopy();
     pending.add(sku);updateButtons(sku);
     const was=chosen.has(sku),key=prefix+sku;
     const position=all('#lineup .like').findIndex(n=>n.dataset.save===sku);
@@ -281,9 +288,25 @@
     rememberFocus=null;current=null;
   });
   window.addEventListener('m13language',language);
-  window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith(prefix)){refresh();draw();if(modal.open&&current)heartButton($('detail-heart'),current)}});
+  window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith(prefix)){invalidateCopy();refresh();draw();if(modal.open&&current)heartButton($('detail-heart'),current)}});
+  window.addEventListener('pagehide',invalidateCopy);
   window.addEventListener('pageshow',e=>{if(e.persisted){refresh();draw();}});
   window.addEventListener('hashchange',routeView);
+  // A width change can shift a just-opened heading behind the sticky header.
+  // Leave normal reading, keyboard entry and height-only resizes alone.
+  let lastWidth=window.innerWidth;
+  window.addEventListener('resize',()=>{
+    if(lastWidth===window.innerWidth)return;
+    lastWidth=window.innerWidth;
+    const target=document.activeElement;
+    if(target!==$('collection')&&target!==$('launch'))return;
+    const heading=target.querySelector('h2');
+    const header=document.querySelector('.site-header');
+    if(!heading||!header)return;
+    const rect=heading.getBoundingClientRect();
+    if(rect.bottom>0&&rect.top<header.getBoundingClientRect().bottom)
+      target.scrollIntoView({behavior:'instant',block:'start'});
+  });
   language();
   $('collection').setAttribute('aria-labelledby','collection-title');
   $('first-static').remove();

@@ -87,7 +87,8 @@ function browser(url){
     dispatchEvent(e){for(const fn of events.get(e.type)||[])fn(e)}
   };
   const document={documentElement:{lang:"en"},body:el("body"),activeElement:el("body"),
-    createElement:element,getElementById:el,querySelector:el,querySelectorAll:()=>[],addEventListener:no};
+    createElement:element,getElementById:el,querySelector:el,querySelectorAll:()=>[],
+    addEventListener(name,fn){this["on"+name]=fn}};
   const location=new URL(url);
   const result={el,writes,session,timers};
   location.replace=dest=>{result.dest=dest};
@@ -194,4 +195,25 @@ test("Unavailable storage, missing replies and invalid lists are distinct from a
     page.click();
     assert.equal(page.el("body").last,undefined);
   }
+});
+
+test("Editing favorites clears the last copy receipt and prevents a late reply restoring a removed item",()=>{
+  const {el,ctx,click,reply,status,writes}=copyFixture();
+  const remove=()=>ctx.document.onclick({target:{closest:()=>({dataset:{save:red},hasAttribute:()=>false})}});
+  click();reply([red]);click();reply([red]);
+  assert.match(status(),/already on/);
+  remove();
+  assert.equal(status(),"");
+  assert.equal(el("lineup").children.length,0);
+  click();reply([red]);click();
+  const stale=el("body").last.contentWindow;
+  remove();reply([red],old,stale);
+  assert.equal(JSON.parse(writes.get(qa+red)).active,false);
+  assert.equal(el("copy-previous").disabled,false);
+  assert.equal(status(),"");
+  click();
+  ctx.window.dispatchEvent({type:"storage",key:qa+blue});
+  reply([red]);
+  assert.equal(el("lineup").children.length,0);
+  assert.equal(status(),"");
 });
