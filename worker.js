@@ -221,9 +221,9 @@ const TEST_ITEMS = [
 ];
 const testMoney = cents => "$"+(cents/100).toFixed(2)+" USD";
 async function fulfillmentTest(req,env,url) {
-  if (PREVIEW || url.origin !== "https://mision13.com" ||
+  if (PREVIEW || !HOSTS.has(url.host) || url.protocol!=="https:" ||
       !["GET","HEAD"].includes(req.method) || url.search) return reply(404);
-  const access = /^\/fulfillment-test\/([A-Za-z0-9_-]{32})\/?$/.exec(url.pathname)?.[1];
+  const access = /^\/fulfillment-test\/([A-Za-z0-9_-]{32})(?:\/continue)?\/?$/.exec(url.pathname)?.[1];
   if (!access) return reply(404);
   const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(access)))]
     .map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -239,7 +239,7 @@ async function fulfillmentTest(req,env,url) {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   const pageHeaders = {...noStore,"Cache-Control":"private, no-store, no-transform","Content-Type":"text/html; charset=utf-8",
     "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY",
-    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"};
+    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"};
   const items = authorized ? TEST_ITEMS.map(([name,variant,id,cents]) => '<article class="test-card"><div><span class="test-tag">PERSONAL TEST</span><h2>'+name+'</h2><p>'+variant+'</p><strong>'+testMoney(cents)+'</strong></div><div class="test-qty"><button type="button" data-minus="'+id+'" aria-label="Remove one '+name+'">−</button><output id="q'+id+'">0</output><button type="button" data-plus="'+id+'" aria-label="Add one '+name+'">+</button></div></article>').join("") : "";
   const javascript = authorized ? '<script nonce="'+nonce+'">('+function() {
     const cart=new Map(), by=id=>document.getElementById(id);
@@ -264,9 +264,16 @@ async function fulfillmentTest(req,env,url) {
     });
     update();
   }.toString()+')();</script>' : "";
+  const continuePath="/fulfillment-test/"+access+"/continue";
+  const guestScript = '<script nonce="'+nonce+'">('+function(path) {
+    fetch("/api/account/session",{method:"POST",headers:{"Content-Type":"application/json","X-M13-Account":"1"},body:"{}",credentials:"same-origin",cache:"no-store"})
+      .then(r=>r.ok?r.json():null)
+      .then(data=>{if(data?.signedIn&&data.email&&!location.pathname.endsWith("/continue"))location.replace(path);})
+      .catch(()=>{});
+  }.toString()+')('+JSON.stringify(continuePath)+');</script>';
   const body = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>MISIÓN13 · Private fulfillment test</title><link rel="stylesheet" href="/catalog/styles.css"><style>body{min-height:100vh}.test-main{max-width:960px;margin:auto;padding:26px 18px 72px}.test-lead{margin:16px 0 26px;color:var(--muted);max-width:68ch}.test-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:14px}.test-card{display:flex;flex-direction:column;justify-content:space-between;gap:18px;border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:20px}.test-card h2{font-size:20px;margin:6px 0}.test-card p{color:var(--muted);margin:8px 0 14px}.test-tag{color:var(--crimson-hi);font-size:11px;letter-spacing:.12em}.test-qty{display:flex;align-items:center;gap:12px}.test-qty button{width:44px;height:44px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font-size:22px;cursor:pointer}.test-qty output{min-width:24px;text-align:center}.test-basket{margin-top:22px;padding:22px;border:1px solid var(--border-hi);border-radius:16px;background:var(--surface)}.test-basket button:disabled{opacity:.5;cursor:not-allowed}.test-home{color:var(--muted)}.test-basket p{margin:10px 0 20px}</style></head><body><div class="announce-bar">PRIVATE CHECKOUT REHEARSAL · NOT A PUBLIC STORE</div><main class="test-main"><a href="/" class="test-home">← MISIÓN13</a><h1>Fulfillment test</h1>'+
     (authorized?'<p class="test-lead">Choose one or more samples. Your basket will open the real Shopify checkout, where the shipping address, final tax and shipping charges are calculated. Only place an order if you intend to pay for it.</p><section class="test-grid" aria-label="Test products">'+items+'</section><section class="test-basket"><h2>Basket · <span id="test-count">0 items</span></h2><p>Product subtotal: <strong id="test-subtotal">$0.00 USD</strong><br>Live shipping, taxes and final prices are confirmed at Shopify checkout.</p><button class="btn btn-primary" id="test-checkout" type="button" disabled>Continue to secure checkout →</button></section><script type="application/json" nonce="'+nonce+'" id="test-data">'+JSON.stringify(TEST_ITEMS)+'</script>'+javascript
-      :'<p class="test-lead">Sign into the actual MISIÓN13 website with Google, then reopen your private test link. The regular public store remains closed.</p><a class="btn btn-primary" href="/?lang=en#account">Sign in to MISIÓN13 →</a>')+'</main></body></html>';
+      :'<p class="test-lead">Already signed in? Continue here to load your existing session. If you are not signed in, sign in with Google first on this same website.</p><p><a class="btn btn-primary" href="'+continuePath+'">Continue after sign-in →</a></p><p><a class="btn btn-ghost" href="/?lang=en#account">Sign in to MISIÓN13 →</a></p>'+guestScript+'')+'</main></body></html>';
   return new Response(req.method==="HEAD"?null:body,{status:authorized?200:403,headers:pageHeaders});
 }
 
