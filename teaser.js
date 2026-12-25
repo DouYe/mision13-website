@@ -43,7 +43,13 @@
     changed:['Wishlist updated in a different tab.','La lista cambió en otra pestaña.'],
     wishError:['Couldn’t update your wishlist. Check the connection and try again.','No se pudo actualizar tu lista. Revisa la conexión e inténtalo de nuevo.'],
     storageError:['Allow site storage to save your wishlist in this browser.','Permite el almacenamiento del sitio para guardar tu lista en este navegador.'],
-    official:['Site navigation','Navegación del sitio']
+    official:['Site navigation','Navegación del sitio'],
+    launchAria:['Public launch countdown','Cuenta regresiva de lanzamiento oficial'],
+    launchIn:['Launch in','Lanzamiento en'],
+    launchReached:['Launch status','Estado del lanzamiento'],
+    launchReachedNote:['Public launch time reached. Opening status will be confirmed here once orders go live.','Hora de lanzamiento alcanzada. Confirmaremos aquí en cuanto abran los pedidos.'],
+    earlySoon:['Early access coming soon','Acceso anticipado próximamente'],
+    earlyUnlocked:['You’ve unlocked early access. Shop before the public launch.','Has desbloqueado el acceso anticipado. Compra antes del lanzamiento oficial.']
   };
   let lang=document.documentElement.lang==='en'?'en':'es';
   const t=key=>labels[key][lang==='en'?0:1];
@@ -255,10 +261,88 @@
       if(modal.open)$('detail-note').textContent=t(reason);else toast(t(reason));
     }finally{pending.delete(sku);updateButtons(sku)}
   }
+  // Fixed shared public launch target: Dec 27, 2026 10:41 a.m. Pacific (2026-12-27T18:41:00Z).
+  // Never reset per visit and never auto-enable orders when reaching zero.
+  const LAUNCH_TARGET_ISO='2026-12-27T18:41:00Z';
+  const LAUNCH_TARGET_MS=Date.parse(LAUNCH_TARGET_ISO);
+  let countdownInterval=null;
+  function formatHms(remainingMs){
+    const totalSec=Math.ceil(Math.max(0,remainingMs)/1000);
+    const hrs=Math.floor(totalSec/3600);
+    const mins=Math.floor((totalSec%3600)/60);
+    const secs=totalSec%60;
+    return String(hrs).padStart(2,'0')+':'+String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');
+  }
+  function safeEarlyUrl(raw){
+    if(typeof raw!=='string'||!raw.trim())return '';
+    try{
+      const u=new URL(raw,location.origin);
+      const allowedHost=u.origin===location.origin||(u.protocol==='https:'&&(u.hostname==='mision13.com'||u.hostname==='nmx7ht-xp.myshopify.com'));
+      if(!allowedHost||(u.protocol!=='https:'&&u.protocol!=='http:'))return '';
+      return u.href;
+    }catch{return '';}
+  }
+  function verifiedEarlyAccess(){
+    const gate=window.M13_EARLY_ACCESS;
+    if(!gate||typeof gate!=='object')return null;
+    if(gate.enabled!==true||gate.visitorEligible!==true||gate.productsBuyable!==true)return null;
+    const href=safeEarlyUrl(gate.shopUrl);
+    if(!href)return null;
+    return {href};
+  }
+  function stopCountdown(){
+    if(countdownInterval!==null&&typeof clearInterval==='function'){
+      clearInterval(countdownInterval);
+      countdownInterval=null;
+    }
+  }
+  function renderCountdown(){
+    const host=$('launch-countdown');
+    const labelEl=$('launch-countdown-label');
+    const clockEl=$('launch-countdown-clock');
+    const noteEl=$('launch-countdown-note');
+    if(!host||!labelEl||!clockEl||!noteEl)return;
+    const rawTarget=host.dataset?.launchTarget||LAUNCH_TARGET_ISO;
+    const parsed=Date.parse(rawTarget);
+    const targetMs=Number.isFinite(parsed)?parsed:LAUNCH_TARGET_MS;
+    const remaining=targetMs-Date.now();
+    host.setAttribute('aria-label',t('launchAria'));
+    if(remaining>0){
+      host.dataset.state='counting';
+      labelEl.textContent=t('launchIn');
+      clockEl.hidden=false;
+      clockEl.textContent=formatHms(remaining);
+      const early=verifiedEarlyAccess();
+      if(early){
+        const link=document.createElement('a');
+        link.href=early.href;
+        link.textContent=t('earlyUnlocked');
+        noteEl.replaceChildren(link);
+      }else{
+        noteEl.textContent=t('earlySoon');
+      }
+    }else{
+      stopCountdown();
+      host.dataset.state='reached';
+      labelEl.textContent=t('launchReached');
+      clockEl.hidden=true;
+      clockEl.textContent='00:00:00';
+      noteEl.textContent=t('launchReachedNote');
+    }
+    host.hidden=false;
+  }
+  function startCountdown(){
+    stopCountdown();
+    renderCountdown();
+    const host=$('launch-countdown');
+    if(!host||host.dataset.state==='reached')return;
+    if(typeof setInterval==='function')countdownInterval=setInterval(renderCountdown,1000);
+  }
   function language(){
     textLabels();
     $('filters').setAttribute('aria-label',t('filters'));
     all('.drop-close').forEach(b=>b.setAttribute('aria-label',t('close')));
+    renderCountdown();
     refresh();draw();
     if(modal.open&&current)showDetails(current);
   }
@@ -289,8 +373,11 @@
   });
   window.addEventListener('m13language',language);
   window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith(prefix)){invalidateCopy();refresh();draw();if(modal.open&&current)heartButton($('detail-heart'),current)}});
-  window.addEventListener('pagehide',invalidateCopy);
-  window.addEventListener('pageshow',e=>{if(e.persisted){refresh();draw();}});
+  window.addEventListener('pagehide',()=>{invalidateCopy();stopCountdown();});
+  window.addEventListener('pageshow',e=>{if(e.persisted){refresh();draw();}startCountdown();});
+  if(typeof document.addEventListener==='function'){
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderCountdown();});
+  }
   window.addEventListener('hashchange',routeView);
   // A width change can shift a just-opened heading behind the sticky header.
   // Leave normal reading, keyboard entry and height-only resizes alone.
@@ -308,6 +395,7 @@
       target.scrollIntoView({behavior:'instant',block:'start'});
   });
   language();
+  startCountdown();
   $('collection').setAttribute('aria-labelledby','collection-title');
   $('first-static').remove();
   $('first-interactive').hidden=$('view-saved').hidden=false;

@@ -42,7 +42,7 @@
     body:has(#episodes-grid:not(:empty)) .basic-catalog { display:none }
   </style>
   <link rel="stylesheet" href="styles.css?v=d7ece7eefd03" />
-  <link rel="stylesheet" href="launch.css?v=4d3fae20d8ab">
+  <link rel="stylesheet" href="launch.css?v=9a3c341daee0">
   <link rel="stylesheet" href="/account.css?v=0663c281b6ec">
 </head>
 <body data-page="home">
@@ -78,6 +78,14 @@
       <p class="drop-kicker"><i></i><span data-drop="teaser" data-i18n="basic_teaser">TIENDA MISIÓN13 · AVANCE</span></p>
       <h1 id="drop-title"><span data-drop="headline1" data-i18n="basic_headline1">DE LA PANTALLA</span> <em data-drop="headline2" data-i18n="basic_headline2">A TU REPISA.</em></h1>
       <p class="drop-lead" data-drop="lead" data-i18n="basic_lead">Descubre las primeras 13 piezas mientras preparamos la tienda. <span lang="en">Explore the first 13 pieces while we get the shop ready.</span></p>
+      <div class="launch-timer" id="launch-countdown" data-launch-target="2026-12-27T18:41:00Z" role="region" aria-label="Cuenta regresiva de lanzamiento oficial" hidden>
+        <div class="launch-timer-row">
+          <span class="launch-timer-dot" aria-hidden="true"></span>
+          <span class="launch-timer-label" id="launch-countdown-label">Lanzamiento en</span>
+          <time class="launch-timer-clock" id="launch-countdown-clock" datetime="2026-12-27T18:41:00Z">00:00:00</time>
+        </div>
+        <p class="launch-timer-note" id="launch-countdown-note"></p>
+      </div>
       <div class="drop-actions"><a class="drop-cta primary" data-explore href="#collection"><span data-drop="explore" data-i18n="basic_explore">Ver figuras / View figures</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a><a class="drop-cta secondary join-link" hidden href="#launch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M3 6l9 7 9-7"/></svg><span data-drop="notify">Avisarme al abrir</span></a></div>
     </div>
   </div>
@@ -362,7 +370,7 @@
   <script src="app.js?v=24afad87a6b1"></script>
   <script src="drop-data.js?v=e14dc4e811f9"></script>
   <script src="opening.js?v=52ff7ce5fa80"></script>
-  <script src="teaser.js?v=e7ee987482c1"></script>
+  <script src="teaser.js?v=5dfa942092d2"></script>
   <script src="/account.js?v=5769bddd5dfe"></script>
 </body>
 </html>

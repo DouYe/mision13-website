@@ -269,3 +269,28 @@ body:has(#episodes-grid:empty) .first-nav{display:none}
   html {scroll-behavior:auto}
   *,*:before,*:after {transition:none!important;animation:none!important}
 }
+/* Compact shared public launch countdown teaser */
+.launch-timer {margin-top:20px;display:inline-flex;flex-direction:column;gap:4px;max-width:100%;padding:10px 14px;border-radius:10px;border:1px solid #382c31;background:rgba(16,14,19,.86);backdrop-filter:blur(6px)}
+.launch-timer:not([hidden]) + .drop-actions {margin-top:22px}
+.launch-timer-row {display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px}
+.launch-timer-dot {width:7px;height:7px;border-radius:50%;background:var(--hot);flex:none;align-self:center;box-shadow:0 0 8px #ff3f4280}
+.launch-timer[data-state=reached] .launch-timer-dot {background:#b9b6c2;box-shadow:none}
+.launch-timer-label {font-family:var(--font-mono);font-size:.7rem;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:#d6d2dc}
+.launch-timer-clock {font-family:var(--font-mono);font-size:1.06rem;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--paper);line-height:1.15}
+.launch-timer-note {font-size:.82rem;line-height:1.45;color:#c2bfc9;max-width:44ch}
+.launch-timer-note a {color:var(--paper);text-decoration:underline;text-underline-offset:3px}
+.launch-timer-note a:hover {color:#ff858a}
+.first-stage:has(.duel img.photo-offline) .launch-timer {margin-inline:auto;text-align:left}
+@media(max-width:700px){
+  .launch-timer {margin-top:16px;padding:9px 12px}
+  .launch-timer:not([hidden]) + .drop-actions {margin-top:16px}
+  .launch-timer-clock {font-size:.98rem}
+  .launch-timer-note {font-size:.79rem}
+}
+@media(max-width:375px){
+  .launch-timer {width:100%;padding:9px 11px}
+}
+@media(forced-colors:active){
+  .launch-timer {border-color:CanvasText}
+  .launch-timer-dot {background:Highlight}
+}
