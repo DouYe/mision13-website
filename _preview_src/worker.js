@@ -36,10 +36,10 @@ const digestExpected="d46feb16b8b91162efd83e8d4ffbe993fbdfed53a8de9ac281757a9bda
 const cookieName="__Host-m13-review";
 const shopBase="https://nmx7ht-xp.myshopify.com";
 const characterRecords=[
-  ["gojo","Gojo Satoru","Jujutsu Kaisen","14 cm","S68a7318fcb534580a49ce3c617a8e8edo"],
-  ["megumi","Megumi Fushiguro","Jujutsu Kaisen","9L3D","Sbb0f3203eb044411a30361b8f8ae5fb6O"],
-  ["goku","Goku SSJ","Dragon Ball","9L3D","S32e9695b303f4092a4473f330e80689bq"],
-  ["mark","Mark Grayson","Invincible","9L3D","Sdc77d057333b4453b7845c6e874b700fg"]
+  ["ref-01","Figure 01","Figura 01","14 cm","S68a7318fcb534580a49ce3c617a8e8edo"],
+  ["ref-02","Figure 02","Figura 02","9L3D","Sbb0f3203eb044411a30361b8f8ae5fb6O"],
+  ["ref-03","Figure 03","Figura 03","9L3D","S32e9695b303f4092a4473f330e80689bq"],
+  ["ref-04","Figure 04","Figura 04","9L3D","Sdc77d057333b4453b7845c6e874b700fg"]
 ];
 // Exact Shopify sample photos, without the display stand. They are distinct from the DIY kits.
 const sampleColors=[
@@ -81,8 +81,8 @@ export function sampleLines(lines,session){
 }
 function marketReview(owner){
   return {
-    characters:characterRecords.map(([code,title,series,format,media])=>({
-      id:"new-"+code,title:{en:title,es:title},series,format,type:"anime",reviewOnly:true,choices:[],
+    characters:characterRecords.map(([code,en,es,format,media])=>({
+      id:"new-"+code,title:{en,es},format,type:"anime",reviewOnly:true,choices:[],
       photo:photoURL(media),photos:[photoURL(media)]
     })),
     owner:!!owner,
@@ -136,19 +136,23 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
   function records(p,choice){
     if(!owner)return "";
     const codes=choice?.startsWith("pick.")?[...new Set(choice.slice(5).split("."))]:[choice||"default"];
-    const stage=p.reviewOnly?tr("Sample only","Solo muestra"):p.id==="new-clone-8"?tr("Out of stock","Sin existencias"):tr("Draft","Borrador");
+    const stage=p.reviewOnly?tr("On hold","En espera"):p.id==="new-clone-8"?tr("Out of stock","Sin existencias"):tr("Draft","Borrador");
     return '<div class="review-map"><span>'+stage+'</span>'+codes.map(c=>open("/try/record?item="+p.id.slice(4)+"&amp;option="+c,"Shopify"+(codes.length>1?" · "+(p.choices.find(a=>a.code===c)?.label[lang()]||""):""))).join("")+'</div>';
   }
-  const isComic=p=>p.id==="new-mark";
-  const series=p=>p.series;
-  const sampleName=p=>p.id==="new-goku"?tr("Super Saiyan","Super Saiyajin"):isComic(p)?tr("Red and blue suit","Traje rojo y azul"):p.id==="new-gojo"?tr("14 cm figure","Figura de 14 cm"):tr("Articulated figure","Figura articulada");
+  const series=p=>p.id==="new-ref-04"?tr("Comics","Cómics"):"Anime";
+  const sampleName=p=>({
+    "new-ref-01":tr("14 cm · White hair","14 cm · Pelo blanco"),
+    "new-ref-02":tr("Black uniform","Uniforme negro"),
+    "new-ref-03":tr("Orange and blue suit","Traje naranja y azul"),
+    "new-ref-04":tr("Red cape","Capa roja")
+  })[p.id];
   const sampleTile=p=>'<article id="'+p.id+'" class="ref-card"><button class="card" data-detail="'+p.id+'"><span class="picture">'+photoTag(p.photo,p.title[lang()],false)+'</span><span class="desc"><small>'+series(p)+'</small><strong>'+p.title[lang()]+'</strong><span>'+sampleName(p)+'</span></span></button>'+wish(p)+
-    '<div class="tile"><div class="review-label">'+tr("Sample · Not for sale","Muestra · No está a la venta")+'</div><button class="cta wide" data-detail="'+p.id+'">'+tr("View sample","Ver muestra")+' <span>↗</span></button></div></article>';
+    '<div class="tile"><div class="review-label">'+tr("Unavailable","No disponible")+'</div><button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>';
   function showSample(p){
-    const detail=isComic(p)?tr("Red and blue suit","Traje rojo y azul"):p.id==="new-goku"?tr("Super Saiyan","Super Saiyajin"):p.id==="new-gojo"?"14 cm":tr("Megumi Fushiguro","Megumi Fushiguro");
+    const detail=sampleName(p);
     const others=characters.filter(x=>x.id!==p.id);
     show('<div class="gallery"><button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(p.photo,p.title[lang()],true)+'<span class="expand" aria-hidden="true">⤢</span></button></div>'+
-      '<div class="inner product"><small>'+series(p).toUpperCase()+' / '+tr("SAMPLE","MUESTRA")+'</small><h2 id="panel-title">'+p.title[lang()]+'</h2>'+
+      '<div class="inner product"><small>'+series(p).toUpperCase()+' / '+tr("PREVIEW","VISTA PREVIA")+'</small><h2 id="panel-title">'+p.title[lang()]+'</h2>'+
       '<p class="intro-copy">'+tr("Articulated figure","Figura articulada")+" · "+detail+'</p><div class="review-label">'+tr("Not for sale · Resale rights unconfirmed","Sin venta · Derechos de venta sin confirmar")+'</div>'+records(p)+
       '<section class="spec"><h3>'+tr("More characters","Más personajes")+'</h3><div class="related-ref">'+others.map(o=>'<button data-related="'+o.id+'">'+photoTag(o.photo,"",false)+'<span>'+o.title[lang()]+'</span></button>').join("")+'</div></section>'+
       '<div class="actions"><button class="cta" data-back>'+tr("Back to the collection","Volver a la colección")+'</button>'+wish(p)+'</div></div>');

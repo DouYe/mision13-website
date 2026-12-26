@@ -34,14 +34,15 @@ test("The four photo-only character cards are visible on the first preview and c
     const doc=await r.text(),{setup,items}=unpack(doc);
     assert.equal(items.length,9);assert.equal(setup.owner,false);
     assert.deepEqual(setup.colors,[]);
-    assert.deepEqual(setup.characters.map(c=>c.id),["new-gojo","new-megumi","new-goku","new-mark"]);
+    assert.doesNotMatch(doc,/Gojo|Megumi|Goku|Mark Grayson|Jujutsu Kaisen|Dragon Ball|Invincible|Super Saiyan|new-mark/i);
+    assert.deepEqual(setup.characters.map(c=>c.id),["new-ref-01","new-ref-02","new-ref-03","new-ref-04"]);
     for(const p of setup.characters){
       assert.ok(p.reviewOnly && !p.prices && !p.variant && !p.product && !p.note && !p.choices.length);
       assert.match(p.photo,/^https:\/\/nmx7ht-xp\.myshopify\.com\/cdn\/shop\/files\/S\w+\.webp\?width=832$/);
     }
     assert.doesNotMatch(doc,/\d{13,}|admin\.shopify\.com|\/cart\/\d/);
     for(const script of doc.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
-    assert.doesNotMatch(renderFirstDrop("test",new URL("https://mision13.com/"),"US","en",true,null,{setup}),/Gojo|Megumi|new-goku|shopify\.com|\/try\/bag/i);
+    assert.doesNotMatch(renderFirstDrop("test",new URL("https://mision13.com/"),"US","en",true,null,{setup}),/new-ref-0[1234]|shopify\.com|\/try\/bag/i);
   }
 });
 test("Owner controls require the signed local entry file. A link or a forged cookie alone cannot enable them",async()=>{
@@ -66,11 +67,11 @@ test("Real cart accepts only the six checked assembled samples with exact quanti
   assert.equal(valid.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(4)+":2,"+fake(1)+":1?locale=es");
   const bases=["red","blue","black","white","green","yellow"];
   for(const [i,b] of bases.entries())for(let q=1;q<=9;q++)assert.equal(sampleLines(b+"."+q,session),fake(i+1)+":"+q);
-  for(const order of ["","red.1,red.2","gojo.1","mark.1","megumi.1","goku.1","clone-8.1","figure-kit.1","red.0","red.-1","red.01","red.9,blue.1","green.10","red.1&lang=es","red.1&x=y","red.1%2f","yellow.1%0D%0A","__proto__.1","https://invalid.example"]){
+  for(const order of ["","red.1,red.2","ref-01.1","ref-02.1","ref-03.1","ref-04.1","clone-8.1","figure-kit.1","red.0","red.-1","red.01","red.9,blue.1","green.10","red.1&lang=es","red.1&x=y","red.1%2f","yellow.1%0D%0A","__proto__.1","https://invalid.example"]){
     const bad=await get(worker,"/try/bag?lang=en&items="+order,sessionCookie);
     assert.equal(bad.status,404);assert.equal(bad.headers.get("Location"),null);
   }
-  const rec="/try/record?item=gojo&option=default";
+  const rec="/try/record?item=ref-01&option=default";
   assert.equal((await get(worker,rec)).status,404);
   assert.equal((await get(worker,rec,sessionCookie)).headers.get("Location"),"https://admin.shopify.com/store/nmx7ht-xp/products/"+fake(107)+"/variants/"+fake(207));
   assert.equal((await get(worker,rec+"&next=https://invalid.example",sessionCookie)).status,404);
