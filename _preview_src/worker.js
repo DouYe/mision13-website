@@ -41,6 +41,32 @@ const characterRecords=[
   ["ref-03","Figure 03","Figura 03","9L3D","S32e9695b303f4092a4473f330e80689bq"],
   ["ref-04","Figure 04","Figura 04","9L3D","Sdc77d057333b4453b7845c6e874b700fg"]
 ];
+// Public manufacturer and retail sources for separate products. Only the private review panel can open them.
+// Each row is [shop, observed price, EN availability, ES availability, external public source].
+const alternatives={
+  "ref-01":{model:"Bandai 36982",links:{
+    us:["Walmart","US$21.97","Sold out","Agotada","https://www.walmart.com/ip/1849961106"],
+    mx:["Walmart MX","MX$1,059","Retail listing","Precio de tienda","https://www.walmart.com.mx/ip/figura-de-accion-bandai-anime-heroes-jujutsu-kaisen-gojo-satoru/00329658036982"],
+    maker:["Bandai","US$23.99","US list price","Precio de lista en EE. UU.","https://www.bandai.com/brands/anime-heroes/anime-heroes-jujutsu-kaisen/satoru-gojo"]
+  }},
+  "ref-02":{model:"Bandai 36984",links:{
+    us:["Walmart","US$21.97","Retail listing","Precio de tienda","https://www.walmart.com/ip/2338693663"],
+    mx:["Walmart MX","MX$459.99","Sold out","Agotada","https://www.walmart.com.mx/ip/figura-megumi-fushigiro-bandai-namco-jujutsu-kaisen/00004555736984"],
+    maker:["Bandai","US$21.99","US list price","Precio de lista en EE. UU.","https://www.bandai.com/fushiguro-megumi"]
+  }},
+  "ref-03":{model:"Bandai 36192",links:{
+    us:["GameStop","US$17.98","Check local stock","Consulta la disponibilidad","https://www.gamestop.com/collectibles/figures/products/bandai-dragon-ball-super-dragon-stars-super-saiyan-goku-ver.-2-figure/417182.html"],
+    mx:["Juguetibici","MX$859","Retail listing","Precio de tienda","https://juguetibici.com/collections/novedades/products/dragon-ball-super-saiyan-goku-version-2-dragon-stars"],
+    maker:["Bandai","US$23.99","US list price","Precio de lista en EE. UU.","https://www.bandai.com/brands/dragon-ball-super/dragon-stars/super-saiyan-goku-version-2"]
+  }},
+  "ref-04":{model:"Jada Toys 36844",links:{
+    us:["Entertainment Earth","US$29.99","Preorder · Mar 2027 estimate","Preventa · Entrega estimada en marzo de 2027","https://www.entertainmentearth.com/product/invincible-wave-1-invincible-6inch-scale-action-figure/jd36844"]
+  }}
+};
+function compareOptions(code){
+  const a=alternatives[code];
+  return {model:a.model,links:Object.entries(a.links).map(([kind,[store,price,en,es]])=>({kind,store,price,en,es}))};
+}
 // Exact Shopify sample photos, without the display stand. They are distinct from the DIY kits.
 const sampleColors=[
   ["red","Red","Roja",484,"Sbea3b8310e85402fa451ce903941ee4dg"],
@@ -85,7 +111,7 @@ function marketReview(owner){
   return {
     characters:characterRecords.map(([code,en,es,format,media])=>({
       id:"new-"+code,title:{en,es},format,type:"anime",reviewOnly:true,choices:[],
-      photo:photoURL(media),photos:[photoURL(media)]
+      photo:photoURL(media),photos:[photoURL(media)],...(owner?{comparison:compareOptions(code)}:{})
     })),
     owner:!!owner,
     colors:owner?sampleColors.map(([code,en,es,cents,media])=>({code,en,es,cents,limit:sampleLimit[code],photo:photoURL(media)})):[]
@@ -116,6 +142,11 @@ async function reviewRoute(req,url){
     const cart=sampleLines(qs.get("items"),session);
     if(!cart)return denyReview();
     return redirectReview(shopBase+"/cart/"+cart+"?locale="+qs.get("lang"));
+  }
+  if(url.pathname==="/try/compare"){
+    const item=qs.get("item"),source=qs.get("source");
+    if(qs.size!==2||!Object.hasOwn(alternatives,item)||!Object.hasOwn(alternatives[item].links,source))return denyReview();
+    return redirectReview(alternatives[item].links[source][4]);
   }
   if(url.pathname==="/try/record"){
     const slug=qs.get("item"),option=qs.get("option");
@@ -150,12 +181,21 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
   })[p.id];
   const sampleTile=p=>'<article id="'+p.id+'" class="ref-card"><button class="card" data-detail="'+p.id+'"><span class="picture">'+photoTag(p.photo,p.title[lang()],false)+'</span><span class="desc"><small>'+series(p)+'</small><strong>'+p.title[lang()]+'</strong><span>'+sampleName(p)+'</span></span></button>'+wish(p)+
     '<div class="tile"><div class="review-label">'+tr("Unavailable","No disponible")+'</div><button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>';
+  function compare(p){
+    if(!owner||!p.comparison)return "";
+    const {model,links}=p.comparison;
+    const rows=links.map(r=>open("/try/compare?item="+p.id.slice(4)+"&amp;source="+r.kind,
+      '<span><b>'+r.store+'</b><small>'+r[lang()]+'</small></span><strong>'+r.price+'</strong>',"alt-row")).join("");
+    return '<section class="alt-compare"><small>'+tr("OWNER · PRICE CHECK","PRIVADO · PRECIOS")+'</small><h3>'+model+'</h3><p>'+
+      tr("Different figure from the one pictured. Retail prices only. No supplier cost or fulfillment confirmed.","Figura distinta de la foto. Precios al público. Costo y envío del proveedor sin confirmar.")+
+      '</p>'+rows+'<p>'+tr("Checked Dec 26, 2026","Consulta del 26 dic 2026")+'</p></section>';
+  }
   function showSample(p){
     const detail=sampleName(p);
     const others=characters.filter(x=>x.id!==p.id);
     show('<div class="gallery"><button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(p.photo,p.title[lang()],true)+'<span class="expand" aria-hidden="true">⤢</span></button></div>'+
       '<div class="inner product"><small>'+series(p).toUpperCase()+' / '+tr("PREVIEW","VISTA PREVIA")+'</small><h2 id="panel-title">'+p.title[lang()]+'</h2>'+
-      '<p class="intro-copy">'+tr("Articulated figure","Figura articulada")+" · "+detail+'</p><div class="review-label">'+tr("Not for sale · Resale rights unconfirmed","Sin venta · Derechos de venta sin confirmar")+'</div>'+records(p)+
+      '<p class="intro-copy">'+tr("Articulated figure","Figura articulada")+" · "+detail+'</p><div class="review-label">'+tr("Not for sale · Resale rights unconfirmed","Sin venta · Derechos de venta sin confirmar")+'</div>'+records(p)+compare(p)+
       '<section class="spec"><h3>'+tr("More characters","Más personajes")+'</h3><div class="related-ref">'+others.map(o=>'<button data-related="'+o.id+'">'+photoTag(o.photo,"",false)+'<span>'+o.title[lang()]+'</span></button>').join("")+'</div></section>'+
       '<div class="actions"><button class="cta" data-back>'+tr("Back to the collection","Volver a la colección")+'</button>'+wish(p)+'</div></div>');
   }
@@ -254,6 +294,7 @@ const sampleStyles=`.sample-tools,.review-map,.sample-presets,.sample-row,.relat
 #grid .ref-card .card .picture{aspect-ratio:1.03}#grid .ref-card .picture img{background:#fff;object-fit:contain}
 #grid .ref-card .tile{margin-top:auto}.review-label{color:#f9cc86;background:#2e241b;padding:12px;border-radius:10px;font:650 12px/1.4 Inter,system-ui;margin:8px 0 12px}
 .ref-card .tile .cta{color:#eaedf5;background:#2e3341}.ref-card .tile .cta:hover{background:#41485a}
+.alt-compare{margin:15px 0 8px;padding:14px;border-radius:14px;border:1px solid #333b4e;background:#171c26}.alt-compare h3{font-size:19px;letter-spacing:-.02em;margin:7px 0 0}.alt-compare p{color:#b4bed0;font:450 12px/1.4 Inter,system-ui;margin:6px 0 10px}.alt-compare p:last-child{margin:8px 0 0;font-size:11px}.alt-row{display:flex;align-items:center;gap:6px;min-height:46px;border-top:1px solid #313847;text-decoration:none;font:550 13px/1.35 Inter,system-ui;color:#f5f7fc;padding:7px 0}.alt-row>span{min-width:0;flex:1}.alt-row b{display:block}.alt-compare .alt-row small{display:block;font:450 11px/1.4 Inter,system-ui;text-transform:none;letter-spacing:0;color:#bcc7d6;margin:2px 0 0}.alt-row strong{color:#a8e7d0;white-space:nowrap;font-size:13px}.alt-row:hover b{text-decoration:underline}
 .related-ref{align-items:start;flex-wrap:nowrap;gap:9px;margin:12px 0 22px}.related-ref button{flex:1;text-align:left;font-size:12px;line-height:1.25}
 .related-ref img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:9px;background:white;display:block;margin-bottom:7px}
 .sample-cross,.go-back{width:100%;margin-top:10px}.sample-presets{margin-bottom:8px;gap:5px}.sample-presets button{font-size:12px;padding:8px 10px}
@@ -261,7 +302,7 @@ const sampleStyles=`.sample-tools,.review-map,.sample-presets,.sample-row,.relat
 .shop-panel p{font-size:14px;line-height:1.42;margin:10px 0 15px;color:#c0c4d1}
 .sample-row{flex-wrap:nowrap;gap:12px;padding:6px;border:1px solid transparent;border-bottom-color:#30323b;min-height:69px}
 .sample-row.picked{border-radius:10px;background:#142921;border-color:#2b5846}.sample-row .qty{margin:0 0 0 auto;gap:8px;font-size:15px}.sample-row .qty b{min-width:15px;text-align:center}.sample-row .qty button{font-size:22px;background:#2d3442;min-width:42px;min-height:42px}.sample-row .qty button:disabled{opacity:.35}
-.sample-row.limited{background:#392224;border-color:#d57176;border-radius:10px}.sample-row .limit,.stock-problem{color:#ffd18b;font-weight:700;line-height:1.3;font-size:12px}.stock-problem{margin-bottom:6px}.sample-panel button:disabled,.shop-total button:disabled{cursor:not-allowed;opacity:.65}
+.sample-row.limited{background:#392224;border-color:#d57176;border-radius:10px}.sample-row .limit,.stock-problem{color:#ffd18b;font-weight:700;line-height:1.3;font-size:12px}.stock-problem{margin-bottom:6px}.shop-total button:disabled{cursor:not-allowed;opacity:.65}
 .sample-pic img{display:block;width:54px;height:54px;object-fit:contain;background:white;border-radius:8px;cursor:zoom-in}.sample-row strong{font-size:15px}.sample-row span{display:block;font-size:13px;color:#bcc6d2}
 .shop-total{position:sticky;bottom:-1px;padding:13px 0 9px;background:var(--surface,#14161a);box-shadow:0 -8px 10px #10121827}.shop-total .row{justify-content:space-between;font-size:17px}.shop-total .row strong{font-size:21px}.shop-total .fine{font-size:12px;margin:6px 0 11px;line-height:1.35}.shop-total a.cta{background:#1b794b;color:white;width:100%;gap:10px}.shop-total a.cta:hover{background:#1e8d58}
 @media(max-width:662px){.inner.shop-panel{padding:19px 12px 10px}.sample-pic img{width:45px;height:45px}.sample-row{gap:9px;min-height:60px}.sample-row .qty{gap:6px}.sample-row .qty button{min-width:39px;padding:4px}.sample-presets button{font-size:11px;padding:7px 9px}.sample-tools button{font-size:12px;padding:8px 10px}.sample-tools{margin-top:11px}.shop-panel h2{font-size:23px}.shop-panel p{font-size:13px}.shop-total .fine{font-size:12px}.sample-row strong{font-size:14px}.sample-row span{font-size:12px}#grid .ref-card .card .picture{aspect-ratio:1.25}}

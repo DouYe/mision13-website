@@ -60,6 +60,31 @@ test("Owner controls require the signed local entry file. A link or a forged coo
   assert.equal(unpack(await (await get(worker,"/?owner=true",{Cookie:sessionCookie.Cookie+"X"})).text()).setup.owner,false);
   assert.match((await get(worker,"/try/leave",sessionCookie)).headers.get("Set-Cookie"),/Max-Age=0/);
 });
+test("Different retail models have owner-only comparisons and fixed, separate links",async()=>{
+  const doc=await (await get(worker,"/?lang=es&currency=MXN",sessionCookie)).text();
+  const guest=await (await get(worker,"/?lang=en&currency=USD")).text();
+  const {setup}=unpack(doc);
+  assert.deepEqual(setup.characters.map(p=>p.comparison.model),["Bandai 36982","Bandai 36984","Bandai 36192","Jada Toys 36844"]);
+  assert.ok(unpack(guest).setup.characters.every(p=>!("comparison" in p)));
+  assert.doesNotMatch(doc+guest,/walmart\.com|bandai\.com|gamestop\.com|juguetibici\.com|entertainmentearth\.com|Gojo|Megumi|Goku|Mark Grayson|Invincible/i);
+  let n=0;
+  for(const p of setup.characters)for(const entry of p.comparison.links){
+    const path="/try/compare?item="+p.id.slice(4)+"&source="+entry.kind;
+    const link=await get(worker,path,sessionCookie);
+    assert.equal(link.status,303);
+    const target=new URL(link.headers.get("Location"));
+    assert.equal(target.protocol,"https:");
+    assert.ok(["www.bandai.com","www.walmart.com","www.walmart.com.mx","www.gamestop.com","juguetibici.com","www.entertainmentearth.com"].includes(target.hostname));
+    assert.equal(link.headers.get("Referrer-Policy"),"no-referrer");
+    assert.equal((await get(worker,path)).status,404);
+    assert.equal((await get(worker,path+"&next=ignored",sessionCookie)).status,404);
+    assert.equal((await worker.fetch(new Request("https://mision13.com"+path,{headers:sessionCookie}),{},{})).status,404);
+    n++;
+  }
+  assert.equal(n,10);
+  for(const val of ["ref-04&source=mx","ref-01&source=constructor","ref-01&source=unknown","__proto__&source=us","ref-04&source=us&source=mx"])
+    assert.equal((await get(worker,"/try/compare?item="+val,sessionCookie)).status,404);
+});
 test("Real cart enforces exact supplier caps, quantities and locale",async()=>{
   const path="/try/bag?items=white.1,red.2&lang=es";
   assert.equal((await get(worker,path)).status,404);
