@@ -19,11 +19,41 @@ const NOT_FOUND_HEADERS = {
 const DEMO_DATA = {
   launchTargetUtc: "2026-12-27T18:41:00Z",
   markets: {
-    USD: { code: "USD", label: "USD · US", symbol: "$", dec: 2, fee: 5.99, threshold: 33 },
-    MXN: { code: "MXN", label: "MXN · MX", symbol: "MX$", dec: 0, fee: 119, threshold: 669 },
-    EUR: { code: "EUR", label: "EUR · ES/EU", symbol: "€", dec: 2, fee: 4.99, threshold: 33 },
-    CLP: { code: "CLP", label: "CLP · CL", symbol: "CLP $", dec: 0, fee: 6000, threshold: 31990 },
-    PEN: { code: "PEN", label: "PEN · PE", symbol: "S/ ", dec: 1, fee: 20, threshold: 125 },
+    USD: {
+      code: "USD", label: "USD · US", symbol: "$", dec: 2, fee: 5.99, threshold: 33,
+      country: { es: "Estados Unidos", en: "United States" },
+      eta: { es: "7–15 días hábiles", en: "7–15 business days" },
+      sampleAddr: { es: "Dirección de prueba · Los Angeles, CA 90001, EE. UU.", en: "Sample address · Los Angeles, CA 90001, USA" },
+      taxNote: { es: "Impuesto estatal estimado en checkout real; envío estándar rastreado.", en: "State sales tax calculated at live checkout; tracked standard delivery." },
+    },
+    MXN: {
+      code: "MXN", label: "MXN · MX", symbol: "MX$", dec: 0, fee: 119, threshold: 669,
+      country: { es: "México", en: "Mexico" },
+      eta: { es: "11–24 días hábiles", en: "11–24 business days" },
+      sampleAddr: { es: "Dirección de prueba · Cuauhtémoc, CDMX 06600, México", en: "Sample address · Cuauhtémoc, CDMX 06600, Mexico" },
+      taxNote: { es: "Envío internacional rastreado; pueden requerirse datos de importación (RFC/CURP) en aduana.", en: "Tracked international delivery; customs ID (RFC/CURP) may be requested upon import." },
+    },
+    EUR: {
+      code: "EUR", label: "EUR · ES/EU", symbol: "€", dec: 2, fee: 4.99, threshold: 33,
+      country: { es: "España / UE", en: "Spain / EU" },
+      eta: { es: "7–15 días hábiles", en: "7–15 business days" },
+      sampleAddr: { es: "Dirección de prueba · Madrid 28001, España", en: "Sample address · Madrid 28001, Spain" },
+      taxNote: { es: "Envío rastreado a UE; IVA aplicable según normativa europea vigente.", en: "Tracked EU delivery; applicable EU VAT handled per current regulations." },
+    },
+    CLP: {
+      code: "CLP", label: "CLP · CL", symbol: "CLP $", dec: 0, fee: 6000, threshold: 31990,
+      country: { es: "Chile", en: "Chile" },
+      eta: { es: "11–24 días hábiles", en: "11–24 business days" },
+      sampleAddr: { es: "Dirección de prueba · Providencia, Santiago, Chile", en: "Sample address · Providencia, Santiago, Chile" },
+      taxNote: { es: "Envío internacional rastreado; sujeto a IVA de importación (19%) y RUT en aduana.", en: "Tracked international delivery; subject to 19% import VAT and RUT verification." },
+    },
+    PEN: {
+      code: "PEN", label: "PEN · PE", symbol: "S/ ", dec: 1, fee: 20, threshold: 125,
+      country: { es: "Perú", en: "Peru" },
+      eta: { es: "7–15 días hábiles", en: "7–15 business days" },
+      sampleAddr: { es: "Dirección de prueba · Miraflores, Lima 15074, Perú", en: "Sample address · Miraflores, Lima 15074, Peru" },
+      taxNote: { es: "Envío internacional rastreado; compras personales hasta USD 200 FOB exentas de arancel.", en: "Tracked international delivery; personal imports up to USD 200 FOB are duty-exempt." },
+    },
   },
   events: [
     {
@@ -520,7 +550,9 @@ function clientApp() {
     cart: new Map(),
     wishlist: new Set(),
     drawerOpen: false,
-    checkoutNoteVisible: false,
+    checkoutStep: "cart",
+    payLabel: "card",
+    lastOrder: null,
   };
   for (const p of DATA.products) state.selectedVariant.set(p.id, p.variants[0].id);
 
@@ -563,9 +595,24 @@ function clientApp() {
       cartTotal: "Total simulado",
       cartShipUnlocked: "Envío estándar gratis desbloqueado",
       cartShipMore: "Te faltan {amt} después de descuentos para envío gratis",
-      cartCta: "Solo demostración · Pedidos cerrados",
-      cartNotice: "Demostración no listada: el lanzamiento público y el checkout real siguen cerrados. No se ha creado ningún pedido ni cobro.",
+      cartCta: "Continuar al checkout sandbox →",
       cartClear: "Vaciar carrito demo",
+      sbTitle: "Checkout sandbox (Sin cobro)",
+      sbBack: "← Volver al carrito",
+      sbBanner: "MODO SANDBOX · SIN COBRO REAL · NO INGRESES TARJETAS NI DATOS PERSONALES",
+      sbDestLbl: "Mercado y dirección de prueba",
+      sbShipLbl: "Método de envío",
+      sbShipName: "Envío estándar internacional rastreado",
+      sbPayLbl: "Método de pago simulado (solo vista previa)",
+      sbPayOpts: { card: "Tarjeta de prueba ·••• 0000", express: "Pago rápido simulado", wallet: "Billetera digital simulada" },
+      sbDigesa: "Aviso Perú: envíos personales con 4 o más unidades idénticas pueden requerir trámite adicional en aduana.",
+      sbPlaceBtn: "Simular pedido sandbox (Sin cobro)",
+      sbReceiptTitle: "Pedido sandbox simulado",
+      sbReceiptBadge: "DEMO SIN COBRO · PEDIDO REAL CERRADO",
+      sbReceiptMsg: "Se completó el flujo de prueba de extremo a extremo sin enviar datos ni cobrar ningún pago. El lanzamiento público y el checkout real siguen cerrados.",
+      sbOrderRef: "Referencia sandbox",
+      sbCharged: "Cargo real efectuado",
+      sbDoneBtn: "Volver al catálogo demo",
       barEmpty: "Carrito demo vacío",
       barItems: "{n} en carrito demo",
       viewCart: "Ver carrito",
@@ -610,9 +657,24 @@ function clientApp() {
       cartTotal: "Simulated total",
       cartShipUnlocked: "Free standard shipping unlocked",
       cartShipMore: "Add {amt} after discounts for free shipping",
-      cartCta: "Demo Preview Only · Checkout Locked",
-      cartNotice: "Unlisted demonstration only: public launch and live checkout remain locked. No order or payment was submitted.",
+      cartCta: "Continue to sandbox checkout →",
       cartClear: "Clear demo cart",
+      sbTitle: "Sandbox checkout (No charge)",
+      sbBack: "← Back to cart",
+      sbBanner: "SANDBOX MODE · NO REAL CHARGE · DO NOT ENTER REAL CARD OR PERSONAL DATA",
+      sbDestLbl: "Destination market & sample address",
+      sbShipLbl: "Delivery method",
+      sbShipName: "Tracked standard international shipping",
+      sbPayLbl: "Simulated payment label (preview only)",
+      sbPayOpts: { card: "Test card label ·••• 0000", express: "Simulated express checkout", wallet: "Simulated digital wallet" },
+      sbDigesa: "Peru notice: personal shipments containing 4 or more identical toy units may require additional import clearance.",
+      sbPlaceBtn: "Place sandbox test order (No charge)",
+      sbReceiptTitle: "Sandbox order simulated",
+      sbReceiptBadge: "NO-PAYMENT DEMO · LIVE CHECKOUT LOCKED",
+      sbReceiptMsg: "End-to-end sandbox checkout flow verified with zero data transmitted and zero payment charged. Public launch and live checkout remain locked.",
+      sbOrderRef: "Sandbox reference",
+      sbCharged: "Actual amount charged",
+      sbDoneBtn: "Return to demo catalog",
       barEmpty: "Demo cart empty",
       barItems: "{n} in demo cart",
       viewCart: "Open cart",
@@ -933,14 +995,87 @@ function clientApp() {
       : copy.barEmpty;
     document.getElementById("bar-summary").textContent = barLabel;
     document.getElementById("bar-open-btn").textContent = copy.viewCart;
-    document.getElementById("drawer-title").textContent = copy.cartTitle;
-
+    const titleEl = document.getElementById("drawer-title");
     const body = document.getElementById("drawer-body");
+
+    if (state.checkoutStep === "receipt" && state.lastOrder) {
+      const ord = state.lastOrder;
+      titleEl.textContent = copy.sbReceiptTitle;
+      body.innerHTML =
+        '<div class="sb-banner is-ok">' + esc(copy.sbReceiptBadge) + "</div>" +
+        '<p class="sb-msg">' + esc(copy.sbReceiptMsg) + "</p>" +
+        '<div class="cart-summary">' +
+          '<div class="sum-row"><span>' + esc(copy.sbOrderRef) + '</span><strong>' + esc(ord.ref) + "</strong></div>" +
+          '<div class="sum-row"><span>' + esc(copy.sbDestLbl) + '</span><strong>' + esc(ord.country) + "</strong></div>" +
+          '<div class="sum-row"><span>' + esc(copy.sbShipLbl) + '</span><strong>' + esc(ord.eta) + "</strong></div>" +
+          '<div class="sum-row"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(ord.totalFmt) + "</strong></div>" +
+          '<div class="sum-row is-disc"><span>' + esc(copy.sbCharged) + '</span><strong>' + esc(fmtMoney(0, ord.currency)) + "</strong></div>" +
+        "</div>" +
+        '<div class="cart-lines">' + ord.items.map(it =>
+          '<div class="cart-line"><img src="' + esc(it.img) + '" alt="' + esc(it.title) + '"><div class="cart-line-info"><strong>' + esc(it.title) + ' × ' + it.qty + '</strong><span>' + esc(it.variant + " · " + it.lineFmt) + "</span></div></div>"
+        ).join("") + "</div>" +
+        '<button type="button" class="add-btn" id="sb-done-btn">' + esc(copy.sbDoneBtn) + "</button>";
+      return;
+    }
+
     if (!cart.lines.length) {
+      state.checkoutStep = "cart";
+      titleEl.textContent = copy.cartTitle;
       body.innerHTML = '<p class="cart-empty">' + esc(copy.cartEmpty) + "</p>";
       return;
     }
 
+    const summaryRows = [
+      '<div class="sum-row"><span>' + esc(copy.cartSub) + '</span><strong>' + esc(fmtMoney(cart.regularSub)) + "</strong></div>",
+    ];
+    if (cart.prodDisc > 0) {
+      summaryRows.push('<div class="sum-row is-disc"><span>' + esc(copy.cartProdDisc) + '</span><strong>' + esc(fmtMoney(-cart.prodDisc)) + "</strong></div>");
+    }
+    if (cart.orderDisc > 0) {
+      summaryRows.push('<div class="sum-row is-disc"><span>' + esc(copy.cartOrderDisc) + '</span><strong>' + esc(fmtMoney(-cart.orderDisc)) + "</strong></div>");
+    }
+    if (cart.totalSaved > 0 && cart.prodDisc > 0 && cart.orderDisc > 0) {
+      summaryRows.push('<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>-' + esc(fmtPct(cart.effPct)) + " (" + esc(fmtMoney(-cart.totalSaved)) + ")</strong></div>");
+    }
+    summaryRows.push('<div class="sum-row"><span>' + esc(copy.cartShip) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : fmtMoney(cart.shipping)) + "</strong></div>");
+    summaryRows.push('<div class="sum-row is-grand"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(fmtMoney(cart.grandTotal)) + "</strong></div>");
+
+    if (state.checkoutStep === "review") {
+      const m = mkt();
+      titleEl.textContent = copy.sbTitle;
+      const digesaWarn = state.currency === "PEN" && (cart.qtyTotal >= 4 || cart.lines.some(l => l.prod.id === "pack-squad-6" || l.prod.id === "pack-boss-vault"))
+        ? '<div class="sb-warn">' + esc(copy.sbDigesa) + "</div>"
+        : "";
+      const payHtml = ["card", "express", "wallet"].map(k =>
+        '<button type="button" class="pay-chip' + (state.payLabel === k ? " is-active" : "") + '" data-pay="' + k + '">' + esc(copy.sbPayOpts[k]) + "</button>"
+      ).join("");
+      const mktChips = Object.keys(DATA.markets).map(c =>
+        '<button type="button" class="var-chip' + (state.currency === c ? " is-active" : "") + '" data-sb-cur="' + c + '">' + esc(DATA.markets[c].label) + "</button>"
+      ).join("");
+      body.innerHTML =
+        '<button type="button" class="sb-back" id="sb-back-btn">' + esc(copy.sbBack) + "</button>" +
+        '<div class="sb-banner">' + esc(copy.sbBanner) + "</div>" +
+        '<div class="sb-card">' +
+          '<span class="sb-k">' + esc(copy.sbDestLbl) + "</span>" +
+          '<div class="variant-row">' + mktChips + "</div>" +
+          '<p class="sb-v">' + esc(m.sampleAddr[state.lang]) + "</p>" +
+          '<p class="sb-sub">' + esc(m.taxNote[state.lang]) + "</p>" +
+        "</div>" +
+        '<div class="sb-card">' +
+          '<span class="sb-k">' + esc(copy.sbShipLbl) + "</span>" +
+          '<div class="sum-row"><span>' + esc(copy.sbShipName + " · " + m.eta[state.lang]) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : fmtMoney(cart.shipping)) + "</strong></div>" +
+        "</div>" +
+        digesaWarn +
+        '<div class="sb-card">' +
+          '<span class="sb-k">' + esc(copy.sbPayLbl) + "</span>" +
+          '<div class="pay-row">' + payHtml + "</div>" +
+        "</div>" +
+        '<div class="cart-summary">' + summaryRows.join("") + "</div>" +
+        '<button type="button" class="add-btn" id="sb-place-btn">' + esc(copy.sbPlaceBtn) + "</button>";
+      return;
+    }
+
+    titleEl.textContent = copy.cartTitle;
     const shipMsg = cart.freeShip
       ? '<div class="ship-bar is-free">✓ ' + esc(copy.cartShipUnlocked) + "</div>"
       : '<div class="ship-bar">' + esc(copy.cartShipMore.replace("{amt}", fmtMoney(cart.toFree))) + "</div>";
@@ -960,27 +1095,11 @@ function clientApp() {
       "</div>"
     ).join("");
 
-    const summaryRows = [
-      '<div class="sum-row"><span>' + esc(copy.cartSub) + '</span><strong>' + esc(fmtMoney(cart.regularSub)) + "</strong></div>",
-    ];
-    if (cart.prodDisc > 0) {
-      summaryRows.push('<div class="sum-row is-disc"><span>' + esc(copy.cartProdDisc) + '</span><strong>' + esc(fmtMoney(-cart.prodDisc)) + "</strong></div>");
-    }
-    if (cart.orderDisc > 0) {
-      summaryRows.push('<div class="sum-row is-disc"><span>' + esc(copy.cartOrderDisc) + '</span><strong>' + esc(fmtMoney(-cart.orderDisc)) + "</strong></div>");
-    }
-    if (cart.totalSaved > 0 && cart.prodDisc > 0 && cart.orderDisc > 0) {
-      summaryRows.push('<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>-' + esc(fmtPct(cart.effPct)) + " (" + esc(fmtMoney(-cart.totalSaved)) + ")</strong></div>");
-    }
-    summaryRows.push('<div class="sum-row"><span>' + esc(copy.cartShip) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : fmtMoney(cart.shipping)) + "</strong></div>");
-    summaryRows.push('<div class="sum-row is-grand"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(fmtMoney(cart.grandTotal)) + "</strong></div>");
-
     body.innerHTML =
       shipMsg +
       '<div class="cart-lines">' + linesHtml + "</div>" +
       '<div class="cart-summary">' + summaryRows.join("") + "</div>" +
-      '<button type="button" class="locked-cta" id="locked-checkout-btn">' + esc(copy.cartCta) + "</button>" +
-      (state.checkoutNoteVisible ? '<div class="locked-notice">' + esc(copy.cartNotice) + "</div>" : "") +
+      '<button type="button" class="add-btn" id="sb-start-btn">' + esc(copy.cartCta) + "</button>" +
       '<button type="button" class="clear-btn" id="clear-cart-btn">' + esc(copy.cartClear) + "</button>";
   }
 
@@ -1030,10 +1149,40 @@ function clientApp() {
     if (btn.id === "lang-btn") { state.lang = state.lang === "es" ? "en" : "es"; renderAll(); return; }
     if (btn.id === "theme-btn") { state.theme = state.theme === "dark" ? "light" : "dark"; renderAll(); return; }
     if (btn.id === "cal-reset") { state.presetId = "live"; state.simAnchorUtc = null; renderAll(); return; }
-    if (btn.id === "hdr-cart-btn" || btn.id === "bar-open-btn") { state.drawerOpen = true; state.checkoutNoteVisible = false; renderAll(); return; }
-    if (btn.id === "drawer-close") { state.drawerOpen = false; renderAll(); return; }
-    if (btn.id === "locked-checkout-btn") { state.checkoutNoteVisible = true; renderCart(nowMs()); return; }
-    if (btn.id === "clear-cart-btn") { state.cart.clear(); state.checkoutNoteVisible = false; renderAll(); return; }
+    if (btn.id === "hdr-cart-btn" || btn.id === "bar-open-btn") { state.drawerOpen = true; state.checkoutStep = "cart"; renderAll(); return; }
+    if (btn.id === "drawer-close") { state.drawerOpen = false; state.checkoutStep = "cart"; renderAll(); return; }
+    if (btn.id === "sb-start-btn") { state.checkoutStep = "review"; renderCart(nowMs()); return; }
+    if (btn.id === "sb-back-btn") { state.checkoutStep = "cart"; renderCart(nowMs()); return; }
+    if (btn.id === "sb-place-btn") {
+      const ms = nowMs();
+      const snap = computeCart(ms);
+      const m = mkt();
+      if (!snap.lines.length) return;
+      const code = "SANDBOX-DEMO-" + String(Math.floor(1000 + (ms % 9000)));
+      state.lastOrder = {
+        ref: code,
+        currency: state.currency,
+        country: m.country[state.lang],
+        eta: m.eta[state.lang],
+        totalFmt: fmtMoney(snap.grandTotal),
+        items: snap.lines.map(l => ({
+          img: l.variant.images[0],
+          title: l.prod.title[state.lang],
+          variant: l.variant.label[state.lang],
+          qty: l.qty,
+          lineFmt: fmtMoney(l.lineFinal),
+        })),
+      };
+      state.cart.clear();
+      state.checkoutStep = "receipt";
+      renderProducts(ms);
+      renderCart(ms);
+      return;
+    }
+    if (btn.id === "sb-done-btn") { state.drawerOpen = false; state.checkoutStep = "cart"; state.lastOrder = null; renderAll(); return; }
+    if (btn.dataset.pay) { state.payLabel = btn.dataset.pay; renderCart(nowMs()); return; }
+    if (btn.dataset.sbCur && DATA.markets[btn.dataset.sbCur]) { state.currency = btn.dataset.sbCur; renderAll(); return; }
+    if (btn.id === "clear-cart-btn") { state.cart.clear(); state.checkoutStep = "cart"; renderAll(); return; }
     if (btn.dataset.preset) {
       const p = DATA.presets.find(x => x.id === btn.dataset.preset);
       if (p) {
@@ -1224,6 +1373,19 @@ body.sheet-open{overflow:hidden}
 .sum-row.is-grand{padding-top:8px;border-top:1px solid var(--border-hi);font-size:16px;color:var(--text)}
 .locked-cta{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--red-bd);background:var(--red-bg);color:var(--red-hi);font:700 14px 'Inter',sans-serif;cursor:pointer}
 .locked-notice{padding:11px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border-hi);font-size:12px;line-height:1.45;color:var(--text)}
+.sb-back{align-self:flex-start;border:none;background:transparent;color:var(--muted);font:600 12px 'Inter',sans-serif;padding:2px 0;cursor:pointer}
+.sb-banner{padding:9px 11px;border-radius:10px;background:var(--red-bg);border:1px solid var(--red-bd);color:var(--red-hi);font-size:11px;font-weight:700;letter-spacing:.05em;line-height:1.4}
+.sb-banner.is-ok{background:var(--green-bg);border-color:var(--green-bd);color:var(--green)}
+.sb-msg{margin:0;font-size:13px;color:var(--muted);line-height:1.48}
+.sb-card{padding:11px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:7px}
+.sb-k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sb-v{margin:0;font-size:13px;font-weight:600;color:var(--text)}
+.sb-sub{margin:0;font-size:11px;color:var(--muted);line-height:1.4}
+.sb-warn{padding:9px 11px;border-radius:10px;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.40);color:#fbbf24;font-size:12px;line-height:1.4}
+[data-theme="light"] .sb-warn{color:#92400e}
+.pay-row{display:flex;flex-direction:column;gap:6px}
+.pay-chip{min-height:38px;padding:7px 11px;border-radius:10px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 12px 'Inter',sans-serif;text-align:left;cursor:pointer}
+.pay-chip.is-active{border-color:var(--red);background:var(--red-bg)}
 .clear-btn{width:100%;min-height:38px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font:600 12px 'Inter',sans-serif;cursor:pointer}
 @media(min-width:760px){.sheet{align-items:center}.sheet-panel{border-radius:20px}}
 `;

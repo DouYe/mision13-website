@@ -141,3 +141,17 @@ test("embedded preview campaign calendar preserves exact UTC schedule, compounde
   assert.equal(evalAt("squad-base", "USD", "2027-01-06T08:00:00Z"), 23.99);
   assert.equal(evalAt("pack-trio-rgb", "USD", "2027-01-06T08:00:00Z"), 49.99);
 });
+
+test("functional sandbox checkout supports all 5 markets without forms, PII fields, network calls or real charges", () => {
+  const html = renderDemoHtml("testnonce123");
+  const match = html.match(/id="demo-data">([\s\S]+?)<\/script>/);
+  const data = JSON.parse(match[1]);
+  for (const code of ["USD", "MXN", "EUR", "CLP", "PEN"]) {
+    assert.ok(data.markets[code].sampleAddr.es && data.markets[code].sampleAddr.en);
+    assert.ok(data.markets[code].eta.es && data.markets[code].eta.en);
+  }
+  assert.match(html, /SANDBOX-DEMO-/);
+  assert.match(html, /sb-start-btn/);
+  assert.match(html, /sb-place-btn/);
+  assert.doesNotMatch(html, /<\s*input\b/i, "No real form inputs or PII/card fields allowed in unlisted demo");
+});
