@@ -111,11 +111,10 @@ def check_copy(raw, opening=False, *, review_worker=False):
         launcher = 'if(!["null","http://127.0.0.1:56874",reviewHost].includes(origin)||'
         if text.count(launcher) != 1:
             raise ValueError("Review the private entrypoint origin allowlist")
-        # Local test-only delivery form. No named fields or browser form submission.
-        test_form = '<form id="delivery-test" autocomplete="off">'
-        if text.count(test_form)!=1 or "form-action 'none'" not in text or 'body:JSON.stringify({...bill.payload,step})' not in text:
+        # Shopify alone handles checkout. The review page must not collect addresses or card details.
+        if "form-action 'none'" not in text or "delivery-test" in text or "body:JSON.stringify({...bill.payload,step})" in text:
             raise ValueError("Review preview cart form isolation")
-        text = text.replace(line, "").replace(launcher, "").replace(test_form,"")
+        text = text.replace(line, "").replace(launcher, "")
     if re.search(r"(?i)(?:\btel\s*:|\+852(?:[\s().-]*\d){8}|https?://(?:localhost|127\.0\.0\.1|admin\.shopify\.com)\b)", text):
         # Keep matches out of deployment logs.
         raise ValueError("Review personal contact information or an internal link")
@@ -329,8 +328,11 @@ def add_preview_links(preview, raw):
             raise ValueError("Duplicate review entry")
         return result
     links=json.loads(raw, object_pairs_hook=unique)
-    # The previous encrypted source file also supports older review builds.
-    # Extract just the current sources. The Clone 8 listing includes all three finishes.
+    # Stand-free Base 13 has its own source. Older encrypted sets may omit it.
+    if isinstance(links,dict) and "assembled" in links:
+        rows.append({"slug":"assembled"})
+        expected.add("assembled")
+    # Extract just the current sources. Clone 8 uses six finishes on one listing.
     retired={"skeleton","peg-stands","black-bases","clear-bases","metal-bracket","yellow-tactical"}
     if isinstance(links,dict) and set(links)==(expected-{"clone-8"})|retired and "clone-8" in expected:
         links={key:links["yellow-tactical" if key=="clone-8" else key] for key in expected}
@@ -572,14 +574,11 @@ def bind_review_supply(preview,raw,catalog,refs,capsule,route=""):
             key = aliases.get((slug,opt),slug+("~"+opt if opt!="default" else ""))
             expected[key] = (entry["product"],vid)
     for slug,vid in refs.items():
-        if slug!="green":
-            expected[slug if slug.startswith("ref-") else "assembled~"+slug] = (None,vid)
-    for opt in ["single","four"]:
-        expected["capsule-03~"+opt] = (None,capsule[opt])
+        expected[slug if slug.startswith("ref-") else "assembled~"+slug] = (None,vid)
     if ids:
         for key,(pid,vid) in list(expected.items()):
             if pid is None:
-                source = "assembled~red" if key.startswith("assembled~") else "capsule-03~single" if key.startswith("capsule-03~") else key
+                source = "assembled~red" if key.startswith("assembled~") else key
                 expected[key] = (ids["products"][source],vid)
     if not raw:
         cfg["rows"]={k:{"product":pid,"variant":vid} for k,(pid,vid) in expected.items()}

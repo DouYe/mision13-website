@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
-import primary,{sampleLines} from "../../_preview_src/worker.js";
+import primary from "../../_preview_src/worker.js";
 import {renderFirstDrop} from "../../_preview_src/first-drop.mjs";
 
 const url="https://preview.mision13.com";
@@ -25,7 +25,7 @@ const unlock=(pass=ticket,origin="null",urlBase=url,view="shop")=>{
     Origin:origin,"Content-Length":String(body.length),"Content-Type":"application/x-www-form-urlencoded"
   }}),{},{});
 };
-test("The four figure cards support a test bag without paid checkout",async()=>{
+test("Reference and factory cards are separate from sellable products",async()=>{
   for(const part of ["/?lang=en&currency=USD","/index.html?currency=MXN&lang=es"]){
     const r=await get(primary,part);
     assert.equal(r.status,200);
@@ -43,7 +43,7 @@ test("The four figure cards support a test bag without paid checkout",async()=>{
       assert.match(p.photo,/^https:\/\/nmx7ht-xp\.myshopify\.com\/cdn\/shop\/files\/S\w+\.webp\?width=832$/);
     }
     assert.equal(setup.factory.length,10);
-    assert.ok(setup.drafts.some(d=>d.id==="new-yellow-tactical"&&d.draftOnly)&&setup.drafts.some(d=>d.id==="new-joint-kit"&&d.unresolved));
+    assert.ok(!setup.drafts.some(d=>d.id==="new-yellow-tactical")&&setup.drafts.some(d=>d.id==="new-joint-kit"&&d.unresolved));
     assert.doesNotMatch(doc.replace(/\/cdn\/shop\/files\/S\w{32,34}\.webp/g,""),/\d{13,}|admin\.shopify\.com|\/cart\/\d/);
     for(const script of doc.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
     assert.doesNotMatch(renderFirstDrop("test",new URL("https://mision13.com/"),"US","en",true,null,{setup}),/new-ref-0[12345]|shopify\.com|\/try\/bag/i);
@@ -59,7 +59,7 @@ test("Owner controls require the signed local entry file. A link or a forged coo
   const setup=unpack(page).setup;
   assert.equal(setup.owner,true);assert.equal(setup.colors.length,6);
   assert.deepEqual(setup.colors.map(c=>[c.code,c.limit]),[["red",9],["blue",9],["black",9],["white",1],["green",0],["yellow",9]]);
-  assert.equal(setup.colors.filter(c=>c.limit).reduce((a,c)=>a+c.cents,0),2379);
+  assert.ok(setup.colors.every(c=>!("cents" in c)));
   assert.ok(!page.includes(ticket)&&!session.colors.some(id=>page.includes(id)));
   assert.equal(unpack(await (await get(worker,"/?owner=true",{Cookie:sessionCookie.Cookie+"X"})).text()).setup.owner,false);
   assert.match((await get(worker,"/try/leave",sessionCookie)).headers.get("Set-Cookie"),/Max-Age=0/);
@@ -89,85 +89,19 @@ test("Different retail models have owner-only comparisons and fixed, separate li
   for(const val of ["ref-04&source=mx","ref-01&source=constructor","ref-01&source=unknown","__proto__&source=us","ref-04&source=us&source=mx"])
     assert.equal((await get(worker,"/try/compare?item="+val,sessionCookie)).status,404);
 });
-test("Capsules keep seller links in review, and send only the selected SKU to private Shopify",async()=>{
+test("Capsule is hidden from both guest and owner and retired checkout routes stay closed",async()=>{
   const mapping={single:fake(501),four:fake(502),source:"https://www.aliexpress.us/item/1234567890123456.html",handle:"test-minis-03"};
   const sample=(await import(code(module.replace("/* DROP01_CAPSULE_REVIEW */ null",JSON.stringify(mapping))))).default;
-  const base="/try/capsule?option=";
-  for(const preview of ["/?lang=en&currency=USD","/index.html?lang=es&currency=MXN"]){
-    for(const headers of [{},sessionCookie]){
-      const doc=await (await get(sample,preview,headers)).text(),{setup}=unpack(doc);
-      const cap=setup.capsule;
-      assert.ok(cap.linked&&!cap.reviewOnly&&cap.formatChoice);
-      assert.equal(cap.photos.length,4);
-      assert.deepEqual(cap.choices.map(x=>[x.code,x.count,x.prices[0],x.prices[1]]),[["single",1,15.99,292],["four",4,47.99,866]]);
-      assert.equal(!!cap.testCents,headers===sessionCookie);
-      assert.equal(!!cap.costCents,headers===sessionCookie);
-      assert.ok(!doc.includes(mapping.single)&&!doc.includes(mapping.four)&&!doc.includes(mapping.handle));
-      assert.ok(["en","es"].every(lang=>cap.note[lang].includes(mapping.source)&&cap.note[lang].includes("noreferrer")));
+  for(const headers of [{},sessionCookie]){
+    const doc=await (await get(sample,"/",headers)).text();
+    assert.equal(unpack(doc).setup.capsule,null);
+    for(const value of [mapping.single,mapping.four,mapping.source,mapping.handle,"new-capsule-03","delivery-test"])assert.ok(!doc.includes(value));
+    for(const path of ["/try/capsule?option=single&lang=en&view=checkout","/try/bag?items=single.1&lang=en","/try/shopify?lang=en&items=red.2","/try/record?item=capsule-03&option=single","/try/preview-order","/try/sample-cart"]){
+      assert.equal((await get(sample,path,headers)).status,404);
     }
   }
-  for(const option of ["single","four"])for(const lang of ["en","es"])for(const view of ["checkout","maker","product"]){
-    const path=base+option+"&lang="+lang+"&view="+view;
-    assert.equal((await get(sample,path)).status,404);
-    assert.equal((await sample.fetch(new Request("https://mision13.com"+path,{headers:sessionCookie}),{},{})).status,404);
-    assert.equal((await get(worker,path,sessionCookie)).status,404);
-    const result=await get(sample,path,sessionCookie);
-    assert.equal(result.status,303);
-    const shop="https://nmx7ht-xp.myshopify.com";
-    if(view==="checkout")assert.equal(result.headers.get("Location"),shop+"/cart/"+mapping[option]+":1?locale="+lang);
-    if(view==="product")assert.equal(result.headers.get("Location"),shop+"/products/"+mapping.handle+"?variant="+mapping[option]);
-    if(view==="maker")assert.equal(new URL(result.headers.get("Location")).hostname,"gashapon.jp");
-  }
-  const multi="/try/bag?lang=en&items=red.2,single.3,four.1";
-  assert.equal((await get(sample,multi)).status,404);
-  assert.equal((await get(worker,multi,sessionCookie)).status,404);
-  const joined=await get(sample,multi,sessionCookie);
-  assert.equal(joined.status,303);
-  assert.equal(joined.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(1)+":2,"+mapping.single+":3,"+mapping.four+":1?locale=en");
-  for(const lines of ["red.2,four.2","single.6,four.1","green.1,four.1","single.1,ref-01.1","four.3","four.1,four.1","single.0","handle.1","four.1,white.2"])
-    assert.equal((await get(sample,"/try/bag?lang=en&items="+lines,sessionCookie)).status,404);
-  for(const option of ["ref-01","__proto__","constructor","all","handle","source","four&option=single","four&qty=2","SINGLE","four.1"])
-    assert.equal((await get(sample,base+option+"&lang=es&view=checkout",sessionCookie)).status,404);
-  for(const alt of ["single&lang=en&view=checkout&next=example.org","four&lang=de&view=checkout","single&lang=en&view=buy"])
-    assert.equal((await get(sample,base+alt,sessionCookie)).status,404);
 });
-test("Customer checkout resolves the active bag including all four figures and never uses an invoice",async()=>{
-  const refs={...Object.fromEntries(["red","blue","black","white","green","yellow"].map((c,i)=>[c,session.colors[i]])),
-    ...Object.fromEntries(session.records.map((r,i)=>["ref-0"+(i+1),r[1]]))};
-  const sample=(await import(code(module.replace("/* DROP01_CART_VARIANTS */ null",JSON.stringify(refs))))).default;
-  const page=await (await get(sample,"/")).text();
-  assert.doesNotMatch(page,/Shop_checkout\.html|invoices\/|admin\.shopify\.com|guestRef|testOrder|openGuestBag/);
-  assert.match(page,/data-checkout/);
-  const body={currency:"USD",member:false,events:[],step:"finish",lines:unpack(page).setup.characters.slice(0,4).map(p=>[p.id==="new-ref-02"?"new-ref-02~dark":p.id,1]),total:16396};
-  const post=(obj,origin=url)=>sample.fetch(new Request(url+"/try/preview-order",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify(obj)}),{},{});
-  const result=await (await post(body)).json();
-  assert.deepEqual(result.lines,body.lines);assert.equal(result.matched,4);assert.equal(result.items,undefined);
-  assert.match(result.receipt,/^TEST-/);
-  for(const patch of [{total:1},{lines:[]},{lines:[["new-ref-05",1]]},{lines:[["new-joint-kit",1]]},{lines:[["new-assembled~green",1]]},{lines:[["new-assembled~white",2]]},{lines:[["new-ref-01",4],["new-ref-01",1]]}]){
-    assert.equal((await post({...body,...patch})).status,422);
-  }
-  assert.equal((await post(body,"https://example.org")).status,404);
-  const red={...body,step:"quote",lines:[["new-assembled~red",2]],total:5298};
-  const one=await (await post(red)).json();
-  assert.equal(one.items,"red.2");assert.equal(one.receipt,undefined);
-  assert.equal((await get(sample,"/try/shopify?lang=en&items=red.2")).headers.get("Location"),"https://nmx7ht-xp.myshopify.com/cart/"+refs.red+":2?locale=en");
-  assert.equal((await get(sample,"/try/shopify?lang=en&items=ref-01.1")).status,404);
-  const mix=await (await post({...body,lines:[...red.lines,["new-ref-03",1]],total:9397})).json();
-  assert.equal(mix.items,undefined);assert.equal(mix.matched,2);
-});
-
-test("Real cart enforces exact supplier caps, quantities and locale",async()=>{
-  const path="/try/bag?items=white.1,red.2&lang=es";
-  assert.equal((await get(worker,path)).status,404);
-  const valid=await get(worker,path,sessionCookie);
-  assert.equal(valid.status,303);
-  assert.equal(valid.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(4)+":1,"+fake(1)+":2?locale=es");
-  const bases=["red","blue","black","white","green","yellow"];
-  for(const [i,b] of bases.entries())for(let q=1;q<=9;q++)assert.equal(sampleLines(b+"."+q,session),q<=[9,9,9,1,0,9][i]?fake(i+1)+":"+q:null);
-  for(const order of ["","green.1","red.1,green.1","white.2","white.1,white.1","red.1,red.2","ref-01.1","ref-02.1","ref-03.1","ref-04.1","clone-8.1","figure-kit.1","red.0","red.-1","red.01","red.9,blue.1","green.10","red.1&lang=es","red.1&x=y","red.1%2f","yellow.1%0D%0A","__proto__.1","https://invalid.example"]){
-    const bad=await get(worker,"/try/bag?lang=en&items="+order,sessionCookie);
-    assert.equal(bad.status,404);assert.equal(bad.headers.get("Location"),null);
-  }
+test("Only verified owner sessions can follow the unbound admin link",async()=>{
   const rec="/try/record?item=ref-01&option=default";
   assert.equal((await get(worker,rec)).status,404);
   assert.equal((await get(worker,rec,sessionCookie)).headers.get("Location"),"https://admin.shopify.com/store/nmx7ht-xp/products/"+fake(107)+"/variants/"+fake(207));
@@ -183,20 +117,17 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   let cur="USD",out="",renders=0;
   const setup={pricing:{date:null,rows:{"figure-kit~red":{}}},characters:[]};
   const p={id:"new-figure-kit",choices:[{code:"red",label:{en:"Red"}}]};
-  const hoodie={id:"new-hoodie",choices:[{code:"black",label:{en:"Black"}}]};
+  const hoodie={id:"new-hoodie",choices:[{code:"black",limit:0,label:{en:"Black"}}]};
   const ext=ui({setup,tr:a=>a,lang:()=>"en",currency:()=>cur,render:()=>renders++,
     byId:new Map([[p.id,p],[hoodie.id,hoodie]]),cart:new Map([["new-figure-kit~red",1]]),
     panel:{querySelector:()=>({insertAdjacentHTML:(_,html)=>{out=html}})}});
   const raw={unit:999,mxUnit:555,freight:117,mxFreight:464,basis:"regular",quote:623,sample:452};
   const load=async(row,date="2026-02-07")=>handlers.change({target:{matches:()=>true,files:[{size:332,text:async()=>JSON.stringify({date,rows:{"figure-kit~red":row}})}]}});
   assert.ok(ext.onShelf().includes("Load costs"));
-  assert.match(ext.cartStatus(p,"red"),/Shopify checkout/);
-  assert.match(ext.cartStatus({id:"new-clone-8"},"gray"),/NextSmartShip.*0 stock/);
-  assert.match(ext.cartStatus({id:"new-hoodie"},"black"),/Out of stock/);
-  assert.equal(ext.testBagOnly({id:"new-hoodie"},"red"),false);
-  assert.match(ext.cartStatus({id:"new-ref-01",testOnly:true},""),/Personal sample.*Rights pending/);
-  assert.equal(ext.testBagOnly({id:"new-ref-01",testOnly:true},""),true);
-  assert.match(ext.cartStatus({id:"new-joint-kit",unresolved:true},""),/Unresolved/);
+  assert.equal(ext.cartStatus(p,"red"),"");
+  assert.match(ext.cartStatus(hoodie,"black"),/Sold out/);
+  assert.match(ext.cartStatus({id:"new-ref-01",testOnly:true},""),/Unavailable/);
+  assert.match(ext.cartStatus({id:"new-joint-kit",unresolved:true},""),/Unavailable/);
   assert.equal(ext.costTag(p,"red"),"");
   await load({...raw,unit:"<img>"});
   await load(raw,"<invalid>");
@@ -236,8 +167,9 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   await load(raw);
   cur="USD";
   const payload={lines:[["new-figure-kit~red",1]],currency:"USD",total:1245,events:[],member:false};
-  await ext.showShopify({payload,amount:"$12.45"},{isConnected:true});
-  assert.deepEqual(http,[["/TrialAccess/try/preview-order",{...payload,step:"quote"}]]);
+  out=ext.shopLink({payload});
+  assert.deepEqual(http,[]);
+  assert.match(out,/currency=USD&amp;items=new-figure-kit~red%3A1/);
   assert.match(out,/Checkout with Shopify/);
   assert.doesNotMatch(out,/4\.52/);
   ext.click({dataset:{hideCosts:""}});
@@ -254,14 +186,14 @@ for(const [i,[slug,choices]] of Object.entries([
   ["figure-kit",["red","white","blue","black","gray","duo"]],["mono-3pack",["mono","mix"]],["trail-bike",["default"]],
   ["motion-stand",["default"]],["motion-trio",["default"]],["multicolor",["2","3","9"]],["random-6pack",["default"]],
   ["hoodie",["black","red"]],["mech-stand",["default"]],["silver-knight",["default"]],["cloak",["default"]],["robot-dog",["default"]],
-  ["clone-8",["black","white","gray"]]
+  ["clone-8",["black","white","gray","yellow","blue","red"]]
 ])){
   const product=fake(slug==="mono-3pack"?300:300+Number(i));
   const variants=Object.fromEntries(choices.map((c,j)=>[c,fake(500+Number(i)*10+j)]));
   catalog[slug]={product,variants};
   for(const [opt,variant] of Object.entries(variants)){
     const key=({"mono-3pack":"multicolor~"+opt,"motion-stand":"figure-kit~rig","motion-trio":"multicolor~surprise","random-6pack":"multicolor~6"})[slug]||slug+(opt==="default"?"":"~"+opt);
-    stockData.rows[key]={product,variant,unit:678,freight:null,basis:"feed",sample:null,stock:slug==="clone-8"||key==="hoodie~black"?0:4};
+    stockData.rows[key]={product,variant,unit:678,freight:null,basis:"feed",sample:null,stock:["clone-8~black","clone-8~white","hoodie~black"].includes(key)?0:4};
   }
 }
 for(const [key,id] of Object.entries(supplyRefs)){
@@ -280,18 +212,18 @@ const extraFixture={
   "joint-kit":{product:fake(930),variant:null,routing:"dsers",status:"unresolved"}
 };
 const routedDrop=code(read("first-drop.mjs").replace("./discover.js",code(read("discover.js"))).replace("/* DROP01_BINDING */ null",JSON.stringify(catalog)));
-const {default:routed,testQuote:priceCheck}=await import(code(read("worker.js").replace("./first-drop.mjs",routedDrop).replace("./discover.js",code(read("discover.js")))
+const {default:routed,retailBag:priceCheck}=await import(code(read("worker.js").replace("./first-drop.mjs",routedDrop).replace("./discover.js",code(read("discover.js")))
   .replace("/* DROP01_PREVIEW_SUPPLY */ null",JSON.stringify(stockData)).replace("/* DROP01_CART_VARIANTS */ null",JSON.stringify(supplyRefs))
   .replace("/* DROP01_EXTRA_MAPPINGS */ null",JSON.stringify(extraFixture))));
-const root=stockData.path,quote=(...lines)=>priceCheck({lines,currency:"USD",events:[],member:false});
-const nativeUrl=items=>root+"/try/shopify?lang=en&items="+encodeURIComponent(items);
+const root=stockData.path,quote=(...lines)=>priceCheck(lines,"USD");
+const nativeUrl=items=>root+"/try/shopify?lang=en&currency=USD&items="+encodeURIComponent(items);
 const sampleCartUrl=items=>root+"/try/sample-cart?lang=en&items="+encodeURIComponent(items);
 test("Only the new review route can display prices or process its cart",async()=>{
   for(const path of ["/","/index.html","/?version=combined","/try/record?item=ref-01&option=default","/try/shopify?items=red.1&lang=en",root+"2",root+"/unknown"]){
     const r=await get(routed,path);assert.equal(r.status,404);assert.equal(r.headers.get("location"),null);
   }
   const p=await get(routed,root+"?lang=en");
-  assert.equal(p.status,200);assert.ok(p.headers.get("content-security-policy").includes(root+"/try/preview-order"));
+  assert.equal(p.status,200);assert.ok(p.headers.get("content-security-policy").includes("connect-src 'none'"));
   assert.equal(p.headers.get("referrer-policy"),"no-referrer");
   const doc=await p.text();
   assert.equal(unpack(doc).setup.pricing.rows["figure-kit~red"].unit,678);
@@ -306,25 +238,69 @@ test("Real handoff sums repeated colors and maps pack aliases without substituti
   assert.ok(!JSON.stringify(result).includes(fake(500)));
   const r=await get(routed,nativeUrl(result.items));
   assert.equal(r.status,303);
-  assert.equal(r.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+[fake(500)+":2",fake(501)+":2",fake(510)+":2",fake(520)+":1"].join(",")+"?locale=en");
+  assert.equal(r.headers.get("location"),"https://nmx7ht-xp.myshopify.com/buy/"+[fake(500)+":2",fake(501)+":2",fake(510)+":2",fake(520)+":1"].join(",")+"?ucp/version=2026-08-25&context/address_country=US&context/language=en");
   const post=await routed.fetch(new Request(url+root+"/try/preview-order",{method:"POST",headers:{Origin:url,"Content-Type":"application/json"},body:JSON.stringify({...result,events:[],member:false,step:"quote"})}),{},{});
-  assert.equal(post.status,200);assert.equal((await post.json()).items,result.items);
+  assert.equal(post.status,404);
 });
-test("No-charge figures, factory NSS, drafts and mixed baskets keep /try/shopify closed while allowing authorized /try/sample-cart",async()=>{
-  for(const [key,reason] of [["new-clone-8~gray","factory_oos"],["new-squad-base~red","factory_oos"],["new-yellow-tactical","draft"],["new-hoodie~black","stock"],["new-figure-kit~pick.red.red.red.red.red.red","quantity"],["new-ref-01","test"],["new-ref-02~grey","test"],["new-ref-05","test"]]){
-    const q=quote([key,1],["new-trail-bike",1]);
-    assert.equal(q.items,undefined);assert.equal(q.blocked[0].reason,reason);
-    assert.equal((await get(routed,nativeUrl(key+":1,new-trail-bike:1"))).status,404);
+test("All five retail markets use local fixed prices and explicit Shopify country context", async()=>{
+  const cases=[["USD","US",1987,599],["MXN","MX",369,119],["EUR","ES",1799,499],["CLP","CL",17242,6000],["PEN","PE",6367,2000]];
+  for(const [currency,country,unit,shipping] of cases){
+    const lines=[["new-figure-kit~red",1]];
+    const bill=priceCheck(lines,currency);
+    assert.equal(bill.subtotal,unit);
+    assert.equal(bill.shipping,shipping);
+    assert.equal(bill.total,unit+shipping);
+    assert.equal(priceCheck([["new-figure-kit~pick.red.blue.white",1]],currency).subtotal,unit*3);
+    const assembled=priceCheck([["new-assembled~blue",1]],currency);
+    assert.equal(assembled.subtotal,unit);
+    const duo=priceCheck([["new-figure-kit~red",1],["new-assembled~blue",1]],currency);
+    assert.equal(duo.subtotal,unit*2);
+    for(const lang of ["en","es"]){
+      const path=root+"/try/shopify?lang="+lang+"&currency="+currency+"&items="+encodeURIComponent(duo.items);
+      const r=await get(routed,path);
+      assert.equal(r.status,303);
+      const link=new URL(r.headers.get("Location"));
+      assert.equal(link.origin,"https://nmx7ht-xp.myshopify.com");
+      assert.equal(link.pathname,"/buy/"+fake(500)+":1,"+supplyRefs.blue+":1");
+      assert.equal(link.searchParams.get("ucp/version"),"2026-08-25");
+      assert.equal(link.searchParams.get("context/address_country"),country);
+      assert.equal(link.searchParams.get("context/language"),lang);
+      assert.equal(link.searchParams.size,3);
+      assert.equal(r.headers.get("Referrer-Policy"),"no-referrer");
+    }
   }
-  const mixed=quote(["new-squad-base~red",1],["new-trail-bike",1]);
-  assert.equal(mixed.mixedRouting,true);assert.deepEqual(mixed.routes,["dsers","nss"]);
-  assert.equal((await get(routed,nativeUrl("new-squad-base~red:1,new-trail-bike:1"))).status,404);
-  const mixedCart=await get(routed,sampleCartUrl("new-squad-base~red:1,new-trail-bike:1"));
-  assert.equal(mixedCart.status,303);
-  assert.equal(mixedCart.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(911)+":1,"+fake(520)+":1?locale=en");
-  const gojoCart=await get(routed,sampleCartUrl("new-ref-02~grey:1,new-ref-05:1"));
-  assert.equal(gojoCart.status,303);
-  assert.equal(gojoCart.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(901)+":1,"+fake(905)+":1?locale=en");
+});
+test("Only in-stock SKUs are included in a mixed bag. Held stock cannot redirect or be billed on its own",async()=>{
+  for(const key of ["new-clone-8~black","new-squad-base~red","new-bastion-knights","new-hoodie~black","new-assembled~green","new-figure-kit~pick.red.red.red.red.red.red","new-ref-01","new-ref-02~grey","new-ref-05","new-joint-kit"]){
+    const q=quote([key,1],["new-trail-bike",1]);
+    assert.equal(q.items,"new-trail-bike:1",key);
+    assert.equal(q.blocked[0].key,key);
+    assert.equal(q.total,4499);
+    assert.equal((await get(routed,nativeUrl(key+":1"))).status,404);
+    const mixed=await get(routed,nativeUrl(key+":1,new-trail-bike:1"));
+    assert.equal(mixed.status,303);
+    assert.equal(new URL(mixed.headers.get("location")).pathname,"/buy/"+fake(520)+":1");
+    assert.equal((await get(routed,sampleCartUrl(key+":1"))).status,404);
+  }
+  for(const color of ["gray","yellow","red","blue"]){
+    const bag=quote(["new-clone-8~"+color,1]);
+    assert.equal(bag.subtotal,3112);
+    const res=await get(routed,nativeUrl(bag.items));
+    assert.equal(new URL(res.headers.get("location")).pathname,"/buy/"+catalog["clone-8"].variants[color]+":1");
+  }
+  for(const qs of ["lang=es&items=new-trail-bike:1","lang=en&currency=CAD&items=new-trail-bike:1","lang=en&lang=es&items=new-trail-bike:1","lang=es&currency=MXN&items=new-trail-bike:1&price=1","lang=es&currency=MXN&items=new-capsule-03~single:1"]){
+    assert.equal((await get(routed,root+"/try/shopify?"+qs)).status,404);
+  }
+  const doc=await (await get(routed,root)).text();
+  const {setup,items,events}=unpack(doc);
+  assert.equal(setup.capsule,null);
+  assert.deepEqual(events,[]);
+  assert.equal(items.find(p=>p.id==="new-figure-kit").title.en,"Base 13");
+  assert.deepEqual(setup.stock.choices.filter(c=>c.limit).map(c=>c.code),["red","blue","black","white","yellow"]);
+  assert.equal(setup.stock.choices.at(-1).code,"green");
+  assert.deepEqual(items.find(p=>p.id==="new-hoodie").choices.map(c=>[c.code,c.limit]),[["red",4],["black",0]]);
+  assert.doesNotMatch(doc,/new-capsule-03|\/try\/sample-cart|delivery-test|Place test order|Shopify sample subtotal|<form\b/i);
+  assert.match(doc,/Checkout with Shopify/);
   const rec=await get(routed,root+"/try/record?item=ref-01&option=default");
   assert.equal(rec.status,303);assert.ok(rec.headers.get("location").endsWith("/variants/"+session.records[0][1]));
   const recGojo=await get(routed,root+"/try/record?item=ref-02&option=grey");

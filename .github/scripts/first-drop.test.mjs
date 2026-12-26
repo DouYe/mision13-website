@@ -53,7 +53,7 @@ test("Only an unambiguous combined selection loads the full catalog",async()=>{
     assert.equal(combinedPreview(new URL(base+q)),false);
     const r=await preview.fetch(new Request(base+q),{},{});
     assert.equal(r.status,200);
-    assert.match(r.headers.get("Content-Security-Policy"),/connect-src https:\/\/preview\.mision13\.com\/try\/preview-order;.*form-action 'none'/);
+    assert.match(r.headers.get("Content-Security-Policy"),/connect-src 'none';.*form-action 'none'/);
     assert.match(r.headers.get("X-Robots-Tag"),/noindex/);
     assert.match(await r.text(),/data-version="first"/);
   }
@@ -102,7 +102,7 @@ test("The worker binds each selectable option exactly once, without exposing ref
     index[slug]={product:String(++seq),variants:Object.fromEntries(opts.map(c=>[c.code,String(++seq)]))};
   }
   index["figure-kit"].product=index["mono-3pack"].product;
-  assert.equal(Object.values(index).flatMap(p=>Object.values(p.variants)).length,24);
+  assert.equal(Object.values(index).flatMap(p=>Object.values(p.variants)).length,27);
   for(const [slug,v] of Object.entries(index))for(const [op,id] of Object.entries(v.variants)){
     assert.deepEqual(resolveDropOption(slug,op,index),{product:v.product,variant:id,checkout:false});
     assert.equal(resolveDropOption(slug,"__proto__",index),null);
@@ -196,9 +196,9 @@ test("Builder, packs and Clone 8 keep each physical choice and seller together",
   const doc=renderFirstDrop("card",new URL(base),"US","en",false,notes);
   const data=JSON.parse(doc.match(/id="drop-data">([^<]+)<\/script>/)[1]);
   const find=name=>data.items.find(p=>p.id==="new-"+name);
-  assert.deepEqual(find("clone-8").choices.map(c=>c.code),["black","white","gray"]);
+  assert.deepEqual(find("clone-8").choices.map(c=>c.code),["gray","yellow","blue","red","black","white"]);
   assert.deepEqual(find("clone-8").prices,[41.49,772,37.99,37490,146.9]);
-  assert.equal(find("clone-8").photo,"/assets/prod-real-clone8-hero.jpg");
+  assert.equal(find("clone-8").photo,"/assets/drop-photo-clone-gray.webp");
   assert.deepEqual(find("figure-kit").choices.filter(c=>!c.count).map(c=>c.code),["red","blue","black","white","gray","duo"]);
   assert.deepEqual([...new Set(find("multicolor").choices.map(c=>c.count))].sort(),[2,3,6,9]);
   for(const [card,code,origin,op,count] of [
@@ -218,7 +218,7 @@ test("Builder, packs and Clone 8 keep each physical choice and seller together",
     assert.ok(!find(old));
     assert.equal(resolveDropOption(old,"default",index),null);
   }
-  for(const [slug,code,next,size] of [["mono-3pack","pick.red.blue.white","figure-kit","pick.red.blue.white"],["mono-3pack","mono","multicolor","mono"],["random-6pack","","multicolor","6"],["motion-trio","","multicolor","surprise"],["motion-stand","","figure-kit","rig"],["yellow-tactical","","clone-8","black"]]){
+  for(const [slug,code,next,size] of [["mono-3pack","pick.red.blue.white","figure-kit","pick.red.blue.white"],["mono-3pack","mono","multicolor","mono"],["random-6pack","","multicolor","6"],["motion-trio","","multicolor","surprise"],["motion-stand","","figure-kit","rig"],["yellow-tactical","","clone-8","yellow"]]){
     assert.deepEqual(canonicalDrop("new-"+slug,code),["new-"+next,size]);
   }
 });
