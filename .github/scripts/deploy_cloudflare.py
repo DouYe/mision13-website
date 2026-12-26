@@ -551,12 +551,12 @@ def bind_review_supply(preview,raw,catalog,refs,capsule,route=""):
         product,variant = expected[name]
         if not raw:
             continue
-        if (not isinstance(r,dict) or set(r)!={"product","variant","unit","stock","basis","freight","mxFreight","sample","quote"} or
+        if (not isinstance(r,dict) or set(r)!={"product","variant","unit","mxUnit","stock","basis","freight","mxFreight","sample","quote"} or
                 not re.fullmatch(r"[1-9]\d{12,16}",r["product"]) or r["variant"]!=variant or
                 (product and r["product"]!=product) or type(r["stock"]) is not int or not 0<=r["stock"]<=1000000 or
                 (name.startswith("ref-") and (r["stock"] or r["sample"] is not None)) or
                 r["basis"] not in ("regular","feed","import","owned","pending","list") or
-                any(v is not None and (type(v) is not int or not 0<=v<=1000000) for v in (r["unit"],r["freight"],r["mxFreight"],r["sample"],r["quote"]))):
+                any(v is not None and (type(v) is not int or not 0<=v<=1000000) for v in (r["unit"],r["mxUnit"],r["freight"],r["mxFreight"],r["sample"],r["quote"]))):
             raise ValueError("Invalid option, stock or price in preview supply")
     return (preview[0].replace(marker,json.dumps(cfg,separators=(",",":")).encode()),*preview[1:])
 

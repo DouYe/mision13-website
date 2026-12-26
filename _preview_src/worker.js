@@ -146,7 +146,7 @@ const pairKey=Symbol("server-only cart");
 const stockByVariant=new Map(Object.values(supply?.rows||{}).map(r=>[r.variant,r]));
 function pricingReview(){
   if(!supply)return {};
-  const entries=Object.entries(supply.rows).map(([id,{unit,freight,mxFreight,basis,stock,sample,quote}])=>[id,{unit,freight,mxFreight,basis,stock,sample,quote}]);
+  const entries=Object.entries(supply.rows).map(([id,{unit,mxUnit,freight,mxFreight,basis,stock,sample,quote}])=>[id,{unit,mxUnit,freight,mxFreight,basis,stock,sample,quote}]);
   return {pricing:{date:supply.date,rows:Object.fromEntries(entries)}};
 }
 function storeRecord(slug,option){
@@ -350,8 +350,10 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
   function selectedCost(p,code){
     const codes=parts(p,code),rows=codes.map(c=>lookup(p,c));
     if(!pricing?.date||rows.some(row=>!row))return null;
-    const unit=rows.every(r=>r.unit)?rows.reduce((n,r)=>n+r.unit,0):null;
-    const basis=rows.every(r=>r.basis===rows[0].basis)?rows[0].basis:"feed";
+    const mx=currency()==="MXN",field=mx?"mxUnit":"unit";
+    const unit=rows.every(r=>r[field])?rows.reduce((n,r)=>n+r[field],0):null;
+    let basis=rows.every(r=>r.basis===rows[0].basis)?rows[0].basis:"feed";
+    if(mx&&basis!=="owned"&&basis!=="pending")basis=unit?"mxList":"pending";
     const freight=rows.length===1?(currency()==="MXN"?rows[0].mxFreight:currency()==="USD"?rows[0].freight:null):null;
     const counts=new Map();
     for(const c of codes)counts.set(c,(counts.get(c)||0)+1);
@@ -363,15 +365,18 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     feed:tr("DSers item quote","Cotización DSers"),
     import:tr("Import estimate","Costo estimado"),
     list:tr("Regular listing reference","Referencia de lista"),
+    mxList:tr("Mexico item reference","Referencia en México"),
     owned:tr("Our inventory","Inventario propio"),
     pending:tr("Repeat price pending","Precio habitual pendiente")
   })[b];
   function costTag(p,code){
     const price=selectedCost(p,code);
     if(!price)return "";
-    const quote=price.unit&&price.freight!=null&&currency()==="USD"&&["regular","feed"].includes(price.basis);
-    const label=quote?(price.basis==="regular"?tr("Regular + shipping","Habitual + envío"):tr("DSers + shipping","DSers + envío"))+" · "+usd(price.unit+price.freight):
-      price.unit?caption(price.basis)+" · "+usd(price.unit)+(currency()!=="USD"?tr(" (US)"," (EE. UU.)"):""):caption(price.basis);
+    const landed=price.unit&&price.freight!=null;
+    const label=landed?(price.basis==="regular"?tr("Regular + shipping","Habitual + envío"):
+      price.basis==="feed"?tr("DSers + shipping","DSers + envío"):
+      price.basis==="mxList"?tr("MX est. incl. shipping","Est. MX con envío"):tr("Est. incl. shipping","Est. con envío"))+" · "+usd(price.unit+price.freight):
+      price.unit?caption(price.basis)+" · "+usd(price.unit)+(!["USD","MXN"].includes(currency())?tr(" (US)"," (EE. UU.)"):""):caption(price.basis);
     return '<div class="cost-tag" data-review-only>'+label+'</div>';
   }
   function records(p,choice){
@@ -385,17 +390,18 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     const state='<div class="review-map"><span>'+stage+'</span>'+links+'</div>';
     if(!price)return state;
     const {unit,freight,basis,counts,stock,quote}=price;
-    const us=currency()==="USD",mx=currency()==="MXN",listed=basis==="list"||basis==="import";
+    const us=currency()==="USD",mx=currency()==="MXN",listed=basis==="list"||basis==="import"||basis==="mxList";
     const costLine=(label,num)=>'<div class="supply-row"><span>'+label+'</span><b>'+num+'</b></div>';
     const pending=tr("Unconfirmed","Sin confirmar");
-    const rows=unit?costLine(caption(basis)+(us?"":tr(" · US"," · EE. UU.")),usd(unit)):"";
-    const totals=unit&&us&&freight!=null?costLine(listed?tr("Budget with shipping","Presupuesto con envío"):tr("Item + shipping","Artículo + envío"),usd(unit+freight)):"";
+    const rows=unit?costLine(caption(basis)+(us||mx?"":tr(" · US"," · EE. UU.")),usd(unit)):"";
+    const totals=unit&&(us||mx)&&freight!=null?costLine(listed?tr("Budget with shipping","Presupuesto con envío"):tr("Item + shipping","Artículo + envío"),usd(unit+freight)):"";
     const compareRate=quote&&us?costLine(tr("Current DSers item quote","Cotización actual de DSers"),usd(quote)):"";
     const lane=mx?"Aguascalientes, MX":us?"Alabama, US":null;
     const shipping=costLine(lane?tr("Shipping to ","Envío a ")+lane:tr("Supplier shipping","Envío del proveedor"),freight!=null?usd(freight):pending);
-    const breakdown=parts(p,choice).length>1?[...counts].map(([c,n])=>{const row=lookup(p,c);return (p.choices.find(a=>a.code===c)?.label[lang()]||"")+" × "+n+(row.unit?" · "+usd(n*row.unit):"")}).join(" / "):"";
-    const stockNote=!p.testOnly&&stock>0&&stock<10?tr("Last check · "+stock+" available","Última consulta · "+stock+" disponibles"):"";
-    const caution=basis==="regular"?tr("Before tax. No first-order offers.","Antes de impuestos. Sin ofertas de primera compra."):
+    const breakdown=parts(p,choice).length>1?[...counts].map(([c,n])=>{const row=lookup(p,c),item=mx?row.mxUnit:row.unit;return (p.choices.find(a=>a.code===c)?.label[lang()]||"")+" × "+n+(item?" · "+usd(n*item):"")}).join(" / "):"";
+    const stockNote=us&&!p.testOnly&&stock>0&&stock<10?tr("Last check · "+stock+" available","Última consulta · "+stock+" disponibles"):"";
+    const caution=basis==="mxList"?tr("Mexico listing in USD. Excludes one-time deals and additional taxes. Confirm the DSers price when ordering.","Precio de lista en México en USD. Sin ofertas de primera compra ni impuestos adicionales. Confirma el precio en DSers al pedir."):
+      basis==="regular"?tr("Before tax. No first-order offers.","Antes de impuestos. Sin ofertas de primera compra."):
       basis==="list"?tr("Welcome deal excluded. Confirm this option’s repeat rate.","Sin oferta de bienvenida. Falta confirmar el precio habitual de esta opción."):
       basis==="owned"?tr("Our warehouse variant. No supplier substitution.","Variante de nuestro almacén. Sin sustituciones."):
       basis==="import"?tr("Estimate from the imported cost. Regular price unconfirmed.","Estimación del costo importado. Precio habitual sin confirmar."):
@@ -404,7 +410,7 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     return '<section class="supply-box" data-review-only aria-live="polite">'+
       '<div class="supply-head"><b>'+(basis==="owned"?caption(basis):tr("AliExpress · Supplier cost","AliExpress · Costo del proveedor"))+'</b><span>'+pricing.date+'</span></div>'+
       (breakdown?'<p>'+breakdown+'</p>':"")+rows+(basis==="owned"?"":shipping+totals+compareRate)+
-      '<p>'+caution+(!us&&basis!=="owned"?" "+tr("US item price only. Local item price pending.","Precio del artículo en EE. UU. Falta el precio local."):"")+'</p>'+
+      '<p>'+caution+(!us&&!mx&&unit&&basis!=="owned"?" "+tr("US item price only. Local item price pending.","Precio del artículo en EE. UU. Falta el precio local."):"")+'</p>'+
       (freight!=null?'<p>'+tr("Tracked shipping for one listing unit. Final cost may vary.","Envío con rastreo de una unidad de la publicación. El costo final puede variar.")+'</p>':"")+
       (stockNote?'<p>'+stockNote+'</p>':"")+state+'</section>';
   }
@@ -440,14 +446,15 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
         const r=data.rows[key];
         if(!r||!["regular","feed","list","import","owned","pending"].includes(r.basis))throw Error();
         const clean={basis:r.basis};
-        for(const f of ["unit","quote","freight","mxFreight","sample"]){
+        for(const f of ["unit","quote","freight","mxFreight","sample","mxUnit"]){
+          if(f==="mxUnit"&&r[f]===undefined){clean[f]=null;continue;}
           if(r[f]!==null&&(!Number.isSafeInteger(r[f])||r[f]<0||r[f]>1000000))throw Error();
           clean[f]=r[f];
         }
         next[key]=clean;
       }
       pricing.rows=next;pricing.date=data.date;
-      localMessage=tr("Local US costs in USD · this tab only · ","Costos locales en USD · solo en esta pestaña · ")+pricing.date;
+      localMessage=tr("US and Mexico costs in USD · this tab only · ","Costos de EE. UU. y México en USD · solo en esta pestaña · ")+pricing.date;
     }catch{
       localMessage=tr("Choose the local M13_local_prices.json file for this collection.","Elige el archivo local M13_local_prices.json de esta colección.");
     }
@@ -466,6 +473,27 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     const result=await response.json();
     if(result.total!==bill.payload.total||result.currency!==currency()||JSON.stringify(result.lines)!==JSON.stringify([...cart]))throw Error();
     return result;
+  }
+  function bagCost(bill){
+    if(!pricing?.date||!["USD","MXN"].includes(currency()))return "";
+    const mx=currency()==="MXN";
+    let items=0,shipping=0,units=0,quoted=true;
+    for(const [key,q] of bill.payload.lines){
+      const [id,code]=key.split("~"),p=byId.get(id);
+      const price=p&&selectedCost(p,code);
+      if(!price?.unit||p.testOnly||price.stock===0)return "";
+      items+=price.unit*q;
+      units+=q;
+      if(price.freight==null)quoted=false;
+      else shipping+=price.freight*q;
+    }
+    if(!items)return "";
+    const exact=quoted&&units===1;
+    const title=tr("Supplier estimate","Estimación del proveedor")+" · "+(mx?"MX":"US");
+    const info=exact?tr("Items","Artículos")+" "+usd(items)+" + "+tr("tracked shipping","envío con rastreo")+" "+usd(shipping):
+      tr("Items only. Confirm combined shipping before ordering.","Solo artículos. Confirma el envío combinado antes de pedir.");
+    return '<section class="supply-box" data-review-only><div class="supply-head"><b>'+title+'</b><b>'+usd(items+(exact?shipping:0))+'</b></div><p>'+info+'</p><p>'+
+      tr("Before additional tax. One-time deals excluded.","Sin impuestos adicionales ni ofertas de primera compra.")+'</p></section>';
   }
   function sampleSubtotal(bill){
     if(!pricing?.date||currency()!=="USD")return null;
@@ -551,7 +579,7 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
       if(btn.isConnected&&$("#cart-error"))$("#cart-error").textContent=tr("Couldn’t verify this bag. Your items are saved. Please retry.","No se pudo verificar la bolsa. Conservamos tus artículos. Vuelve a intentarlo.");
     }finally{btn.disabled=false;btn.textContent=label}
   }
-  return {onShelf,costTag,showShopify,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
+  return {onShelf,costTag,bagCost,showShopify,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
 }
 
 const sampleStyles=`

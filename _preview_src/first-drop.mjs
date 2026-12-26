@@ -314,7 +314,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const badge=(text,kind="")=>'<span class="signup-confirmed-pill '+kind+'">'+text+'</span>';
   const amount=p=>money(quoteItem(p).finalPrice);
   function controls(){
-    $("#preview-label").textContent=extend?tr("Preview · Test checkout · No charges","Vista previa · Compra de prueba · Sin cobros"):tr("Preview only · ordering closed","Vista previa · pedidos cerrados");
+    $("#preview-label").textContent=extend?(setup.pricing?tr("Preview · Shopify payments are real","Vista previa · Pagos reales en Shopify"):tr("Preview · Test checkout · No charges","Vista previa · Compra de prueba · Sin cobros")):tr("Preview only · ordering closed","Vista previa · pedidos cerrados");
     $("#mode").innerHTML='<label for="scenario">'+tr("Preview","Simulación")+'</label><select id="scenario">'+
       Object.keys(clockOrigins).map((k,i)=>'<option value="'+k+'" '+(k===clock?'selected':'')+'>'+[tr("Launch + New Year","Lanzamiento + Año Nuevo"),tr("Launch only","Solo lanzamiento"),tr("New Year only","Solo Año Nuevo"),tr("Today · offers off","Hoy · sin ofertas")][i]+'</option>').join("")+'</select>'+
       '<button data-auth>'+({signed_out:tr("Try signup","Probar registro"),qualifying:tr("Signed in","Sesión activa"),pending:tr("Pending","Pendiente"),redeemed:tr("Redeemed","Canjeado")})[identity]+'</button>';
@@ -511,7 +511,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
         const [slug,size]=id.split("~"),p=byId.get(slug),limit=choice(p,size)?.limit||9;
         return '<div class="item"><div class="thumb">'+image(p,true,size)+'</div><div><strong>'+p.title[l]+'</strong><div class="variant">'+chosenText(p,size)+'</div><div class="qty"><button data-less="'+id+'" aria-label="'+tr("Remove one ","Quitar una unidad de ")+p.title[l]+'">−</button>'+q+'<button data-add="'+id+'" aria-label="'+tr("Add one ","Agregar una unidad de ")+p.title[l]+'" '+(q>=limit?"disabled":"")+'>+</button></div></div><b>'+money(q*quoteItem(p,size).finalPrice)+'</b></div>';
       }).join("")+
-      (bill?bill.totals+footer()+'<button type="button" class="cta wide" data-checkout>'+tr("Checkout","Finalizar compra")+' · '+bill.amount+' →</button>':
+      (bill?bill.totals+(ext.bagCost?.(bill)||"")+footer()+'<button type="button" class="cta wide" data-checkout>'+tr("Checkout","Finalizar compra")+' · '+bill.amount+' →</button>':
        cart.size?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':'<p>'+tr("Your bag is empty.","Tu bolsa está vacía.")+'</p>')+
       '<button class="'+(bill?"continue":"cta")+'" data-back>'+tr("Continue shopping","Seguir comprando")+'</button></div>');
     if(bill){

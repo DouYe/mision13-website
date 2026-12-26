@@ -182,7 +182,7 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   const ext=ui({setup,tr:a=>a,lang:()=>"en",currency:()=>cur,render:()=>renders++,
     byId:new Map([[p.id,p]]),cart:new Map([["new-figure-kit~red",1]]),
     panel:{querySelector:()=>({insertAdjacentHTML:(_,html)=>{out=html}})}});
-  const raw={unit:999,freight:117,mxFreight:464,basis:"regular",quote:623,sample:452};
+  const raw={unit:999,mxUnit:555,freight:117,mxFreight:464,basis:"regular",quote:623,sample:452};
   const load=async(row,date="2026-02-07")=>handlers.change({target:{matches:()=>true,files:[{size:332,text:async()=>JSON.stringify({date,rows:{"figure-kit~red":row}})}]}});
   assert.ok(ext.onShelf().includes("Load costs"));
   assert.equal(ext.costTag(p,"red"),"");
@@ -194,7 +194,26 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   assert.match(ext.records(p,"red"),/6\.23/);
   assert.equal(http.length,0);
   cur="MXN";
-  assert.ok(ext.records(p,"red").includes("Aguascalientes")&&!ext.records(p,"red").includes("11.16"));
+  assert.match(ext.costTag(p,"red"),/MX est.*10\.19/);
+  const cost=(...lines)=>ext.bagCost({payload:{lines}});
+  assert.match(cost(["new-figure-kit~red",1]),/10\.19/);
+  assert.match(cost(["new-figure-kit~red",2]),/11\.10.*Items only/);
+  assert.match(cost(["new-figure-kit~pick.red.red",1]),/11\.10.*Items only/);
+  assert.equal(cost(["new-figure-kit~red",1],["new-figure-kit~gray",1]),"");
+  cur="EUR";
+  assert.equal(cost(["new-figure-kit~red",1]),"");
+  cur="MXN";
+  const mxPanel=ext.records(p,"red");
+  for(const text of ["Aguascalientes","5.55","4.64","10.19","Confirm the DSers"])assert.ok(mxPanel.includes(text));
+  for(const text of ["11.16","9.99","6.23","US item price only"])assert.ok(!mxPanel.includes(text));
+  const mxPack=ext.records(p,"pick.red.red.red");
+  assert.match(mxPack,/Red × 3 · US\$16\.65/);
+  assert.match(mxPack,/Unconfirmed/);
+  assert.doesNotMatch(mxPack,/4\.64|10\.19|9\.99/);
+  await load({...raw,mxUnit:undefined});
+  assert.ok(ext.costTag(p,"red").includes("pending"));
+  assert.doesNotMatch(ext.records(p,"red"),/9\.99|11\.16|10\.19/);
+  await load(raw);
   cur="USD";
   const payload={lines:[["new-figure-kit~red",1]],currency:"USD",total:1245,events:[],member:false};
   await ext.showShopify({payload,amount:"$12.45"},{isConnected:true});
@@ -202,7 +221,7 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   assert.match(out,/4\.52/);
   ext.click({dataset:{hideCosts:""}});
   assert.equal(ext.costTag(p,"red"),"");
-  assert.equal(renders,4);
+  assert.equal(renders,6);
 });
 
 // Synthetic stock and identifiers only. The review path and real costs are never committed.
