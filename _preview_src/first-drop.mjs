@@ -162,9 +162,7 @@ export function firstDropItems(mobile=false,index=storeIndex) {
     const opts=row.choices||[{code:"default"}];
     const linked=!!index&&opts.every(o=>!!resolveDropOption(slug,o.code,index))&&
       (!row.sameProductAs||index[slug]?.product===index[row.sameProductAs]?.product);
-    const demo=(slug==="mono-3pack"||slug==="figure-kit")&&index?.["mono-3pack"]?.previewColors===true&&
-      !!resolveDropOption("mono-3pack","mono",index);
-    if(index&&!linked&&!demo)return [];
+    if(index&&!linked)return [];
     const photos=row.photos.map(s=>prefix+s);
     const choices=row.choices?.map(o=>({code:o.code,label:o.label,description:o.description,
       photo:prefix+o.file,prices:offers[o.tier]}))||[];

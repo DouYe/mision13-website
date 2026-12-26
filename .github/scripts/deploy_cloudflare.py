@@ -240,7 +240,9 @@ def collect_assets(root: Path, skip_dirs):
 
 def bind_catalog(modules, preview, source):
     # Only product and variant references, never Shopify Admin credentials or supplier data.
-    key = "first-drop.mjs" if preview else "_preview_src/first-drop.mjs"
+    if not preview or "_preview_src/first-drop.mjs" in modules:
+        raise ValueError("Shopify option references belong on preview only")
+    key = "first-drop.mjs"
     code = modules[key]
     tag = b"/* DROP01_BINDING */ null"
     if code.count(tag) != 1:
@@ -255,14 +257,7 @@ def bind_catalog(modules, preview, source):
         return out
     catalog = json.loads(source, object_pairs_hook=unique)
     wanted = {r["slug"]:{v["code"] for v in r.get("choices",[{"code":"default"}])} for r in rows}
-    # During the photo rollout we can still use the previously verified snapshot.
-    # It has one trio preset and no individual kits. Never invent their IDs or
-    # substitute a different variant. Their color selectors are visual demos.
-    legacy = set(catalog) == (set(wanted)-{"figure-kit"}) | {"red-figure","bastion-knights"}
-    if legacy:
-        wanted.pop("figure-kit")
-        wanted.update({key:{"default"} for key in ("mono-3pack","red-figure","bastion-knights")})
-    if len(wanted)!=len(rows)+int(legacy) or set(wanted)!=set(catalog):
+    if len(wanted)!=len(rows) or set(wanted)!=set(catalog):
         raise ValueError("Incomplete catalog binding")
     products, variants=set(), set()
     # The DIY trio and individual kits share one Shopify product, but never a variant.
@@ -278,20 +273,14 @@ def bind_catalog(modules, preview, source):
             if not isinstance(value,str) or not re.fullmatch(r"[0-9]{10,18}",value) or value in group:
                 raise ValueError("Invalid or duplicate Shopify reference")
             group.add(value)
-    if legacy:
-        for retired in ("red-figure","bastion-knights"):
-            entry=catalog.pop(retired)
-            products.remove(entry["product"])
-            variants.remove(entry["variants"]["default"])
-        trio = catalog["mono-3pack"]
-        trio["variants"]={"mono":trio["variants"]["default"]}
-        trio["previewColors"]=True
     modules[key] = code.replace(tag,json.dumps(catalog,separators=(",",":")).encode())
     return len(products),len(variants)
 
 
 def reject_review_links(site):
     """Fail before uploading if review metadata appears in any launch artifact."""
+    if b"/* DROP01_BINDING */ null" not in site[4].get("_preview_src/first-drop.mjs",b""):
+        raise ValueError("Launch must not contain private Shopify draft references")
     forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|listingURLs", re.I)
     def inspect(raw):
         text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
@@ -481,9 +470,9 @@ def main():
     brand, preview = prepare_sites(root)
     source = os.environ.get("DROP01_PRODUCT_INDEX","").strip()
     if source:
-        counts = bind_catalog(brand[4],False,source)
-        if bind_catalog(preview[4],True,source)!=counts:
-            raise ValueError("Inconsistent preview variants")
+        # Keep draft references exclusively on the review host. The clean
+        # mobile layout on the brand host works without any store identifiers.
+        counts = bind_catalog(preview[4],True,source)
         print(f"Verified draft catalog for {counts[0]} products and {counts[1]} choices.")
     elif not options.check:
         sys.exit("Missing private preview catalog")

@@ -27,6 +27,12 @@ def verify():
             pass
         else:
             raise AssertionError("Review-link isolation failed")
+    try:
+        deploy.bind_catalog(brand[4], False, "{}")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("The main Worker accepted Shopify references")
     assert b"PREVIEW_LISTING_URLS" in preview[0]
     assert b"PREVIEW_LISTING_URLS" not in brand[0]
     try:
