@@ -114,6 +114,14 @@ test("Capsules keep seller links in review, and send only the selected SKU to pr
     if(view==="product")assert.equal(result.headers.get("Location"),shop+"/products/"+mapping.handle+"?variant="+mapping[option]);
     if(view==="maker")assert.equal(new URL(result.headers.get("Location")).hostname,"gashapon.jp");
   }
+  const multi="/try/bag?lang=en&items=red.2,single.3,four.1";
+  assert.equal((await get(sample,multi)).status,404);
+  assert.equal((await get(worker,multi,sessionCookie)).status,404);
+  const joined=await get(sample,multi,sessionCookie);
+  assert.equal(joined.status,303);
+  assert.equal(joined.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(1)+":2,"+mapping.single+":3,"+mapping.four+":1?locale=en");
+  for(const lines of ["red.2,four.2","single.6,four.1","green.1,four.1","single.1,ref-01.1","four.3","four.1,four.1","single.0","handle.1","four.1,white.2"])
+    assert.equal((await get(sample,"/try/bag?lang=en&items="+lines,sessionCookie)).status,404);
   for(const option of ["ref-01","__proto__","constructor","all","handle","source","four&option=single","four&qty=2","SINGLE","four.1"])
     assert.equal((await get(sample,base+option+"&lang=es&view=checkout",sessionCookie)).status,404);
   for(const alt of ["single&lang=en&view=checkout&next=example.org","four&lang=de&view=checkout","single&lang=en&view=buy"])

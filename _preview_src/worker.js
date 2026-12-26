@@ -96,14 +96,18 @@ async function ownerSession(req){
 }
 const setReviewCookie=(pass,age)=>({"Set-Cookie":cookieName+"="+pass+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+age});
 export function sampleLines(lines,session){
-  if(!session||typeof lines!=="string"||lines.length>80||!/^([a-z]{3,6}\.[1-9])(,[a-z]{3,6}\.[1-9]){0,5}$/.test(lines))return null;
+  if(!session||typeof lines!=="string"||lines.length>90||!/^([a-z]{3,6}\.[1-9])(,[a-z]{3,6}\.[1-9]){0,7}$/.test(lines))return null;
   const seen=new Set(),pairs=[];
   let count=0;
   for(const pair of lines.split(",")){
-    const [slug,q]=pair.split("."),i=sampleColors.findIndex(([c])=>c===slug);
-    if(i<0||seen.has(slug)||!session.colors[i]||!(Number(q)<=sampleLimit[slug]))return null;
-    seen.add(slug);count+=Number(q);
-    pairs.push(session.colors[i]+":"+q);
+    const [slug,q]=pair.split(".");
+    if(seen.has(slug))return null;
+    seen.add(slug);
+    const capsule=capsuleReview&&(slug==="single"||slug==="four");
+    const variant=capsule?capsuleReview[slug]:session.colors[sampleColors.findIndex(([c])=>c===slug)];
+    if(!variant||(!capsule&&!(Number(q)<=sampleLimit[slug])))return null;
+    count+=Number(q)*(capsule&&slug==="four"?4:1);
+    pairs.push(variant+":"+q);
   }
   return count<=9 ? pairs.join(",") : null;
 }
@@ -199,7 +203,10 @@ async function reviewRoute(req,url){
 
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
 function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoTag}){
-  const {owner,colors,characters}=setup;
+  const {owner,colors:tints,characters,capsule}=setup;
+  const minis=owner&&capsule?capsule.choices.map(c=>({code:c.code,en:c.label.en,es:c.label.es,units:c.count,
+    photo:c.photo,cents:capsule.testCents[c.code],limit:Math.floor(9/c.count)})):[];
+  const colors=[...tints,...minis];
   const USD=cents=>"US$"+(cents/100).toFixed(2);
   const pick=(n)=>colors[n]?.[lang()]||"";
   const open=(href,text,cls="sub-action")=>'<a class="'+cls+'" href="'+href+'" rel="noopener noreferrer" target="_blank">'+text+' ↗</a>';
@@ -249,7 +256,8 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
       '<div class="actions"><button class="cta" data-back>'+tr("Back to the collection","Volver a la colección")+'</button>'+wish(p)+'</div></div>');
   }
   let counts=colors.map((_,i)=>i===0?1:0);
-  const count=()=>counts.reduce((a,b)=>a+b,0);
+  const units=i=>colors[i]?.units||1;
+  const count=()=>counts.reduce((a,b,i)=>a+b*units(i),0);
   const subtotal=()=>colors.reduce((a,c,i)=>a+counts[i]*c.cents,0);
   const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>'+String(characters.length+(setup.capsule?1:0)).padStart(2,'0')+'</b></button>'+
    (owner?'<button class="open-shop" data-shop>'+tr("Buy samples","Comprar muestras")+' <span>↗</span></button>':"")+'</div>';
@@ -263,11 +271,11 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
     const val=colors.flatMap((c,i)=>counts[i]?[c.code+"."+counts[i]]:[]).join(",");
     const target="/try/bag?lang="+lang()+"&amp;items="+val;
     const btn=(slug,name)=>'<button data-preset="'+slug+'">'+name+'</button>';
-    const page='<div class="inner shop-panel"><small>'+tr("PRIVATE · SHOPIFY","PRIVADO · SHOPIFY")+'</small><h2 id="panel-title">'+tr("Build your sample set","Arma tu set de muestras")+'</h2><p>'+tr("Pick up to nine assembled T13 figures. The display stands in the photos are not included.","Elige hasta nueve figuras T13 armadas. Los soportes de las fotos no están incluidos.")+'</p>'+
-      '<div class="sample-presets">'+btn("red",tr("One red","Una roja"))+btn("three",tr("Red, blue, black","Roja, azul y negra"))+btn("all",tr("All available colors","Colores disponibles"))+btn("clear",tr("Clear","Vaciar"))+'</div>'+
-      '<div class="sample-rows">'+colors.map((c,i)=>'<div class="sample-row'+(counts[i]>c.limit?' limited':counts[i]?' picked':'')+'"><button class="sample-pic" data-photo="'+i+'" aria-label="'+tr("Enlarge ","Ampliar ")+pick(i)+'">'+photoTag(c.photo,"",true)+'</button><div><strong>'+pick(i)+'</strong><span>'+USD(c.cents)+'</span>'+(status(c)?'<span class="limit">'+status(c)+'</span>':'')+'</div><div class="qty"><button data-delta="-1" data-index="'+i+'" aria-label="'+tr("Remove ","Quitar ")+pick(i)+'" '+(counts[i]?"":"disabled")+'>−</button><b>'+counts[i]+'</b><button data-delta="1" data-index="'+i+'" aria-label="'+tr("Add ","Agregar ")+pick(i)+'" '+(total>=9||counts[i]>=c.limit?"disabled":"")+'>+</button></div></div>').join("")+'</div>'+
+    const page='<div class="inner shop-panel"><small>'+tr("PRIVATE · SHOPIFY","PRIVADO · SHOPIFY")+'</small><h2 id="panel-title">'+tr("Build your sample set","Arma tu set de muestras")+'</h2><p>'+tr("Up to nine figures total. T13s arrive assembled without display stands.","Hasta nueve figuras en total. Las T13 vienen armadas y sin soporte.")+'</p>'+
+      '<div class="sample-presets">'+btn("red",tr("One red","Una roja"))+btn("three",tr("Red, blue, black","Roja, azul y negra"))+btn("all",tr("All available colors","Colores disponibles"))+(minis.length?btn("mini",tr("1 capsule","1 cápsula"))+btn("four",tr("Set of 4","Set de 4")):"")+btn("clear",tr("Clear","Vaciar"))+'</div>'+
+      '<div class="sample-rows">'+colors.map((c,i)=>(i===tints.length?'<div class="mini-head"><strong>'+capsule.title[lang()]+'</strong><small>'+tr("Fixed pose · 18+ · Authenticity pending","Pose fija · 18+ · Autenticidad por verificar")+'</small></div>':"")+'<div class="sample-row'+(counts[i]>c.limit?' limited':counts[i]?' picked':'')+'"><button class="sample-pic" data-photo="'+i+'" aria-label="'+tr("Enlarge ","Ampliar ")+pick(i)+'">'+photoTag(c.photo,"",true)+'</button><div><strong>'+pick(i)+'</strong><span>'+USD(c.cents)+'</span>'+(status(c)?'<span class="limit">'+status(c)+'</span>':'')+'</div><div class="qty"><button data-delta="-1" data-index="'+i+'" aria-label="'+tr("Remove ","Quitar ")+pick(i)+'" '+(counts[i]?"":"disabled")+'>−</button><b>'+counts[i]+'</b><button data-delta="1" data-index="'+i+'" aria-label="'+tr("Add ","Agregar ")+pick(i)+'" '+(total+units(i)>9||counts[i]>=c.limit?"disabled":"")+'>+</button></div></div>').join("")+'</div>'+
       '<div class="shop-total">'+(blocked?'<div class="stock-problem" role="alert">'+tr("Reduce the highlighted quantities to continue.","Reduce las cantidades marcadas para continuar.")+'</div>':'')+'<div class="row" aria-live="polite"><span>'+total+" "+(total===1?tr("figure","figura"):tr("figures","figuras"))+'</span><strong>'+USD(subtotal())+'</strong></div><p class="fine">'+tr("Real purchase. Shopify confirms prices, shipping and taxes before payment. Preview discounts don’t apply.","Compra real. Shopify confirma precios, envío e impuestos antes de pagar. Sin descuentos de prueba.")+'</p>'+
-      (total&&!blocked?open(target,tr("Checkout with Shopify","Pagar con Shopify"),"cta wide"):'<button disabled class="cta wide">'+(blocked?tr("Adjust quantities","Ajusta las cantidades"):tr("Choose a color","Elige un color"))+'</button>')+'</div>'+
+      (total&&!blocked?open(target,tr("Checkout with Shopify","Pagar con Shopify"),"cta wide"):'<button disabled class="cta wide">'+(blocked?tr("Adjust quantities","Ajusta las cantidades"):tr("Choose an item","Elige un artículo"))+'</button>')+'</div>'+
       '<button class="go-back" data-back>'+tr("Back to preview","Volver a la vista previa")+'</button></div>';
     const y=reset?0:dialog.scrollTop;show(page);dialog.scrollTop=y;
   }
@@ -275,18 +283,29 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
     if(!owner)return "";
     const refs=[];
     const entries=[...lines];
-    if(entries.some(([key])=>key.startsWith("new-capsule-03~")))return entries.length===1&&entries[0][1]===1?capsuleLinks(setup.capsule,entries[0][0].split("~")[1]):'<p class="fine">'+tr("Private checkout is available on each eligible product page separately.","La compra privada se realiza por separado en la página de cada producto disponible.")+'</p>';
+    if(!entries.length)return "";
+    const onlyMini=entries.length===1&&entries[0][0].startsWith("new-capsule-03~")&&entries[0][1]===1;
+    const direct=onlyMini?capsuleLinks(setup.capsule,entries[0][0].split("~")[1]):"";
+    let hasFigures=false;
     for(const [key,q] of entries){
       const [id,selection]=key.split("~");
+      if(id==="new-capsule-03"&&["single","four"].includes(selection)&&setup.capsule){
+        for(let n=0;n<q;n++)refs.push(selection);
+        continue;
+      }
       if(id!=="new-figure-kit"||!selection){refs.length=0;break}
       const codes=selection.startsWith("pick.")?selection.slice(5).split("."):[selection];
-      if(codes.some(c=>!colors.some(o=>o.code===c))){refs.length=0;break}
+      if(codes.some(c=>!tints.some(o=>o.code===c))){refs.length=0;break}
+      hasFigures=true;
       for(let n=0;n<q;n++)refs.push(...codes);
     }
-    const matches=refs.length>0&&refs.length<=9;
-    return '<button type="button" class="sample-cross" data-shop data-sample="'+(matches?refs.join("."):"")+'">'+(matches?
-      tr("Use these colors for assembled samples · No stands","Usar estos colores en muestras armadas sin soporte"):
-      tr("Choose other samples · Assembled figures only","Elegir otras muestras · Solo figuras armadas"))+' ↗</button>';
+    const weight=refs.reduce((v,c)=>v+(c==="four"?4:1),0);
+    const matches=weight>0&&weight<=9;
+    const label=hasFigures&&refs.some(c=>c==="single"||c==="four")?tr("Review capsules + assembled figures · No stands","Revisar cápsulas y figuras armadas sin soporte"):hasFigures?tr("Use these colors for assembled samples · No stands","Usar estos colores en muestras armadas sin soporte"):
+      tr("Review samples together","Revisar muestras juntas");
+    const different=tr("Choose samples separately","Elegir muestras por separado");
+    return direct+(weight>9?'<p class="fine">'+tr("Each private order can include up to nine figures.","Cada pedido privado admite hasta nueve figuras.")+'</p>':"")+
+      '<button type="button" class="sample-cross" data-shop data-sample="'+(matches?refs.join("."):"")+'">'+(matches?label:different)+' ↗</button>';
   }
   function route(id){
     if(id==="samples"){
@@ -313,13 +332,13 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
     }
     if(!present)return false;
     if(x.preset){
-      const indexes=({red:[0],three:[0,1,2],all:colors.map((_,i)=>i),clear:[]})[x.preset];
+      const indexes=({red:[0],three:[0,1,2],all:tints.map((_,i)=>i),mini:[tints.length],four:[tints.length+1],clear:[]})[x.preset];
       counts=colors.map((c,i)=>Number(c.limit>0&&indexes.includes(i)));sampleBag(false);
       dialog.querySelector('[data-preset="'+x.preset+'"]')?.focus({preventScroll:true});return true;
     }
     if(x.delta){
       const i=Number(x.index),d=Number(x.delta);
-      if(Number.isInteger(i)&&colors[i]&&((d===1&&count()<9&&counts[i]<colors[i].limit)||(d===-1&&counts[i]>0))){
+      if(Number.isInteger(i)&&colors[i]&&((d===1&&count()+units(i)<=9&&counts[i]<colors[i].limit)||(d===-1&&counts[i]>0))){
         counts[i]+=d;sampleBag(false);
         const root=dialog.querySelectorAll(".sample-row")[i];
         (root.querySelector('[data-delta="'+d+'"]:enabled')||root.querySelector('button[data-delta]:enabled'))?.focus({preventScroll:true});
@@ -352,6 +371,7 @@ const sampleStyles=`.sample-tools,.review-map,.sample-presets,.sample-row,.relat
 .sample-cross,.go-back{width:100%;margin-top:10px}.sample-presets{margin-bottom:8px;gap:5px}.sample-presets button{font-size:12px;padding:8px 10px}
 #panel:has(.shop-panel){display:block;width:100%}dialog:has(.shop-panel){width:min(95vw,590px)}.inner.shop-panel{padding:24px 22px 12px;width:100%;max-width:none}
 .shop-panel p{font-size:14px;line-height:1.42;margin:10px 0 15px;color:#c0c4d1}
+.mini-head{grid-column:1/-1;padding:9px 4px 4px;display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px}.mini-head small{color:#c3cbd9;font:500 12px/1.4 Inter,system-ui}.sample-rows .sample-row>div:nth-child(2){min-width:0;overflow-wrap:anywhere}
 .sample-row{flex-wrap:nowrap;gap:12px;padding:6px;border:1px solid transparent;border-bottom-color:#30323b;min-height:69px}
 .sample-row.picked{border-radius:10px;background:#142921;border-color:#2b5846}.sample-row .qty{margin:0 0 0 auto;gap:8px;font-size:15px}.sample-row .qty b{min-width:15px;text-align:center}.sample-row .qty button{font-size:22px;background:#2d3442;min-width:42px;min-height:42px}.sample-row .qty button:disabled{opacity:.35}
 .sample-row.limited{background:#392224;border-color:#d57176;border-radius:10px}.sample-row .limit,.stock-problem{color:#ffd18b;font-weight:700;line-height:1.3;font-size:12px}.stock-problem{margin-bottom:6px}.shop-total button:disabled{cursor:not-allowed;opacity:.65}
@@ -361,7 +381,29 @@ const sampleStyles=`.sample-tools,.review-map,.sample-presets,.sample-row,.relat
 @media(min-width:640px){dialog:has(.shop-panel){width:min(95vw,680px)}.sample-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.sample-row{gap:9px}.sample-row .qty{gap:6px}.sample-row .qty button{min-width:40px}.sample-pic img{width:60px;height:60px}}
 @media(max-height:720px){.shop-total{position:static}}
 @media(max-width:375px){.shop-panel .sample-row{gap:5px}.shop-panel .qty button{min-width:35px}}
-@media(max-width:662px){#grid:has(.ref-card):not(:has(article:not(.ref-card))){grid-template-columns:1fr 1fr;gap:10px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .card .picture{aspect-ratio:1}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .desc{padding:9px;gap:5px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .desc strong{font-size:16px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .desc small{font-size:9px;letter-spacing:.02em}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .tile{padding:0 7px 8px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .review-label{padding:8px;font-size:11px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .tile .cta{padding:8px 6px;font-size:12px}}`;
+#grid[data-anime=true]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#grid[data-anime=true] #new-capsule-03{grid-column:1/-1}
+#grid #new-capsule-03 .card .picture{background:#fff}
+#grid[data-anime=true] .cap-copy{display:block;line-height:1.5;color:#c6cbd3;font-size:14px;margin-top:9px;max-width:32ch}
+@media(min-width:663px){
+ #grid[data-anime=true] #new-capsule-03{display:grid;grid-template-columns:minmax(0,1fr) minmax(276px,34%);align-items:center}
+ #grid[data-anime=true] #new-capsule-03 .tile{margin:0;padding:14px}
+ #grid[data-anime=true] #new-capsule-03 .wish{left:12px;top:12px;right:auto}
+ #grid[data-anime=true] #new-capsule-03 .card .picture{max-height:264px;aspect-ratio:auto;height:264px}
+ #grid[data-anime=true] #new-capsule-03 .card{align-self:stretch;align-items:center;justify-content:center}
+}
+@media(min-width:957px){
+ #grid[data-anime=true]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #grid[data-anime=true] #new-capsule-03 .card{display:grid;grid-template-columns:minmax(270px,48%) minmax(0,1fr)}
+ #grid[data-anime=true] #new-capsule-03 .card .picture{max-height:none;align-self:stretch;height:auto}
+ #grid[data-anime=true] #new-capsule-03 .card .picture img{position:absolute;inset:0}
+ #grid[data-anime=true] #new-capsule-03 .desc{padding:22px 20px;gap:10px}
+ #grid[data-anime=true] #new-capsule-03 .desc strong{font-size:clamp(24px,2.35vw,35px);letter-spacing:-.04em}
+ #grid[data-anime=true] #new-capsule-03 .desc>span{font-size:16px}
+ #grid[data-anime=true] #new-capsule-03 .tile{padding:20px}
+}
+@media(max-width:956px){#grid[data-anime=true] .cap-copy{display:none}}
+@media(max-width:662px){#grid[data-anime=true]{gap:10px}#grid[data-anime=true] .ref-card .card .picture{aspect-ratio:1}#grid[data-anime=true] .ref-card .card .desc{padding:9px;gap:5px}#grid[data-anime=true] .ref-card .card .desc strong{font-size:16px}#grid[data-anime=true] .ref-card .card .desc small{font-size:9px;letter-spacing:.02em}#grid[data-anime=true] .ref-card .tile{padding:0 7px 8px}#grid[data-anime=true] .ref-card .review-label{padding:8px;font-size:11px}#grid[data-anime=true] .ref-card .tile .cta{padding:8px 6px;font-size:12px}}`;
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
