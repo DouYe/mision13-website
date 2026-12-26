@@ -1,5 +1,6 @@
 import {join} from "./launch.mjs";
 import {account} from "./account.mjs";
+import {privateDemo} from "./private-demo.mjs";
 // The main site keeps hearts in the browser. Only the preview host accepts wishlist votes.
 const PREVIEW = false;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
@@ -281,6 +282,7 @@ export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
     if (url.pathname.startsWith("/fulfillment-test")) return fulfillmentTest(req,env,url);
+    if (url.pathname.startsWith("/private-testing")) return privateDemo(req,url);
     if (url.pathname==="/previous-wishlist") return previousList(req,url);
     if (url.pathname.startsWith("/api/launch/")) return join(req,env);
     if (url.pathname.startsWith("/api/account/")) return account(req,env.DB,env.FACEBOOK_APP_SECRET);

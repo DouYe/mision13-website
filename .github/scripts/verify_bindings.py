@@ -21,8 +21,8 @@ def verify():
                 "frame-src 'self' https://www.mision13.com/previous-wishlist;" in site[3]) != is_main:
             raise ValueError("Check previous wishlist reader isolation")
         modules = site[4]
-        if (".github/auth/facebook.mjs" in modules) != is_main:
-            raise ValueError("Facebook module mounted on the wrong site")
+        if (".github/auth/facebook.mjs" in modules) != is_main or ("private-demo.mjs" in modules) != is_main:
+            raise ValueError("Production-only module mounted on the wrong site")
         if any(path.startswith("/.github/") or path.endswith(".mjs") for path in site[1]):
             raise ValueError("A private server module appeared in the public manifest")
         with patch.dict("os.environ", {"LAUNCH_SHEETS_AUTH": "simulated"}, clear=True), \
@@ -39,7 +39,7 @@ def verify():
                 return (any(fnmatchcase(path, pat) for pat in first if not pat.startswith("!"))
                         and not any(fnmatchcase(path, pat[1:]) for pat in first if pat.startswith("!")))
             for path in ["/api/account/session", "/api/launch/join", "/catalog/", "/previous-wishlist", "/qr", "/qr/5",
-                         "/products/mision13-escuadron-clasico", "/collections/iconos",
+                         "/private-testing/example", "/products/mision13-escuadron-clasico", "/collections/iconos",
                          "/es-mx/collections/iconos", "/en", "/1234/orders/example", "/cart"]:
                 if not matches(path):
                     raise ValueError(f"Missing Worker route for {path}")

@@ -31,7 +31,7 @@ EXCLUDED_FILES = {
     ".nojekyll",
     "CNAME",
     "UPDATE_GUIDE.md",
-    "worker.js", "launch.mjs", "account.mjs",
+    "worker.js", "launch.mjs", "account.mjs", "private-demo.mjs",
     ".gitignore",
     ".assetsignore",
 }
@@ -250,15 +250,17 @@ def prepare_sites(root):
         if worker.count(expected) != 1:
             raise ValueError("Wrong Worker for this site")
         manifest, hashed = collect_assets(src, EXCLUDED_DIRS)
-        server_files = ("launch.mjs", "account.mjs", ".github/auth/google-jose.mjs", ".github/auth/facebook.mjs")
+        server_files = ("launch.mjs", "account.mjs", "private-demo.mjs", ".github/auth/google-jose.mjs", ".github/auth/facebook.mjs")
         if any("/"+name in manifest for name in server_files):
             raise ValueError("Server files must stay private")
         if preview and any(k in worker for k in (b"LAUNCH_SHEETS_AUTH", b"FACEBOOK_APP_SECRET",
-                                               b"launch.mjs", b"account.mjs", b"facebook.mjs")):
+                                               b"launch.mjs", b"account.mjs", b"private-demo.mjs", b"facebook.mjs")):
             raise ValueError("Do not bind private integrations to a preview")
-        if not preview and any(b'from "./'+n.encode()+b'"' not in worker for n in server_files[:2]):
+        if not preview and any(b'from "./'+n.encode()+b'"' not in worker for n in server_files[:3]):
             raise ValueError("Missing production integration")
         modules = {} if preview else {n:checked_file(root, root/n) for n in server_files}
+        if not preview:
+            check_copy(modules["private-demo.mjs"])
         site_headers = headers
         if preview:
             site_headers = headers.replace(" frame-src 'self';", "").replace("  Cross-Origin-Opener-Policy: same-origin-allow-popups\n", "")
