@@ -525,26 +525,34 @@ test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guar
   assert.match(ref02Stems.black,/S12af9b3db27b4679aec71f908f19c9c0I\.webp\?width=832$/);
   assert.match(ref02Stems.black1,/Sc3308a664fba41dc97ff951873988609x\.webp\?width=832$/);
   assert.match(ref02Stems.split,/S29f5b6f3bf20474cb2b3949212ce8fd29\.webp\?width=832$/);
-  // Backward-calculated promo ladder math hits exact target at -30% and restores regular post-expiry across all 5 markets
+  // Backward-calculated promo ladder math hits exact target at -30% with zero .5 ties and matches exact Dec 27-Jan 3 schedule
   const prec={USD:2,MXN:0,EUR:2,CLP:0,PEN:2};
   const pData={emailSignupPct:5,markets:Object.fromEntries(Object.entries(prec).map(([k,dec])=>[k,{dec,threshold:Infinity}]))};
   const events=setup.promoEvents;
+  assert.deepEqual(events.map(e=>[e.id,e.pct,e.startUtc,e.endUtc]),[
+    ["launch_drop",15,"2026-12-27T18:51:00Z","2027-01-03T18:51:00Z"],
+    ["new_year_eve",10,"2026-12-27T18:51:00Z","2027-01-03T18:51:00Z"]
+  ]);
+  assert.doesNotMatch(doc,/0 active|only 2 expired|Shopify Discounts|电子邮件订阅者|awaiting 68-variant/i);
   const targets={USD:19.87,MXN:369,EUR:17.99,CLP:17242,PEN:63.67};
   for(const [cur,target] of Object.entries(targets)){
     const reg=promoRegular(target,prec[cur]);
+    const u=Math.round(reg*(10**prec[cur]));
+    for(const pct of [15,10,5])assert.notEqual((u*pct)%100,50,"tie-free "+cur);
     const prod={regular:{[cur]:reg},promoMarkets:Object.keys(prec)};
     const at30=quoteUnit(prod,cur,events,"qualifying",pData);
     const at25=quoteUnit(prod,cur,events,"signed_out",pData);
-    const at10=quoteUnit(prod,cur,[events[1]],"signed_out",pData);
     const post=quoteUnit(prod,cur,[],"qualifying",pData);
     assert.equal(at30.finalPrice,target,"exact -30% target for "+cur);
     assert.equal(at30.totalPct,30);
     assert.equal(at25.totalPct,25);
     assert.ok(at25.finalPrice>target&&at25.finalPrice<reg);
-    assert.equal(at10.totalPct,10);
     assert.equal(post.finalPrice,reg);
     assert.equal(post.promoActive,false);
   }
+  // Tie-free verification for boundary pack prices (e.g. $78.74 -> $112.48, not $112.50)
+  assert.equal(promoRegular(78.74,2),112.48);
+  assert.equal(promoRegular(57742,0),82488);
   // Clone 8 MX 404 route guard when mapped to 3256813212869977 + warehouse freshness normalization
   const mxOps=structuredClone(dbgOpsFixture);
   mxOps.variants["clone-8~gray"].fallback.aliexpressUrl="https://www.aliexpress.us/item/3256813212869977.html";
@@ -557,4 +565,5 @@ test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guar
   const dbgJson=await (await get(canonicalWorker,root+"/try/debug-data",dbgCookie)).json();
   assert.match(dbgJson.nssFreshness,/signed 12:10 Dec 26 CST/);
   assert.doesNotMatch(dbgJson.nssFreshness,/12:00 PT|in transit/i);
+  assert.match(dbgJson.promoSyncStatus,/Dec 27 10:51am PST/);
 });

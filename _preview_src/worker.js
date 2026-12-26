@@ -166,8 +166,8 @@ export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null,currency="US
     reason:v.primary?(fb?"NSS owned stock=0 and vetted DSers fallback stock=0 (no substitution)":"NSS owned stock=0; no vetted equivalent DSers fallback"):"Supplier stock=0"};
 }
 const canonicalPromoEvents=[
-  {id:"launch_drop",pct:15,startUtc:"2026-12-26T18:00:00Z",endUtc:"2027-01-03T18:41:00Z",name:{es:"Lanzamiento",en:"Launch"}},
-  {id:"new_year_eve",pct:10,startUtc:"2026-12-26T18:00:00Z",endUtc:"2027-01-03T19:00:00Z",name:{es:"Año Nuevo",en:"New Year"}}
+  {id:"launch_drop",pct:15,startUtc:"2026-12-27T18:51:00Z",endUtc:"2027-01-03T18:51:00Z",name:{es:"Lanzamiento",en:"Launch"}},
+  {id:"new_year_eve",pct:10,startUtc:"2026-12-27T18:51:00Z",endUtc:"2027-01-03T18:51:00Z",name:{es:"Año Nuevo",en:"New Year"}}
 ];
 const brandContent={
   socials:[
@@ -760,7 +760,8 @@ async function reviewRoute(req,url){
       outVariants[k]={...cleaned,route:computeOptionRoute(k,1,debugOps,null,"USD"),mxRoute:computeOptionRoute(k,1,debugOps,null,"MXN")};
     }
     return new Response(JSON.stringify({
-      updatedAt:"2026-12-26T10:35:00-08:00",nssFreshness,rightsNotice:debugOps.rightsNotice,
+      updatedAt:"2026-12-26T11:10:00-08:00",nssFreshness,rightsNotice:debugOps.rightsNotice,
+      promoSyncStatus:"Shopify automatic order discounts saved (Launch 15% + New Year 10% + Email subscriber 5% segment) for Dec 27 10:51am PST – Jan 3 10:51am PST; awaiting 68-variant 5-market regular price sync before flipping shopifyPromoSynced=true.",
       dsersPortal:debugOps.dsersPortal,nssComponents:debugOps.nssComponents,variants:outVariants,
       debugOnlyCatalog:debugOps.debugOnlyCatalog||[]
     }),{status:200,headers:{...reviewHeaders,"Content-Type":"application/json"}});
@@ -962,18 +963,17 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
       '</div></section>';
   }
   const banner=()=>!debugOn?"":(promoPreview&&!setup.shopifyPromoSynced?
-    tr("OWNER CAMPAIGN PREVIEW (#3+#5) · Shopify Discounts not synced yet — customer mode & live checkout still charge exact verified flat prices","VISTA PREVIA DE CAMPAÑA (#3+#5) · Shopify Discounts sin sincronizar aún — el modo cliente y Shopify siguen cobrando los precios verificados"):
+    tr("OWNER CAMPAIGN PREVIEW (#3+#5) · Customer mode & live checkout still charge current catalog prices until synced","VISTA PREVIA DE CAMPAÑA (#3+#5) · El modo cliente y el pago actual mantienen los precios vigentes hasta sincronizar"):
     tr("OWNER DEBUG MODE · Server-authenticated operational overlay (OFF = clean customer store)","MODO DEBUG · Capa operativa autenticada (OFF = tienda limpia de clientes)"));
   function onShelf(){
     if(!debugOn||!debugData)return "";
     const clk=getClock?.()||"live",idn=getIdentity?.()||"signed_out";
-    const clkBtns=[["live","Live UTC"],["later","Launch Ended (−10%)"],["expired","Post-Expiry (Regular)"]].map(([k,lbl])=>'<button type="button" class="dbg-btn'+(clk===k?' active':'')+'" data-dbg-clock="'+k+'">'+lbl+'</button>').join("");
-    const idBtns=[["signed_out","Signed out (−25%)"],["qualifying","Qualifying (−30%)"],["pending","Pending"],["redeemed","Redeemed"]].map(([k,lbl])=>'<button type="button" class="dbg-btn'+(idn===k?' active':'')+'" data-dbg-ident="'+k+'">'+lbl+'</button>').join("");
-    const syncNote=setup.shopifyPromoSynced?"Shopify Discounts synced.":
-      "Shopify Discounts: 0 active (only 2 expired) — Customer mode preserves exact live Shopify prices; toggle Campaign Preview to inspect #3+#5 promo UI & expiry.";
+    const clkBtns=[["live","Live UTC"],["both","Active Event (−25% / −30%)"],["expired","Post-Expiry (Regular)"]].map(([k,lbl])=>'<button type="button" class="dbg-btn'+(clk===k?' active':'')+'" data-dbg-clock="'+k+'">'+lbl+'</button>').join("");
+    const idBtns=[["signed_out","Signed out (−25%)"],["qualifying","Subscribed (−30%)"],["pending","Pending"],["redeemed","Redeemed"]].map(([k,lbl])=>'<button type="button" class="dbg-btn'+(idn===k?' active':'')+'" data-dbg-ident="'+k+'">'+lbl+'</button>').join("");
+    const syncNote=debugData.promoSyncStatus||"";
     return '<div class="dbg-bar"><div><strong>'+tr("Owner Debug Active","Debug del dueño activo")+'</strong> · <span>'+esc(debugData.nssFreshness)+'</span>'+
       '<div class="dbg-sub">'+esc(debugData.rightsNotice)+'</div>'+
-      '<div class="dbg-sub">'+esc(syncNote)+'</div>'+
+      (syncNote?'<div class="dbg-sub">'+esc(syncNote)+'</div>':'')+
       '<div class="dbg-qa-row"><button type="button" class="dbg-btn'+(promoPreview?' active':'')+'" data-dbg-promo="1">Campaign Preview (#3+#5): '+(promoPreview?'ON':'OFF')+'</button>'+
       (promoPreview?'<span>QA Clock:</span>'+clkBtns+'<span>Eligibility:</span>'+idBtns:'')+'</div></div>'+
       '<div class="dbg-bar-acts">'+(debugData.dsersPortal?extLink(debugData.dsersPortal,"Mapping Portal"):"")+
@@ -1093,7 +1093,16 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
       renderBrand(document.querySelector("#brand-sections"));
       return true;
     }
-    if("dbgPromo" in el.dataset&&debugOn){promoPreview=!promoPreview;if(!promoPreview){setClock?.("live");setIdentity?.("signed_out");}else{render();refreshDetail?.();}return true;}
+    if("dbgPromo" in el.dataset&&debugOn){
+      promoPreview=!promoPreview;
+      if(!promoPreview){setClock?.("live");setIdentity?.("signed_out");}
+      else{
+        const startMs=Date.parse(setup.promoEvents?.[0]?.startUtc||0);
+        if(startMs&&Date.now()<startMs)setClock?.("both");
+        else{render();refreshDetail?.();}
+      }
+      return true;
+    }
     if("dbgClock" in el.dataset&&debugOn){setClock?.(el.dataset.dbgClock);return true;}
     if("dbgIdent" in el.dataset&&debugOn){setIdentity?.(el.dataset.dbgIdent);return true;}
     if("debugToggle" in el.dataset){
@@ -1300,7 +1309,7 @@ const sampleStyles=`
 .top-nav a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
 .tool-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:#f5f6fa;white-space:nowrap}
 .tool-link:hover{background:#242834;color:#fff}
-.brand-hero{height:clamp(330px,38vw,470px)!important;border:1px solid #282a34}
+.brand-hero{min-height:clamp(340px,36vw,460px);height:auto!important;padding:34px 0;border:1px solid #282a34}
 .brand-hero img{width:64%!important;object-position:50% 42%!important}
 .brand-hero #intro{max-width:560px;z-index:2}
 .brand-hero #intro small{display:inline-flex;align-items:center;gap:8px;color:#ff6a73}

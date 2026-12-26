@@ -29,10 +29,10 @@ export function promoRegular(target, dec) {
   const targetUnits = Math.round(target * factor);
   const base = Math.round(targetUnits / 0.7);
   const at30 = u => u - Math.round(u * 15 / 100) - Math.round(u * 10 / 100) - Math.round(u * 5 / 100);
-  for (const delta of [0, 1, -1, 2, -2]) {
-    if (at30(base + delta) === targetUnits) return (base + delta) / factor;
-  }
-  return base / factor;
+  const tieFree = u => [15, 10, 5].every(p => (u * p) % 100 !== 50);
+  const cands = [0, 1, -1, 2, -2, 3, -3].map(d => base + d).filter(u => at30(u) === targetUnits);
+  const pick = cands.find(tieFree) ?? cands[0] ?? base;
+  return pick / factor;
 }
 
 export function quoteUnit(prod, currency, live, status, data) {
@@ -338,7 +338,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
   const heart="M12 21 3.2 12C-2 6.5 6.2 -1 12 6 17.8 -1 26 6.5 20.8 12Z";
   const precision={USD:2,MXN:0,EUR:2,CLP:0,PEN:2};
   const promoData={emailSignupPct:5,markets:Object.fromEntries(markets.map(c=>[c,{dec:precision[c],threshold:Infinity}]))};
-  const clockOrigins={both:"2026-12-27T19:01:00Z",launch:"2026-12-27T18:42:00Z",later:"2027-01-03T18:42:00Z",expired:"2027-01-03T19:05:00Z",live:null};
+  const clockOrigins={both:"2026-12-27T19:01:00Z",launch:"2026-12-27T18:42:00Z",later:"2027-01-03T18:42:00Z",expired:"2027-01-03T18:55:00Z",live:null};
   let clock=canonical?"live":"both",identity="signed_out",startTime=Date.now(),activeImage=0;
   const sizes=new Map();
   if(canonical){
@@ -706,6 +706,19 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       for(const r of qr.rows||[])eventOff.set(r.ev.id,(eventOff.get(r.ev.id)||0)+q*Math.round(r.off*scale));
       lines.push([id,q]);
     }
+    const activeEv=canonical&&promoMode()?current():[];
+    if(canonical&&promoMode()&&activeEv.length&&lines.length){
+      eventOff.clear();
+      let savedOrder=0;
+      for(const ev of activeEv){
+        const d=Math.round(regularSub*ev.pct/100);
+        eventOff.set(ev.id,d);
+        savedOrder+=d;
+      }
+      emailOff=identity==="qualifying"?Math.round(regularSub*promoData.emailSignupPct/100):0;
+      savedOrder+=emailOff;
+      subtotal=regularSub-savedOrder;
+    }
     const shipping=!lines.length||subtotal>=threshold*scale?0:Math.round(fee*scale);
     const total=subtotal+shipping;
     const row=(name,amount,cls="")=>'<div class="row bill '+cls+'"><span>'+name+'</span><strong>'+amount+'</strong></div>';
@@ -736,7 +749,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const destination=!retail||canonical?"":'<label class="destination" for="bag-market">'+tr("Ship to","Enviar a")+
       '<select id="bag-market">'+markets.map(code=>'<option value="'+code+'" '+(m===code?'selected':'')+'>'+region(code)+' · '+code+'</option>').join("")+'</select></label>';
     const parityNotice=canonical&&promoMode()&&bill&&lines.length&&!setup.shopifyPromoSynced?
-      '<div class="parity-note"><strong>'+tr("Owner Campaign Preview — Live Shopify checkout subtotal: ","Vista previa de campaña — Subtotal actual en Shopify: ")+money(bill.payload.targetSub/(10**setup.rates[m][2]))+'</strong><p>'+tr("Shopify Discounts currently have 0 active campaign rules (only 2 expired). Customer mode & live Shopify checkout still charge the verified flat price above + shipping until Shopify campaign discounts & regular base prices are synchronized.","Shopify Discounts tiene 0 reglas de campaña activas (solo 2 vencidas). El modo cliente y el checkout de Shopify cobran el precio verificado indicado arriba + envío hasta sincronizar los descuentos y precios base en Shopify Admin.")+'</p></div>':"";
+      '<div class="parity-note"><strong>'+tr("Owner Campaign Preview — Live checkout subtotal: ","Vista previa de campaña — Subtotal actual en tienda: ")+money(bill.payload.targetSub/(10**setup.rates[m][2]))+'</strong><p>'+tr("Owner preview mode only. Live checkout currently charges the verified catalog price above + shipping until campaign prices are synchronized.","Solo vista previa del dueño. El pago actual cobra el precio verificado indicado arriba + envío hasta sincronizar los precios de campaña.")+'</p></div>':"";
     const pay=bill&&lines.length?bill.totals+parityNotice+ext.shopLink(bill)+
       '<p class="fine address-note">'+(canonical?tr("Final currency, shipping and taxes are confirmed by your shipping address at Shopify checkout.","La moneda final, el envío y los impuestos se confirman según tu dirección de envío en Shopify."):tr("Shipping to "+region(m)+"? Pay in "+m+". If Shop Pay uses a different address, update it at checkout to see the right currency.","¿Envío a "+region(m)+"? Paga en "+m+". Si Shop Pay usa otra dirección, cámbiala al pagar para ver la moneda correcta."))+'</p>':
       lines.length?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':
@@ -967,7 +980,7 @@ a:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #fea
 header{background:#0a0b0df7;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3;backdrop-filter:blur(14px)}
 .row,.mark,.tools,.tools button,nav,nav button,.wish,.amount,.actions,.qty,.item{display:flex;align-items:center;gap:10px}
 .row,.amount{justify-content:space-between}header .row{height:70px}.mark{font:700 24px Chakra,Inter,sans-serif;text-decoration:none;letter-spacing:-1px}
-.mark img{width:40px;height:40px;object-fit:contain}.tools{gap:6px}.tools button,.tools select,.tools a.tool-link,.qty button,.wish,#close{min-height:42px;min-width:42px;background:#191b20;padding:0 11px;justify-content:center;border-radius:12px;font-size:13px;font-weight:700}.tools select{padding:0 8px;height:42px;line-height:normal}
+.mark img{width:40px;height:40px;object-fit:contain}.tools{gap:6px}.tools button,.tools select,.tools a.tool-link,.qty button,.wish,#close{min-height:42px;min-width:42px;background:#191b20;padding:0 11px;justify-content:center;border-radius:12px;font-size:13px;font-weight:700}.tools select{padding:10px 8px;height:auto;line-height:1.2}
 .hero{background:#000;display:flex;align-items:center;position:relative;isolation:isolate;border-radius:24px;overflow:hidden;height:clamp(275px,31vw,412px);margin:24px auto 36px}
 .hero img{height:100%;width:68%;object-fit:cover;object-position:50% 48%;position:absolute;right:0;z-index:-2}
 .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000 32%,transparent 58%);z-index:-1}
