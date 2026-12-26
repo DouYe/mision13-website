@@ -345,7 +345,9 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
   const sizes=new Map();
   if(canonical){
     try{
-      const savedCur=sessionStorage.getItem("m13-cur");
+      const params=new URL(location.href).searchParams;
+      if(setup.previewMember){const pref=JSON.parse(localStorage.getItem("m13-preview-preferences")||"null");if(pref){if(!params.has("lang")&&["en","es"].includes(pref.lang))l=pref.lang;if(!params.has("currency")&&markets.includes(pref.currency))m=pref.currency;}}
+      const savedCur=setup.previewMember?null:sessionStorage.getItem("m13-cur");
       if(!new URL(location.href).searchParams.get("currency")&&savedCur&&markets.includes(savedCur))m=savedCur;
     }catch{}
   }
@@ -579,7 +581,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       (packs?'<button class="alternative" data-sets="'+active+'">'+tr("See preset packs","Ver packs prediseñados")+' ↗</button>':"");
   }
   const wish=target=>{const p=family(target)?baseAnchor:target;return '<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>'};
-  const ext=extend?.({$,tr,panel,dialog,currency:()=>m,lang:()=>l,setup,byId,items,show,render,detailById:id=>{const p=byId.get(id);if(p)detail(p);},refreshDetail:()=>selected&&detail(selected,false),getClock:()=>clock,setClock:v=>{if(Object.hasOwn(clockOrigins,v)){clock=v;startTime=Date.now();render();if(selected)detail(selected,false);}},getIdentity:()=>identity,setIdentity:v=>{if(["signed_out","qualifying","pending","redeemed"].includes(v)){identity=v;render();if(selected)detail(selected,false);}},quoteItem,promoRegular:(t)=>promoRegular(t,precision[m]),money,lineLimit});
+  const ext=extend?.({$,tr,panel,dialog,currency:()=>m,lang:()=>l,markets,setPreferences:(nextLang,nextCurrency)=>{if(["en","es"].includes(nextLang))l=nextLang;if(markets.includes(nextCurrency))m=nextCurrency;try{localStorage.setItem("m13-preview-preferences",JSON.stringify({lang:l,currency:m}));}catch{}resetLink(location.hash.slice(1));render();},setup,byId,items,show,render,detailById:id=>{const p=byId.get(id);if(p)detail(p);},refreshDetail:()=>selected&&detail(selected,false),getClock:()=>clock,setClock:v=>{if(Object.hasOwn(clockOrigins,v)){clock=v;startTime=Date.now();render();if(selected)detail(selected,false);}},getIdentity:()=>identity,setIdentity:v=>{if(["signed_out","qualifying","pending","redeemed"].includes(v)){identity=v;render();if(selected)detail(selected,false);}},quoteItem,promoRegular:(t)=>promoRegular(t,precision[m]),money,lineLimit});
   function bag(){
     let total=0,count=0;
     for(const [id,q] of cart){const [slug,size]=id.split("~");if(!lineLimit(byId.get(slug),size))continue;count+=q;total+=q*Math.round(100*quoteItem(byId.get(slug),size).finalPrice)}
