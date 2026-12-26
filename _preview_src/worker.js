@@ -50,6 +50,8 @@ const sampleColors=[
   ["green","Green","Verde",480,"S6920717cd0e947afaf26a737047ff0f0s"],
   ["yellow","Yellow","Amarilla",468,"Sa84075062111475b96570473b2030c7cW"]
 ];
+// Dec 26 DSers readback, exact no-stand variants. Never substitute a stand or luminous finish.
+const sampleLimit=Object.freeze({red:9,blue:9,black:9,white:1,green:0,yellow:9});
 const photoURL=key=>shopBase+"/cdn/shop/files/"+key+".webp?width=832";
 const reviewHeaders={...noStore,"Cache-Control":"private, no-store, no-transform","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","X-Content-Type-Options":"nosniff","Vary":"Cookie"};
 const denyReview=()=>new Response(null,{status:404,headers:reviewHeaders});
@@ -73,7 +75,7 @@ export function sampleLines(lines,session){
   let count=0;
   for(const pair of lines.split(",")){
     const [slug,q]=pair.split("."),i=sampleColors.findIndex(([c])=>c===slug);
-    if(i<0||seen.has(slug)||!session.colors[i])return null;
+    if(i<0||seen.has(slug)||!session.colors[i]||!(Number(q)<=sampleLimit[slug]))return null;
     seen.add(slug);count+=Number(q);
     pairs.push(session.colors[i]+":"+q);
   }
@@ -86,7 +88,7 @@ function marketReview(owner){
       photo:photoURL(media),photos:[photoURL(media)]
     })),
     owner:!!owner,
-    colors:owner?sampleColors.map(([code,en,es,cents,media])=>({code,en,es,cents,photo:photoURL(media)})):[]
+    colors:owner?sampleColors.map(([code,en,es,cents,media])=>({code,en,es,cents,limit:sampleLimit[code],photo:photoURL(media)})):[]
   };
 }
 async function reviewRoute(req,url){
@@ -167,14 +169,16 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
     showDetails(null);
     resetLink("samples",true);
     const total=count();
+    const blocked=colors.some((c,i)=>counts[i]>c.limit);
+    const status=c=>!c.limit?tr("Sold out","Agotada"):c.limit===1?tr("1 available","Queda 1"):"";
     const val=colors.flatMap((c,i)=>counts[i]?[c.code+"."+counts[i]]:[]).join(",");
     const target="/try/bag?lang="+lang()+"&amp;items="+val;
     const btn=(slug,name)=>'<button data-preset="'+slug+'">'+name+'</button>';
     const page='<div class="inner shop-panel"><small>'+tr("PRIVATE · SHOPIFY","PRIVADO · SHOPIFY")+'</small><h2 id="panel-title">'+tr("Build your sample set","Arma tu set de muestras")+'</h2><p>'+tr("Pick up to nine assembled T13 figures. The display stands in the photos are not included.","Elige hasta nueve figuras T13 armadas. Los soportes de las fotos no están incluidos.")+'</p>'+
-      '<div class="sample-presets">'+btn("red",tr("One red","Una roja"))+btn("three",tr("Classic trio","Trío clásico"))+btn("all",tr("All six","Las seis"))+btn("clear",tr("Clear","Vaciar"))+'</div>'+
-      '<div class="sample-rows">'+colors.map((c,i)=>'<div class="sample-row'+(counts[i]?' picked':'')+'"><button class="sample-pic" data-photo="'+i+'" aria-label="'+tr("Enlarge ","Ampliar ")+pick(i)+'">'+photoTag(c.photo,"",true)+'</button><div><strong>'+pick(i)+'</strong><span>'+USD(c.cents)+'</span></div><div class="qty"><button data-delta="-1" data-index="'+i+'" aria-label="'+tr("Remove ","Quitar ")+pick(i)+'" '+(counts[i]?"":"disabled")+'>−</button><b>'+counts[i]+'</b><button data-delta="1" data-index="'+i+'" aria-label="'+tr("Add ","Agregar ")+pick(i)+'" '+(total===9?"disabled":"")+'>+</button></div></div>').join("")+'</div>'+
-      '<div class="shop-total"><div class="row" aria-live="polite"><span>'+total+" "+(total===1?tr("figure","figura"):tr("figures","figuras"))+'</span><strong>'+USD(subtotal())+'</strong></div><p class="fine">'+tr("Real purchase. Shopify confirms prices, shipping and taxes before payment. Preview discounts don’t apply.","Compra real. Shopify confirma precios, envío e impuestos antes de pagar. Sin descuentos de prueba.")+'</p>'+
-      (total?open(target,tr("Checkout with Shopify","Pagar con Shopify"),"cta wide"):'<button disabled class="cta wide">'+tr("Choose a color","Elige un color")+'</button>')+'</div>'+
+      '<div class="sample-presets">'+btn("red",tr("One red","Una roja"))+btn("three",tr("Red, blue, black","Roja, azul y negra"))+btn("all",tr("All available colors","Colores disponibles"))+btn("clear",tr("Clear","Vaciar"))+'</div>'+
+      '<div class="sample-rows">'+colors.map((c,i)=>'<div class="sample-row'+(counts[i]>c.limit?' limited':counts[i]?' picked':'')+'"><button class="sample-pic" data-photo="'+i+'" aria-label="'+tr("Enlarge ","Ampliar ")+pick(i)+'">'+photoTag(c.photo,"",true)+'</button><div><strong>'+pick(i)+'</strong><span>'+USD(c.cents)+'</span>'+(status(c)?'<span class="limit">'+status(c)+'</span>':'')+'</div><div class="qty"><button data-delta="-1" data-index="'+i+'" aria-label="'+tr("Remove ","Quitar ")+pick(i)+'" '+(counts[i]?"":"disabled")+'>−</button><b>'+counts[i]+'</b><button data-delta="1" data-index="'+i+'" aria-label="'+tr("Add ","Agregar ")+pick(i)+'" '+(total>=9||counts[i]>=c.limit?"disabled":"")+'>+</button></div></div>').join("")+'</div>'+
+      '<div class="shop-total">'+(blocked?'<div class="stock-problem" role="alert">'+tr("Reduce the highlighted quantities to continue.","Reduce las cantidades marcadas para continuar.")+'</div>':'')+'<div class="row" aria-live="polite"><span>'+total+" "+(total===1?tr("figure","figura"):tr("figures","figuras"))+'</span><strong>'+USD(subtotal())+'</strong></div><p class="fine">'+tr("Real purchase. Shopify confirms prices, shipping and taxes before payment. Preview discounts don’t apply.","Compra real. Shopify confirma precios, envío e impuestos antes de pagar. Sin descuentos de prueba.")+'</p>'+
+      (total&&!blocked?open(target,tr("Checkout with Shopify","Pagar con Shopify"),"cta wide"):'<button disabled class="cta wide">'+(blocked?tr("Adjust quantities","Ajusta las cantidades"):tr("Choose a color","Elige un color"))+'</button>')+'</div>'+
       '<button class="go-back" data-back>'+tr("Back to preview","Volver a la vista previa")+'</button></div>';
     const y=reset?0:dialog.scrollTop;show(page);dialog.scrollTop=y;
   }
@@ -194,7 +198,14 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
       tr("Choose other samples · Assembled figures only","Elegir otras muestras · Solo figuras armadas"))+' ↗</button>';
   }
   function route(id){
-    if(id==="samples"&&owner){sampleBag();return true}
+    if(id==="samples"){
+      if(owner)sampleBag();
+      else{
+        showDetails(null);
+        show('<div class="inner shop-panel"><small>MISIÓN13</small><h2 id="panel-title">'+tr("Private checkout","Compra privada")+'</h2><p>'+tr("This browser has preview access only. To buy, open Shop_checkout.html in the Chrome profile with store access.","Este navegador solo tiene acceso a la vista previa. Para comprar, abre Shop_checkout.html en el perfil de Chrome con acceso a la tienda.")+'</p><button class="cta wide" data-back>'+tr("Browse figures","Ver figuras")+'</button></div>');
+      }
+      return true;
+    }
     return false;
   }
   function click(el,present,openById,openFilter){
@@ -211,13 +222,13 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
     }
     if(!present)return false;
     if(x.preset){
-      const indexes=({red:[0],three:[0,4,2],all:[0,1,2,3,4,5],clear:[]})[x.preset];
-      counts=colors.map((_,i)=>Number(indexes.includes(i)));sampleBag(false);
+      const indexes=({red:[0],three:[0,1,2],all:colors.map((_,i)=>i),clear:[]})[x.preset];
+      counts=colors.map((c,i)=>Number(c.limit>0&&indexes.includes(i)));sampleBag(false);
       dialog.querySelector('[data-preset="'+x.preset+'"]')?.focus({preventScroll:true});return true;
     }
     if(x.delta){
       const i=Number(x.index),d=Number(x.delta);
-      if(Number.isInteger(i)&&colors[i]&&((d===1&&count()<9)||(d===-1&&counts[i]>0))){
+      if(Number.isInteger(i)&&colors[i]&&((d===1&&count()<9&&counts[i]<colors[i].limit)||(d===-1&&counts[i]>0))){
         counts[i]+=d;sampleBag(false);
         const root=dialog.querySelectorAll(".sample-row")[i];
         (root.querySelector('[data-delta="'+d+'"]:enabled')||root.querySelector('button[data-delta]:enabled'))?.focus({preventScroll:true});
@@ -250,6 +261,7 @@ const sampleStyles=`.sample-tools,.review-map,.sample-presets,.sample-row,.relat
 .shop-panel p{font-size:14px;line-height:1.42;margin:10px 0 15px;color:#c0c4d1}
 .sample-row{flex-wrap:nowrap;gap:12px;padding:6px;border:1px solid transparent;border-bottom-color:#30323b;min-height:69px}
 .sample-row.picked{border-radius:10px;background:#142921;border-color:#2b5846}.sample-row .qty{margin:0 0 0 auto;gap:8px;font-size:15px}.sample-row .qty b{min-width:15px;text-align:center}.sample-row .qty button{font-size:22px;background:#2d3442;min-width:42px;min-height:42px}.sample-row .qty button:disabled{opacity:.35}
+.sample-row.limited{background:#392224;border-color:#d57176;border-radius:10px}.sample-row .limit,.stock-problem{color:#ffd18b;font-weight:700;line-height:1.3;font-size:12px}.stock-problem{margin-bottom:6px}.sample-panel button:disabled,.shop-total button:disabled{cursor:not-allowed;opacity:.65}
 .sample-pic img{display:block;width:54px;height:54px;object-fit:contain;background:white;border-radius:8px;cursor:zoom-in}.sample-row strong{font-size:15px}.sample-row span{display:block;font-size:13px;color:#bcc6d2}
 .shop-total{position:sticky;bottom:-1px;padding:13px 0 9px;background:var(--surface,#14161a);box-shadow:0 -8px 10px #10121827}.shop-total .row{justify-content:space-between;font-size:17px}.shop-total .row strong{font-size:21px}.shop-total .fine{font-size:12px;margin:6px 0 11px;line-height:1.35}.shop-total a.cta{background:#1b794b;color:white;width:100%;gap:10px}.shop-total a.cta:hover{background:#1e8d58}
 @media(max-width:662px){.inner.shop-panel{padding:19px 12px 10px}.sample-pic img{width:45px;height:45px}.sample-row{gap:9px;min-height:60px}.sample-row .qty{gap:6px}.sample-row .qty button{min-width:39px;padding:4px}.sample-presets button{font-size:11px;padding:7px 9px}.sample-tools button{font-size:12px;padding:8px 10px}.sample-tools{margin-top:11px}.shop-panel h2{font-size:23px}.shop-panel p{font-size:13px}.shop-total .fine{font-size:12px}.sample-row strong{font-size:14px}.sample-row span{font-size:12px}#grid .ref-card .card .picture{aspect-ratio:1.25}}

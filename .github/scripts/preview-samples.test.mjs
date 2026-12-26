@@ -54,20 +54,21 @@ test("Owner controls require the signed local entry file. A link or a forged coo
   const page=await (await get(worker,"/",sessionCookie)).text();
   const setup=unpack(page).setup;
   assert.equal(setup.owner,true);assert.equal(setup.colors.length,6);
-  assert.equal(setup.colors.reduce((a,c)=>a+c.cents,0),2859);
+  assert.deepEqual(setup.colors.map(c=>[c.code,c.limit]),[["red",9],["blue",9],["black",9],["white",1],["green",0],["yellow",9]]);
+  assert.equal(setup.colors.filter(c=>c.limit).reduce((a,c)=>a+c.cents,0),2379);
   assert.ok(!page.includes(ticket)&&!session.colors.some(id=>page.includes(id)));
   assert.equal(unpack(await (await get(worker,"/?owner=true",{Cookie:sessionCookie.Cookie+"X"})).text()).setup.owner,false);
   assert.match((await get(worker,"/try/leave",sessionCookie)).headers.get("Set-Cookie"),/Max-Age=0/);
 });
-test("Real cart accepts only the six checked assembled samples with exact quantities and locale",async()=>{
-  const path="/try/bag?items=white.2,red.1&lang=es";
+test("Real cart enforces exact supplier caps, quantities and locale",async()=>{
+  const path="/try/bag?items=white.1,red.2&lang=es";
   assert.equal((await get(worker,path)).status,404);
   const valid=await get(worker,path,sessionCookie);
   assert.equal(valid.status,303);
-  assert.equal(valid.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(4)+":2,"+fake(1)+":1?locale=es");
+  assert.equal(valid.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(4)+":1,"+fake(1)+":2?locale=es");
   const bases=["red","blue","black","white","green","yellow"];
-  for(const [i,b] of bases.entries())for(let q=1;q<=9;q++)assert.equal(sampleLines(b+"."+q,session),fake(i+1)+":"+q);
-  for(const order of ["","red.1,red.2","ref-01.1","ref-02.1","ref-03.1","ref-04.1","clone-8.1","figure-kit.1","red.0","red.-1","red.01","red.9,blue.1","green.10","red.1&lang=es","red.1&x=y","red.1%2f","yellow.1%0D%0A","__proto__.1","https://invalid.example"]){
+  for(const [i,b] of bases.entries())for(let q=1;q<=9;q++)assert.equal(sampleLines(b+"."+q,session),q<=[9,9,9,1,0,9][i]?fake(i+1)+":"+q:null);
+  for(const order of ["","green.1","red.1,green.1","white.2","white.1,white.1","red.1,red.2","ref-01.1","ref-02.1","ref-03.1","ref-04.1","clone-8.1","figure-kit.1","red.0","red.-1","red.01","red.9,blue.1","green.10","red.1&lang=es","red.1&x=y","red.1%2f","yellow.1%0D%0A","__proto__.1","https://invalid.example"]){
     const bad=await get(worker,"/try/bag?lang=en&items="+order,sessionCookie);
     assert.equal(bad.status,404);assert.equal(bad.headers.get("Location"),null);
   }
