@@ -127,17 +127,35 @@ test("embedded preview campaign calendar preserves exact UTC schedule, compounde
     return run;
   };
 
-  // Pre-launch = regular price
+  // Default initial state MUST be clearly labeled simulated Dec 29 overlapping window (no extra tap)
+  assert.equal(data.defaultPresetId, "overlap");
+  assert.equal(data.presets[0].id, "overlap");
+  assert.equal(data.presets[0].utc, "2026-12-29T18:00:00Z");
+  assert.equal(data.presets[1].id, "live");
+  assert.equal(data.presets[1].utc, null);
+  assert.equal(data.products[0].id, "squad-base");
+  assert.equal(data.products[1].id, "pack-trio-rgb");
+
+  // Pre-launch (live clock before Dec 27 18:41Z) = exact regular price
   assert.equal(evalAt("squad-base", "USD", "2026-12-27T18:40:59Z"), 23.99);
-  // Launch only = 10% off -> $21.59
-  assert.equal(evalAt("squad-base", "USD", "2026-12-28T18:00:00Z"), 21.59);
-  // 2-promo overlap (Product 10% then Order 7.4%) = compounded $19.99 (16.67% eff, not naive 17.4%)
-  assert.equal(evalAt("squad-base", "USD", "2026-12-29T18:00:00Z"), 19.99);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T18:40:59Z"), 49.99);
+  // Launch only = Product 15% off Base 13 -> $20.39; 12% off RGB Trio -> $43.99
+  assert.equal(evalAt("squad-base", "USD", "2026-12-28T18:00:00Z"), 20.39);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-28T18:00:00Z"), 43.99);
+  // 2-promo overlap (Dec 29): Base 13 $23.99 -> $20.39 (-15%) -> $17.99 (-11.77%), RGB Trio $49.99 -> $43.99 (-12%) -> $39.99 (-9.1%)
+  assert.equal(evalAt("squad-base", "USD", "2026-12-29T18:00:00Z"), 17.99);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-29T18:00:00Z"), 39.99);
+  // Exact expiry boundaries (+/- 1s)
+  assert.equal(evalAt("squad-base", "USD", "2026-12-30T07:59:59Z"), 17.99);
+  assert.equal(evalAt("squad-base", "USD", "2026-12-30T08:00:00Z"), 21.17); // New Year Order 11.77% only
+  assert.equal(evalAt("squad-base", "USD", "2027-01-02T07:59:59Z"), 21.17);
+  assert.equal(evalAt("squad-base", "USD", "2027-01-02T08:00:00Z"), 22.55); // Fresh Start Product 6% only
+  assert.equal(evalAt("squad-base", "USD", "2027-01-06T07:59:59Z"), 22.55);
   // Zero shipping cliff on $33 threshold items during peak overlap
   assert.equal(evalAt("pack-duo-base-13", "USD", "2026-12-29T18:00:00Z"), 33.99);
   assert.ok(evalAt("filo-oscuro", "USD", "2026-12-29T18:00:00Z") >= 33);
   assert.ok(evalAt("clone-8", "USD", "2026-12-29T18:00:00Z") >= 33);
-  // Automatic reversion to regular price after Fresh Start ends
+  // Automatic reversion to regular price after Fresh Start ends (2027-01-06T08:00:00Z)
   assert.equal(evalAt("squad-base", "USD", "2027-01-06T08:00:00Z"), 23.99);
   assert.equal(evalAt("pack-trio-rgb", "USD", "2027-01-06T08:00:00Z"), 49.99);
 });

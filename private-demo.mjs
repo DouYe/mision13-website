@@ -61,6 +61,7 @@ const DEMO_DATA = {
       kind: "product",
       startUtc: "2026-12-27T18:41:00Z",
       endUtc: "2026-12-30T07:59:59Z",
+      endLabel: { es: "Termina 30 dic · 07:59 UTC", en: "Ends Dec 30 · 07:59 UTC" },
       name: { es: "Estreno de tienda", en: "New Shop Launch" },
     },
     {
@@ -68,6 +69,7 @@ const DEMO_DATA = {
       kind: "order",
       startUtc: "2026-12-29T08:00:00Z",
       endUtc: "2027-01-02T07:59:59Z",
+      endLabel: { es: "Termina 2 ene · 07:59 UTC", en: "Ends Jan 2 · 07:59 UTC" },
       name: { es: "Cuenta regresiva Año Nuevo", en: "New Year Countdown" },
     },
     {
@@ -75,49 +77,20 @@ const DEMO_DATA = {
       kind: "product",
       startUtc: "2027-01-02T08:00:00Z",
       endUtc: "2027-01-06T07:59:59Z",
+      endLabel: { es: "Termina 6 ene · 07:59 UTC", en: "Ends Jan 6 · 07:59 UTC" },
       name: { es: "Inicio de Año 2027", en: "Fresh Start 2027" },
     },
   ],
+  defaultPresetId: "overlap",
   presets: [
-    { id: "live", utc: null, label: { es: "Reloj real", en: "Live Clock" } },
-    { id: "launch", utc: "2026-12-28T18:00:00Z", label: { es: "28 dic · Estreno", en: "Dec 28 · Launch" } },
-    { id: "overlap", utc: "2026-12-29T18:00:00Z", label: { es: "29 dic · 2 Promos", en: "Dec 29 · 2 Promos" } },
-    { id: "newyear", utc: "2026-12-31T18:00:00Z", label: { es: "31 dic · Año Nuevo", en: "Dec 31 · New Year" } },
-    { id: "fresh", utc: "2027-01-03T18:00:00Z", label: { es: "3 ene · Inicio 2027", en: "Jan 3 · Fresh Start" } },
-    { id: "regular", utc: "2027-01-07T18:00:00Z", label: { es: "7 ene · Regular", en: "Jan 7 · Regular" } },
+    { id: "overlap", utc: "2026-12-29T18:00:00Z", label: { es: "Simulado · 29 dic (2 Promos)", en: "Simulated · Dec 29 (2 Promos)" } },
+    { id: "live", utc: null, label: { es: "Reloj real (hoy)", en: "Live Clock (Today)" } },
+    { id: "launch", utc: "2026-12-28T18:00:00Z", label: { es: "Simulado · 28 dic Estreno", en: "Simulated · Dec 28 Launch" } },
+    { id: "newyear", utc: "2026-12-31T18:00:00Z", label: { es: "Simulado · 31 dic Año Nuevo", en: "Simulated · Dec 31 New Year" } },
+    { id: "fresh", utc: "2027-01-03T18:00:00Z", label: { es: "Simulado · 3 ene Inicio", en: "Simulated · Jan 3 Fresh Start" } },
+    { id: "regular", utc: "2027-01-07T18:00:00Z", label: { es: "Simulado · 7 ene Regular", en: "Simulated · Jan 7 Regular" } },
   ],
   products: [
-    {
-      id: "pack-trio-rgb",
-      category: "bundles",
-      isPack: true,
-      badge: { es: "PACK FAVORITO", en: "FAN FAVORITE PACK" },
-      title: { es: "Trío RGB", en: "RGB Trio" },
-      subtitle: {
-        es: "Rojo + Azul + Verde + 1 soporte · envío gratis",
-        en: "Red + Blue + Green + 1 stand · free shipping",
-      },
-      basisLabel: {
-        es: "Si se compran por separado (3 Base 13 + 1 soporte)",
-        en: "If purchased individually (3 Base 13 + 1 stand)",
-      },
-      basis: { USD: 84.96, MXN: 1696, EUR: 84.96, CLP: 81960, PEN: 302.6 },
-      regular: { USD: 49.99, MXN: 929, EUR: 49.99, CLP: 47990, PEN: 189.9 },
-      rates: {
-        USD: { launch_drop: 9, new_year_eve: 7.7, fresh_start_2027: 6 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 9, new_year_eve: 5.5, fresh_start_2027: 5 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 11, new_year_eve: 5.4, fresh_start_2027: 6 },
-      },
-      variants: [
-        {
-          id: "trio-rgb",
-          label: { es: "Rojo · Azul · Verde", en: "Red · Blue · Green" },
-          images: ["/catalog/assets/prod-real-trio-rgb.jpg"],
-        },
-      ],
-    },
     {
       id: "squad-base",
       category: "core",
@@ -130,7 +103,7 @@ const DEMO_DATA = {
       },
       regular: { USD: 23.99, MXN: 479, EUR: 23.99, CLP: 22990, PEN: 84.9 },
       rates: {
-        USD: { launch_drop: 10, new_year_eve: 7.4, fresh_start_2027: 6 },
+        USD: { launch_drop: 15, new_year_eve: 11.77, fresh_start_2027: 6 },
         MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
         EUR: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
         CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
@@ -143,6 +116,37 @@ const DEMO_DATA = {
         { id: "white", swatch: "#e5e7eb", label: { es: "Blanco", en: "White" }, images: ["/catalog/assets/squad-white.jpg"] },
         { id: "black", swatch: "#262b36", label: { es: "Negro", en: "Black" }, images: ["/catalog/assets/real-squad-dark.jpg"] },
         { id: "yellow", swatch: "#eab308", label: { es: "Amarillo", en: "Yellow" }, images: ["/catalog/assets/squad-yellow.jpg"] },
+      ],
+    },
+    {
+      id: "pack-trio-rgb",
+      category: "bundles",
+      isPack: true,
+      badge: { es: "PACK FAVORITO · 3 + SOPORTE", en: "FAN FAVORITE · 3 + STAND" },
+      title: { es: "Trío RGB", en: "RGB Trio" },
+      subtitle: {
+        es: "Rojo + Azul + Verde + 1 soporte · envío gratis",
+        en: "Red + Blue + Green + 1 stand · free shipping",
+      },
+      basisLabel: {
+        es: "Si se compran por separado (3 Base 13 + 1 soporte)",
+        en: "If purchased individually (3 Base 13 + 1 stand)",
+      },
+      basis: { USD: 84.96, MXN: 1696, EUR: 84.96, CLP: 81960, PEN: 302.6 },
+      regular: { USD: 49.99, MXN: 929, EUR: 49.99, CLP: 47990, PEN: 189.9 },
+      rates: {
+        USD: { launch_drop: 12, new_year_eve: 9.1, fresh_start_2027: 6 },
+        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
+        EUR: { launch_drop: 9, new_year_eve: 5.5, fresh_start_2027: 5 },
+        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
+        PEN: { launch_drop: 11, new_year_eve: 5.4, fresh_start_2027: 6 },
+      },
+      variants: [
+        {
+          id: "trio-rgb",
+          label: { es: "Rojo · Azul · Verde", en: "Red · Blue · Green" },
+          images: ["/catalog/assets/prod-real-trio-rgb.jpg"],
+        },
       ],
     },
     {
@@ -538,13 +542,17 @@ function clientApp() {
   const DATA = JSON.parse(document.getElementById("demo-data").textContent);
   const LAUNCH_MS = Date.parse(DATA.launchTargetUtc);
   const qs = new URLSearchParams(location.search);
+  const startLive = qs.get("clock") === "live";
+  const initialPreset = startLive
+    ? DATA.presets.find(p => p.id === "live")
+    : (DATA.presets.find(p => p.id === (DATA.defaultPresetId || "overlap")) || DATA.presets[0]);
   const state = {
     lang: qs.get("lang") === "en" ? "en" : "es",
     currency: DATA.markets[qs.get("currency")] ? qs.get("currency") : "USD",
     theme: "dark",
     category: "all",
-    presetId: "live",
-    simAnchorUtc: null,
+    presetId: initialPreset.id,
+    simAnchorUtc: initialPreset.utc ? Date.parse(initialPreset.utc) : null,
     simStartReal: Date.now(),
     selectedVariant: new Map(),
     cart: new Map(),
@@ -558,17 +566,23 @@ function clientApp() {
 
   const COPY = {
     es: {
-      banner: "VISTA PREVIA NO LISTADA · DEMOSTRACIÓN MÓVIL · SIN PEDIDOS REALES",
-      eyebrow: "DEMO DE TIENDA MÓVIL · ACCESO SOLO POR ENLACE",
-      heroTitle: "Figuras articuladas originales MISIÓN13",
-      heroLead: "Explora el catálogo original, el calendario real de promociones con cuenta regresiva continua y el carrito simulado. Esta vista previa no procesa pedidos ni pagos.",
+      bannerSim: "VISTA PREVIA SIMULADA · FECHA FIJA 29 DIC 2026 · NO ES OFERTA VIGENTE · SIN PEDIDOS REALES",
+      bannerLive: "VISTA PREVIA NO LISTADA · RELOJ REAL UTC · SIN PEDIDOS REALES",
+      eyebrowSim: "DEMO SANDBOX · SIMULACIÓN DE CAMPAÑA (NO VIGENTE HOY)",
+      eyebrowLive: "DEMO SANDBOX · RELOJ REAL UTC (SIN OFERTA ACTIVA AÚN)",
+      heroTitle: "Figuras originales MISIÓN13",
+      heroLeadSim: "Mostrando el cruce simulado de campañas del 29 dic 2026 (fechas fijas UTC). Cambia a Reloj real cuando quieras.",
+      heroLeadLive: "Reloj real UTC sin reinicio al recargar. Explora el catálogo original y el checkout sandbox sin cobro.",
       launchIn: "Lanzamiento en",
-      launchReached: "Hora de lanzamiento alcanzada · vista previa de campaña",
-      activeNow: "Campaña activa en vista previa",
-      calendarTitle: "Calendario de vista previa",
-      calendarLive: "Reloj real UTC · no se reinicia al recargar",
-      calendarSim: "Reloj simulado en curso",
-      resetLive: "Volver a reloj real",
+      launchReached: "Hora de lanzamiento alcanzada · vista previa",
+      activeNow: "Campañas simuladas activas",
+      activeLiveNow: "Campaña activa",
+      calendarTitle: "Reloj y fechas fijas",
+      calendarLive: "Reloj real UTC · hoy",
+      calendarSim: "Simulación · 29 dic (no es oferta vigente)",
+      calendarSimOther: "Fecha simulada en curso (no vigente)",
+      toggleToLive: "Cambiar a Reloj real",
+      toggleToSim: "Ver 29 dic (2 Promos)",
       tabs: { all: "Todo", bundles: "Packs", core: "Base 13", bosses: "Jefes", accessories: "Soporte", concepts: "Conceptos" },
       freeShip: "Envío gratis",
       stdShip: "+ envío",
@@ -620,17 +634,23 @@ function clientApp() {
       ageNote: "Coleccionables articulados · recomendados para mayores de 14 años.",
     },
     en: {
-      banner: "UNLISTED PREVIEW · MOBILE DEMO ONLY · NO REAL ORDERS",
-      eyebrow: "MOBILE STOREFRONT DEMO · UNLISTED LINK",
-      heroTitle: "Original MISIÓN13 articulated figures",
-      heroLead: "Preview our original figure lineup, fixed-timestamp campaign timers, and simulated mobile cart. No real orders or payments can be placed from this demo.",
+      bannerSim: "SIMULATED PREVIEW · FIXED DATE DEC 29, 2026 · NOT A LIVE CURRENT SALE · NO REAL ORDERS",
+      bannerLive: "UNLISTED PREVIEW · LIVE UTC CLOCK · NO REAL ORDERS",
+      eyebrowSim: "SANDBOX DEMO · SIMULATED CAMPAIGN PREVIEW (NOT LIVE TODAY)",
+      eyebrowLive: "SANDBOX DEMO · LIVE UTC CLOCK (NO LIVE PROMO YET)",
+      heroTitle: "Original MISIÓN13 figures",
+      heroLeadSim: "Previewing the fixed-date Dec 29, 2026 overlapping campaign window. Switch to Live Clock anytime.",
+      heroLeadLive: "Actual live UTC clock (never resets on reload). Browse original figures and zero-payment sandbox checkout.",
       launchIn: "Launch in",
-      launchReached: "Public launch time reached · campaign preview",
-      activeNow: "Active preview campaign",
-      calendarTitle: "Preview campaign calendar",
-      calendarLive: "Live UTC clock · never resets on reload",
-      calendarSim: "Simulated preview clock ticking live",
-      resetLive: "Reset to live clock",
+      launchReached: "Public launch time reached · preview",
+      activeNow: "Simulated campaigns active",
+      activeLiveNow: "Active campaign",
+      calendarTitle: "Clock & fixed schedule",
+      calendarLive: "Live UTC clock · today",
+      calendarSim: "Simulated · Dec 29 (not a live sale)",
+      calendarSimOther: "Simulated date active (not live)",
+      toggleToLive: "Switch to Live Clock",
+      toggleToSim: "View Dec 29 (2 Promos)",
       tabs: { all: "All", bundles: "Packs", core: "Base 13", bosses: "Bosses", accessories: "Stand", concepts: "Concepts" },
       freeShip: "Free shipping",
       stdShip: "+ shipping",
@@ -707,6 +727,11 @@ function clientApp() {
   }
 
   function fmtPct(val) {
+    const r = Math.round(val * 100) / 100;
+    return String(r).replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "") + "%";
+  }
+
+  function fmtEffPct(val) {
     const r = Math.round(val * 10) / 10;
     return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + "%";
   }
@@ -818,6 +843,7 @@ function clientApp() {
 
   function renderHeroClock(ms) {
     const copy = t();
+    const isSim = state.simAnchorUtc !== null;
     const labelEl = document.getElementById("hero-clock-label");
     const digitsEl = document.getElementById("hero-clock-digits");
     const statusEl = document.getElementById("hero-clock-status");
@@ -830,7 +856,7 @@ function clientApp() {
         ? "Objetivo fijo: 27 dic 2026 · 10:41 AM PT (18:41 UTC)"
         : "Fixed target: Dec 27, 2026 · 10:41 AM PT (18:41 UTC)";
     } else if (active.length) {
-      labelEl.textContent = copy.activeNow;
+      labelEl.textContent = isSim ? copy.activeNow : copy.activeLiveNow;
       const soonest = Math.min(...active.map(e => Date.parse(e.endUtc) - ms));
       digitsEl.textContent = fmtCountdown(soonest, true);
       digitsEl.hidden = false;
@@ -853,11 +879,12 @@ function clientApp() {
     if (state.simAnchorUtc === null) {
       badge.textContent = copy.calendarLive;
       badge.className = "cal-pill is-live";
-      resetBtn.hidden = true;
+      resetBtn.textContent = copy.toggleToSim;
+      resetBtn.hidden = false;
     } else {
-      badge.textContent = copy.calendarSim;
+      badge.textContent = state.presetId === "overlap" ? copy.calendarSim : copy.calendarSimOther;
       badge.className = "cal-pill is-sim";
-      resetBtn.textContent = copy.resetLive;
+      resetBtn.textContent = copy.toggleToLive;
       resetBtn.hidden = false;
     }
     const strip = document.getElementById("cal-presets");
@@ -919,7 +946,7 @@ function clientApp() {
                 '<div class="promo-math">' + esc(fmtMoney(-s.saved) + " → " + fmtMoney(s.after)) + "</div>" +
               "</div>" +
               '<div class="promo-right">' +
-                '<span class="ends-lbl">' + esc(copy.endsIn) + "</span>" +
+                '<span class="ends-lbl">' + esc(s.ev.endLabel ? s.ev.endLabel[state.lang] : copy.endsIn) + "</span>" +
                 '<strong class="promo-timer" data-timer-end="' + esc(s.ev.endUtc) + '">' + esc(fmtCountdown(s.remainingMs, true)) + "</strong>" +
               "</div>" +
             "</div>"
@@ -928,7 +955,7 @@ function clientApp() {
             promosHtml +=
               '<div class="total-disc-row">' +
                 '<div><strong>' + esc(copy.totalDiscount) + '</strong><span>' + esc(copy.totalCompounded) + "</span></div>" +
-                '<div class="total-disc-val"><strong>-' + esc(fmtPct(priced.effPct)) + "</strong><span>" + esc(copy.youSave + " " + fmtMoney(priced.totalSaved)) + "</span></div>" +
+                '<div class="total-disc-val"><strong>-' + esc(fmtEffPct(priced.effPct)) + "</strong><span>" + esc(copy.youSave + " " + fmtMoney(priced.totalSaved)) + "</span></div>" +
               "</div>";
           }
           promosHtml += "</div>";
@@ -940,6 +967,10 @@ function clientApp() {
           ? copy.addedInCart + " (" + inCart + ") · +1"
           : copy.addToCart;
 
+        const effBadge = priced.totalSaved > 0
+          ? '<span class="save-badge">-' + esc(fmtEffPct(priced.effPct)) + "</span>"
+          : "";
+
         return (
           '<article class="card">' +
             '<div class="card-media">' +
@@ -950,11 +981,12 @@ function clientApp() {
               '<h3>' + esc(prod.title[state.lang]) + "</h3>" +
               '<p class="card-sub">' + esc(prod.subtitle[state.lang]) + "</p>" +
               variantsHtml +
-              '<div class="price-box">' +
+              '<div class="price-box' + (priced.steps.length > 0 ? " has-promo" : "") + '">' +
                 '<div class="price-top">' +
                   '<div class="price-nums">' +
                     '<strong class="price-now">' + esc(fmtMoney(priced.finalPrice)) + "</strong>" +
                     (priced.totalSaved > 0 ? '<span class="price-was">' + esc(fmtMoney(priced.regular)) + "</span>" : "") +
+                    effBadge +
                   "</div>" +
                   shipChip +
                 "</div>" +
@@ -1035,7 +1067,7 @@ function clientApp() {
       summaryRows.push('<div class="sum-row is-disc"><span>' + esc(copy.cartOrderDisc) + '</span><strong>' + esc(fmtMoney(-cart.orderDisc)) + "</strong></div>");
     }
     if (cart.totalSaved > 0 && cart.prodDisc > 0 && cart.orderDisc > 0) {
-      summaryRows.push('<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>-' + esc(fmtPct(cart.effPct)) + " (" + esc(fmtMoney(-cart.totalSaved)) + ")</strong></div>");
+      summaryRows.push('<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>-' + esc(fmtEffPct(cart.effPct)) + " (" + esc(fmtMoney(-cart.totalSaved)) + ")</strong></div>");
     }
     summaryRows.push('<div class="sum-row"><span>' + esc(copy.cartShip) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : fmtMoney(cart.shipping)) + "</strong></div>");
     summaryRows.push('<div class="sum-row is-grand"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(fmtMoney(cart.grandTotal)) + "</strong></div>");
@@ -1107,12 +1139,15 @@ function clientApp() {
   function renderAll() {
     const ms = nowMs();
     const copy = t();
+    const isSim = state.simAnchorUtc !== null;
     document.documentElement.lang = state.lang;
     document.documentElement.dataset.theme = state.theme;
-    document.getElementById("top-banner").textContent = copy.banner;
-    document.getElementById("hero-eyebrow").textContent = copy.eyebrow;
+    const bannerEl = document.getElementById("top-banner");
+    bannerEl.textContent = isSim ? copy.bannerSim : copy.bannerLive;
+    bannerEl.className = "top-banner" + (isSim ? " is-sim" : "");
+    document.getElementById("hero-eyebrow").textContent = isSim ? copy.eyebrowSim : copy.eyebrowLive;
     document.getElementById("hero-title").textContent = copy.heroTitle;
-    document.getElementById("hero-lead").textContent = copy.heroLead;
+    document.getElementById("hero-lead").textContent = isSim ? copy.heroLeadSim : copy.heroLeadLive;
     document.getElementById("footer-note").textContent = copy.footerNote;
     document.getElementById("age-note").textContent = copy.ageNote;
     document.getElementById("lang-btn").textContent = state.lang === "es" ? "EN" : "ES";
@@ -1148,7 +1183,19 @@ function clientApp() {
     if (!btn) return;
     if (btn.id === "lang-btn") { state.lang = state.lang === "es" ? "en" : "es"; renderAll(); return; }
     if (btn.id === "theme-btn") { state.theme = state.theme === "dark" ? "light" : "dark"; renderAll(); return; }
-    if (btn.id === "cal-reset") { state.presetId = "live"; state.simAnchorUtc = null; renderAll(); return; }
+    if (btn.id === "cal-reset") {
+      if (state.simAnchorUtc === null) {
+        const ov = DATA.presets.find(x => x.id === "overlap");
+        state.presetId = "overlap";
+        state.simAnchorUtc = Date.parse(ov.utc);
+        state.simStartReal = Date.now();
+      } else {
+        state.presetId = "live";
+        state.simAnchorUtc = null;
+      }
+      renderAll();
+      return;
+    }
     if (btn.id === "hdr-cart-btn" || btn.id === "bar-open-btn") { state.drawerOpen = true; state.checkoutStep = "cart"; renderAll(); return; }
     if (btn.id === "drawer-close") { state.drawerOpen = false; state.checkoutStep = "cart"; renderAll(); return; }
     if (btn.id === "sb-start-btn") { state.checkoutStep = "review"; renderCart(nowMs()); return; }
@@ -1261,27 +1308,27 @@ body.sheet-open{overflow:hidden}
 .cur-sel{padding-right:6px}
 .cart-pill{display:inline-flex;align-items:center;gap:6px;background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
 .cart-pill strong{background:rgba(0,0,0,.28);padding:2px 7px;border-radius:999px;font-size:12px}
-.wrap{max-width:1040px;margin:auto;padding:16px 14px 28px}
-.hero{background:linear-gradient(155deg,var(--surface) 0%,var(--surface-2) 100%);border:1px solid var(--border);border-radius:18px;padding:18px 16px;box-shadow:var(--shadow)}
-.eyebrow{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--red-hi);margin-bottom:8px}
-.hero h1{margin:0 0 8px;font-family:'Chakra Petch',sans-serif;font-size:clamp(22px,6vw,34px);line-height:1.12}
-.hero p{margin:0 0 14px;color:var(--muted);font-size:14px;line-height:1.5;max-width:60ch}
-.hero-clock{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:var(--red-bg);border:1px solid var(--red-bd)}
-.hero-clock-lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--red-hi);display:block}
-.hero-clock-sub{font-size:12px;color:var(--muted);display:block;margin-top:2px}
-.hero-clock-digits{font-family:'Chakra Petch',monospace;font-size:24px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--text)}
-.cal-box{margin-top:14px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--border)}
-.cal-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.cal-head strong{font-size:13px;letter-spacing:.02em}
-.cal-pill{font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;border:1px solid var(--border)}
+.wrap{max-width:1040px;margin:auto;padding:12px 14px 28px}
+.hero{background:linear-gradient(155deg,var(--surface) 0%,var(--surface-2) 100%);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.eyebrow{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.09em;color:var(--red-hi);margin-bottom:4px}
+.hero h1{margin:0 0 4px;font-family:'Chakra Petch',sans-serif;font-size:clamp(20px,5.4vw,30px);line-height:1.1}
+.hero p{margin:0 0 10px;color:var(--muted);font-size:12.5px;line-height:1.4;max-width:60ch}
+.hero-clock{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:12px;background:var(--red-bg);border:1px solid var(--red-bd)}
+.hero-clock-lbl{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--red-hi);display:block}
+.hero-clock-sub{font-size:11px;color:var(--muted);display:block;margin-top:1px}
+.hero-clock-digits{font-family:'Chakra Petch',monospace;font-size:21px;font-weight:700;letter-spacing:.05em;font-variant-numeric:tabular-nums;color:var(--text)}
+.cal-box{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
+.cal-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
+.cal-head strong{font-size:12px;letter-spacing:.02em}
+.cal-pill{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid var(--border)}
 .cal-pill.is-live{color:var(--green);background:var(--green-bg);border-color:var(--green-bd)}
 .cal-pill.is-sim{color:var(--red-hi);background:var(--red-bg);border-color:var(--red-bd)}
-.cal-reset{border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font:600 11px 'Inter',sans-serif;padding:5px 10px;border-radius:999px;cursor:pointer}
-.presets{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.cal-reset{border:1px solid var(--red-bd);background:var(--red-bg);color:var(--text);font:700 11px 'Inter',sans-serif;padding:5px 10px;border-radius:999px;cursor:pointer}
+.presets{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .presets::-webkit-scrollbar{display:none}
-.preset-btn,.tab-btn{flex:0 0 auto;min-height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--muted);font:600 12px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
+.preset-btn,.tab-btn{flex:0 0 auto;min-height:34px;padding:0 11px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--muted);font:600 11.5px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
 .preset-btn.is-active,.tab-btn.is-active{background:var(--red);border-color:var(--red);color:#fff}
-.tabs{display:flex;gap:7px;overflow-x:auto;margin:16px 0 14px;padding-bottom:4px;scrollbar-width:none}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:12px 0 12px;padding-bottom:2px;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
@@ -1300,10 +1347,12 @@ body.sheet-open{overflow:hidden}
 .var-chip.is-active{border-color:var(--red);background:var(--red-bg);color:var(--text)}
 .swatch{width:11px;height:11px;border-radius:50%;border:1px solid rgba(255,255,255,.35);display:inline-block}
 .price-box{background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:auto}
-.price-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.price-nums{display:flex;align-items:baseline;gap:8px}
-.price-now{font-family:'Chakra Petch',sans-serif;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
-.price-was{font-size:14px;color:var(--muted);text-decoration:line-through;font-variant-numeric:tabular-nums}
+.price-box.has-promo{border-color:var(--red-bd);background:linear-gradient(180deg,color-mix(in srgb,var(--red) 7%,var(--surface-2)) 0%,var(--surface-2) 100%)}
+.price-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.price-nums{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.price-now{font-family:'Chakra Petch',sans-serif;font-size:29px;font-weight:700;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--text)}
+.price-was{font-size:15px;font-weight:600;color:var(--muted);text-decoration:line-through;text-decoration-thickness:2px;font-variant-numeric:tabular-nums}
+.save-badge{font-size:11px;font-weight:800;padding:3px 7px;border-radius:7px;background:var(--red);color:#fff;letter-spacing:.03em;align-self:center}
 .ship-chip{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;border:1px solid var(--border-hi);color:var(--muted);white-space:nowrap}
 .ship-chip.is-free{color:var(--green);background:var(--green-bg);border-color:var(--green-bd)}
 .basis-row{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);border-top:1px dashed var(--border);padding-top:7px}
