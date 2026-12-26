@@ -819,7 +819,7 @@ function clientApp() {
     }
 
     document.getElementById("cal-presets").innerHTML = DATA.presets.map(p =>
-      '<button type="button" class="preset-btn' + (state.presetId === p.id ? " is-active" : "") + '" data-preset="' + esc(p.id) + '">' + esc(p.label[state.lang]) + "</button>"
+      '<button type="button" class="preset-btn' + (state.presetId === p.id ? " is-active" : "") + '" data-preset="' + esc(p.id) + '" aria-label="preset ' + esc(p.id) + '">' + esc(p.label[state.lang]) + "</button>"
     ).join("");
 
     const toast = document.getElementById("signup-toast");
@@ -836,7 +836,7 @@ function clientApp() {
     const tabs = t().tabs;
     const keys = ["all", "bundles", "core", "bosses", "accessories", "concepts"];
     document.getElementById("cat-tabs").innerHTML = keys.map(k =>
-      '<button type="button" class="tab-btn' + (state.category === k ? " is-active" : "") + '" data-cat="' + k + '">' + esc(tabs[k]) + "</button>"
+      '<button type="button" class="tab-btn' + (state.category === k ? " is-active" : "") + '" data-cat="' + k + '" aria-label="tab ' + k + '">' + esc(tabs[k]) + "</button>"
     ).join("");
   }
 
@@ -879,7 +879,7 @@ function clientApp() {
           const emailRowHtml =
             '<div class="ct-row ct-email' + (priced.emailApplied ? " is-active" : "") + '">' +
               '<span class="ct-name">' + esc(copy.emailRow) + "</span>" +
-              '<span class="ct-act"><button type="button" class="' + (priced.emailApplied ? "signup-active-btn" : "signup-cta-btn") + '" data-toggle-signup="1">' +
+              '<span class="ct-act"><button type="button" class="' + (priced.emailApplied ? "signup-active-btn" : "signup-cta-btn") + '" data-toggle-signup="1" aria-label="' + esc(prod.id + " " + (priced.emailApplied ? copy.activeBtn : copy.signUpBtn)) + '">' +
                 esc(priced.emailApplied ? copy.activeBtn : copy.signUpBtn) +
               "</button></span>" +
               '<span class="ct-pct' + (priced.emailApplied ? "" : " is-muted") + '">−' + DATA.emailSignupPct + "%</span>" +
@@ -939,7 +939,7 @@ function clientApp() {
               '<p class="card-sub">' + esc(prod.subtitle[state.lang]) + "</p>" +
               variantsHtml +
               '<div class="price-wrap">' + priceBlockHtml + metaRowsHtml + "</div>" +
-              '<button type="button" class="add-btn' + (inCart > 0 ? " is-added" : "") + '" data-add="' + esc(key) + '">' + esc(btnLabel) + "</button>" +
+              '<button type="button" class="add-btn' + (inCart > 0 ? " is-added" : "") + '" data-add="' + esc(key) + '" aria-label="add ' + esc(prod.id) + '">' + esc(btnLabel) + "</button>" +
             "</div>" +
           "</article>"
         );
@@ -1297,6 +1297,7 @@ body.sheet-open{overflow:hidden}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin:10px 0;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.grid[hidden],.concepts[hidden]{display:none}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
 .card-media{position:relative;aspect-ratio:4/3;background:#0f1219;overflow:hidden}
 .media-single,.media-single img{width:100%;height:100%;object-fit:cover;display:block}
