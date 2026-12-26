@@ -255,7 +255,14 @@ def bind_catalog(modules, preview, source):
         return out
     catalog = json.loads(source, object_pairs_hook=unique)
     wanted = {r["slug"]:{v["code"] for v in r.get("choices",[{"code":"default"}])} for r in rows}
-    if len(wanted)!=len(rows) or set(wanted)!=set(catalog):
+    # During the photo rollout we can still use the previously verified snapshot.
+    # It has one trio preset and no individual kits. Never invent their IDs or
+    # substitute a different variant. Their color selectors are visual demos.
+    legacy = set(catalog) == (set(wanted)-{"figure-kit"}) | {"red-figure","bastion-knights"}
+    if legacy:
+        wanted.pop("figure-kit")
+        wanted.update({key:{"default"} for key in ("mono-3pack","red-figure","bastion-knights")})
+    if len(wanted)!=len(rows)+int(legacy) or set(wanted)!=set(catalog):
         raise ValueError("Incomplete catalog binding")
     products, variants=set(), set()
     # The DIY trio and individual kits share one Shopify product, but never a variant.
@@ -271,6 +278,14 @@ def bind_catalog(modules, preview, source):
             if not isinstance(value,str) or not re.fullmatch(r"[0-9]{10,18}",value) or value in group:
                 raise ValueError("Invalid or duplicate Shopify reference")
             group.add(value)
+    if legacy:
+        for retired in ("red-figure","bastion-knights"):
+            entry=catalog.pop(retired)
+            products.remove(entry["product"])
+            variants.remove(entry["variants"]["default"])
+        trio = catalog["mono-3pack"]
+        trio["variants"]={"mono":trio["variants"]["default"]}
+        trio["previewColors"]=True
     modules[key] = code.replace(tag,json.dumps(catalog,separators=(",",":")).encode())
     return len(products),len(variants)
 

@@ -130,6 +130,20 @@ test("All 216 custom trios resolve to exactly three correct individual kits with
   assert.equal(resolveDropOption("mono-3pack","pick.blue.white.gray",idx),null);
 });
 
+test("With only the old mono preset the color picker stays visual and unbound variants fail closed",()=>{
+  const trio={product:"10000000000001",variants:{mono:"10000000000002"},previewColors:true};
+  const old={"mono-3pack":trio};
+  const cards=firstDropItems(false,old);
+  assert.deepEqual(cards.map(s=>s.id).sort(),["new-figure-kit","new-mono-3pack"]);
+  assert.ok(cards.every(s=>!s.linked));
+  assert.equal(resolveDropOption("mono-3pack","mono",old).variant,trio.variants.mono);
+  assert.equal(resolveDropOption("mono-3pack","mix",old),null);
+  assert.equal(resolveDropOption("mono-3pack","pick.blue.blue.gray",old),null);
+  assert.equal(resolveDropOption("figure-kit","blue",old),null);
+  delete trio.variants.mono;
+  assert.equal(firstDropItems(false,old).length,0);
+});
+
 test("The seller's set includes the rider, and build and color constraints stay visible",()=>{
   const items=firstDropItems();
   const item=s=>items.find(p=>p.id==="new-"+s);

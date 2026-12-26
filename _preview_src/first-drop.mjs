@@ -160,14 +160,17 @@ export function firstDropItems(mobile=false,index=storeIndex) {
   return selection.flatMap(row=>{
     const {slug,tier,tag}=row,id="new-"+slug,prev=byId.get(id);
     const opts=row.choices||[{code:"default"}];
-    if(index && (opts.some(o=>!resolveDropOption(slug,o.code,index)) ||
-        (row.sameProductAs&&index[slug]?.product!==index[row.sameProductAs]?.product)))return [];
+    const linked=!!index&&opts.every(o=>!!resolveDropOption(slug,o.code,index))&&
+      (!row.sameProductAs||index[slug]?.product===index[row.sameProductAs]?.product);
+    const demo=(slug==="mono-3pack"||slug==="figure-kit")&&index?.["mono-3pack"]?.previewColors===true&&
+      !!resolveDropOption("mono-3pack","mono",index);
+    if(index&&!linked&&!demo)return [];
     const photos=row.photos.map(s=>prefix+s);
     const choices=row.choices?.map(o=>({code:o.code,label:o.label,description:o.description,
       photo:prefix+o.file,prices:offers[o.tier]}))||[];
     return [{id,type:row.type||(slug==="motion-stand"?"figures":prev.type),title:row.title||prev.title,
       subtitle:row.subtitle,tag,prices:offers[tier],spec:spec[slug],choices,
-      photos,photo:photos[0],linked:!!index}];
+      photos,photo:photos[0],linked}];
   });
 }
 export function renderFirstDrop(nonce,url,country="",accept="",mobile=false) {
