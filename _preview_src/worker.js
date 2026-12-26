@@ -312,16 +312,34 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     if(!("refTab" in el.dataset))return false;
     openFilter("anime");return true;
   }
+  async function checkBag(bill,step){
+    const response=await fetch("/try/preview-order",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({...bill.payload,step}),signal:AbortSignal.timeout(12000)});
+    if(!response.ok)throw Error();
+    const result=await response.json();
+    if(result.total!==bill.payload.total||result.currency!==currency()||JSON.stringify(result.lines)!==JSON.stringify([...cart]))throw Error();
+    return result;
+  }
+  async function showShopify(bill,button){
+    if(!bill.payload.lines.every(([key])=>key.startsWith("new-assembled~")||key.startsWith("new-capsule-03~")))return;
+    try{
+      const result=await checkBag(bill,"quote");
+      if(!button.isConnected||!result.items)return;
+      const amount="US$"+(result.shopCents/100).toFixed(2);
+      const target="/try/shopify?lang="+lang()+"&amp;items="+encodeURIComponent(result.items);
+      const area=panel.querySelector(".totals");
+      button.textContent=tr("Test checkout","Compra de prueba")+" · "+bill.amount;
+      area.insertAdjacentHTML("afterend",'<section class="direct-shop"><div class="row bill"><b>'+tr("Shopify sample subtotal","Subtotal de muestras en Shopify")+'</b><strong>'+amount+'</strong></div>'+
+        '<p>'+tr("Same items at real sample prices. Shopify adds shipping and tax. Preview discounts don’t apply.","Mismos artículos a precios reales de muestra. Shopify calcula envío e impuestos. No aplican los descuentos de prueba.")+'</p>'+
+        '<a class="cta wide" target="_blank" rel="noopener noreferrer" href="'+target+'">'+tr("Checkout with Shopify","Pagar con Shopify")+' ↗</a>'+
+        '<p>'+tr("Store access required. Paying there places a real order.","Requiere acceso a la tienda. Pagar ahí genera un pedido real.")+'</p></section>');
+    }catch{} // The test button retries the full verification and reports any failed request.
+  }
   function checkout(bill,result){
     resetLink("checkout",true);
     const dest=({USD:["United States","Estados Unidos","Test City","CA","90210"],MXN:["Mexico","México","Ciudad de México","CDMX","06000"],EUR:["Spain","España","Madrid","Madrid","28001"],CLP:["Chile","Chile","Santiago","RM","8320000"],PEN:["Peru","Perú","Lima","Lima","15001"]})[currency()];
     const field=(label,id,type="text")=>'<label>'+label+'<input id="test-'+id+'" type="'+type+'" required maxlength="100" autocomplete="off" '+(type==="text"?'pattern=".*\\S.*"':"")+'></label>';
-    const native=result.items?'<details class="native"><summary>'+tr("Open this bag in Shopify","Abrir esta bolsa en Shopify")+'</summary><p>'+
-      tr("Actual Shopify sample subtotal, before shipping and tax","Subtotal real de muestras en Shopify, sin envío ni impuestos")+': US$'+(result.shopCents/100).toFixed(2)+'. '+
-      tr("Preview discounts do not apply. Store access required. Paying there places a real order.","No se aplican las ofertas de prueba. Se requiere acceso a la tienda. Pagar allí crea un pedido real.")+
-      '</p><a class="sub-action" target="_blank" rel="noopener noreferrer" href="/try/shopify?lang='+lang()+'&amp;items='+encodeURIComponent(result.items)+'">Shopify ↗</a></details>':"";
     show('<div class="inner checkout shop-panel"><small>MISIÓN13 / '+tr("TEST","PRUEBA")+'</small><h2 id="panel-title">'+tr("Checkout","Finalizar compra")+'</h2>'+
-      '<button class="edit" data-edit>← '+tr("Edit bag","Editar bolsa")+'</button>'+bill.rows+bill.totals+native+
+      '<button class="edit" data-edit>← '+tr("Edit bag","Editar bolsa")+'</button>'+bill.rows+bill.totals+
       '<form id="delivery-test" autocomplete="off"><h3>'+tr("Contact and delivery","Contacto y envío")+'</h3><p class="fine">'+tr("Use sample details. They stay on this screen.","Usa datos de ejemplo. Solo se verán en esta pantalla.")+'</p>'+
       '<button type="button" class="edit" data-fill>'+tr("Fill sample address","Usar datos de ejemplo")+'</button>'+
       field(tr("Email","Correo electrónico"),"email","email")+field(tr("Full name","Nombre completo"),"name")+
@@ -343,11 +361,8 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     const label=btn.textContent;
     btn.disabled=true;btn.textContent=tr("Checking your bag…","Revisando tu bolsa…");
     try{
-      const response=await fetch("/try/preview-order",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({...bill.payload,step}),signal:AbortSignal.timeout(12000)});
-      if(!response.ok)throw Error();
-      const result=await response.json();
+      const result=await checkBag(bill,step);
       if(token!==cartRun||!dialog.open||!btn.isConnected)return;
-      if(result.total!==bill.payload.total||result.currency!==currency()||JSON.stringify(result.lines)!==JSON.stringify([...cart]))throw Error();
       if(step==="quote"){checkout(bill,result);return}
       if(!/^TEST-[0-9A-F]{8}$/.test(result.receipt))throw Error();
       const receipt='<div class="inner shop-panel checkout"><small>MISIÓN13 / '+result.receipt+'</small><h2 id="panel-title">'+tr("Test order confirmed","Pedido de prueba confirmado")+'</h2>'+
@@ -359,10 +374,15 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
       if(btn.isConnected&&$("#cart-error"))$("#cart-error").textContent=tr("Couldn’t verify this bag. Your items are saved. Please retry.","No se pudo verificar la bolsa. Conservamos tus artículos. Vuelve a intentarlo.");
     }finally{btn.disabled=false;btn.textContent=label}
   }
-  return {onShelf,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
+  return {onShelf,showShopify,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
 }
 
 const sampleStyles=`
+.direct-shop{background:#12231e;border:1px solid #306c56;border-radius:14px;padding:10px 14px;margin-top:20px}
+.direct-shop a.cta{display:flex;text-decoration:none;background:#c6f8d4;color:#102319;box-sizing:border-box}
+.direct-shop p{margin:10px 0;color:#cde5dc;line-height:1.4;font-size:13px}
+.checkout .direct-shop .bill{font-size:14px;gap:8px;flex-wrap:wrap}
+
 .checkout .variant,.checkout .dest{color:#c5c9d2;line-height:1.5;margin:4px 0;font-size:13px;overflow-wrap:anywhere}
 .checkout .item>div:nth-child(2){min-width:0;flex:1}.checkout .item>b{white-space:nowrap}
 .checkout .totals{margin:18px 0}.checkout .bill{font-variant-numeric:tabular-nums;justify-content:space-between;margin:8px 0;font-size:14px}

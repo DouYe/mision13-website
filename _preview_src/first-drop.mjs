@@ -514,7 +514,10 @@ function start(quote,trioPicks,canonicalDrop,extend){
       (bill?bill.totals+footer()+'<button type="button" class="cta wide" data-checkout>'+tr("Checkout","Finalizar compra")+' · '+bill.amount+' →</button>':
        cart.size?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':'<p>'+tr("Your bag is empty.","Tu bolsa está vacía.")+'</p>')+
       '<button class="'+(bill?"continue":"cta")+'" data-back>'+tr("Continue shopping","Seguir comprando")+'</button></div>');
-    if(bill)panel.dataset.total=String(bill.payload.total);
+    if(bill){
+      panel.dataset.total=String(bill.payload.total);
+      ext.showShopify(bill,panel.querySelector("[data-checkout]"));
+    }
   }
   let historyClose=false,fromHistory=false,opener=null,restoreY=null;
   function locationChanged(){
