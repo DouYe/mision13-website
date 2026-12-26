@@ -473,8 +473,8 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       const q=quoteItem(p), planned=events.filter(e=>Date.now()<Date.parse(e.endUtc));
       const liveMemberEstimate=!!(setup.publicStore&&setup.previewMember&&ext?.isMember?.());
       const centScale=10**precision[m];
-      const memberEstimate=quote({regular:{[m]:guestCampaignRegular(q.finalPrice,precision[m])},promoMarkets:markets},m,planned,"qualifying",promoData).finalPrice;
-      const memberPriceDisplay=()=>'<small class="campaign-pending">'+tr("Proposed member price · not yet applied at checkout","Precio de miembro previsto · aún no se aplica al pagar")+'</small>'+priceHead(memberEstimate,q.finalPrice,tr("Proposed member price","Precio de miembro previsto"))+'<small class="campaign-pending">'+tr("Current Shopify price: ","Precio actual en Shopify: ")+money(q.finalPrice)+'</small>';
+      const memberEstimate=(Math.round(q.finalPrice*centScale)-Math.round(q.finalPrice*centScale*0.05))/centScale;
+      const memberPriceDisplay=()=>'<small class="campaign-pending">'+tr("Member price · confirm your Shopify account at checkout","Precio de miembro · confirma tu cuenta de Shopify al pagar")+'</small>'+priceHead(memberEstimate,q.finalPrice,tr("Proposed member price","Precio de miembro previsto"))+'<small class="campaign-pending">'+tr("Guest price: ","Precio sin iniciar sesión: ")+money(q.finalPrice)+'</small>';
       if(planned.length){
         const regular=guestCampaignRegular(q.finalPrice,precision[m]);
         const memberPreview=setup.previewMember&&!setup.publicStore&&ext?.isMember?.();
@@ -483,7 +483,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
           planned.map(e=>'<div class="ct-row"><span class="ct-name">'+e.name[l]+'</span><time class="ct-timer" data-end="'+e.endUtc+'">'+timer(e.endUtc)+'</time><span class="ct-pct">−'+e.pct+'%</span></div>').join("")+
           '<div class="ct-row ct-email"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act">'+(ext?.isMember?.()?badge(setup.publicStore?tr("Signed in","Sesión iniciada"):tr("Member · preview","Miembro · prueba")):'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>')+'</span><span class="ct-pct'+((memberPreview||liveMemberEstimate)?'':' is-muted')+'">−5%</span></div>'+
           '<div class="ct-row ct-total"><span class="ct-name">'+tr("Planned total discount","Descuento total previsto")+'</span><strong class="ct-pct is-total">−'+plannedQuote.totalPct+'%</strong></div></div>'+
-           '<small class="campaign-pending">'+(memberPreview?tr("Preview member price: ","Precio de miembro de prueba: ")+money(plannedQuote.finalPrice)+tr(" · checkout price below"," · precio real abajo"):tr("Upcoming offers · current checkout price below.","Próximas ofertas · precio actual abajo."))+'</small>'+(liveMemberEstimate?memberPriceDisplay():priceHead(q.finalPrice,regular,tr("Current price","Precio actual"),true))+'</div>';
+           '<small class="campaign-pending">'+(memberPreview?tr("Preview member price: ","Precio de miembro de prueba: ")+money(plannedQuote.finalPrice)+tr(" · checkout price below"," · precio real abajo"):tr("Seasonal offers scheduled; member discount is live in Shopify.","Ofertas de temporada programadas; el descuento de miembro está activo en Shopify."))+'</small>'+(liveMemberEstimate?memberPriceDisplay():priceHead(q.finalPrice,regular,tr("Current price","Precio actual"),true))+'</div>';
       }
     }
     if(retail&&!(canonical&&events.length&&promoMode())){
@@ -769,6 +769,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     const plannedSeason=plannedEvents.reduce((v,e)=>v+Math.round(plannedRegular*e.pct/100),0);
     const plannedMemberOff=plannedMember?Math.round(plannedRegular*5/100):0;
     const plannedSubtotal=plannedRegular-plannedSeason-plannedMemberOff;
+    const memberCurrent=plannedOnly&&plannedMember?Math.round(targetSub*5/100):0;
     const plannedRows=plannedOnly?'<section class="parity-note"><strong>'+tr("Planned offers","Ofertas previstas")+'</strong>'+
        row(tr("Regular subtotal","Subtotal regular"),money(plannedRegular/scale))+
        plannedEvents.map(e=>row(e.name[l]+" (-"+e.pct+"%)","-"+money(Math.round(plannedRegular*e.pct/100)/scale),"positive")).join("")+
@@ -781,7 +782,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       row(tr("Regular subtotal","Subtotal regular"),money(regularSub/scale))+
       events.filter(e=>eventOff.get(e.id)).map(e=>row(e.name[l]+" (−"+e.pct+"%)","−"+money(eventOff.get(e.id)/scale),"positive")).join("")+
       (emailOff?row(tr("Member discount (−5%)","Descuento de miembro (−5%)"),"−"+money(emailOff/scale),"positive"):""):"";
-    const totals='<div class="totals">'+plannedRows+discRows+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+
+    const totals='<div class="totals">'+plannedRows+discRows+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+(memberCurrent?row(tr("Member discount now (-5%)","Descuento actual de miembro (-5%)"),"-"+money(memberCurrent/scale),"positive")+row(tr("Member subtotal","Subtotal de miembro"),money((subtotal-memberCurrent)/scale),"positive")+'<p class="cart-fine">'+tr("Shopify confirms membership and final shipping at checkout.","Shopify confirma la membresía y el envío final al pagar.")+'</p>':"")+
       row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"),"shipping-bill")+
       row(tr("Estimated total","Total estimado")+" · "+m,money(total/scale),"grand")+'</div>';
     return {held,totals,targetSub,payload:{lines,currency:m,subtotal,regularSub,targetSub,shipping,total}};
