@@ -1,0 +1,77 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createHash,randomBytes} from "node:crypto";
+import primary,{sampleLines} from "../../_preview_src/worker.js";
+import {renderFirstDrop} from "../../_preview_src/first-drop.mjs";
+
+const url="https://preview.mision13.com";
+const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
+const unpack=page=>JSON.parse(page.match(/id="drop-data">([^<]+)<\/script>/)[1]);
+const fake=n=>String(11000000000000+n);
+const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].map(fake),
+  records:[7,8,9,10].map(i=>[fake(100+i),fake(200+i)]),pack:fake(11)};
+const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
+const read=n=>readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
+const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
+const digest=createHash("sha256").update(ticket).digest("hex");
+const drop=code(read("first-drop.mjs").replace("./discover.js",code(read("discover.js"))));
+const module=read("worker.js").replace("./first-drop.mjs",drop).replace(/const digestExpected="[a-f0-9]{64}";/,'const digestExpected="'+digest+'";');
+const worker=(await import(code(module))).default;
+const sessionCookie={Cookie:"__Host-m13-review="+ticket};
+const unlock=(pass=ticket,origin="null",urlBase=url,view="shop")=>{
+  const body=new URLSearchParams({ticket:pass,view}).toString();
+  return worker.fetch(new Request(urlBase+"/try/enter",{method:"POST",body,headers:{
+    Origin:origin,"Content-Length":String(body.length),"Content-Type":"application/x-www-form-urlencoded"
+  }}),{},{});
+};
+test("The four photo-only character cards are visible on the first preview and cannot be purchased",async()=>{
+  for(const part of ["/?lang=en&currency=USD","/index.html?currency=MXN&lang=es"]){
+    const r=await get(primary,part);
+    assert.equal(r.status,200);
+    assert.match(r.headers.get("cache-control"),/private, no-store/);
+    assert.match(r.headers.get("X-Robots-Tag"),/noindex/);
+    const doc=await r.text(),{setup,items}=unpack(doc);
+    assert.equal(items.length,9);assert.equal(setup.owner,false);
+    assert.deepEqual(setup.colors,[]);
+    assert.deepEqual(setup.characters.map(c=>c.id),["new-gojo","new-megumi","new-goku","new-mark"]);
+    for(const p of setup.characters){
+      assert.ok(p.reviewOnly && !p.prices && !p.variant && !p.product && !p.note && !p.choices.length);
+      assert.match(p.photo,/^https:\/\/nmx7ht-xp\.myshopify\.com\/cdn\/shop\/files\/S\w+\.webp\?width=832$/);
+    }
+    assert.doesNotMatch(doc,/\d{13,}|admin\.shopify\.com|\/cart\/\d/);
+    for(const script of doc.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
+    assert.doesNotMatch(renderFirstDrop("test",new URL("https://mision13.com/"),"US","en",true,null,{setup}),/Gojo|Megumi|new-goku|shopify\.com|\/try\/bag/i);
+  }
+});
+test("Owner controls require the signed local entry file. A link or a forged cookie alone cannot enable them",async()=>{
+  for(const response of [await unlock(ticket+"X"),await unlock(ticket,"https://invalid.example"),await unlock(ticket,"null","https://mision13.com"),await get(worker,"/try/enter")])assert.equal(response.status,404);
+  const login=await unlock();
+  assert.equal(login.status,303);assert.match(login.headers.get("location"),/#samples$/);
+  assert.match(login.headers.get("Set-Cookie"),/Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=604800/);
+  assert.match((await unlock(ticket,"null",url,"anime")).headers.get("location"),/#anime$/);
+  const page=await (await get(worker,"/",sessionCookie)).text();
+  const setup=unpack(page).setup;
+  assert.equal(setup.owner,true);assert.equal(setup.colors.length,6);
+  assert.equal(setup.colors.reduce((a,c)=>a+c.cents,0),2859);
+  assert.ok(!page.includes(ticket)&&!session.colors.some(id=>page.includes(id)));
+  assert.equal(unpack(await (await get(worker,"/?owner=true",{Cookie:sessionCookie.Cookie+"X"})).text()).setup.owner,false);
+  assert.match((await get(worker,"/try/leave",sessionCookie)).headers.get("Set-Cookie"),/Max-Age=0/);
+});
+test("Real cart accepts only the six checked assembled samples with exact quantities and locale",async()=>{
+  const path="/try/bag?items=white.2,red.1&lang=es";
+  assert.equal((await get(worker,path)).status,404);
+  const valid=await get(worker,path,sessionCookie);
+  assert.equal(valid.status,303);
+  assert.equal(valid.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(4)+":2,"+fake(1)+":1?locale=es");
+  const bases=["red","blue","black","white","green","yellow"];
+  for(const [i,b] of bases.entries())for(let q=1;q<=9;q++)assert.equal(sampleLines(b+"."+q,session),fake(i+1)+":"+q);
+  for(const order of ["","red.1,red.2","gojo.1","mark.1","megumi.1","goku.1","clone-8.1","figure-kit.1","red.0","red.-1","red.01","red.9,blue.1","green.10","red.1&lang=es","red.1&x=y","red.1%2f","yellow.1%0D%0A","__proto__.1","https://invalid.example"]){
+    const bad=await get(worker,"/try/bag?lang=en&items="+order,sessionCookie);
+    assert.equal(bad.status,404);assert.equal(bad.headers.get("Location"),null);
+  }
+  const rec="/try/record?item=gojo&option=default";
+  assert.equal((await get(worker,rec)).status,404);
+  assert.equal((await get(worker,rec,sessionCookie)).headers.get("Location"),"https://admin.shopify.com/store/nmx7ht-xp/products/"+fake(107)+"/variants/"+fake(207));
+  assert.equal((await get(worker,rec+"&next=https://invalid.example",sessionCookie)).status,404);
+});

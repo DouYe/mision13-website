@@ -97,11 +97,21 @@ MEDIA_REF = re.compile(r"\b(?:catalog/)?assets/[\w./-]+\.(?:ico|png|jpe?g|webp|s
 CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 
 
-def check_copy(raw, opening=False):
+def check_copy(raw, opening=False, *, review_worker=False):
     text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
     for address in CONTACT.findall(text.lower()):
         if not (address == "mision13store@outlook.com" or address.endswith("@mision13.com")):
             raise ValueError("Review the customer contact before publishing")
+    # Only the owner-only server redirect may contain the fixed store's Admin origin.
+    # Rendered pages, client modules, links and the brand Worker still reject it.
+    if review_worker:
+        line = 'return redirectReview("https://admin.shopify.com/store/nmx7ht-xp/products/"+r.product+"/variants/"+r.variant);'
+        if text.count(line) != 1 or text.count("https://admin.shopify.com") != 1:
+            raise ValueError("Review the exact server-side store destination")
+        launcher = 'if(!["null","http://127.0.0.1:56874",reviewHost].includes(origin)||'
+        if text.count(launcher) != 1:
+            raise ValueError("Review the private entrypoint origin allowlist")
+        text = text.replace(line, "").replace(launcher, "")
     if re.search(r"(?i)(?:\btel\s*:|\+852(?:[\s().-]*\d){8}|https?://(?:localhost|127\.0\.0\.1|admin\.shopify\.com)\b)", text):
         # Keep matches out of deployment logs.
         raise ValueError("Review personal contact information or an internal link")
@@ -341,7 +351,7 @@ def prepare_sites(root):
         if src.is_symlink() or not src.resolve().is_relative_to(root.resolve()):
             raise ValueError("Invalid site location")
         worker = checked_file(src, src / "worker.js")
-        if "form-action 'none'" not in headers or "form-action 'none'" not in check_copy(worker):
+        if "form-action 'none'" not in headers or "form-action 'none'" not in check_copy(worker, review_worker=preview):
             raise ValueError("Keep native form submission disabled")
         expected = b"const PREVIEW = true;" if preview else b"const PREVIEW = false;"
         if worker.count(expected) != 1:

@@ -1,5 +1,5 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
-import { combinedPreview, renderFirstDrop } from "./first-drop.mjs";
+import { combinedPreview, renderFirstDrop, resolveDropOption } from "./first-drop.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -29,15 +29,240 @@ export function listingNotes(url, urls=listingURLs) {
   }
   return result;
 }
+// The storefront remains closed. Only this review host can issue private sample links.
+// Neither a raw owner entry pass nor a Shopify Admin access token belongs in the repo.
+const reviewHost="https://preview.mision13.com";
+const digestExpected="d46feb16b8b91162efd83e8d4ffbe993fbdfed53a8de9ac281757a9bdad9cf8f";
+const cookieName="__Host-m13-review";
+const shopBase="https://nmx7ht-xp.myshopify.com";
+const characterRecords=[
+  ["gojo","Gojo Satoru","Jujutsu Kaisen","14 cm","S68a7318fcb534580a49ce3c617a8e8edo"],
+  ["megumi","Megumi Fushiguro","Jujutsu Kaisen","9L3D","Sbb0f3203eb044411a30361b8f8ae5fb6O"],
+  ["goku","Goku SSJ","Dragon Ball","9L3D","S32e9695b303f4092a4473f330e80689bq"],
+  ["mark","Mark Grayson","Invincible","9L3D","Sdc77d057333b4453b7845c6e874b700fg"]
+];
+// Exact Shopify sample photos, without the display stand. They are distinct from the DIY kits.
+const sampleColors=[
+  ["red","Red","Roja",484,"Sbea3b8310e85402fa451ce903941ee4dg"],
+  ["blue","Blue","Azul",481,"S75aef97917464ba7b30d1bf106f31432K"],
+  ["black","Black","Negra",469,"S1a5f7797a81d46cf903f7eef1125c51ax"],
+  ["white","White","Blanca",477,"S3ca97b87b64c4c6cb479353d7af74c54q"],
+  ["green","Green","Verde",480,"S6920717cd0e947afaf26a737047ff0f0s"],
+  ["yellow","Yellow","Amarilla",468,"Sa84075062111475b96570473b2030c7cW"]
+];
+const photoURL=key=>shopBase+"/cdn/shop/files/"+key+".webp?width=832";
+const reviewHeaders={...noStore,"Cache-Control":"private, no-store, no-transform","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","X-Content-Type-Options":"nosniff","Vary":"Cookie"};
+const denyReview=()=>new Response(null,{status:404,headers:reviewHeaders});
+const redirectReview=(location,extra={})=>new Response(null,{status:303,headers:{...reviewHeaders,"Location":location,...extra}});
+async function verifyTicket(raw){
+  if(typeof raw!=="string"||!/^[A-Za-z0-9_-]{200,1200}$/.test(raw))return null;
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,"0")).join("");
+  if(hash!==digestExpected)return null;
+  const payload=JSON.parse(atob(raw.replaceAll("-","+").replaceAll("_","/")+"=".repeat((4-raw.length%4)%4)));
+  return payload.v===1 && payload.colors?.length===sampleColors.length && payload.records?.length===4 &&
+    [...payload.colors,...payload.records.flat(),payload.pack].every(v=>typeof v==="string"&&/^[1-9]\d{12,16}$/.test(v))?payload:null;
+}
+async function ownerSession(req){
+  const matches=(req.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(s=>s.startsWith(cookieName+"="));
+  return matches.length===1?verifyTicket(matches[0].slice(cookieName.length+1)):null;
+}
+const setReviewCookie=(pass,age)=>({"Set-Cookie":cookieName+"="+pass+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+age});
+export function sampleLines(lines,session){
+  if(!session||typeof lines!=="string"||lines.length>80||!/^([a-z]{3,6}\.[1-9])(,[a-z]{3,6}\.[1-9]){0,5}$/.test(lines))return null;
+  const seen=new Set(),pairs=[];
+  let count=0;
+  for(const pair of lines.split(",")){
+    const [slug,q]=pair.split("."),i=sampleColors.findIndex(([c])=>c===slug);
+    if(i<0||seen.has(slug)||!session.colors[i])return null;
+    seen.add(slug);count+=Number(q);
+    pairs.push(session.colors[i]+":"+q);
+  }
+  return count<=9 ? pairs.join(",") : null;
+}
+function marketReview(owner){
+  return {
+    characters:characterRecords.map(([code,title,series,format,media])=>({
+      id:"new-"+code,title:{en:title,es:title},series,format,type:"anime",reviewOnly:true,choices:[],
+      photo:photoURL(media),photos:[photoURL(media)]
+    })),
+    owner:!!owner,
+    colors:owner?sampleColors.map(([code,en,es,cents,media])=>({code,en,es,cents,photo:photoURL(media)})):[]
+  };
+}
+async function reviewRoute(req,url){
+  if(!PREVIEW||url.origin!==reviewHost)return denyReview();
+  if(url.pathname==="/try/enter"&&req.method==="POST"&&!url.search){
+    const origin=req.headers.get("Origin");
+    if(!["null","http://127.0.0.1:56874",reviewHost].includes(origin)||
+       req.headers.get("Content-Type")?.split(";")[0]!=="application/x-www-form-urlencoded"||
+       !/^[1-9]\d{2,3}$/.test(req.headers.get("Content-Length")||"")||
+       Number(req.headers.get("Content-Length"))>1800)return denyReview();
+    const data=new URLSearchParams(await req.text());
+    const ticket=data.get("ticket");
+    if(data.getAll("ticket").length!==1||!await verifyTicket(ticket))return denyReview();
+    const view=data.get("view");
+    const goto=view==="anime"?"/?lang=en&currency=USD#anime":view==="es"?"/?lang=es&currency=USD#samples":"/?lang=en&currency=USD#samples";
+    return redirectReview(goto,setReviewCookie(ticket,604800));
+  }
+  if(req.method!=="GET")return denyReview();
+  const session=await ownerSession(req);
+  if(!session)return denyReview();
+  if(url.pathname==="/try/leave"&&!url.search)return redirectReview("/#new",setReviewCookie("",0));
+  const qs=url.searchParams;
+  if(url.pathname==="/try/bag"){
+    if(qs.size!==2||!["en","es"].includes(qs.get("lang"))||qs.getAll("items").length!==1)return denyReview();
+    const cart=sampleLines(qs.get("items"),session);
+    if(!cart)return denyReview();
+    return redirectReview(shopBase+"/cart/"+cart+"?locale="+qs.get("lang"));
+  }
+  if(url.pathname==="/try/record"){
+    const slug=qs.get("item"),option=qs.get("option");
+    if(qs.size!==2||!slug||!option||!/^[a-z0-9-]{3,24}$/.test(slug)||!/^[a-z0-9.-]{1,12}$/.test(option))return denyReview();
+    const character=characterRecords.findIndex(([id])=>id===slug);
+    const target=character>=0 && option==="default" ? session.records[character] : null;
+    const r=target?{product:target[0],variant:target[1]}:resolveDropOption(slug,option);
+    if(!r?.product||!r.variant||r.components)return denyReview();
+    return redirectReview("https://admin.shopify.com/store/nmx7ht-xp/products/"+r.product+"/variants/"+r.variant);
+  }
+  return denyReview();
+}
+
+// Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
+function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoTag}){
+  const {owner,colors,characters}=setup;
+  const USD=cents=>"US$"+(cents/100).toFixed(2);
+  const pick=(n)=>colors[n]?.[lang()]||"";
+  const open=(href,text,cls="sub-action")=>'<a class="'+cls+'" href="'+href+'" rel="noopener noreferrer" target="_blank">'+text+' ↗</a>';
+  function records(p,choice){
+    if(!owner)return "";
+    const codes=choice?.startsWith("pick.")?[...new Set(choice.slice(5).split("."))]:[choice||"default"];
+    const stage=p.reviewOnly?tr("Sample only","Solo muestra"):p.id==="new-clone-8"?tr("Out of stock","Sin existencias"):tr("Draft","Borrador");
+    return '<div class="review-map"><span>'+stage+'</span>'+codes.map(c=>open("/try/record?item="+p.id.slice(4)+"&amp;option="+c,"Shopify"+(codes.length>1?" · "+(p.choices.find(a=>a.code===c)?.label[lang()]||""):""))).join("")+'</div>';
+  }
+  const isComic=p=>p.id==="new-mark";
+  const series=p=>p.series;
+  const sampleName=p=>p.id==="new-goku"?tr("Super Saiyan","Super Saiyajin"):isComic(p)?tr("Red and blue suit","Traje rojo y azul"):p.id==="new-gojo"?tr("14 cm figure","Figura de 14 cm"):tr("Articulated figure","Figura articulada");
+  const sampleTile=p=>'<article id="'+p.id+'" class="ref-card"><button class="card" data-detail="'+p.id+'"><span class="picture">'+photoTag(p.photo,p.title[lang()],false)+'</span><span class="desc"><small>'+series(p)+'</small><strong>'+p.title[lang()]+'</strong><span>'+sampleName(p)+'</span></span></button>'+wish(p)+
+    '<div class="tile"><div class="review-label">'+tr("Sample · Not for sale","Muestra · No está a la venta")+'</div><button class="cta wide" data-detail="'+p.id+'">'+tr("View sample","Ver muestra")+' <span>↗</span></button></div></article>';
+  function showSample(p){
+    const detail=isComic(p)?tr("Red and blue suit","Traje rojo y azul"):p.id==="new-goku"?tr("Super Saiyan","Super Saiyajin"):p.id==="new-gojo"?"14 cm":tr("Megumi Fushiguro","Megumi Fushiguro");
+    const others=characters.filter(x=>x.id!==p.id);
+    show('<div class="gallery"><button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(p.photo,p.title[lang()],true)+'<span class="expand" aria-hidden="true">⤢</span></button></div>'+
+      '<div class="inner product"><small>'+series(p).toUpperCase()+' / '+tr("SAMPLE","MUESTRA")+'</small><h2 id="panel-title">'+p.title[lang()]+'</h2>'+
+      '<p class="intro-copy">'+tr("Articulated figure","Figura articulada")+" · "+detail+'</p><div class="review-label">'+tr("Not for sale · Resale rights unconfirmed","Sin venta · Derechos de venta sin confirmar")+'</div>'+records(p)+
+      '<section class="spec"><h3>'+tr("More characters","Más personajes")+'</h3><div class="related-ref">'+others.map(o=>'<button data-related="'+o.id+'">'+photoTag(o.photo,"",false)+'<span>'+o.title[lang()]+'</span></button>').join("")+'</div></section>'+
+      '<div class="actions"><button class="cta" data-back>'+tr("Back to the collection","Volver a la colección")+'</button>'+wish(p)+'</div></div>');
+  }
+  let counts=colors.map((_,i)=>i===0?1:0);
+  const count=()=>counts.reduce((a,b)=>a+b,0);
+  const subtotal=()=>colors.reduce((a,c,i)=>a+counts[i]*c.cents,0);
+  const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>04</b></button>'+
+   (owner?'<button class="open-shop" data-shop>'+tr("Buy samples","Comprar muestras")+' <span>↗</span></button>':"")+'</div>';
+  function sampleBag(reset=true){
+    if(!owner)return;
+    showDetails(null);
+    resetLink("samples",true);
+    const total=count();
+    const val=colors.flatMap((c,i)=>counts[i]?[c.code+"."+counts[i]]:[]).join(",");
+    const target="/try/bag?lang="+lang()+"&amp;items="+val;
+    const btn=(slug,name)=>'<button data-preset="'+slug+'">'+name+'</button>';
+    const page='<div class="inner shop-panel"><small>'+tr("PRIVATE · SHOPIFY","PRIVADO · SHOPIFY")+'</small><h2 id="panel-title">'+tr("Build your sample set","Arma tu set de muestras")+'</h2><p>'+tr("Pick up to nine assembled T13 figures. The display stands in the photos are not included.","Elige hasta nueve figuras T13 armadas. Los soportes de las fotos no están incluidos.")+'</p>'+
+      '<div class="sample-presets">'+btn("red",tr("One red","Una roja"))+btn("three",tr("Classic trio","Trío clásico"))+btn("all",tr("All six","Las seis"))+btn("clear",tr("Clear","Vaciar"))+'</div>'+
+      '<div class="sample-rows">'+colors.map((c,i)=>'<div class="sample-row'+(counts[i]?' picked':'')+'"><button class="sample-pic" data-photo="'+i+'" aria-label="'+tr("Enlarge ","Ampliar ")+pick(i)+'">'+photoTag(c.photo,"",true)+'</button><div><strong>'+pick(i)+'</strong><span>'+USD(c.cents)+'</span></div><div class="qty"><button data-delta="-1" data-index="'+i+'" aria-label="'+tr("Remove ","Quitar ")+pick(i)+'" '+(counts[i]?"":"disabled")+'>−</button><b>'+counts[i]+'</b><button data-delta="1" data-index="'+i+'" aria-label="'+tr("Add ","Agregar ")+pick(i)+'" '+(total===9?"disabled":"")+'>+</button></div></div>').join("")+'</div>'+
+      '<div class="shop-total"><div class="row" aria-live="polite"><span>'+total+" "+(total===1?tr("figure","figura"):tr("figures","figuras"))+'</span><strong>'+USD(subtotal())+'</strong></div><p class="fine">'+tr("Real purchase. Shopify confirms prices, shipping and taxes before payment. Preview discounts don’t apply.","Compra real. Shopify confirma precios, envío e impuestos antes de pagar. Sin descuentos de prueba.")+'</p>'+
+      (total?open(target,tr("Checkout with Shopify","Pagar con Shopify"),"cta wide"):'<button disabled class="cta wide">'+tr("Choose a color","Elige un color")+'</button>')+'</div>'+
+      '<button class="go-back" data-back>'+tr("Back to preview","Volver a la vista previa")+'</button></div>';
+    const y=reset?0:dialog.scrollTop;show(page);dialog.scrollTop=y;
+  }
+  function jump(lines){
+    if(!owner)return "";
+    const refs=[];
+    for(const [key,q] of lines){
+      const [id,selection]=key.split("~");
+      if(id!=="new-figure-kit"||!selection){refs.length=0;break}
+      const codes=selection.startsWith("pick.")?selection.slice(5).split("."):[selection];
+      if(codes.some(c=>!colors.some(o=>o.code===c))){refs.length=0;break}
+      for(let n=0;n<q;n++)refs.push(...codes);
+    }
+    const matches=refs.length>0&&refs.length<=9;
+    return '<button type="button" class="sample-cross" data-shop data-sample="'+(matches?refs.join("."):"")+'">'+(matches?
+      tr("Use these colors for assembled samples · No stands","Usar estos colores en muestras armadas sin soporte"):
+      tr("Choose other samples · Assembled figures only","Elegir otras muestras · Solo figuras armadas"))+' ↗</button>';
+  }
+  function route(id){
+    if(id==="samples"&&owner){sampleBag();return true}
+    return false;
+  }
+  function click(el,present,openById,openFilter){
+    const x=el.dataset;
+    if("refTab" in x){openFilter("anime");return true}
+    if(x.related){openById(x.related);return true}
+    if(!owner)return false;
+    if("shop" in x){
+      if("sample" in x){
+        const picks=x.sample.split(".").filter(Boolean);
+        counts=colors.map(c=>picks.filter(code=>code===c.code).length);
+      }
+      sampleBag();return true;
+    }
+    if(!present)return false;
+    if(x.preset){
+      const indexes=({red:[0],three:[0,4,2],all:[0,1,2,3,4,5],clear:[]})[x.preset];
+      counts=colors.map((_,i)=>Number(indexes.includes(i)));sampleBag(false);
+      dialog.querySelector('[data-preset="'+x.preset+'"]')?.focus({preventScroll:true});return true;
+    }
+    if(x.delta){
+      const i=Number(x.index),d=Number(x.delta);
+      if(Number.isInteger(i)&&colors[i]&&((d===1&&count()<9)||(d===-1&&counts[i]>0))){
+        counts[i]+=d;sampleBag(false);
+        const root=dialog.querySelectorAll(".sample-row")[i];
+        (root.querySelector('[data-delta="'+d+'"]:enabled')||root.querySelector('button[data-delta]:enabled'))?.focus({preventScroll:true});
+      }
+      return true;
+    }
+    if(x.photo!==undefined&&colors[Number(x.photo)]){
+      const v=$("#viewer"),i=Number(x.photo);
+      v.innerHTML='<button type="button" aria-label="'+tr("Close enlarged image","Cerrar imagen ampliada")+'">×</button>'+photoTag(colors[i].photo,pick(i),true);
+      v.onclose=()=>{v.onclick=v.onclose=null};v.onclick=()=>v.close();v.showModal();return true;
+    }
+    return false;
+  }
+  return {onShelf,sampleTile,showSample,records,route,click,jump,sampleBag};
+}
+
+const sampleStyles=`.sample-tools,.review-map,.sample-presets,.sample-row,.related-ref{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sample-tools{margin:14px 0 12px}#mode[hidden]{display:none}.sample-tools button,.sub-action,.sample-presets button,.sample-cross,.go-back{font:650 13px Inter,system-ui;text-decoration:none;padding:10px 13px;border-radius:11px;border:1px solid #353946;background:#1e222d;color:#f9fafd;min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.sample-tools button:hover,.sample-presets button:hover,.sample-cross:hover,.sub-action:hover{border-color:#f0747e}
+.sample-tools b{font-size:11px;color:#ff8890}.sample-tools .open-shop,.sample-cross{background:#102e25;color:#aff6d0;border-color:#30624a}
+.review-map{font:650 12px Inter,system-ui;margin:8px 0 10px;color:#b9c4d8}.sub-action{font-size:12px}
+#grid .ref-card{background:linear-gradient(155deg,#1b1e27,#11141b);display:flex;flex-direction:column}
+#grid .ref-card .card .picture{aspect-ratio:1.03}#grid .ref-card .picture img{background:#fff;object-fit:contain}
+#grid .ref-card .tile{margin-top:auto}.review-label{color:#f9cc86;background:#2e241b;padding:12px;border-radius:10px;font:650 12px/1.4 Inter,system-ui;margin:8px 0 12px}
+.ref-card .tile .cta{color:#eaedf5;background:#2e3341}.ref-card .tile .cta:hover{background:#41485a}
+.related-ref{align-items:start;flex-wrap:nowrap;gap:9px;margin:12px 0 22px}.related-ref button{flex:1;text-align:left;font-size:12px;line-height:1.25}
+.related-ref img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:9px;background:white;display:block;margin-bottom:7px}
+.sample-cross,.go-back{width:100%;margin-top:10px}.sample-presets{margin-bottom:8px;gap:5px}.sample-presets button{font-size:12px;padding:8px 10px}
+#panel:has(.shop-panel){display:block;width:100%}dialog:has(.shop-panel){width:min(95vw,590px)}.inner.shop-panel{padding:24px 22px 12px;width:100%;max-width:none}
+.shop-panel p{font-size:14px;line-height:1.42;margin:10px 0 15px;color:#c0c4d1}
+.sample-row{flex-wrap:nowrap;gap:12px;padding:6px;border:1px solid transparent;border-bottom-color:#30323b;min-height:69px}
+.sample-row.picked{border-radius:10px;background:#142921;border-color:#2b5846}.sample-row .qty{margin:0 0 0 auto;gap:8px;font-size:15px}.sample-row .qty b{min-width:15px;text-align:center}.sample-row .qty button{font-size:22px;background:#2d3442;min-width:42px;min-height:42px}.sample-row .qty button:disabled{opacity:.35}
+.sample-pic img{display:block;width:54px;height:54px;object-fit:contain;background:white;border-radius:8px;cursor:zoom-in}.sample-row strong{font-size:15px}.sample-row span{display:block;font-size:13px;color:#bcc6d2}
+.shop-total{position:sticky;bottom:-1px;padding:13px 0 9px;background:var(--surface,#14161a);box-shadow:0 -8px 10px #10121827}.shop-total .row{justify-content:space-between;font-size:17px}.shop-total .row strong{font-size:21px}.shop-total .fine{font-size:12px;margin:6px 0 11px;line-height:1.35}.shop-total a.cta{background:#1b794b;color:white;width:100%;gap:10px}.shop-total a.cta:hover{background:#1e8d58}
+@media(max-width:662px){.inner.shop-panel{padding:19px 12px 10px}.sample-pic img{width:45px;height:45px}.sample-row{gap:9px;min-height:60px}.sample-row .qty{gap:6px}.sample-row .qty button{min-width:39px;padding:4px}.sample-presets button{font-size:11px;padding:7px 9px}.sample-tools button{font-size:12px;padding:8px 10px}.sample-tools{margin-top:11px}.shop-panel h2{font-size:23px}.shop-panel p{font-size:13px}.shop-total .fine{font-size:12px}.sample-row strong{font-size:14px}.sample-row span{font-size:12px}#grid .ref-card .card .picture{aspect-ratio:1.25}}
+@media(min-width:640px){dialog:has(.shop-panel){width:min(95vw,680px)}.sample-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.sample-row{gap:9px}.sample-row .qty{gap:6px}.sample-row .qty button{min-width:40px}.sample-pic img{width:60px;height:60px}}
+@media(max-height:720px){.shop-total{position:static}}
+@media(max-width:375px){.shop-panel .sample-row{gap:5px}.shop-panel .qty button{min-width:35px}}
+@media(max-width:662px){#grid:has(.ref-card):not(:has(article:not(.ref-card))){grid-template-columns:1fr 1fr;gap:10px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .card .picture{aspect-ratio:1}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .desc{padding:9px;gap:5px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .desc strong{font-size:16px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .desc small{font-size:9px;letter-spacing:.02em}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .tile{padding:0 7px 8px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .review-label{padding:8px;font-size:11px}#grid:has(.ref-card):not(:has(article:not(.ref-card))) .ref-card .tile .cta{padding:8px 6px;font-size:12px}}`;
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,listingNotes(url));
+    const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req)),client:sampleUI,styles:sampleStyles}:null;
+    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,listingNotes(url),overlay);
     return new Response(html, {headers:{
-      ...noStore, "Cache-Control":"no-store, no-transform", "Content-Type":"text/html; charset=utf-8",
+      ...reviewHeaders, "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
       "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
     }});
   }
   // A cached conditional response could retain the previous visitor's market.
@@ -176,6 +401,7 @@ async function api(req,env,url) {
 export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
+    if(url.pathname.startsWith("/try/"))return reviewRoute(req,url);
     if (url.pathname.startsWith("/api/")) {
       try { return await api(req,env,url); }
       catch { console.warn("API storage unavailable"); return reply(503,{error:"storage_unavailable"}); }

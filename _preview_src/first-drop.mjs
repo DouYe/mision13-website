@@ -222,7 +222,7 @@ export function canonicalDrop(id,size=""){
   return Object.hasOwn(aliases,id)?aliases[id]:[id,size];
 }
 
-export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,notes=null) {
+export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,notes=null,extra=null) {
   const requested=url.searchParams.get("currency");
   const lang=url.searchParams.get("lang");
   const currency=markets.includes(requested)?requested:new Map([["US","USD"],["MX","MXN"],["ES","EUR"],["CL","CLP"],["PE","PEN"]]).get(country) || "USD";
@@ -233,30 +233,35 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
   if(!mobile && notes && url.origin==="https://preview.mision13.com" && !combinedPreview(url)){
     for(const item of items)if(Object.hasOwn(notes,item.id))item.note=notes[item.id];
   }
-  const data=JSON.stringify({items:dropCards(items),markets,currency,lang:initial,events:offerEvents}).replaceAll("<","\\u003c");
+  const addon=!mobile && url.origin==="https://preview.mision13.com" && ["/","/index.html"].includes(url.pathname) && !combinedPreview(url) ? extra : null;
+  const data=JSON.stringify({items:dropCards(items),markets,currency,lang:initial,events:offerEvents,setup:addon?.setup}).replaceAll("<","\\u003c");
   return '<!doctype html><html lang="'+initial+'" data-version="first" data-market="'+currency+'"><head>'+
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     '<meta name="robots" content="noindex,nofollow,noarchive,nosnippet"><meta name="theme-color" content="#0a0b0d">'+
     '<title>MISIÓN13 · Drop 01</title><link rel="icon" href="'+prefix+'assets/favicon.png">'+
-    '<style>'+styles.replaceAll("ROOT/",prefix)+'</style></head><body>'+
+    '<style>'+styles.replaceAll("ROOT/",prefix)+(addon?.styles||'')+'</style></head><body>'+
     '<div id="preview-label"></div><header><div class="wrap row"><a class="mark" href="#top"><img src="'+prefix+'assets/logo-13-white.png" alt="">MISIÓN13</a>'+
     '<div class="tools"><select id="market" aria-label="Currency">'+markets.map(c=>'<option>'+c+'</option>').join('')+'</select>'+
     '<button id="language"></button><button id="bag"></button></div></div></header>'+
     '<main class="wrap" id="top"><section class="hero"><img src="'+prefix+'assets/drop-photo-team.webp" fetchpriority="high" alt=""><div id="intro"></div></section>'+
-    '<section id="new"><div id="mode"></div><div id="heading" class="row"></div><nav id="filters"></nav><div id="grid"></div></section>'+
+    '<section id="new">'+(addon?'<div id="extras"></div>':'')+'<div id="mode"></div><div id="heading" class="row"></div><nav id="filters"></nav><div id="grid"></div></section>'+
     '<footer><p id="note"></p><a target="_blank" rel="noopener noreferrer" href="https://www.lucky13toys.com/13-series">Dummy 13 by soozafone</a> · '+
     '<a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <span id="credit"></span></footer></main>'+
     '<dialog aria-labelledby="panel-title"><button id="close">×</button><div id="panel"></div></dialog>'+
     '<dialog id="viewer" aria-label="Zoom"></dialog>'+
     '<div role="status" id="status" aria-live="polite"></div><noscript>Activa JavaScript para ver la colección. Enable JavaScript to preview the collection.</noscript>'+
     '<script type="application/json" nonce="'+nonce+'" id="drop-data">'+data+'</script>'+
-    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+','+trioPicks.toString()+','+canonicalDrop.toString()+')</script></body></html>';
+    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+','+trioPicks.toString()+','+canonicalDrop.toString()+','+(addon?addon.client.toString():'null')+')</script></body></html>';
 }
 
 
-function start(quote,trioPicks,canonicalDrop){
+function start(quote,trioPicks,canonicalDrop,extend){
   const $=s=>document.querySelector(s);
-  const {items,markets,lang,currency,events}=JSON.parse($("#drop-data").textContent);
+  const {items,markets,lang,currency,events,setup}=JSON.parse($("#drop-data").textContent);
+  if(extend&&setup){
+    items.splice(1,0,...setup.characters.slice(0,2));
+    items.splice(6,0,...setup.characters.slice(2));
+  }
   const byId=new Map(items.map(p=>[p.id,p]));
   const dialog=$("dialog"),panel=$("#panel");
   let l=lang,m=currency,filter="all",selected=null;
@@ -307,7 +312,7 @@ function start(quote,trioPicks,canonicalDrop){
   const badge=(text,kind="")=>'<span class="signup-confirmed-pill '+kind+'">'+text+'</span>';
   const amount=p=>money(quoteItem(p).finalPrice);
   function controls(){
-    $("#preview-label").textContent=clock==="live"?tr("Preview only · ordering closed","Vista previa · pedidos cerrados"):tr("Price simulation · no live offers or orders","Simulación de precios · sin ofertas ni pedidos reales");
+    $("#preview-label").textContent=setup?.owner?tr("Private preview · Real purchases only in Buy samples","Vista privada · Compras reales solo en Comprar muestras"):clock==="live"?tr("Preview only · ordering closed","Vista previa · pedidos cerrados"):tr("Price simulation · no live offers or orders","Simulación de precios · sin ofertas ni pedidos reales");
     $("#mode").innerHTML='<label for="scenario">'+tr("Preview","Simulación")+'</label><select id="scenario">'+
       Object.keys(clockOrigins).map((k,i)=>'<option value="'+k+'" '+(k===clock?'selected':'')+'>'+[tr("Launch + New Year","Lanzamiento + Año Nuevo"),tr("Launch only","Solo lanzamiento"),tr("New Year only","Solo Año Nuevo"),tr("Today · offers off","Hoy · sin ofertas")][i]+'</option>').join("")+'</select>'+
       '<button data-auth>'+({signed_out:tr("Try signup","Probar registro"),qualifying:tr("Signed in","Sesión activa"),pending:tr("Pending","Pendiente"),redeemed:tr("Redeemed","Canjeado")})[identity]+'</button>';
@@ -385,6 +390,7 @@ function start(quote,trioPicks,canonicalDrop){
       (packs?'<button class="alternative" data-sets="'+active+'">'+tr("See preset packs","Ver packs prediseñados")+' ↗</button>':"");
   }
   const wish=p=>'<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>';
+  const ext=extend?.({$,tr,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag});
   function bag(){
     let total=0,count=0;
     for(const [id,q] of cart){const [slug,size]=id.split("~");count+=q;total+=q*Math.round(100*quoteItem(byId.get(slug),size).finalPrice)}
@@ -393,20 +399,23 @@ function start(quote,trioPicks,canonicalDrop){
     return total;
   }
   function list(){
-    const tabs={all:tr("All","Todo"),figures:tr("Figures","Figuras"),packs:"Packs",gear:tr("Gear","Accesorios"),saved:tr("Saved","Guardados")};
+    const tabs={all:tr("All","Todo"),...(ext?{anime:tr("Anime + comics","Anime y cómics")}:{}),figures:tr("Figures","Figuras"),packs:"Packs",gear:tr("Gear","Accesorios"),saved:tr("Saved","Guardados")};
     const subset=items.filter(p=>filter==="all" || p.type===filter || (filter==="saved" && saved.has(p.id)));
     $("#filters").innerHTML=Object.entries(tabs).map(([id,t])=>'<button data-filter="'+id+'" aria-pressed="'+(id===filter)+'">'+(id==="saved"?icon(heart,saved.size>0)+'<span class="saved-label">'+t+'</span> '+saved.size:t)+'</button>').join("");
-    $("#heading").innerHTML='<h2>'+tr("New arrivals","Novedades")+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview prices","Precios estimados")+' · '+m+'</small>';
-    $("#grid").innerHTML=subset.map((p,i)=>'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span></span></button>'+wish(p)+
+    $("#heading").innerHTML=filter==="anime"?'<h2>'+tabs.anime+' <sup>'+subset.length+'</sup></h2><small>'+tr("Samples only","Solo muestras")+'</small>':'<h2>'+tr("New arrivals","Novedades")+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview prices","Precios estimados")+' · '+m+'</small>';
+    if(ext)$("#mode").hidden=filter==="anime";
+    $("#grid").innerHTML=subset.map((p,i)=>p.reviewOnly?ext.sampleTile(p):'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span></span></button>'+wish(p)+
     '<div class="tile">'+offerBox(p)+'<button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>').join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
     bag();
   }
   function render(){
     controls();document.documentElement.lang=l;
+    if(ext)$("#extras").innerHTML=ext.onShelf();
     $("#market").value=m;$("#market").ariaLabel=tr("Currency","Moneda");
     $("#language").textContent=tr("ES","EN");$("#language").ariaLabel=tr("Español","English");$("#close").ariaLabel=tr("Close","Cerrar");
     $("#intro").innerHTML='<small>DROP 01 &nbsp; / &nbsp; '+tr("PREVIEW","VISTA PREVIA")+'</small><h1>'+tr("Build your<br>crew","Arma tu<br>equipo")+'<b>.</b></h1><a class="cta" href="#new">'+tr("Explore the drop","Ver colección")+' &nbsp;↓</a>';
     $("#note").textContent=tr("Photos and product illustrations come from the original listings. Check the selected option for what’s included. Prices and delivery are under review. Orders are closed.","Fotos e ilustraciones de las publicaciones originales. Revisa la opción elegida para ver qué incluye. Precios y envíos por confirmar. Pedidos cerrados.");
+    if(setup?.owner)$("#note").textContent=tr("Only the separate sample cart can reach checkout. Prices in the preview bag are for review.","Solo el carrito de muestras permite pagar. Los precios de la bolsa de prueba son de referencia.");
     $("#credit").textContent=tr("Design credit for the articulated model.","Crédito del diseño de la figura articulada.");
     list();
   }
@@ -425,6 +434,7 @@ function start(quote,trioPicks,canonicalDrop){
   function detail(p,reset=true){
     if(reset){activeImage=0;slot=0}
     selected=p;
+    if(p.reviewOnly){resetLink(p.id,true);ext.showSample(p);return}
     const custom=selectedUnits(p);
     if(custom){custom.forEach((v,i)=>{picks[i]=v.code});slot=Math.min(slot,custom.length-1)}
     const option=choice(p);
@@ -442,10 +452,10 @@ function start(quote,trioPicks,canonicalDrop){
       '<button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>';
     show('<div class="gallery">'+stage+g+'</div>'+
       '<div class="inner product"><small>DROP 01 / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
-      ((option?.note||p.note)?.[l]||"")+(custom?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
+      ((option?.note||p.note)?.[l]||"")+(ext?.records(p,selection)||"")+(custom?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
       chooser(p)+
       offerBox(p)+details(p)+'<p class="fine">'+tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos.")+'</p>'+
-      '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to preview bag","Agregar a bolsa de prueba")+'"><span>'+tr("Add to test bag","Bolsa de prueba")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div></div>');
+      '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to preview bag","Agregar a bolsa de prueba")+'"><span>'+tr("Add to test bag","Bolsa de prueba")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div>'+((p===single||p===packs)&&ext?ext.jump([[key(p),1]]):"")+'</div>');
   }
   function review(){
     selected=null;resetLink("bag",true);
@@ -453,7 +463,7 @@ function start(quote,trioPicks,canonicalDrop){
     show('<div class="inner"><small>DROP 01 / '+tr("PREVIEW","VISTA PREVIA")+'</small><h2 id="panel-title">'+tr("Your bag","Tu bolsa")+'</h2>'+
       [...cart].map(([id,q])=>{const [slug,size]=id.split("~"),p=byId.get(slug);return '<div class="item"><div class="thumb">'+(trio(p,size)?stripOfThree(selectedUnits(p,size)):photoTag(choice(p,size)?.photo||p.photo,"",true))+'</div><div><strong>'+p.title[l]+(size?" · "+chosenText(p,size):"")+'</strong><div class="qty"><button data-less="'+id+'" aria-label="'+tr("Remove one ","Quitar una unidad de ")+p.title[l]+'">−</button>'+q+'<button data-add="'+id+'" aria-label="'+tr("Add one ","Agregar una unidad de ")+p.title[l]+'" '+(q>=9?"disabled":"")+'>+</button></div></div><b>'+money(q*quoteItem(p,size).finalPrice)+'</b></div>'}).join("")+
       (cart.size?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':'<p>'+tr("Your preview bag is empty.","Tu bolsa de prueba está vacía.")+'</p>')+
-      '<p class="fine">'+tr("Shipping and taxes are unconfirmed. Checkout is closed. Nothing will be charged.","Envíos e impuestos por confirmar. Tienda cerrada. No se hará ningún cobro.")+'</p><button class="cta" data-back>'+tr("Keep browsing","Seguir explorando")+'</button></div>');
+      '<p class="fine">'+tr("Shipping and taxes are unconfirmed. Checkout is closed. Nothing will be charged.","Envíos e impuestos por confirmar. Tienda cerrada. No se hará ningún cobro.")+'</p><button class="cta" data-back>'+tr("Keep browsing","Seguir explorando")+'</button>'+(ext?.jump(cart)||"")+'</div>');
   }
   let historyClose=false,fromHistory=false,opener=null,restoreY=null;
   function locationChanged(){
@@ -461,6 +471,7 @@ function start(quote,trioPicks,canonicalDrop){
     const p=byId.get(id);
     fromHistory=true;
     try{
+      if(ext?.route(id))return;
       if(p){
         if(size&&(choice(p,size)||trio(p,size)))sizes.set(id,size);
         if(size==="pick"&&p===single&&palette.length)sizes.set(id,"pick."+picks.slice(0,3).join("."));
@@ -473,8 +484,9 @@ function start(quote,trioPicks,canonicalDrop){
         if(restoreY!==null){
           const y=restoreY;restoreY=null;
           requestAnimationFrame(()=>window.scrollTo(0,y));
-        }else if(id==="pack-builder"){filter="packs";list();$("#new").scrollIntoView()}
-        else if(id==="new")$("#new").scrollIntoView();
+        }else if(ext&&id==="anime"){filter="anime";list();$("#new").scrollIntoView()}
+        else if(id==="pack-builder"){filter="packs";list();$("#new").scrollIntoView()}
+        else if(id==="new"){if(filter==="anime"){filter="all";list()}$("#new").scrollIntoView()}
       }
     }finally{fromHistory=false}
   }
@@ -486,7 +498,7 @@ function start(quote,trioPicks,canonicalDrop){
     selected=null;
     if(historyClose)historyClose=false;
     else if(history.state?.dropPanel)history.back();
-    else if(location.hash==="#bag"||location.hash.startsWith("#new-")){resetLink("new");$("#new").scrollIntoView()}
+    else if(location.hash==="#bag"||location.hash==="#samples"||location.hash.startsWith("#new-")){resetLink(filter==="anime"?"anime":"new");$("#new").scrollIntoView()}
     if(opener)document.querySelector('button.card[data-detail="'+opener+'"]')?.focus({preventScroll:true});
     opener=null;
   };
@@ -494,6 +506,7 @@ function start(quote,trioPicks,canonicalDrop){
     if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();return}
     const el=e.target.closest("button");if(!el)return;
     const a=el.dataset;
+    if(ext?.click(el,!!panel.querySelector(".shop-panel"),id=>detail(byId.get(id)),f=>{filter=f;resetLink(f);list();$("#new").scrollIntoView()}))return;
     if("auth" in a){login();return}
     if(a.identity){
       identity=a.identity;render();if(selected)detail(selected,false);else dialog.close();return;
@@ -568,7 +581,7 @@ function start(quote,trioPicks,canonicalDrop){
       const pos=dialog.scrollTop;sizes.set(selected.id,a.size);list();detail(selected,false);dialog.scrollTop=pos;
       panel.querySelector('[data-size="'+a.size+'"]')?.focus({preventScroll:true});return;
     }
-    if(a.filter){filter=a.filter;list();$('[data-filter="'+filter+'"]').focus({preventScroll:true})}
+    if(a.filter){filter=a.filter;if(ext)resetLink(filter==="anime"?"anime":"new");list();$('[data-filter="'+filter+'"]').focus({preventScroll:true})}
     if(a.detail){opener=a.detail;detail(byId.get(a.detail))}
     if(a.wish){
       const yes=saved.has(a.wish);
@@ -605,7 +618,7 @@ function start(quote,trioPicks,canonicalDrop){
     const live=visibleEvents();
     if(live!==previous){
       previous=live;list();
-      if(dialog.open&&!panel.querySelector("[data-identity]"))selected?detail(selected,false):review();
+      if(dialog.open&&!panel.querySelector("[data-identity],.shop-panel"))selected?detail(selected,false):review();
     }
     document.querySelectorAll("[data-end]").forEach(el=>el.textContent=timer(el.dataset.end));
   },1000);
