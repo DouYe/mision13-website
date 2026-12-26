@@ -1,8 +1,9 @@
 /* MISIÓN13 · Sanitized, unlisted mobile storefront & campaign preview demo.
  * Unlisted capability route only (SHA-256 digest checked); no login required.
  * Customer-facing demonstration only: cleared first-party catalog & imagery,
- * fixed UTC preview campaign timers, and in-memory simulated cart.
- * Orders, payments, forms and external checkout links are strictly disabled.
+ * fixed 7-day UTC preview campaign timers, uniform additive order discounts,
+ * optional simulated first-time email toggle (no input/storage/transmission),
+ * and zero-payment in-memory sandbox checkout.
  */
 
 const HOSTS = new Set(["mision13.com", "www.mision13.com"]);
@@ -18,6 +19,7 @@ const NOT_FOUND_HEADERS = {
 
 const DEMO_DATA = {
   launchTargetUtc: "2026-12-27T18:41:00Z",
+  emailSignupPct: 10,
   markets: {
     USD: {
       code: "USD", label: "USD · US", symbol: "$", dec: 2, fee: 5.99, threshold: 33,
@@ -55,40 +57,29 @@ const DEMO_DATA = {
       taxNote: { es: "Envío internacional rastreado; compras personales hasta USD 200 FOB exentas de arancel.", en: "Tracked international delivery; personal imports up to USD 200 FOB are duty-exempt." },
     },
   },
+  // Two genuinely fixed 7-day additive order-discount windows (exact 604,800,000 ms each)
   events: [
     {
       id: "launch_drop",
-      kind: "product",
+      pct: 15,
       startUtc: "2026-12-27T18:41:00Z",
-      endUtc: "2026-12-30T07:59:59Z",
-      endLabel: { es: "Termina 30 dic · 07:59 UTC", en: "Ends Dec 30 · 07:59 UTC" },
-      name: { es: "Estreno de tienda", en: "New Shop Launch" },
+      endUtc: "2027-01-03T18:41:00Z",
+      name: { es: "Estreno", en: "Launch" },
     },
     {
       id: "new_year_eve",
-      kind: "order",
-      startUtc: "2026-12-29T08:00:00Z",
-      endUtc: "2027-01-02T07:59:59Z",
-      endLabel: { es: "Termina 2 ene · 07:59 UTC", en: "Ends Jan 2 · 07:59 UTC" },
-      name: { es: "Cuenta regresiva Año Nuevo", en: "New Year Countdown" },
-    },
-    {
-      id: "fresh_start_2027",
-      kind: "product",
-      startUtc: "2027-01-02T08:00:00Z",
-      endUtc: "2027-01-06T07:59:59Z",
-      endLabel: { es: "Termina 6 ene · 07:59 UTC", en: "Ends Jan 6 · 07:59 UTC" },
-      name: { es: "Inicio de Año 2027", en: "Fresh Start 2027" },
+      pct: 10,
+      startUtc: "2026-12-27T19:00:00Z",
+      endUtc: "2027-01-03T19:00:00Z",
+      name: { es: "Año Nuevo", en: "New Year" },
     },
   ],
-  defaultPresetId: "overlap",
+  defaultPresetId: "sim_7d",
   presets: [
-    { id: "overlap", utc: "2026-12-29T18:00:00Z", label: { es: "Simulado · 29 dic (2 Promos)", en: "Simulated · Dec 29 (2 Promos)" } },
+    { id: "sim_7d", utc: "2026-12-27T19:01:00Z", label: { es: "Simulado · 7d (−25%)", en: "Simulated · 7d (−25%)" } },
     { id: "live", utc: null, label: { es: "Reloj real (hoy)", en: "Live Clock (Today)" } },
-    { id: "launch", utc: "2026-12-28T18:00:00Z", label: { es: "Simulado · 28 dic Estreno", en: "Simulated · Dec 28 Launch" } },
-    { id: "newyear", utc: "2026-12-31T18:00:00Z", label: { es: "Simulado · 31 dic Año Nuevo", en: "Simulated · Dec 31 New Year" } },
-    { id: "fresh", utc: "2027-01-03T18:00:00Z", label: { es: "Simulado · 3 ene Inicio", en: "Simulated · Jan 3 Fresh Start" } },
-    { id: "regular", utc: "2027-01-07T18:00:00Z", label: { es: "Simulado · 7 ene Regular", en: "Simulated · Jan 7 Regular" } },
+    { id: "sim_ny_only", utc: "2027-01-03T18:45:00Z", label: { es: "Simulado · Fin Estreno (−10%)", en: "Simulated · New Year Only (−10%)" } },
+    { id: "sim_ended", utc: "2027-01-04T00:00:00Z", label: { es: "Simulado · Post-evento (Regular)", en: "Simulated · After Sale (Regular)" } },
   ],
   products: [
     {
@@ -102,13 +93,7 @@ const DEMO_DATA = {
         en: "Articulated figure (~13.5 cm) · hands & accessories included",
       },
       regular: { USD: 23.99, MXN: 479, EUR: 23.99, CLP: 22990, PEN: 84.9 },
-      rates: {
-        USD: { launch_drop: 15, new_year_eve: 11.77, fresh_start_2027: 6 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 10, new_year_eve: 2, fresh_start_2027: 5 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN"],
       variants: [
         { id: "red", swatch: "#e11d28", label: { es: "Rojo", en: "Red" }, images: ["/catalog/assets/squad-red.jpg"] },
         { id: "blue", swatch: "#2563eb", label: { es: "Azul", en: "Blue" }, images: ["/catalog/assets/squad-blue.jpg"] },
@@ -129,18 +114,12 @@ const DEMO_DATA = {
         en: "Red + Blue + Green + 1 stand · free shipping",
       },
       basisLabel: {
-        es: "Si se compran por separado (3 Base 13 + 1 soporte)",
-        en: "If purchased individually (3 Base 13 + 1 stand)",
+        es: "Por separado (3 Base 13 + 1 soporte)",
+        en: "Individually (3 Base 13 + 1 stand)",
       },
       basis: { USD: 84.96, MXN: 1696, EUR: 84.96, CLP: 81960, PEN: 302.6 },
       regular: { USD: 49.99, MXN: 929, EUR: 49.99, CLP: 47990, PEN: 189.9 },
-      rates: {
-        USD: { launch_drop: 12, new_year_eve: 9.1, fresh_start_2027: 6 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 9, new_year_eve: 5.5, fresh_start_2027: 5 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 11, new_year_eve: 5.4, fresh_start_2027: 6 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "trio-rgb",
@@ -160,18 +139,12 @@ const DEMO_DATA = {
         en: "Red + Blue + 1 stand · free shipping included",
       },
       basisLabel: {
-        es: "Si se compran por separado (2 Base 13 + 1 soporte)",
-        en: "If purchased individually (2 Base 13 + 1 stand)",
+        es: "Por separado (2 Base 13 + 1 soporte)",
+        en: "Individually (2 Base 13 + 1 stand)",
       },
       basis: { USD: 60.97, MXN: 1217, EUR: 60.97, CLP: 58970, PEN: 217.7 },
       regular: { USD: 39.99, MXN: 799, EUR: 39.99, CLP: 37990, PEN: 149.9 },
-      rates: {
-        USD: { launch_drop: 11, new_year_eve: 4.5, fresh_start_2027: 6 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 5, new_year_eve: 3.94, fresh_start_2027: 4 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 8, new_year_eve: 5.8, fresh_start_2027: 6 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN"],
       variants: [
         {
           id: "duo-rb",
@@ -191,17 +164,11 @@ const DEMO_DATA = {
       badge: { es: "EDICIÓN JEFE", en: "BOSS EDITION" },
       title: { es: "Filo Oscuro", en: "Filo Oscuro" },
       subtitle: {
-        es: "Armadura jefe (~14–15 cm) · espadas y manos · envío gratis",
-        en: "Boss armor (~14–15 cm) · blades & extra hands · free shipping",
+        es: "Armadura jefe (~14–15 cm) · espadas y manos incluidas",
+        en: "Boss armor (~14–15 cm) · blades & extra hands included",
       },
       regular: { USD: 37.99, MXN: 749, EUR: 35.99, CLP: 36490, PEN: 142.9 },
-      rates: {
-        USD: { launch_drop: 7, new_year_eve: 5.2, fresh_start_2027: 5 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 4, new_year_eve: 3.06, fresh_start_2027: 3 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 7, new_year_eve: 4.5, fresh_start_2027: 5 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "redblk",
@@ -218,17 +185,11 @@ const DEMO_DATA = {
       badge: { es: "EDICIÓN TÁCTICA", en: "TACTICAL EDITION" },
       title: { es: "Clone 8", en: "Clone 8" },
       subtitle: {
-        es: "Armadura táctica (~14–15 cm) · bufanda y accesorios · envío gratis",
-        en: "Tactical armor (~14–15 cm) · scarf & gear · free shipping",
+        es: "Armadura táctica (~14–15 cm) · bufanda y accesorios",
+        en: "Tactical armor (~14–15 cm) · scarf & gear included",
       },
       regular: { USD: 38.99, MXN: 779, EUR: 37.99, CLP: 37490, PEN: 146.9 },
-      rates: {
-        USD: { launch_drop: 9, new_year_eve: 4.2, fresh_start_2027: 5 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 5, new_year_eve: 3.06, fresh_start_2027: 3.5 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 7, new_year_eve: 4.9, fresh_start_2027: 5 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "matte-black",
@@ -245,17 +206,11 @@ const DEMO_DATA = {
       badge: { es: "EDICIÓN JEFE · MECHA", en: "BOSS EDITION · MECH" },
       title: { es: "Aracno Spider-Mech", en: "Aracno Spider-Mech" },
       subtitle: {
-        es: "Brazos arácnidos articulados (~14–15 cm) · envío gratis",
-        en: "Articulated spider-limb rig (~14–15 cm) · free shipping",
+        es: "Brazos arácnidos articulados (~14–15 cm)",
+        en: "Articulated spider-limb rig (~14–15 cm)",
       },
       regular: { USD: 37.99, MXN: 749, EUR: 35.99, CLP: 36490, PEN: 142.9 },
-      rates: {
-        USD: { launch_drop: 7, new_year_eve: 5.2, fresh_start_2027: 5 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 4, new_year_eve: 3.06, fresh_start_2027: 3 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 7, new_year_eve: 4.5, fresh_start_2027: 5 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "spider-black",
@@ -272,17 +227,11 @@ const DEMO_DATA = {
       badge: { es: "CYBER MECHA · TRANSLÚCIDO", en: "CYBER MECH · TRANSLUCENT" },
       title: { es: "Unidad 9", en: "Unidad 9" },
       subtitle: {
-        es: "Blindaje translúcido coleccionable · 2 acabados · envío gratis",
-        en: "Collectible translucent armor · 2 finishes · free shipping",
+        es: "Blindaje translúcido coleccionable · 2 acabados",
+        en: "Collectible translucent armor · 2 finishes",
       },
       regular: { USD: 37.99, MXN: 749, EUR: 35.99, CLP: 36490, PEN: 142.9 },
-      rates: {
-        USD: { launch_drop: 7, new_year_eve: 5.2, fresh_start_2027: 5 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 4, new_year_eve: 3.06, fresh_start_2027: 3 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 7, new_year_eve: 4.5, fresh_start_2027: 5 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "purple",
@@ -309,18 +258,12 @@ const DEMO_DATA = {
         en: "Red + your choice of 1 Boss + 1 stand · free shipping",
       },
       basisLabel: {
-        es: "Si se compran por separado (1 Base 13 + 1 Jefe + 1 soporte)",
-        en: "If purchased individually (1 Base 13 + 1 Boss + 1 stand)",
+        es: "Por separado (1 Base 13 + 1 Jefe + 1 soporte)",
+        en: "Individually (1 Base 13 + 1 Boss + 1 stand)",
       },
       basis: { USD: 74.97, MXN: 1487, EUR: 72.97, CLP: 72470, PEN: 275.7 },
       regular: { USD: 54.99, MXN: 939, EUR: 54.99, CLP: 52990, PEN: 209.9 },
-      rates: {
-        USD: { launch_drop: 9, new_year_eve: 8.1, fresh_start_2027: 6 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 9, new_year_eve: 8.1, fresh_start_2027: 6 },
-        CLP: { launch_drop: 4, new_year_eve: 3.5, fresh_start_2027: 3 },
-        PEN: { launch_drop: 10, new_year_eve: 7.4, fresh_start_2027: 6 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "duel-filo",
@@ -362,18 +305,12 @@ const DEMO_DATA = {
         en: "All 6 Base 13 colors + 2 stands · free shipping included",
       },
       basisLabel: {
-        es: "Si se compran por separado (6 Base 13 + 2 soportes)",
-        en: "If purchased individually (6 Base 13 + 2 stands)",
+        es: "Por separado (6 Base 13 + 2 soportes)",
+        en: "Individually (6 Base 13 + 2 stands)",
       },
       basis: { USD: 169.92, MXN: 3392, EUR: 169.92, CLP: 163920, PEN: 605.2 },
       regular: { USD: 94.99, MXN: 1799, EUR: 94.99, CLP: 89990, PEN: 359.9 },
-      rates: {
-        USD: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 12, new_year_eve: 7.9, fresh_start_2027: 7 },
-        CLP: { launch_drop: 4, new_year_eve: 2.5, fresh_start_2027: 3 },
-        PEN: { launch_drop: 10, new_year_eve: 7.4, fresh_start_2027: 6 },
-      },
+      promoMarkets: ["EUR", "PEN", "CLP"],
       variants: [
         {
           id: "squad-6",
@@ -400,18 +337,12 @@ const DEMO_DATA = {
         en: "RGB Trio + 3 Bosses + 2 stands · free shipping included",
       },
       basisLabel: {
-        es: "Si se compran por separado (3 Base 13 + 3 Jefes + 2 soportes)",
-        en: "If purchased individually (3 Base 13 + 3 Bosses + 2 stands)",
+        es: "Por separado (3 Base 13 + 3 Jefes + 2 soportes)",
+        en: "Individually (3 Base 13 + 3 Bosses + 2 stands)",
       },
       basis: { USD: 211.92, MXN: 4202, EUR: 205.92, CLP: 204420, PEN: 779.2 },
       regular: { USD: 129.99, MXN: 2599, EUR: 129.99, CLP: 124990, PEN: 486.9 },
-      rates: {
-        USD: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "boss-vault",
@@ -438,13 +369,7 @@ const DEMO_DATA = {
         en: "Snap-fit articulated pose stand (figure not included)",
       },
       regular: { USD: 12.99, MXN: 259, EUR: 12.99, CLP: 12990, PEN: 47.9 },
-      rates: {
-        USD: { launch_drop: 9, new_year_eve: 7, fresh_start_2027: 5 },
-        MXN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        EUR: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        CLP: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-        PEN: { launch_drop: 0, new_year_eve: 0, fresh_start_2027: 0 },
-      },
+      promoMarkets: ["USD", "EUR", "PEN"],
       variants: [
         {
           id: "stand-13",
@@ -545,7 +470,8 @@ function clientApp() {
   const startLive = qs.get("clock") === "live";
   const initialPreset = startLive
     ? DATA.presets.find(p => p.id === "live")
-    : (DATA.presets.find(p => p.id === (DATA.defaultPresetId || "overlap")) || DATA.presets[0]);
+    : (DATA.presets.find(p => p.id === DATA.defaultPresetId) || DATA.presets[0]);
+
   const state = {
     lang: qs.get("lang") === "en" ? "en" : "es",
     currency: DATA.markets[qs.get("currency")] ? qs.get("currency") : "USD",
@@ -554,6 +480,7 @@ function clientApp() {
     presetId: initialPreset.id,
     simAnchorUtc: initialPreset.utc ? Date.parse(initialPreset.utc) : null,
     simStartReal: Date.now(),
+    simEmailSignup: false,
     selectedVariant: new Map(),
     cart: new Map(),
     wishlist: new Set(),
@@ -566,44 +493,38 @@ function clientApp() {
 
   const COPY = {
     es: {
-      bannerSim: "VISTA PREVIA SIMULADA · FECHA FIJA 29 DIC 2026 · NO ES OFERTA VIGENTE · SIN PEDIDOS REALES",
-      bannerLive: "VISTA PREVIA NO LISTADA · RELOJ REAL UTC · SIN PEDIDOS REALES",
-      eyebrowSim: "DEMO SANDBOX · SIMULACIÓN DE CAMPAÑA (NO VIGENTE HOY)",
-      eyebrowLive: "DEMO SANDBOX · RELOJ REAL UTC (SIN OFERTA ACTIVA AÚN)",
+      bannerSim: "VISTA PREVIA SIMULADA (27 DIC → 3 ENE · 7 DÍAS) · NO ES OFERTA VIGENTE · SIN PEDIDOS REALES",
+      bannerLive: "VISTA PREVIA NO LISTADA · RELOJ REAL · SIN PEDIDOS REALES",
       heroTitle: "Figuras originales MISIÓN13",
-      heroLeadSim: "Mostrando el cruce simulado de campañas del 29 dic 2026 (fechas fijas UTC). Cambia a Reloj real cuando quieras.",
-      heroLeadLive: "Reloj real UTC sin reinicio al recargar. Explora el catálogo original y el checkout sandbox sin cobro.",
       launchIn: "Lanzamiento en",
-      launchReached: "Hora de lanzamiento alcanzada · vista previa",
-      activeNow: "Campañas simuladas activas",
-      activeLiveNow: "Campaña activa",
-      calendarTitle: "Reloj y fechas fijas",
-      calendarLive: "Reloj real UTC · hoy",
-      calendarSim: "Simulación · 29 dic (no es oferta vigente)",
-      calendarSimOther: "Fecha simulada en curso (no vigente)",
-      toggleToLive: "Cambiar a Reloj real",
-      toggleToSim: "Ver 29 dic (2 Promos)",
+      launchReached: "Vista previa · precio regular",
+      simStatus: "Simulación 7 días (no vigente hoy)",
+      liveStatus: "Reloj real (hoy)",
+      toggleToLive: "Reloj real",
+      toggleToSim: "Simular 7d",
+      emailCtaText: "Primera compra: −10% extra por correo en carrito (demo sin suscripción)",
+      emailCtaOff: "Simular −10%",
+      emailCtaOn: "−10% activo",
       tabs: { all: "Todo", bundles: "Packs", core: "Base 13", bosses: "Jefes", accessories: "Soporte", concepts: "Conceptos" },
       freeShip: "Envío gratis",
       stdShip: "+ envío",
-      regularNote: "Precio regular · sin campaña activa en esta fecha",
-      endsIn: "Termina en",
       totalDiscount: "Descuento total",
-      totalCompounded: "Ahorro real compuesto (Producto + Pedido)",
-      youSave: "Ahorras",
-      kindLabels: { product: "PRODUCTO", order: "PEDIDO" },
+      regularNote: "Precio regular",
+      excludedNote: "Precio regular · excluido de la oferta",
       addToCart: "Agregar al carrito demo",
       addedInCart: "En carrito",
       conceptsTitle: "Próximos conceptos originales (En desarrollo)",
-      conceptsLead: "Diseños conceptuales en evaluación. Solo se guarda tu interés localmente en esta pestaña.",
+      conceptsLead: "Diseños conceptuales en evaluación. Tu interés se guarda solo en esta pestaña.",
       conceptBadge: "EN DESARROLLO · NO DISPONIBLE",
       saveInterest: "Me interesa",
       savedInterest: "Guardado en esta pestaña",
       cartTitle: "Carrito simulado",
-      cartEmpty: "Tu carrito de demostración está vacío. Agrega cualquier figura o pack para probar los descuentos y el envío gratis.",
+      cartEmpty: "Tu carrito de demostración está vacío. Agrega cualquier figura o pack para probar los descuentos.",
       cartSub: "Subtotal regular",
-      cartProdDisc: "Descuento de producto",
-      cartOrderDisc: "Descuento de pedido",
+      cartEmailRow: "1.ª compra correo (demo −10%)",
+      cartEmailBoxTitle: "Descuento opcional 1.ª vez por correo (−10%)",
+      cartEmailBoxSub: "Simulación en memoria · sin campo de correo ni envío de datos.",
+      cartEmailNoteExcluded: "Solo aplica a artículos elegibles en este mercado.",
       cartShip: "Envío estándar estimado",
       cartFree: "Gratis",
       cartTotal: "Total simulado",
@@ -623,55 +544,49 @@ function clientApp() {
       sbPlaceBtn: "Simular pedido sandbox (Sin cobro)",
       sbReceiptTitle: "Pedido sandbox simulado",
       sbReceiptBadge: "DEMO SIN COBRO · PEDIDO REAL CERRADO",
-      sbReceiptMsg: "Se completó el flujo de prueba de extremo a extremo sin enviar datos ni cobrar ningún pago. El lanzamiento público y el checkout real siguen cerrados.",
+      sbReceiptMsg: "Flujo sandbox completado sin enviar datos ni cobrar ningún pago. El lanzamiento público y el checkout real siguen cerrados.",
       sbOrderRef: "Referencia sandbox",
       sbCharged: "Cargo real efectuado",
       sbDoneBtn: "Volver al catálogo demo",
       barEmpty: "Carrito demo vacío",
-      barItems: "{n} en carrito demo",
+      barItems: "{n} en carrito",
       viewCart: "Ver carrito",
-      footerNote: "MISIÓN13 · Vista previa privada no indexada (noindex). Solo demostración visual de figuras originales y calendario de ofertas; sin pagos ni pedidos reales.",
+      footerNote: "MISIÓN13 · Vista previa privada no indexada (noindex). Demostración visual de figuras originales y calendario simulado; sin pagos ni pedidos reales.",
       ageNote: "Coleccionables articulados · recomendados para mayores de 14 años.",
     },
     en: {
-      bannerSim: "SIMULATED PREVIEW · FIXED DATE DEC 29, 2026 · NOT A LIVE CURRENT SALE · NO REAL ORDERS",
-      bannerLive: "UNLISTED PREVIEW · LIVE UTC CLOCK · NO REAL ORDERS",
-      eyebrowSim: "SANDBOX DEMO · SIMULATED CAMPAIGN PREVIEW (NOT LIVE TODAY)",
-      eyebrowLive: "SANDBOX DEMO · LIVE UTC CLOCK (NO LIVE PROMO YET)",
+      bannerSim: "SIMULATED PREVIEW (DEC 27 → JAN 3 · 7 DAYS) · NOT A LIVE SALE · NO REAL ORDERS",
+      bannerLive: "UNLISTED PREVIEW · LIVE CLOCK · NO REAL ORDERS",
       heroTitle: "Original MISIÓN13 figures",
-      heroLeadSim: "Previewing the fixed-date Dec 29, 2026 overlapping campaign window. Switch to Live Clock anytime.",
-      heroLeadLive: "Actual live UTC clock (never resets on reload). Browse original figures and zero-payment sandbox checkout.",
       launchIn: "Launch in",
-      launchReached: "Public launch time reached · preview",
-      activeNow: "Simulated campaigns active",
-      activeLiveNow: "Active campaign",
-      calendarTitle: "Clock & fixed schedule",
-      calendarLive: "Live UTC clock · today",
-      calendarSim: "Simulated · Dec 29 (not a live sale)",
-      calendarSimOther: "Simulated date active (not live)",
-      toggleToLive: "Switch to Live Clock",
-      toggleToSim: "View Dec 29 (2 Promos)",
+      launchReached: "Preview · regular pricing",
+      simStatus: "Simulated 7-day window (not live today)",
+      liveStatus: "Live clock (today)",
+      toggleToLive: "Live Clock",
+      toggleToSim: "Simulate 7d",
+      emailCtaText: "First-time signup: extra −10% in cart (sandbox toggle, no email sent)",
+      emailCtaOff: "Simulate −10%",
+      emailCtaOn: "−10% active",
       tabs: { all: "All", bundles: "Packs", core: "Base 13", bosses: "Bosses", accessories: "Stand", concepts: "Concepts" },
       freeShip: "Free shipping",
       stdShip: "+ shipping",
-      regularNote: "Regular price · no campaign active on this date",
-      endsIn: "Ends in",
       totalDiscount: "Total discount",
-      totalCompounded: "True compounded savings (Product then Order)",
-      youSave: "You save",
-      kindLabels: { product: "PRODUCT", order: "ORDER" },
+      regularNote: "Regular price",
+      excludedNote: "Regular price · excluded from promo",
       addToCart: "Add to demo cart",
       addedInCart: "In cart",
       conceptsTitle: "Upcoming original concepts (In development)",
-      conceptsLead: "Concept previews in development. Tapping interest stays only in this browser tab.",
+      conceptsLead: "Concept previews in development. Tapping interest stays only in this tab.",
       conceptBadge: "IN DEVELOPMENT · NOT FOR SALE",
       saveInterest: "Save interest",
       savedInterest: "Saved in this tab",
       cartTitle: "Simulated cart",
-      cartEmpty: "Your demo cart is empty. Add any figure or pack to test stacked campaign timers and free-shipping thresholds.",
+      cartEmpty: "Your demo cart is empty. Add any figure or pack to test additive discounts and shipping.",
       cartSub: "Regular subtotal",
-      cartProdDisc: "Product discount",
-      cartOrderDisc: "Order discount",
+      cartEmailRow: "First-time email (demo −10%)",
+      cartEmailBoxTitle: "Optional first-time email signup (−10%)",
+      cartEmailBoxSub: "In-memory toggle only · no email input, storage, or subscription.",
+      cartEmailNoteExcluded: "Applies only to promo-eligible items in this market.",
       cartShip: "Estimated standard shipping",
       cartFree: "Free",
       cartTotal: "Simulated total",
@@ -691,14 +606,14 @@ function clientApp() {
       sbPlaceBtn: "Place sandbox test order (No charge)",
       sbReceiptTitle: "Sandbox order simulated",
       sbReceiptBadge: "NO-PAYMENT DEMO · LIVE CHECKOUT LOCKED",
-      sbReceiptMsg: "End-to-end sandbox checkout flow verified with zero data transmitted and zero payment charged. Public launch and live checkout remain locked.",
+      sbReceiptMsg: "End-to-end sandbox flow verified with zero data transmitted and zero payment charged. Public launch and live checkout remain locked.",
       sbOrderRef: "Sandbox reference",
       sbCharged: "Actual amount charged",
       sbDoneBtn: "Return to demo catalog",
       barEmpty: "Demo cart empty",
-      barItems: "{n} in demo cart",
+      barItems: "{n} in cart",
       viewCart: "Open cart",
-      footerNote: "MISIÓN13 · Unlisted noindex preview. Visual demonstration of original figures and offer calendar only; real checkout and payments are disabled.",
+      footerNote: "MISIÓN13 · Unlisted noindex preview. Visual demonstration of original figures and simulated 7-day calendar; real checkout and payments are disabled.",
       ageNote: "Articulated collectibles · recommended for ages 14+.",
     },
   };
@@ -723,29 +638,33 @@ function clientApp() {
     const fixed = abs.toFixed(m.dec);
     const parts = fixed.split(".");
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    return (neg ? "-" : "") + m.symbol + parts.join(".");
+    return (neg ? "−" : "") + m.symbol + parts.join(".");
   }
 
-  function fmtPct(val) {
-    const r = Math.round(val * 100) / 100;
-    return String(r).replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "") + "%";
-  }
-
-  function fmtEffPct(val) {
-    const r = Math.round(val * 10) / 10;
-    return (Number.isInteger(r) ? String(r) : r.toFixed(1)) + "%";
-  }
-
-  function fmtCountdown(ms, allowDays) {
+  function fmtCompactTimer(ms) {
     const sec = Math.max(0, Math.floor(ms / 1000));
     const pad = n => String(n).padStart(2, "0");
-    if (allowDays && sec >= 86400) {
+    if (sec >= 86400) {
       const d = Math.floor(sec / 86400);
       const h = Math.floor((sec % 86400) / 3600);
       const m = Math.floor((sec % 3600) / 60);
       const s = sec % 60;
-      return d + "d " + pad(h) + ":" + pad(m) + ":" + pad(s);
+      return d + "d " + h + "h " + pad(m) + ":" + pad(s);
     }
+    if (sec >= 3600) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return h + "h " + pad(m) + ":" + pad(s);
+    }
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return pad(m) + "m " + pad(s) + "s";
+  }
+
+  function fmtLaunchClock(ms) {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    const pad = n => String(n).padStart(2, "0");
     const h = Math.floor(sec / 3600);
     const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
@@ -753,45 +672,41 @@ function clientApp() {
   }
 
   function activeEvents(ms) {
-    return DATA.events.filter(ev => ms >= Date.parse(ev.startUtc) && ms <= Date.parse(ev.endUtc));
+    return DATA.events.filter(ev => ms >= Date.parse(ev.startUtc) && ms < Date.parse(ev.endUtc));
   }
 
+  function isEligible(prod, cur) {
+    return Array.isArray(prod.promoMarkets) && prod.promoMarkets.includes(cur);
+  }
+
+  // Additive order discounts on the SAME original merchandise subtotal (Shopify non-Plus Order + Order rule)
   function priceProduct(prod, cur, ms) {
     const m = DATA.markets[cur];
     const regular = prod.regular[cur];
-    const rates = prod.rates[cur] || {};
-    const live = activeEvents(ms);
-    let running = regular;
-    const steps = [];
-    // Apply product discounts first, then order discounts sequentially (Shopify Product -> Order rule)
-    const ordered = [
-      ...live.filter(e => e.kind === "product"),
-      ...live.filter(e => e.kind === "order"),
-    ];
-    for (const ev of ordered) {
-      const pct = Number(rates[ev.id] || 0);
-      if (pct <= 0) continue;
-      const next = roundMarket(running * (1 - pct / 100), m.dec);
-      const saved = roundMarket(running - next, m.dec);
-      if (saved <= 0) continue;
-      steps.push({ ev, pct, saved, after: next, remainingMs: Math.max(0, Date.parse(ev.endUtc) - ms) });
-      running = next;
+    const eligible = isEligible(prod, cur);
+    const live = eligible ? activeEvents(ms) : [];
+    const tags = [];
+    let totalOff = 0;
+    let totalPct = 0;
+    for (const ev of live) {
+      const off = roundMarket(regular * (ev.pct / 100), m.dec);
+      totalOff = roundMarket(totalOff + off, m.dec);
+      totalPct += ev.pct;
+      tags.push({ ev, pct: ev.pct, off, remainingMs: Math.max(0, Date.parse(ev.endUtc) - ms) });
     }
-    const totalSaved = roundMarket(regular - running, m.dec);
-    const effPct = regular > 0 ? (totalSaved / regular) * 100 : 0;
-    const shipsFree = prod.isPack || running >= m.threshold;
-    return { regular, finalPrice: running, steps, totalSaved, effPct, shipsFree };
+    const finalPrice = roundMarket(Math.max(0, regular - totalOff), m.dec);
+    const shipsFree = prod.isPack || finalPrice >= m.threshold;
+    return { regular, finalPrice, eligible, tags, totalOff, totalPct, shipsFree };
   }
 
   function computeCart(ms) {
     const m = mkt();
     const lines = [];
     let regularSub = 0;
-    let prodDisc = 0;
-    let orderDisc = 0;
-    let netSub = 0;
+    let eligibleSub = 0;
     let qtyTotal = 0;
     let hasPack = false;
+    const live = activeEvents(ms);
 
     for (const [key, qty] of state.cart) {
       if (qty <= 0) continue;
@@ -799,34 +714,58 @@ function clientApp() {
       const prod = DATA.products.find(p => p.id === prodId);
       if (!prod) continue;
       const variant = prod.variants.find(v => v.id === varId) || prod.variants[0];
-      const p = priceProduct(prod, state.currency, ms);
+      const eligible = isEligible(prod, state.currency);
+      const unitReg = prod.regular[state.currency];
+      const lineReg = roundMarket(unitReg * qty, m.dec);
       if (prod.isPack) hasPack = true;
-      const lineReg = roundMarket(p.regular * qty, m.dec);
-      let lineRun = lineReg;
-      let lineProdOff = 0;
-      let lineOrderOff = 0;
-      for (const s of p.steps) {
-        const next = roundMarket(lineRun * (1 - s.pct / 100), m.dec);
-        const off = roundMarket(lineRun - next, m.dec);
-        if (s.ev.kind === "product") lineProdOff = roundMarket(lineProdOff + off, m.dec);
-        else lineOrderOff = roundMarket(lineOrderOff + off, m.dec);
-        lineRun = next;
-      }
       regularSub = roundMarket(regularSub + lineReg, m.dec);
-      prodDisc = roundMarket(prodDisc + lineProdOff, m.dec);
-      orderDisc = roundMarket(orderDisc + lineOrderOff, m.dec);
-      netSub = roundMarket(netSub + lineRun, m.dec);
+      if (eligible) eligibleSub = roundMarket(eligibleSub + lineReg, m.dec);
+
+      let unitOff = 0;
+      if (eligible) {
+        for (const ev of live) unitOff = roundMarket(unitOff + roundMarket(unitReg * (ev.pct / 100), m.dec), m.dec);
+        if (state.simEmailSignup) unitOff = roundMarket(unitOff + roundMarket(unitReg * (DATA.emailSignupPct / 100), m.dec), m.dec);
+      }
+      const unitNet = roundMarket(Math.max(0, unitReg - unitOff), m.dec);
+      const lineNet = roundMarket(unitNet * qty, m.dec);
       qtyTotal += qty;
-      lines.push({ key, prod, variant, qty, unitFinal: p.finalPrice, unitReg: p.regular, lineFinal: lineRun, lineReg });
+      lines.push({ key, prod, variant, qty, eligible, unitReg, unitNet, lineReg, lineNet });
     }
 
-    const totalSaved = roundMarket(regularSub - netSub, m.dec);
-    const effPct = regularSub > 0 ? (totalSaved / regularSub) * 100 : 0;
+    // Additive order discounts computed on the SAME eligible merchandise subtotal
+    const discLines = [];
+    let totalSaved = 0;
+    let totalPct = 0;
+    if (eligibleSub > 0) {
+      for (const ev of live) {
+        const amt = roundMarket(eligibleSub * (ev.pct / 100), m.dec);
+        if (amt > 0) {
+          discLines.push({ id: ev.id, label: ev.name[state.lang] + " (−" + ev.pct + "%)", amt });
+          totalSaved = roundMarket(totalSaved + amt, m.dec);
+          totalPct += ev.pct;
+        }
+      }
+      if (state.simEmailSignup) {
+        const amt = roundMarket(eligibleSub * (DATA.emailSignupPct / 100), m.dec);
+        if (amt > 0) {
+          discLines.push({ id: "email_signup", label: t().cartEmailRow, amt });
+          totalSaved = roundMarket(totalSaved + amt, m.dec);
+          totalPct += DATA.emailSignupPct;
+        }
+      }
+    }
+
+    const netSub = roundMarket(Math.max(0, regularSub - totalSaved), m.dec);
+    const allEligible = eligibleSub > 0 && eligibleSub === regularSub;
+    const effPct = regularSub > 0 ? Math.round((totalSaved / regularSub) * 1000) / 10 : 0;
     const freeShip = qtyTotal === 0 || hasPack || netSub >= m.threshold;
     const shipping = qtyTotal === 0 || freeShip ? 0 : m.fee;
     const toFree = freeShip ? 0 : roundMarket(Math.max(0, m.threshold - netSub), m.dec);
     const grandTotal = roundMarket(netSub + shipping, m.dec);
-    return { lines, qtyTotal, regularSub, prodDisc, orderDisc, totalSaved, effPct, netSub, freeShip, shipping, toFree, grandTotal };
+    return {
+      lines, qtyTotal, regularSub, eligibleSub, allEligible, discLines,
+      totalSaved, totalPct, effPct, netSub, freeShip, shipping, toFree, grandTotal,
+    };
   }
 
   function esc(str) {
@@ -841,56 +780,41 @@ function clientApp() {
     return '<div class="' + cls + '">' + images.map(src => '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy">').join("") + "</div>";
   }
 
-  function renderHeroClock(ms) {
+  function renderTopStrip(ms) {
     const copy = t();
     const isSim = state.simAnchorUtc !== null;
-    const labelEl = document.getElementById("hero-clock-label");
-    const digitsEl = document.getElementById("hero-clock-digits");
-    const statusEl = document.getElementById("hero-clock-status");
-    const active = activeEvents(ms);
-    if (ms < LAUNCH_MS) {
-      labelEl.textContent = copy.launchIn;
-      digitsEl.textContent = fmtCountdown(LAUNCH_MS - ms, false);
-      digitsEl.hidden = false;
-      statusEl.textContent = state.lang === "es"
-        ? "Objetivo fijo: 27 dic 2026 · 10:41 AM PT (18:41 UTC)"
-        : "Fixed target: Dec 27, 2026 · 10:41 AM PT (18:41 UTC)";
-    } else if (active.length) {
-      labelEl.textContent = isSim ? copy.activeNow : copy.activeLiveNow;
-      const soonest = Math.min(...active.map(e => Date.parse(e.endUtc) - ms));
-      digitsEl.textContent = fmtCountdown(soonest, true);
-      digitsEl.hidden = false;
-      statusEl.textContent = active.map(e => e.name[state.lang]).join(" + ");
-    } else {
-      labelEl.textContent = copy.launchReached;
-      digitsEl.textContent = "";
-      digitsEl.hidden = true;
-      statusEl.textContent = state.lang === "es"
-        ? "Precios regulares vigentes · sin campañas activas"
-        : "Regular pricing active · no active campaign window";
-    }
-  }
+    const statusPill = document.getElementById("clock-pill");
+    const toggleBtn = document.getElementById("cal-reset");
+    const liveClockRow = document.getElementById("live-clock-row");
+    const liveDigits = document.getElementById("live-clock-digits");
+    const liveLbl = document.getElementById("live-clock-lbl");
 
-  function renderCalendar() {
-    const copy = t();
-    document.getElementById("cal-title").textContent = copy.calendarTitle;
-    const badge = document.getElementById("cal-status");
-    const resetBtn = document.getElementById("cal-reset");
-    if (state.simAnchorUtc === null) {
-      badge.textContent = copy.calendarLive;
-      badge.className = "cal-pill is-live";
-      resetBtn.textContent = copy.toggleToSim;
-      resetBtn.hidden = false;
+    if (isSim) {
+      statusPill.textContent = copy.simStatus;
+      statusPill.className = "cal-pill is-sim";
+      toggleBtn.textContent = copy.toggleToLive;
+      liveClockRow.hidden = true;
     } else {
-      badge.textContent = state.presetId === "overlap" ? copy.calendarSim : copy.calendarSimOther;
-      badge.className = "cal-pill is-sim";
-      resetBtn.textContent = copy.toggleToLive;
-      resetBtn.hidden = false;
+      statusPill.textContent = copy.liveStatus;
+      statusPill.className = "cal-pill is-live";
+      toggleBtn.textContent = copy.toggleToSim;
+      if (ms < LAUNCH_MS) {
+        liveClockRow.hidden = false;
+        liveLbl.textContent = copy.launchIn;
+        liveDigits.textContent = fmtLaunchClock(LAUNCH_MS - ms);
+      } else {
+        liveClockRow.hidden = true;
+      }
     }
-    const strip = document.getElementById("cal-presets");
-    strip.innerHTML = DATA.presets.map(p =>
+
+    document.getElementById("cal-presets").innerHTML = DATA.presets.map(p =>
       '<button type="button" class="preset-btn' + (state.presetId === p.id ? " is-active" : "") + '" data-preset="' + esc(p.id) + '">' + esc(p.label[state.lang]) + "</button>"
     ).join("");
+
+    document.getElementById("email-cta-text").textContent = copy.emailCtaText;
+    const emailBtn = document.getElementById("email-cta-btn");
+    emailBtn.textContent = state.simEmailSignup ? copy.emailCtaOn : copy.emailCtaOff;
+    emailBtn.className = "email-toggle" + (state.simEmailSignup ? " is-on" : "");
   }
 
   function renderTabs() {
@@ -911,6 +835,7 @@ function clientApp() {
     conceptsSec.hidden = state.category !== "all" && state.category !== "concepts";
 
     if (showProducts) {
+      const anyActive = activeEvents(ms).length > 0;
       const list = DATA.products.filter(p => state.category === "all" || p.category === state.category);
       grid.innerHTML = list.map(prod => {
         const varId = state.selectedVariant.get(prod.id) || prod.variants[0].id;
@@ -924,7 +849,7 @@ function clientApp() {
           : '<span class="ship-chip">' + esc(copy.stdShip + " " + fmtMoney(m.fee)) + "</span>";
 
         const basisHtml = prod.basis
-          ? '<div class="basis-row"><span>' + esc(prod.basisLabel[state.lang]) + '</span><strong>' + esc(fmtMoney(prod.basis[state.currency])) + "</strong></div>"
+          ? '<div class="basis-line">' + esc(prod.basisLabel[state.lang]) + ": <strong>" + esc(fmtMoney(prod.basis[state.currency])) + "</strong></div>"
           : "";
 
         const variantsHtml = prod.variants.length > 1
@@ -934,42 +859,28 @@ function clientApp() {
             }).join("") + "</div>"
           : "";
 
-        let promosHtml = "";
-        if (priced.steps.length > 0) {
-          promosHtml = '<div class="promo-stack">' + priced.steps.map(s =>
-            '<div class="promo-row" data-end-utc="' + esc(s.ev.endUtc) + '">' +
-              '<div class="promo-left">' +
-                '<div class="promo-name">' + esc(s.ev.name[state.lang]) +
-                  ' <span class="kind-pill">' + esc(copy.kindLabels[s.ev.kind]) + "</span>" +
-                  ' <span class="pct-pill">-' + esc(fmtPct(s.pct)) + "</span>" +
-                "</div>" +
-                '<div class="promo-math">' + esc(fmtMoney(-s.saved) + " → " + fmtMoney(s.after)) + "</div>" +
-              "</div>" +
-              '<div class="promo-right">' +
-                '<span class="ends-lbl">' + esc(s.ev.endLabel ? s.ev.endLabel[state.lang] : copy.endsIn) + "</span>" +
-                '<strong class="promo-timer" data-timer-end="' + esc(s.ev.endUtc) + '">' + esc(fmtCountdown(s.remainingMs, true)) + "</strong>" +
-              "</div>" +
-            "</div>"
+        let promoCompactHtml = "";
+        if (priced.tags.length > 0) {
+          const tagsHtml = priced.tags.map(tag =>
+            '<span class="promo-tag">' +
+              esc(tag.ev.name[state.lang] + " −" + tag.pct + "% · ") +
+              '<b data-timer-end="' + esc(tag.ev.endUtc) + '">' + esc(fmtCompactTimer(tag.remainingMs)) + "</b>" +
+            "</span>"
           ).join("");
-          if (priced.steps.length >= 2) {
-            promosHtml +=
-              '<div class="total-disc-row">' +
-                '<div><strong>' + esc(copy.totalDiscount) + '</strong><span>' + esc(copy.totalCompounded) + "</span></div>" +
-                '<div class="total-disc-val"><strong>-' + esc(fmtEffPct(priced.effPct)) + "</strong><span>" + esc(copy.youSave + " " + fmtMoney(priced.totalSaved)) + "</span></div>" +
-              "</div>";
-          }
-          promosHtml += "</div>";
+          promoCompactHtml =
+            '<div class="promo-tags">' + tagsHtml + "</div>" +
+            '<div class="total-line">' + esc(copy.totalDiscount + " −" + priced.totalPct + "%") + "</div>";
+        } else if (anyActive && !priced.eligible) {
+          promoCompactHtml = '<div class="reg-note">' + esc(copy.excludedNote) + "</div>";
         } else {
-          promosHtml = '<div class="reg-only-note">' + esc(copy.regularNote) + "</div>";
+          promoCompactHtml = '<div class="reg-note">' + esc(copy.regularNote) + "</div>";
         }
 
-        const btnLabel = inCart > 0
-          ? copy.addedInCart + " (" + inCart + ") · +1"
-          : copy.addToCart;
-
-        const effBadge = priced.totalSaved > 0
-          ? '<span class="save-badge">-' + esc(fmtEffPct(priced.effPct)) + "</span>"
+        const totalBadge = priced.totalPct > 0
+          ? '<span class="save-badge">−' + priced.totalPct + "%</span>"
           : "";
+
+        const btnLabel = inCart > 0 ? copy.addedInCart + " (" + inCart + ") · +1" : copy.addToCart;
 
         return (
           '<article class="card">' +
@@ -981,17 +892,17 @@ function clientApp() {
               '<h3>' + esc(prod.title[state.lang]) + "</h3>" +
               '<p class="card-sub">' + esc(prod.subtitle[state.lang]) + "</p>" +
               variantsHtml +
-              '<div class="price-box' + (priced.steps.length > 0 ? " has-promo" : "") + '">' +
+              '<div class="price-panel' + (priced.totalPct > 0 ? " has-promo" : "") + '">' +
                 '<div class="price-top">' +
                   '<div class="price-nums">' +
                     '<strong class="price-now">' + esc(fmtMoney(priced.finalPrice)) + "</strong>" +
-                    (priced.totalSaved > 0 ? '<span class="price-was">' + esc(fmtMoney(priced.regular)) + "</span>" : "") +
-                    effBadge +
+                    (priced.totalOff > 0 ? '<span class="price-was">' + esc(fmtMoney(priced.regular)) + "</span>" : "") +
+                    totalBadge +
                   "</div>" +
                   shipChip +
                 "</div>" +
+                promoCompactHtml +
                 basisHtml +
-                promosHtml +
               "</div>" +
               '<button type="button" class="add-btn' + (inCart > 0 ? " is-added" : "") + '" data-add="' + esc(key) + '">' + esc(btnLabel) + "</button>" +
             "</div>" +
@@ -1040,11 +951,12 @@ function clientApp() {
           '<div class="sum-row"><span>' + esc(copy.sbOrderRef) + '</span><strong>' + esc(ord.ref) + "</strong></div>" +
           '<div class="sum-row"><span>' + esc(copy.sbDestLbl) + '</span><strong>' + esc(ord.country) + "</strong></div>" +
           '<div class="sum-row"><span>' + esc(copy.sbShipLbl) + '</span><strong>' + esc(ord.eta) + "</strong></div>" +
+          (ord.discSummary ? '<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>' + esc(ord.discSummary) + "</strong></div>" : "") +
           '<div class="sum-row"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(ord.totalFmt) + "</strong></div>" +
           '<div class="sum-row is-disc"><span>' + esc(copy.sbCharged) + '</span><strong>' + esc(fmtMoney(0, ord.currency)) + "</strong></div>" +
         "</div>" +
         '<div class="cart-lines">' + ord.items.map(it =>
-          '<div class="cart-line"><img src="' + esc(it.img) + '" alt="' + esc(it.title) + '"><div class="cart-line-info"><strong>' + esc(it.title) + ' × ' + it.qty + '</strong><span>' + esc(it.variant + " · " + it.lineFmt) + "</span></div></div>"
+          '<div class="cart-line"><img src="' + esc(it.img) + '" alt="' + esc(it.title) + '"><div class="cart-line-info"><strong>' + esc(it.title) + " × " + it.qty + '</strong><span>' + esc(it.variant + " · " + it.lineFmt) + "</span></div></div>"
         ).join("") + "</div>" +
         '<button type="button" class="add-btn" id="sb-done-btn">' + esc(copy.sbDoneBtn) + "</button>";
       return;
@@ -1060,17 +972,21 @@ function clientApp() {
     const summaryRows = [
       '<div class="sum-row"><span>' + esc(copy.cartSub) + '</span><strong>' + esc(fmtMoney(cart.regularSub)) + "</strong></div>",
     ];
-    if (cart.prodDisc > 0) {
-      summaryRows.push('<div class="sum-row is-disc"><span>' + esc(copy.cartProdDisc) + '</span><strong>' + esc(fmtMoney(-cart.prodDisc)) + "</strong></div>");
+    for (const d of cart.discLines) {
+      summaryRows.push('<div class="sum-row is-disc"><span>' + esc(d.label) + '</span><strong>' + esc(fmtMoney(-d.amt)) + "</strong></div>");
     }
-    if (cart.orderDisc > 0) {
-      summaryRows.push('<div class="sum-row is-disc"><span>' + esc(copy.cartOrderDisc) + '</span><strong>' + esc(fmtMoney(-cart.orderDisc)) + "</strong></div>");
-    }
-    if (cart.totalSaved > 0 && cart.prodDisc > 0 && cart.orderDisc > 0) {
-      summaryRows.push('<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>-' + esc(fmtEffPct(cart.effPct)) + " (" + esc(fmtMoney(-cart.totalSaved)) + ")</strong></div>");
+    if (cart.totalSaved > 0) {
+      const pctLabel = cart.allEligible ? "−" + cart.totalPct + "%" : "−" + cart.effPct + "%";
+      summaryRows.push('<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>' + esc(pctLabel + " (" + fmtMoney(-cart.totalSaved) + ")") + "</strong></div>");
     }
     summaryRows.push('<div class="sum-row"><span>' + esc(copy.cartShip) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : fmtMoney(cart.shipping)) + "</strong></div>");
     summaryRows.push('<div class="sum-row is-grand"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(fmtMoney(cart.grandTotal)) + "</strong></div>");
+
+    const emailBoxHtml =
+      '<div class="email-box">' +
+        '<div><strong>' + esc(copy.cartEmailBoxTitle) + '</strong><span>' + esc(copy.cartEmailBoxSub) + (cart.eligibleSub < cart.regularSub ? " " + esc(copy.cartEmailNoteExcluded) : "") + "</span></div>" +
+        '<button type="button" id="cart-email-toggle" class="email-toggle' + (state.simEmailSignup ? " is-on" : "") + '">' + esc(state.simEmailSignup ? copy.emailCtaOn : copy.emailCtaOff) + "</button>" +
+      "</div>";
 
     if (state.checkoutStep === "review") {
       const m = mkt();
@@ -1102,6 +1018,7 @@ function clientApp() {
           '<span class="sb-k">' + esc(copy.sbPayLbl) + "</span>" +
           '<div class="pay-row">' + payHtml + "</div>" +
         "</div>" +
+        emailBoxHtml +
         '<div class="cart-summary">' + summaryRows.join("") + "</div>" +
         '<button type="button" class="add-btn" id="sb-place-btn">' + esc(copy.sbPlaceBtn) + "</button>";
       return;
@@ -1117,7 +1034,7 @@ function clientApp() {
         '<img src="' + esc(l.variant.images[0]) + '" alt="' + esc(l.prod.title[state.lang]) + '">' +
         '<div class="cart-line-info">' +
           '<strong>' + esc(l.prod.title[state.lang]) + "</strong>" +
-          '<span>' + esc(l.variant.label[state.lang]) + " · " + esc(fmtMoney(l.unitFinal)) + "</span>" +
+          '<span>' + esc(l.variant.label[state.lang]) + " · " + esc(fmtMoney(l.unitNet)) + (l.unitNet < l.unitReg ? " (" + esc(fmtMoney(l.unitReg)) + ")" : "") + "</span>" +
         "</div>" +
         '<div class="qty-ctl">' +
           '<button type="button" data-qty-delta="-1" data-key="' + esc(l.key) + '" aria-label="-">−</button>' +
@@ -1130,6 +1047,7 @@ function clientApp() {
     body.innerHTML =
       shipMsg +
       '<div class="cart-lines">' + linesHtml + "</div>" +
+      emailBoxHtml +
       '<div class="cart-summary">' + summaryRows.join("") + "</div>" +
       '<button type="button" class="add-btn" id="sb-start-btn">' + esc(copy.cartCta) + "</button>" +
       '<button type="button" class="clear-btn" id="clear-cart-btn">' + esc(copy.cartClear) + "</button>";
@@ -1142,20 +1060,15 @@ function clientApp() {
     const isSim = state.simAnchorUtc !== null;
     document.documentElement.lang = state.lang;
     document.documentElement.dataset.theme = state.theme;
-    const bannerEl = document.getElementById("top-banner");
-    bannerEl.textContent = isSim ? copy.bannerSim : copy.bannerLive;
-    bannerEl.className = "top-banner" + (isSim ? " is-sim" : "");
-    document.getElementById("hero-eyebrow").textContent = isSim ? copy.eyebrowSim : copy.eyebrowLive;
+    document.getElementById("top-banner").textContent = isSim ? copy.bannerSim : copy.bannerLive;
     document.getElementById("hero-title").textContent = copy.heroTitle;
-    document.getElementById("hero-lead").textContent = isSim ? copy.heroLeadSim : copy.heroLeadLive;
     document.getElementById("footer-note").textContent = copy.footerNote;
     document.getElementById("age-note").textContent = copy.ageNote;
     document.getElementById("lang-btn").textContent = state.lang === "es" ? "EN" : "ES";
     document.getElementById("theme-btn").textContent = state.theme === "dark" ? "☀" : "☾";
     document.getElementById("cur-select").value = state.currency;
     lastWindowSig = (ms < LAUNCH_MS ? "pre:" : "post:") + activeEvents(ms).map(e => e.id).join(",");
-    renderHeroClock(ms);
-    renderCalendar();
+    renderTopStrip(ms);
     renderTabs();
     renderProducts(ms);
     renderCart(ms);
@@ -1171,10 +1084,12 @@ function clientApp() {
       renderAll();
       return;
     }
-    renderHeroClock(ms);
+    if (state.simAnchorUtc === null && ms < LAUNCH_MS) {
+      document.getElementById("live-clock-digits").textContent = fmtLaunchClock(LAUNCH_MS - ms);
+    }
     document.querySelectorAll("[data-timer-end]").forEach(el => {
       const endMs = Date.parse(el.dataset.timerEnd);
-      el.textContent = fmtCountdown(Math.max(0, endMs - ms), true);
+      el.textContent = fmtCompactTimer(Math.max(0, endMs - ms));
     });
   }
 
@@ -1183,11 +1098,17 @@ function clientApp() {
     if (!btn) return;
     if (btn.id === "lang-btn") { state.lang = state.lang === "es" ? "en" : "es"; renderAll(); return; }
     if (btn.id === "theme-btn") { state.theme = state.theme === "dark" ? "light" : "dark"; renderAll(); return; }
+    if (btn.id === "email-cta-btn" || btn.id === "cart-email-toggle") {
+      state.simEmailSignup = !state.simEmailSignup;
+      renderTopStrip(nowMs());
+      renderCart(nowMs());
+      return;
+    }
     if (btn.id === "cal-reset") {
       if (state.simAnchorUtc === null) {
-        const ov = DATA.presets.find(x => x.id === "overlap");
-        state.presetId = "overlap";
-        state.simAnchorUtc = Date.parse(ov.utc);
+        const def = DATA.presets.find(x => x.id === DATA.defaultPresetId);
+        state.presetId = def.id;
+        state.simAnchorUtc = Date.parse(def.utc);
         state.simStartReal = Date.now();
       } else {
         state.presetId = "live";
@@ -1206,18 +1127,20 @@ function clientApp() {
       const m = mkt();
       if (!snap.lines.length) return;
       const code = "SANDBOX-DEMO-" + String(Math.floor(1000 + (ms % 9000)));
+      const pctLabel = snap.allEligible ? "−" + snap.totalPct + "%" : "−" + snap.effPct + "%";
       state.lastOrder = {
         ref: code,
         currency: state.currency,
         country: m.country[state.lang],
         eta: m.eta[state.lang],
+        discSummary: snap.totalSaved > 0 ? pctLabel + " (" + fmtMoney(-snap.totalSaved) + ")" : "",
         totalFmt: fmtMoney(snap.grandTotal),
         items: snap.lines.map(l => ({
           img: l.variant.images[0],
           title: l.prod.title[state.lang],
           variant: l.variant.label[state.lang],
           qty: l.qty,
-          lineFmt: fmtMoney(l.lineFinal),
+          lineFmt: fmtMoney(l.lineNet),
         })),
       };
       state.cart.clear();
@@ -1266,6 +1189,7 @@ function clientApp() {
 
   document.getElementById("cart-backdrop").addEventListener("click", () => {
     state.drawerOpen = false;
+    state.checkoutStep = "cart";
     renderAll();
   });
 
@@ -1285,157 +1209,148 @@ const STYLES = `
 @font-face{font-family:'Chakra Petch';src:url('/catalog/assets/chakra-petch-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:swap}
 :root{
   --bg:#0b0d12;--surface:#13161f;--surface-2:#1a1e2a;--border:rgba(255,255,255,.09);--border-hi:rgba(255,255,255,.18);
-  --text:#f5f6fa;--muted:#9aa3b5;--red:#e11d28;--red-hi:#ff3b47;--red-bg:rgba(225,29,40,.14);--red-bd:rgba(225,29,40,.42);
-  --green:#22c55e;--green-bg:rgba(34,197,94,.14);--green-bd:rgba(34,197,94,.36);--shadow:0 12px 32px rgba(0,0,0,.45);
+  --text:#f5f6fa;--muted:#9aa3b5;--red:#e11d28;--red-hi:#ff424e;--red-bg:rgba(225,29,40,.14);--red-bd:rgba(225,29,40,.42);
+  --green:#22c55e;--green-bg:rgba(34,197,94,.14);--green-bd:rgba(34,197,94,.36);--shadow:0 10px 28px rgba(0,0,0,.42);
 }
 [data-theme="light"]{
   --bg:#f6f7f9;--surface:#ffffff;--surface-2:#f0f2f6;--border:rgba(15,23,42,.10);--border-hi:rgba(15,23,42,.20);
   --text:#111318;--muted:#556070;--red:#c81420;--red-hi:#d91b27;--red-bg:rgba(200,20,32,.08);--red-bd:rgba(200,20,32,.30);
-  --green:#15803d;--green-bg:rgba(21,128,61,.10);--green-bd:rgba(21,128,61,.30);--shadow:0 10px 26px rgba(15,23,42,.10);
+  --green:#15803d;--green-bg:rgba(21,128,61,.10);--green-bd:rgba(21,128,61,.30);--shadow:0 8px 22px rgba(15,23,42,.08);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-body{padding-bottom:84px}
+body{padding-bottom:80px}
 body.sheet-open{overflow:hidden}
-.top-banner{background:var(--red);color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;text-align:center;padding:7px 12px;line-height:1.35}
+.top-banner{background:var(--red);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-align:center;padding:6px 10px;line-height:1.3}
 .hdr{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
-.hdr-in{max-width:1040px;margin:auto;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.brand{display:flex;align-items:center;gap:8px;min-width:0}
-.brand img{height:24px;width:auto;display:block;background:#0b0d12;padding:3px 6px;border-radius:6px}
-.brand span{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:15px;letter-spacing:.04em;white-space:nowrap}
+.hdr-in{max-width:1040px;margin:auto;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{display:flex;align-items:center;gap:7px;min-width:0}
+.brand img{height:22px;width:auto;display:block;background:#0b0d12;padding:3px 6px;border-radius:6px}
+.brand span{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:14.5px;letter-spacing:.04em;white-space:nowrap}
 .hdr-ctl{display:flex;align-items:center;gap:6px}
-.ctl-btn,.cur-sel{min-height:38px;border-radius:10px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 12px 'Inter',sans-serif;padding:0 10px;cursor:pointer}
-.cur-sel{padding-right:6px}
-.cart-pill{display:inline-flex;align-items:center;gap:6px;background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
-.cart-pill strong{background:rgba(0,0,0,.28);padding:2px 7px;border-radius:999px;font-size:12px}
-.wrap{max-width:1040px;margin:auto;padding:12px 14px 28px}
-.hero{background:linear-gradient(155deg,var(--surface) 0%,var(--surface-2) 100%);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
-.eyebrow{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.09em;color:var(--red-hi);margin-bottom:4px}
-.hero h1{margin:0 0 4px;font-family:'Chakra Petch',sans-serif;font-size:clamp(20px,5.4vw,30px);line-height:1.1}
-.hero p{margin:0 0 10px;color:var(--muted);font-size:12.5px;line-height:1.4;max-width:60ch}
-.hero-clock{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:12px;background:var(--red-bg);border:1px solid var(--red-bd)}
-.hero-clock-lbl{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--red-hi);display:block}
-.hero-clock-sub{font-size:11px;color:var(--muted);display:block;margin-top:1px}
-.hero-clock-digits{font-family:'Chakra Petch',monospace;font-size:21px;font-weight:700;letter-spacing:.05em;font-variant-numeric:tabular-nums;color:var(--text)}
-.cal-box{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
-.cal-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
-.cal-head strong{font-size:12px;letter-spacing:.02em}
+.ctl-btn,.cur-sel{min-height:36px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 12px 'Inter',sans-serif;padding:0 9px;cursor:pointer}
+.cur-sel{padding-right:5px}
+.cart-pill{display:inline-flex;align-items:center;gap:5px;background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.cart-pill strong{background:rgba(0,0,0,.28);padding:1px 6px;border-radius:999px;font-size:11.5px}
+.wrap{max-width:1040px;margin:auto;padding:10px 14px 24px}
+.top-bar-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow)}
+.top-bar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.top-bar-head h1{margin:0;font-family:'Chakra Petch',sans-serif;font-size:clamp(18px,4.8vw,24px);line-height:1.1}
+.clock-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cal-pill{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid var(--border)}
 .cal-pill.is-live{color:var(--green);background:var(--green-bg);border-color:var(--green-bd)}
 .cal-pill.is-sim{color:var(--red-hi);background:var(--red-bg);border-color:var(--red-bd)}
-.cal-reset{border:1px solid var(--red-bd);background:var(--red-bg);color:var(--text);font:700 11px 'Inter',sans-serif;padding:5px 10px;border-radius:999px;cursor:pointer}
-.presets{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.cal-reset{border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font:700 11px 'Inter',sans-serif;padding:4px 9px;border-radius:999px;cursor:pointer}
+.live-clock-row{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:10px;background:var(--red-bg);border:1px solid var(--red-bd);font-size:12px}
+.live-clock-row[hidden]{display:none}
+.live-clock-row span{font-weight:700;color:var(--red-hi);text-transform:uppercase;letter-spacing:.06em;font-size:10.5px}
+.live-clock-row strong{font-family:'Chakra Petch',monospace;font-size:18px;font-variant-numeric:tabular-nums}
+.presets{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .presets::-webkit-scrollbar{display:none}
-.preset-btn,.tab-btn{flex:0 0 auto;min-height:34px;padding:0 11px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--muted);font:600 11.5px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
+.preset-btn,.tab-btn{flex:0 0 auto;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--muted);font:600 11px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
 .preset-btn.is-active,.tab-btn.is-active{background:var(--red);border-color:var(--red);color:#fff}
-.tabs{display:flex;gap:6px;overflow-x:auto;margin:12px 0 12px;padding-bottom:2px;scrollbar-width:none}
+.email-strip{margin-top:8px;padding:8px 11px;border-radius:12px;background:var(--surface);border:1px dashed var(--border-hi);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted)}
+.email-toggle{flex-shrink:0;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--red-bd);background:var(--red-bg);color:var(--red-hi);font:700 11px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
+.email-toggle.is-on{background:var(--green);border-color:var(--green);color:#04120a}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:10px 0;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
 .card-media{position:relative;aspect-ratio:4/3;background:#0f1219;overflow:hidden}
 .media-single,.media-single img{width:100%;height:100%;object-fit:cover;display:block}
 .media-mosaic{width:100%;height:100%;display:grid;gap:2px;background:#0b0d12}
 .mosaic-3{grid-template-columns:repeat(3,1fr)}
 .mosaic-6{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr)}
 .media-mosaic img{width:100%;height:100%;object-fit:cover;display:block}
-.card-badge{position:absolute;top:10px;left:10px;background:rgba(11,13,18,.84);color:#fff;border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);font-size:10px;font-weight:700;letter-spacing:.08em;padding:4px 8px;border-radius:999px}
-.card-body{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}
-.card-body h3{margin:0;font-family:'Chakra Petch',sans-serif;font-size:18px;line-height:1.2}
-.card-sub{margin:0;font-size:13px;color:var(--muted);line-height:1.4}
-.variant-row{display:flex;flex-wrap:wrap;gap:6px}
-.var-chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 10px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font:600 12px 'Inter',sans-serif;cursor:pointer}
-.var-chip.is-active{border-color:var(--red);background:var(--red-bg);color:var(--text)}
-.swatch{width:11px;height:11px;border-radius:50%;border:1px solid rgba(255,255,255,.35);display:inline-block}
-.price-box{background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:auto}
-.price-box.has-promo{border-color:var(--red-bd);background:linear-gradient(180deg,color-mix(in srgb,var(--red) 7%,var(--surface-2)) 0%,var(--surface-2) 100%)}
-.price-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.price-nums{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.price-now{font-family:'Chakra Petch',sans-serif;font-size:29px;font-weight:700;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--text)}
-.price-was{font-size:15px;font-weight:600;color:var(--muted);text-decoration:line-through;text-decoration-thickness:2px;font-variant-numeric:tabular-nums}
-.save-badge{font-size:11px;font-weight:800;padding:3px 7px;border-radius:7px;background:var(--red);color:#fff;letter-spacing:.03em;align-self:center}
-.ship-chip{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;border:1px solid var(--border-hi);color:var(--muted);white-space:nowrap}
+.card-badge{position:absolute;top:9px;left:9px;background:rgba(11,13,18,.84);color:#fff;border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);font-size:9.5px;font-weight:700;letter-spacing:.07em;padding:3px 8px;border-radius:999px}
+.card-body{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card-body h3{margin:0;font-family:'Chakra Petch',sans-serif;font-size:17px;line-height:1.18}
+.card-sub{margin:0;font-size:12px;color:var(--muted);line-height:1.35}
+.variant-row{display:flex;flex-wrap:wrap;gap:5px}
+.var-chip{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:3px 9px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font:600 11.5px 'Inter',sans-serif;cursor:pointer}
+.var-chip.is-active{border-color:var(--red);background:var(--red-bg)}
+.swatch{width:10px;height:10px;border-radius:50%;border:1px solid rgba(255,255,255,.35);display:inline-block}
+.price-panel{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 11px;display:flex;flex-direction:column;gap:6px;margin-top:auto}
+.price-panel.has-promo{border-color:var(--red-bd);background:linear-gradient(180deg,color-mix(in srgb,var(--red) 8%,var(--surface-2)) 0%,var(--surface-2) 100%)}
+.price-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.price-nums{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.price-now{font-family:'Chakra Petch',sans-serif;font-size:27px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--text)}
+.price-was{font-size:13.5px;font-weight:600;color:var(--muted);text-decoration:line-through;text-decoration-thickness:1.8px;font-variant-numeric:tabular-nums}
+.save-badge{font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--red);color:#fff;align-self:center}
+.ship-chip{font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:999px;border:1px solid var(--border-hi);color:var(--muted);white-space:nowrap}
 .ship-chip.is-free{color:var(--green);background:var(--green-bg);border-color:var(--green-bd)}
-.basis-row{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);border-top:1px dashed var(--border);padding-top:7px}
-.basis-row strong{color:var(--text);white-space:nowrap}
-.promo-stack{display:flex;flex-direction:column;gap:6px}
-.promo-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--border)}
-.promo-name{font-size:12px;font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
-.kind-pill{font-size:9px;letter-spacing:.08em;padding:2px 5px;border-radius:5px;background:var(--surface-2);border:1px solid var(--border-hi);color:var(--muted)}
-.pct-pill{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:var(--red);color:#fff}
-.promo-math{font-size:11px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
-.promo-right{text-align:right;flex-shrink:0}
-.ends-lbl{display:block;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.promo-timer{font-family:'Chakra Petch',monospace;font-size:13px;color:var(--red-hi);font-variant-numeric:tabular-nums}
-.total-disc-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:10px;background:var(--red-bg);border:1px solid var(--red-bd)}
-.total-disc-row strong{display:block;font-size:12px}
-.total-disc-row span{display:block;font-size:10px;color:var(--muted)}
-.total-disc-val{text-align:right;flex-shrink:0}
-.total-disc-val strong{color:var(--red-hi);font-size:15px}
-.reg-only-note{font-size:11px;color:var(--muted)}
-.add-btn{width:100%;min-height:44px;border-radius:12px;border:none;background:var(--red);color:#fff;font:700 14px 'Inter',sans-serif;cursor:pointer}
+.promo-tags{display:flex;flex-wrap:wrap;gap:5px}
+.promo-tag{display:inline-flex;align-items:center;padding:4px 8px;border-radius:7px;background:var(--surface);border:1px solid var(--border-hi);font-size:11px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.2}
+.promo-tag b{color:var(--red-hi);font-weight:700;margin-left:2px}
+.total-line{font-size:11.5px;font-weight:700;color:var(--red-hi);line-height:1.2}
+.reg-note{font-size:11px;color:var(--muted)}
+.basis-line{font-size:11px;color:var(--muted);padding-top:3px;border-top:1px dashed var(--border)}
+.basis-line strong{color:var(--text)}
+.add-btn{width:100%;min-height:42px;border-radius:11px;border:none;background:var(--red);color:#fff;font:700 13.5px 'Inter',sans-serif;cursor:pointer}
 .add-btn.is-added{background:var(--surface-2);color:var(--text);border:1px solid var(--red-bd)}
-.concepts{margin-top:28px;padding-top:20px;border-top:1px solid var(--border)}
-.concepts h2{margin:0 0 6px;font-family:'Chakra Petch',sans-serif;font-size:20px}
-.concepts > p{margin:0 0 14px;color:var(--muted);font-size:13px}
-.concept-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}
-.concept-card{background:var(--surface);border:1px solid var(--border);border-radius:15px;overflow:hidden;display:flex;flex-direction:column}
+.concepts{margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}
+.concepts h2{margin:0 0 5px;font-family:'Chakra Petch',sans-serif;font-size:19px}
+.concepts > p{margin:0 0 12px;color:var(--muted);font-size:12.5px}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+.concept-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .concept-media{position:relative;aspect-ratio:4/3;background:#0f1219}
 .concept-media img{width:100%;height:100%;object-fit:cover;display:block}
 .concept-tag{position:absolute;top:8px;left:8px;background:rgba(11,13,18,.84);color:#fff;font-size:9px;font-weight:700;letter-spacing:.08em;padding:3px 7px;border-radius:999px}
-.concept-body{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
-.concept-status{font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--red-hi)}
-.concept-body h4{margin:0;font-size:15px;font-family:'Chakra Petch',sans-serif}
-.concept-body p{margin:0;font-size:12px;color:var(--muted);line-height:1.4;flex:1}
-.wish-btn{margin-top:6px;min-height:38px;border-radius:10px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font:600 12px 'Inter',sans-serif;cursor:pointer}
+.concept-body{padding:11px;display:flex;flex-direction:column;gap:5px;flex:1}
+.concept-status{font-size:9.5px;font-weight:700;letter-spacing:.07em;color:var(--red-hi)}
+.concept-body h4{margin:0;font-size:14.5px;font-family:'Chakra Petch',sans-serif}
+.concept-body p{margin:0;font-size:11.5px;color:var(--muted);line-height:1.38;flex:1}
+.wish-btn{margin-top:5px;min-height:36px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font:600 11.5px 'Inter',sans-serif;cursor:pointer}
 .wish-btn.is-saved{border-color:var(--red-bd);background:var(--red-bg);color:var(--red-hi)}
-.foot{margin-top:28px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:12px;line-height:1.5;display:flex;flex-direction:column;gap:4px}
-.bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:35;background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--border-hi);padding:10px 14px}
+.foot{margin-top:22px;padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:11.5px;line-height:1.45;display:flex;flex-direction:column;gap:4px}
+.bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:35;background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--border-hi);padding:9px 14px}
 .bottom-bar-in{max-width:1040px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.bottom-bar strong{font-size:14px;font-variant-numeric:tabular-nums}
-.bottom-open{min-height:42px;padding:0 16px;border-radius:11px;border:none;background:var(--red);color:#fff;font:700 13px 'Inter',sans-serif;cursor:pointer}
+.bottom-bar strong{font-size:13.5px;font-variant-numeric:tabular-nums}
+.bottom-open{min-height:40px;padding:0 15px;border-radius:10px;border:none;background:var(--red);color:#fff;font:700 13px 'Inter',sans-serif;cursor:pointer}
 .sheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden]{display:none}
 .sheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.64)}
 .sheet-panel{position:relative;z-index:2;width:min(100%,520px);max-height:86vh;background:var(--surface);border-top-left-radius:20px;border-top-right-radius:20px;border:1px solid var(--border-hi);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
-.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border)}
-.sheet-head h2{margin:0;font-family:'Chakra Petch',sans-serif;font-size:18px}
-.sheet-close{width:40px;height:40px;border-radius:10px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font-size:18px;cursor:pointer}
-.sheet-body{padding:14px 16px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-.cart-empty{color:var(--muted);font-size:14px;line-height:1.5;margin:10px 0}
-.ship-bar{padding:9px 12px;border-radius:10px;font-size:12px;font-weight:600;background:var(--surface-2);border:1px solid var(--border);color:var(--muted)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--border)}
+.sheet-head h2{margin:0;font-family:'Chakra Petch',sans-serif;font-size:17px}
+.sheet-close{width:38px;height:38px;border-radius:10px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font-size:18px;cursor:pointer}
+.sheet-body{padding:13px 15px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:11px}
+.cart-empty{color:var(--muted);font-size:13.5px;line-height:1.5;margin:8px 0}
+.ship-bar{padding:8px 11px;border-radius:10px;font-size:12px;font-weight:600;background:var(--surface-2);border:1px solid var(--border);color:var(--muted)}
 .ship-bar.is-free{color:var(--green);background:var(--green-bg);border-color:var(--green-bd)}
-.cart-lines{display:flex;flex-direction:column;gap:10px}
-.cart-line{display:flex;align-items:center;gap:10px;padding:9px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border)}
-.cart-line img{width:54px;height:54px;border-radius:9px;object-fit:cover;flex-shrink:0}
+.cart-lines{display:flex;flex-direction:column;gap:8px}
+.cart-line{display:flex;align-items:center;gap:9px;padding:8px;border-radius:11px;background:var(--surface-2);border:1px solid var(--border)}
+.cart-line img{width:50px;height:50px;border-radius:8px;object-fit:cover;flex-shrink:0}
 .cart-line-info{flex:1;min-width:0}
 .cart-line-info strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cart-line-info span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
-.qty-ctl{display:flex;align-items:center;gap:6px}
-.qty-ctl button{width:36px;height:36px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font-size:18px;cursor:pointer}
-.qty-ctl span{min-width:18px;text-align:center;font-weight:700;font-size:13px}
-.cart-summary{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border)}
-.sum-row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cart-line-info span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.qty-ctl{display:flex;align-items:center;gap:5px}
+.qty-ctl button{width:34px;height:34px;border-radius:8px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font-size:17px;cursor:pointer}
+.qty-ctl span{min-width:16px;text-align:center;font-weight:700;font-size:13px}
+.email-box{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:11px;background:var(--surface-2);border:1px dashed var(--border-hi)}
+.email-box strong{display:block;font-size:12px;color:var(--text)}
+.email-box span{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+.cart-summary{display:flex;flex-direction:column;gap:6px;padding:11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--border)}
+.sum-row{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .sum-row strong{color:var(--text)}
 .sum-row.is-disc strong{color:var(--green)}
-.sum-row.is-total-disc{padding-top:6px;border-top:1px dashed var(--border);color:var(--red-hi)}
+.sum-row.is-total-disc{padding-top:5px;border-top:1px dashed var(--border);color:var(--red-hi)}
 .sum-row.is-total-disc strong{color:var(--red-hi)}
-.sum-row.is-grand{padding-top:8px;border-top:1px solid var(--border-hi);font-size:16px;color:var(--text)}
-.locked-cta{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--red-bd);background:var(--red-bg);color:var(--red-hi);font:700 14px 'Inter',sans-serif;cursor:pointer}
-.locked-notice{padding:11px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border-hi);font-size:12px;line-height:1.45;color:var(--text)}
+.sum-row.is-grand{padding-top:7px;border-top:1px solid var(--border-hi);font-size:15.5px;color:var(--text)}
 .sb-back{align-self:flex-start;border:none;background:transparent;color:var(--muted);font:600 12px 'Inter',sans-serif;padding:2px 0;cursor:pointer}
-.sb-banner{padding:9px 11px;border-radius:10px;background:var(--red-bg);border:1px solid var(--red-bd);color:var(--red-hi);font-size:11px;font-weight:700;letter-spacing:.05em;line-height:1.4}
+.sb-banner{padding:8px 10px;border-radius:10px;background:var(--red-bg);border:1px solid var(--red-bd);color:var(--red-hi);font-size:10.5px;font-weight:700;letter-spacing:.05em;line-height:1.38}
 .sb-banner.is-ok{background:var(--green-bg);border-color:var(--green-bd);color:var(--green)}
-.sb-msg{margin:0;font-size:13px;color:var(--muted);line-height:1.48}
-.sb-card{padding:11px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:7px}
-.sb-k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.sb-v{margin:0;font-size:13px;font-weight:600;color:var(--text)}
-.sb-sub{margin:0;font-size:11px;color:var(--muted);line-height:1.4}
-.sb-warn{padding:9px 11px;border-radius:10px;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.40);color:#fbbf24;font-size:12px;line-height:1.4}
+.sb-msg{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.sb-card{padding:10px 11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.sb-k{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sb-v{margin:0;font-size:12.5px;font-weight:600;color:var(--text)}
+.sb-sub{margin:0;font-size:11px;color:var(--muted);line-height:1.38}
+.sb-warn{padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.40);color:#fbbf24;font-size:11.5px;line-height:1.38}
 [data-theme="light"] .sb-warn{color:#92400e}
-.pay-row{display:flex;flex-direction:column;gap:6px}
-.pay-chip{min-height:38px;padding:7px 11px;border-radius:10px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 12px 'Inter',sans-serif;text-align:left;cursor:pointer}
+.pay-row{display:flex;flex-direction:column;gap:5px}
+.pay-chip{min-height:36px;padding:6px 10px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 12px 'Inter',sans-serif;text-align:left;cursor:pointer}
 .pay-chip.is-active{border-color:var(--red);background:var(--red-bg)}
-.clear-btn{width:100%;min-height:38px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font:600 12px 'Inter',sans-serif;cursor:pointer}
+.clear-btn{width:100%;min-height:36px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--muted);font:600 12px 'Inter',sans-serif;cursor:pointer}
 @media(min-width:760px){.sheet{align-items:center}.sheet-panel{border-radius:20px}}
 `;
 
@@ -1462,25 +1377,18 @@ export function renderDemoHtml(nonce) {
       "</div>" +
     "</div></header>" +
     '<main class="wrap">' +
-      '<section class="hero">' +
-        '<span class="eyebrow" id="hero-eyebrow"></span>' +
-        '<h1 id="hero-title"></h1>' +
-        '<p id="hero-lead"></p>' +
-        '<div class="hero-clock">' +
-          '<div><span class="hero-clock-lbl" id="hero-clock-label"></span><span class="hero-clock-sub" id="hero-clock-status"></span></div>' +
-          '<strong class="hero-clock-digits" id="hero-clock-digits">--:--:--</strong>' +
-        "</div>" +
-      "</section>" +
-      '<section class="cal-box" aria-label="Preview campaign calendar">' +
-        '<div class="cal-head">' +
-          '<strong id="cal-title"></strong>' +
-          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
-            '<span class="cal-pill is-live" id="cal-status"></span>' +
-            '<button type="button" class="cal-reset" id="cal-reset" hidden></button>' +
+      '<section class="top-bar-box" aria-label="Preview schedule">' +
+        '<div class="top-bar-head">' +
+          '<h1 id="hero-title"></h1>' +
+          '<div class="clock-controls">' +
+            '<span class="cal-pill is-sim" id="clock-pill"></span>' +
+            '<button type="button" class="cal-reset" id="cal-reset"></button>' +
           "</div>" +
         "</div>" +
+        '<div class="live-clock-row" id="live-clock-row" hidden><span id="live-clock-lbl"></span><strong id="live-clock-digits">--:--:--</strong></div>' +
         '<div class="presets" id="cal-presets"></div>' +
       "</section>" +
+      '<div class="email-strip"><span id="email-cta-text"></span><button type="button" id="email-cta-btn" class="email-toggle"></button></div>' +
       '<nav class="tabs" id="cat-tabs" aria-label="Categories"></nav>' +
       '<section class="grid" id="product-grid" aria-label="Catalog"></section>' +
       '<section class="concepts" id="concepts-section" aria-label="Concepts">' +
