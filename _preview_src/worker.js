@@ -998,7 +998,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     const pName=r.provider||meta.txt;
     return '<div class="dbg-chip-row"><span class="dbg-pill '+meta.cls+'">'+esc(pName)+' · '+meta.txt+'</span>'+
       '<span class="dbg-mini">Owned:'+esc(r.nssQty??0)+' · Backup:'+esc(dq)+'</span>'+
-      (v.fallback?'<div class="dbg-mini-cost">'+esc(land)+'</div>':"")+'</div>';
+      (v.fallback?'<div class="dbg-mini-cost">'+esc(land)+'</div>':"")+(v.fallback?.aliexpressUrl?'<div class="dbg-links">'+extLink(v.fallback.aliexpressUrl,"AliExpress · Original listing")+'<span class="dbg-mini">'+esc(v.fallback.supplierOption||"")+'</span></div>':"")+'</div>';
   }
   function records(p,code){
     if(!debugOn||!debugData)return "";
@@ -1026,7 +1026,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
       '<div class="dbg-row"><span>Checkout Parity</span><b>'+esc(fb.shopifyParity)+'</b></div>'+
       '<div class="dbg-links">'+(fb.product&&fb.variant?recLink(slug,opt,"fallback","Fallback Shopify Record"):"")+
       (debugData.dsersPortal?extLink(debugData.dsersPortal,"Mapping Portal"):"")+
-      (fb.aliexpressUrl?extLink(fb.aliexpressUrl,"Supplier Listing"):"")+'</div>':
+      (fb.aliexpressUrl?extLink(fb.aliexpressUrl,"AliExpress · Original listing"):"")+'</div>':
       '<div class="dbg-row"><span>Vetted Equivalent Fallback</span><b>None (no substitution)</b></div>';
     const blk=(v.blockers||[]).length?'<ul class="dbg-blks">'+v.blockers.map(b=>'<li>'+esc(b)+'</li>').join("")+'</ul>':'<p class="dbg-ok">Zero open blockers.</p>';
     return '<section class="dbg-box" aria-live="polite"><div class="dbg-head"><b>OWNER DEBUG · '+esc(k)+'</b><span class="dbg-pill '+meta.cls+'">'+esc(r.provider||"HOLD")+' · '+meta.txt+'</span></div>'+
@@ -1054,7 +1054,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
       '<div class="dbg-row"><span>Shopify Product</span><b>'+esc(x.product||"None")+'</b></div>'+
       '<div class="dbg-row"><span>Shopify Variant</span><b>'+esc(x.variant||(x.variants?x.variants+" variants":"None"))+'</b></div>'+
       '<div class="dbg-links">'+(x.product&&x.variant?recLink(x.id,"default","fallback","Shopify Record"):"")+
-      (x.aliexpressUrl?extLink(x.aliexpressUrl,"Supplier Listing"):"")+
+      (x.aliexpressUrl?extLink(x.aliexpressUrl,"AliExpress · Original listing"):"")+
       (debugData.dsersPortal?extLink(debugData.dsersPortal,"Mapping Portal"):"")+'</div></div></article>').join("");
     return {count:hiddenCards.length+rows.length,html:cardHtml+draftHtml};
   }
