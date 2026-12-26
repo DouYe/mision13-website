@@ -146,7 +146,7 @@ const pairKey=Symbol("server-only cart");
 const stockByVariant=new Map(Object.values(supply?.rows||{}).map(r=>[r.variant,r]));
 function pricingReview(){
   if(!supply)return {};
-  const entries=Object.entries(supply.rows).map(([id,{unit,freight,basis,stock,sample}])=>[id,{unit,freight,basis,stock,sample}]);
+  const entries=Object.entries(supply.rows).map(([id,{unit,freight,mxFreight,basis,stock,sample,quote}])=>[id,{unit,freight,mxFreight,basis,stock,sample,quote}]);
   return {pricing:{date:supply.date,rows:Object.fromEntries(entries)}};
 }
 function storeRecord(slug,option){
@@ -340,7 +340,7 @@ async function reviewRoute(req,url){
 }
 
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
-function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup,show,dialog,resetLink,showDetails,wish,photoTag,refreshBag,byId,chosenText}){
+function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup,show,dialog,resetLink,showDetails,wish,photoTag,refreshBag,byId,chosenText,render}){
   const {owner,characters,pricing}=setup;
   const route=pricing?location.pathname.replace(/\/$/,""):"";
   const open=(href,text,cls="sub-action")=>'<a class="'+cls+'" href="'+route+href+'" rel="noopener noreferrer" target="_blank">'+text+' ↗</a>';
@@ -352,11 +352,11 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     if(!pricing?.date||rows.some(row=>!row))return null;
     const unit=rows.every(r=>r.unit)?rows.reduce((n,r)=>n+r.unit,0):null;
     const basis=rows.every(r=>r.basis===rows[0].basis)?rows[0].basis:"feed";
-    const freight=rows.length===1?rows[0].freight:null;
+    const freight=rows.length===1?(currency()==="MXN"?rows[0].mxFreight:currency()==="USD"?rows[0].freight:null):null;
     const counts=new Map();
     for(const c of codes)counts.set(c,(counts.get(c)||0)+1);
-    const stock=Math.min(...[...counts].map(([c,n])=>Math.floor(lookup(p,c).stock/n)));
-    return {unit,basis,freight,counts,stock};
+    const stock=rows.every(r=>Number.isInteger(r.stock))?Math.min(...[...counts].map(([c,n])=>Math.floor(lookup(p,c).stock/n))):null;
+    return {unit,basis,freight,counts,stock,quote:rows.length===1?rows[0].quote:null};
   }
   const caption=b=>({
     regular:tr("Regular item price","Precio habitual"),
@@ -369,26 +369,30 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
   function costTag(p,code){
     const price=selectedCost(p,code);
     if(!price)return "";
-    const label=price.unit?caption(price.basis)+" · "+usd(price.unit):caption(price.basis);
+    const quote=price.unit&&price.freight!=null&&currency()==="USD"&&["regular","feed"].includes(price.basis);
+    const label=quote?(price.basis==="regular"?tr("Regular + shipping","Habitual + envío"):tr("DSers + shipping","DSers + envío"))+" · "+usd(price.unit+price.freight):
+      price.unit?caption(price.basis)+" · "+usd(price.unit)+(currency()!=="USD"?tr(" (US)"," (EE. UU.)"):""):caption(price.basis);
     return '<div class="cost-tag" data-review-only>'+label+'</div>';
   }
   function records(p,choice){
     if(!pricing&&(!owner||p===setup.capsule||p===setup.stock))return "";
     const price=selectedCost(p,choice),codes=[...new Set(parts(p,choice))];
     const stage=p.testOnly?tr("Shopify · Test only","Shopify · Solo prueba"):
-      (price?price.stock===0:p.id==="new-clone-8"||p.id==="new-hoodie"&&choice==="black")?tr("Shopify · Out of stock","Shopify · Sin existencias"):
+      (price?.stock!=null?price.stock===0:p.id==="new-clone-8"||p.id==="new-hoodie"&&choice==="black")?tr("Shopify · Out of stock","Shopify · Sin existencias"):
       pricing?tr("Shopify · Unlisted","Shopify · Solo con enlace"):tr("Draft","Borrador");
     const links=codes.map(c=>open("/try/record?item="+p.id.slice(4)+"&amp;option="+c,tr("Shopify record","Ficha de Shopify")+
       (codes.length>1?" · "+(p.choices.find(a=>a.code===c)?.label[lang()]||""):""))).join("");
     const state='<div class="review-map"><span>'+stage+'</span>'+links+'</div>';
     if(!price)return state;
-    const {unit,freight,basis,counts,stock}=price;
-    const us=currency()==="USD",listed=basis==="list";
+    const {unit,freight,basis,counts,stock,quote}=price;
+    const us=currency()==="USD",mx=currency()==="MXN",listed=basis==="list"||basis==="import";
     const costLine=(label,num)=>'<div class="supply-row"><span>'+label+'</span><b>'+num+'</b></div>';
     const pending=tr("Unconfirmed","Sin confirmar");
-    const rows=unit?costLine(caption(basis),usd(unit)):"";
-    const totals=unit&&us&&freight!=null&&!listed?costLine(tr("Item + shipping","Artículo + envío"),usd(unit+freight)):"";
-    const shipping=costLine(tr("Supplier shipping","Envío del proveedor"),us&&freight!=null?usd(freight):pending);
+    const rows=unit?costLine(caption(basis)+(us?"":tr(" · US"," · EE. UU.")),usd(unit)):"";
+    const totals=unit&&us&&freight!=null?costLine(listed?tr("Budget with shipping","Presupuesto con envío"):tr("Item + shipping","Artículo + envío"),usd(unit+freight)):"";
+    const compareRate=quote&&us?costLine(tr("Current DSers item quote","Cotización actual de DSers"),usd(quote)):"";
+    const lane=mx?"Aguascalientes, MX":us?"Alabama, US":null;
+    const shipping=costLine(lane?tr("Shipping to ","Envío a ")+lane:tr("Supplier shipping","Envío del proveedor"),freight!=null?usd(freight):pending);
     const breakdown=parts(p,choice).length>1?[...counts].map(([c,n])=>{const row=lookup(p,c);return (p.choices.find(a=>a.code===c)?.label[lang()]||"")+" × "+n+(row.unit?" · "+usd(n*row.unit):"")}).join(" / "):"";
     const stockNote=!p.testOnly&&stock>0&&stock<10?tr("Last check · "+stock+" available","Última consulta · "+stock+" disponibles"):"";
     const caution=basis==="regular"?tr("Before tax. No first-order offers.","Antes de impuestos. Sin ofertas de primera compra."):
@@ -398,9 +402,10 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
       basis==="pending"?tr("No verified repeat quote for this option.","Sin cotización habitual verificada para esta opción."):
       tr("Supplier feed before tax. Repeat rate unconfirmed.","Costo del proveedor antes de impuestos. Precio habitual sin confirmar.");
     return '<section class="supply-box" data-review-only aria-live="polite">'+
-      '<div class="supply-head"><b>'+(basis==="owned"?caption(basis):tr("AliExpress cost · US","Costo AliExpress · EE. UU."))+'</b><span>'+pricing.date+'</span></div>'+
-      (breakdown?'<p>'+breakdown+'</p>':"")+rows+(basis==="owned"?"":shipping+totals)+
-      '<p>'+caution+(!us&&basis!=="owned"?" "+tr("US reference only. Local quote pending.","Referencia de EE. UU. Falta la cotización local."):"")+'</p>'+
+      '<div class="supply-head"><b>'+(basis==="owned"?caption(basis):tr("AliExpress · Supplier cost","AliExpress · Costo del proveedor"))+'</b><span>'+pricing.date+'</span></div>'+
+      (breakdown?'<p>'+breakdown+'</p>':"")+rows+(basis==="owned"?"":shipping+totals+compareRate)+
+      '<p>'+caution+(!us&&basis!=="owned"?" "+tr("US item price only. Local item price pending.","Precio del artículo en EE. UU. Falta el precio local."):"")+'</p>'+
+      (freight!=null?'<p>'+tr("Tracked shipping for one listing unit. Final cost may vary.","Envío con rastreo de una unidad de la publicación. El costo final puede variar.")+'</p>':"")+
       (stockNote?'<p>'+stockNote+'</p>':"")+state+'</section>';
   }
   function compare(p){
@@ -412,8 +417,46 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
       tr("Different figure from the one pictured. Retail prices only. No supplier cost or fulfillment confirmed.","Figura distinta de la foto. Precios al público. Costo y envío del proveedor sin confirmar.")+
       '</p>'+rows+'<p>'+tr("Checked Dec 26, 2026","Consulta del 26 dic 2026")+'</p></section>';
   }
-  const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>'+String(characters.length+(setup.capsule?1:0)).padStart(2,'0')+'</b></button></div>';
+  // Owner-only local data is held in this tab's memory. No upload or persistent storage.
+  const acceptsLocal=!!pricing&&!pricing.date;
+  let localMessage="";
+  const inputBox=()=>!acceptsLocal?"":pricing.date?
+    '<button class="open-shop" data-hide-costs>'+tr("Hide costs","Ocultar costos")+' ×</button>':
+    '<label class="load-costs">'+tr("Load costs","Cargar costos")+'<input type="file" accept=".json,application/json" data-local-costs></label>';
+  const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>'+String(characters.length+(setup.capsule?1:0)).padStart(2,'0')+'</b></button>'+inputBox()+'</div>'+
+    (localMessage?'<p role="status" class="file-help">'+localMessage+'</p>':"");
+  const keys=Object.keys(pricing?.rows||{});
+  if(acceptsLocal)document.addEventListener("change",async e=>{
+    if(!e.target?.matches?.("input[data-local-costs]"))return;
+    const file=e.target.files?.[0];
+    if(!file)return;
+    try{
+      if(file.size>65536)throw Error();
+      const data=JSON.parse(await file.text());
+      if(!/^\d{4}-\d\d-\d\d$/.test(data?.date)||typeof data.date!=="string"||
+        !data.rows||Object.keys(data.rows).length!==keys.length)throw Error();
+      const next={};
+      for(const key of keys){
+        const r=data.rows[key];
+        if(!r||!["regular","feed","list","import","owned","pending"].includes(r.basis))throw Error();
+        const clean={basis:r.basis};
+        for(const f of ["unit","quote","freight","mxFreight","sample"]){
+          if(r[f]!==null&&(!Number.isSafeInteger(r[f])||r[f]<0||r[f]>1000000))throw Error();
+          clean[f]=r[f];
+        }
+        next[key]=clean;
+      }
+      pricing.rows=next;pricing.date=data.date;
+      localMessage=tr("Local US costs in USD · this tab only · ","Costos locales en USD · solo en esta pestaña · ")+pricing.date;
+    }catch{
+      localMessage=tr("Choose the local M13_local_prices.json file for this collection.","Elige el archivo local M13_local_prices.json de esta colección.");
+    }
+    render();
+  });
   function click(el,present,openById,openFilter){
+    if(acceptsLocal&&"hideCosts" in el.dataset){
+      pricing.date=null;pricing.rows=Object.fromEntries(keys.map(k=>[k,{}]));localMessage="";render();return true;
+    }
     if(!("refTab" in el.dataset))return false;
     openFilter("anime");return true;
   }
@@ -423,6 +466,19 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     const result=await response.json();
     if(result.total!==bill.payload.total||result.currency!==currency()||JSON.stringify(result.lines)!==JSON.stringify([...cart]))throw Error();
     return result;
+  }
+  function sampleSubtotal(bill){
+    if(!pricing?.date||currency()!=="USD")return null;
+    let sum=0;
+    for(const [key,q] of bill.payload.lines){
+      const [id,code]=key.split("~"),p=byId.get(id);
+      for(const c of parts(p,code)){
+        const rate=lookup(p,c)?.sample;
+        if(!rate)return null;
+        sum+=rate*q;
+      }
+    }
+    return sum;
   }
   async function showShopify(bill,button){
     if(!pricing&&!bill.payload.lines.every(([key])=>key.startsWith("new-assembled~")||key.startsWith("new-capsule-03~")))return;
@@ -446,7 +502,8 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
         return;
       }
       const target=route+"/try/shopify?lang="+lang()+"&amp;items="+encodeURIComponent(result.items);
-      const sum=result.shopCents&&currency()==="USD"?'<div class="row bill"><b>'+tr("Shopify sample subtotal","Subtotal de muestras en Shopify")+'</b><strong>'+usd(result.shopCents)+'</strong></div>':"";
+      const testCents=result.shopCents||sampleSubtotal(bill);
+      const sum=testCents&&currency()==="USD"?'<div class="row bill"><b>'+tr("Shopify sample subtotal","Subtotal de muestras en Shopify")+'</b><strong>'+usd(testCents)+'</strong></div>':"";
       insert(sum+'<p>'+tr("Your selections at Shopify test prices. Shopify calculates shipping and tax. Preview discounts don’t apply.","Tu selección a precios de prueba de Shopify. Shopify calcula envío e impuestos. No aplican los descuentos de la vista previa.")+'</p>'+
         '<a class="cta wide" target="_blank" rel="noopener noreferrer" href="'+target+'">'+tr("Checkout with Shopify","Pagar con Shopify")+' ↗</a>'+
         '<p>'+tr("Store access required. Paying there places a real order.","Requiere acceso a la tienda. Pagar ahí genera un pedido real.")+'</p>');
@@ -498,6 +555,8 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
 }
 
 const sampleStyles=`
+.load-costs{position:relative;display:inline-flex;align-items:center;padding:9px 13px;color:#abdbcb;border:1px solid #37564b;border-radius:12px;font:650 13px/1.45 system-ui;background:#13231f;overflow:hidden;cursor:pointer}
+.load-costs input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}.load-costs:focus-within{outline:2px solid #81d8b4;outline-offset:3px}.file-help{color:#a4d5c3;font-size:13px;overflow-wrap:anywhere;margin:4px 0 10px}
 .cost-tag{margin:6px 0 10px;color:#a6d6c1;font:600 11px/1.4 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .supply-box{margin:10px 0 13px;padding:12px 14px 6px;background:#101c1c;border:1px solid #264b43;border-radius:14px;color:#dbede8;font:500 13px/1.45 system-ui;font-variant-numeric:tabular-nums}
 .supply-row,.supply-head{display:flex;gap:5px 12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;margin:4px 0}

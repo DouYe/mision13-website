@@ -170,6 +170,41 @@ test("Real cart enforces exact supplier caps, quantities and locale",async()=>{
   assert.equal((await get(worker,rec+"&next=https://invalid.example",sessionCookie)).status,404);
 });
 
+test("A local cost file adjusts visible quotes only and clears without storage or upload",async()=>{
+  const s=read("worker.js"),code=s.slice(s.indexOf("function sampleUI("),s.indexOf("const sampleStyles="));
+  const handlers={},http=[];
+  const ui=new Function("document","location","fetch",code+"\nreturn sampleUI;")(
+    {addEventListener:(type,handler)=>handlers[type]=handler},{pathname:"/TrialAccess"},
+    async(url,options)=>{http.push([url,JSON.parse(options.body)]);return {ok:true,json:async()=>({...JSON.parse(options.body),items:"new-figure-kit~red:1"})}});
+  let cur="USD",out="",renders=0;
+  const setup={pricing:{date:null,rows:{"figure-kit~red":{}}},characters:[]};
+  const p={id:"new-figure-kit",choices:[{code:"red",label:{en:"Red"}}]};
+  const ext=ui({setup,tr:a=>a,lang:()=>"en",currency:()=>cur,render:()=>renders++,
+    byId:new Map([[p.id,p]]),cart:new Map([["new-figure-kit~red",1]]),
+    panel:{querySelector:()=>({insertAdjacentHTML:(_,html)=>{out=html}})}});
+  const raw={unit:999,freight:117,mxFreight:464,basis:"regular",quote:623,sample:452};
+  const load=async(row,date="2026-02-07")=>handlers.change({target:{matches:()=>true,files:[{size:332,text:async()=>JSON.stringify({date,rows:{"figure-kit~red":row}})}]}});
+  assert.ok(ext.onShelf().includes("Load costs"));
+  assert.equal(ext.costTag(p,"red"),"");
+  await load({...raw,unit:"<img>"});
+  await load(raw,"<invalid>");
+  assert.equal(setup.pricing.date,null);
+  await load(raw);
+  assert.match(ext.costTag(p,"red"),/11\.16/);
+  assert.match(ext.records(p,"red"),/6\.23/);
+  assert.equal(http.length,0);
+  cur="MXN";
+  assert.ok(ext.records(p,"red").includes("Aguascalientes")&&!ext.records(p,"red").includes("11.16"));
+  cur="USD";
+  const payload={lines:[["new-figure-kit~red",1]],currency:"USD",total:1245,events:[],member:false};
+  await ext.showShopify({payload,amount:"$12.45"},{isConnected:true});
+  assert.deepEqual(http,[["/TrialAccess/try/preview-order",{...payload,step:"quote"}]]);
+  assert.match(out,/4\.52/);
+  ext.click({dataset:{hideCosts:""}});
+  assert.equal(ext.costTag(p,"red"),"");
+  assert.equal(renders,4);
+});
+
 // Synthetic stock and identifiers only. The review path and real costs are never committed.
 const supplyRefs={...Object.fromEntries(["red","blue","black","white","green","yellow"].map((n,i)=>[n,session.colors[i]])),
   ...Object.fromEntries(session.records.map(([p,v],i)=>["ref-0"+(i+1),v]))};

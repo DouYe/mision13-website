@@ -393,7 +393,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       (packs?'<button class="alternative" data-sets="'+active+'">'+tr("See preset packs","Ver packs prediseñados")+' ↗</button>':"");
   }
   const wish=p=>'<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>';
-  const ext=extend?.({$,tr,panel,cart,bag,summary,review,footer:()=>footer(),currency:()=>m,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag,refreshBag:bag,byId,chosenText});
+  const ext=extend?.({$,tr,panel,cart,bag,summary,review,footer:()=>footer(),currency:()=>m,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag,refreshBag:bag,byId,chosenText,render});
   function bag(){
     let total=0,count=0;
     for(const [id,q] of cart){const [slug,size]=id.split("~");count+=q;total+=q*Math.round(100*quoteItem(byId.get(slug),size).finalPrice)}
