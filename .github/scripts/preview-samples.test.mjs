@@ -198,6 +198,10 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   await load(raw);
   assert.match(ext.costTag(p,"red"),/11\.16/);
   assert.match(ext.records(p,"red"),/6\.23/);
+  assert.match(ext.records(p,"red"),/DSers quote \+ shipping.*7\.40/);
+  assert.match(ext.costTag(p,"red"),/DSers \+ shipping.*7\.40/);
+  assert.match(ext.bagCost({payload:{lines:[["new-figure-kit~red",1]]}}),/11\.16.*7\.40 incl. shipping/);
+  assert.match(ext.bagCost({payload:{lines:[["new-figure-kit~red",2]]}}),/19\.98.*12\.46 for items only/);
   assert.equal(http.length,0);
   cur="MXN";
   assert.match(ext.costTag(p,"red"),/MX est.*10\.19/);
@@ -211,7 +215,7 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   cur="MXN";
   const mxPanel=ext.records(p,"red");
   for(const text of ["Aguascalientes","5.55","4.64","10.19","Confirm the DSers"])assert.ok(mxPanel.includes(text));
-  for(const text of ["11.16","9.99","6.23","US item price only"])assert.ok(!mxPanel.includes(text));
+  for(const text of ["11.16","9.99","6.23","7.40","US item price only"])assert.ok(!mxPanel.includes(text));
   const mxPack=ext.records(p,"pick.red.red.red");
   assert.match(mxPack,/Red × 3 · US\$16\.65/);
   assert.match(mxPack,/Unconfirmed/);

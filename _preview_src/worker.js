@@ -386,7 +386,8 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
       price.basis==="feed"?tr("DSers + shipping","DSers + envío"):
       price.basis==="mxList"?tr("MX est. incl. shipping","Est. MX con envío"):tr("Est. incl. shipping","Est. con envío"))+" · "+usd(price.unit+price.freight):
       price.unit?caption(price.basis)+" · "+usd(price.unit)+(!["USD","MXN"].includes(currency())?tr(" (US)"," (EE. UU.)"):""):caption(price.basis);
-    return '<div class="cost-tag" data-review-only>'+label+'</div>';
+    const current=landed&&price.quote&&currency()==="USD"?'<br>'+tr("DSers + shipping","DSers + envío")+" · "+usd(price.quote+price.freight):"";
+    return '<div class="cost-tag" data-review-only>'+label+current+'</div>';
   }
   function records(p,choice){
     if(!pricing&&(!owner||p===setup.capsule||p===setup.stock))return "";
@@ -404,7 +405,8 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     const pending=tr("Unconfirmed","Sin confirmar");
     const rows=unit?costLine(caption(basis)+(us||mx?"":tr(" · US"," · EE. UU.")),usd(unit)):"";
     const totals=unit&&(us||mx)&&freight!=null?costLine(listed?tr("Budget with shipping","Presupuesto con envío"):tr("Item + shipping","Artículo + envío"),usd(unit+freight)):"";
-    const compareRate=quote&&us?costLine(tr("Current DSers item quote","Cotización actual de DSers"),usd(quote)):"";
+    const compareRate=quote&&us?costLine(tr("Current DSers item quote","Cotización actual de DSers"),usd(quote))+
+      (freight!=null?costLine(tr("DSers quote + shipping","Cotización DSers + envío"),usd(quote+freight)):""):"";
     const lane=mx?"Aguascalientes, MX":us?"Alabama, US":null;
     const shipping=costLine(lane?tr("Shipping to ","Envío a ")+lane:tr("Supplier shipping","Envío del proveedor"),freight!=null?usd(freight):pending);
     const breakdown=parts(p,choice).length>1?[...counts].map(([c,n])=>{const row=lookup(p,c),item=mx?row.mxUnit:row.unit;return (p.choices.find(a=>a.code===c)?.label[lang()]||"")+" × "+n+(item?" · "+usd(n*item):"")}).join(" / "):"";
@@ -486,22 +488,25 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
   function bagCost(bill){
     if(!pricing?.date||!["USD","MXN"].includes(currency()))return "";
     const mx=currency()==="MXN";
-    let items=0,shipping=0,units=0,quoted=true;
+    let items=0,shipping=0,units=0,quoted=true,current=0;
     for(const [key,q] of bill.payload.lines){
       const [id,code]=key.split("~"),p=byId.get(id);
       const price=p&&selectedCost(p,code);
       if(!price?.unit||p.testOnly||price.stock===0)return "";
       items+=price.unit*q;
+      current+=(mx?price.unit:price.quote||price.unit)*q;
       units+=q;
       if(price.freight==null)quoted=false;
       else shipping+=price.freight*q;
     }
     if(!items)return "";
     const exact=quoted&&units===1;
-    const title=tr("Supplier estimate","Estimación del proveedor")+" · "+(mx?"MX":"US");
+    const title=tr("Supplier budget","Presupuesto del proveedor")+" · "+(mx?"MX":"US");
+    const feed=current!==items?'<p>'+tr("With current DSers rates","Con las tarifas actuales de DSers")+" · "+usd(current+(exact?shipping:0))+
+      (exact?tr(" incl. shipping"," con envío"):tr(" for items only"," solo por los artículos"))+'</p>':"";
     const info=exact?tr("Items","Artículos")+" "+usd(items)+" + "+tr("tracked shipping","envío con rastreo")+" "+usd(shipping):
       tr("Items only. Confirm combined shipping before ordering.","Solo artículos. Confirma el envío combinado antes de pedir.");
-    return '<section class="supply-box" data-review-only><div class="supply-head"><b>'+title+'</b><b>'+usd(items+(exact?shipping:0))+'</b></div><p>'+info+'</p><p>'+
+    return '<section class="supply-box" data-review-only><div class="supply-head"><b>'+title+'</b><b>'+usd(items+(exact?shipping:0))+'</b></div><p>'+info+'</p>'+feed+'<p>'+
       tr("Before additional tax. One-time deals excluded.","Sin impuestos adicionales ni ofertas de primera compra.")+'</p></section>';
   }
   function sampleSubtotal(bill){
