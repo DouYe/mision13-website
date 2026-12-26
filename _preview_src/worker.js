@@ -911,6 +911,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
   // Real test accounts live only on preview.mision13.com. No Shopify identity or
   // discount is inferred from these local test accounts.
   let member=null, memberMode="register", memberChecked=false;
+  const memberLabel=()=>member?.provider==="google"&&member.name?member.name:member?.email||"";
   const memberApi=async(action,body={})=>{
     const r=await fetch("/api/preview-member/"+action,{method:"POST",credentials:"same-origin",cache:"no-store",
       headers:{"Content-Type":"application/json","X-M13-Account":"1"},body:JSON.stringify(body)});
@@ -924,14 +925,35 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     }catch{member=null}
     memberChecked=true;
     render();
-    if(reopen)openMember();
+    if(reopen){if(member){if(dialog.open)dialog.close();location.hash="account";renderAccountPage();}else if(location.hash==="#account"){location.hash="new";}else openMember();}
+  }
+  function renderAccountPage(){
+    if(!setup.previewMember)return false;
+    const main=document.querySelector("main#top");
+    if(!main)return false;
+    let pg=document.querySelector("#member-account-page");
+    const active=location.hash==="#account";
+    if(!pg){pg=document.createElement("section");pg.id="member-account-page";pg.className="member-account-page";main.prepend(pg);}
+    pg.hidden=!active;
+    for(const el of main.children)if(el!==pg)el.hidden=active;
+    document.body.classList.toggle("on-member-page",active);
+    if(!active)return false;
+    if(!memberChecked){
+      pg.innerHTML='<p class="fine">'+tr("Checking your account…","Comprobando tu cuenta…")+'</p>';
+    }else if(!member){
+      pg.innerHTML='<div class="member-account-card"><small>MISIÓN13</small><h1>'+tr("Your account","Tu cuenta")+'</h1><p>'+tr("Create an account or sign in to see your member benefits.","Crea una cuenta o inicia sesión para ver tus beneficios.")+'</p><button class="cta" data-member-mode="register">'+tr("Create account","Crear cuenta")+'</button> <a href="#new">'+tr("Back to shop","Volver a la tienda")+'</a></div>';
+    }else{
+      pg.innerHTML='<div class="member-account-head"><div><small>MISIÓN13 · '+tr("MEMBER ACCOUNT","CUENTA DE MIEMBRO")+'</small><h1>'+esc(memberLabel())+'</h1><p>'+esc(member.email)+'</p></div><button class="continue" data-member-logout>'+tr("Sign out","Cerrar sesión")+'</button></div>'+
+        '<div class="member-account-grid"><section class="member-account-card"><small>'+tr("MEMBER BENEFIT","BENEFICIO DE MIEMBRO")+'</small><h2>'+tr("Extra 5%","5% adicional")+'</h2><p>'+tr("Your member discount applies automatically in this preview.","Tu descuento de miembro se aplica automáticamente en esta vista previa.")+'</p><span class="signup-confirmed-pill">'+tr("Active · preview","Activo · prueba")+'</span></section>'+
+        '<section class="member-account-card"><small>'+tr("ORDERS","PEDIDOS")+'</small><h2>'+tr("Order history","Historial de pedidos")+'</h2><p>'+tr("Your Shopify orders aren't synced to this preview account yet. View actual orders, tracking and returns in Shopify.","Tus pedidos de Shopify aún no se sincronizan con esta cuenta de prueba. Consulta tus pedidos, seguimiento y devoluciones en Shopify.")+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("View orders in Shopify","Ver pedidos en Shopify")+' →</a></section></div>'+
+        '<a class="member-back" href="#new">← '+tr("Back to shop","Volver a la tienda")+'</a>';
+    }
+    document.title="MISIÓN13 · "+tr("My account","Mi cuenta");
+    return true;
   }
   function openMember(mode=memberMode){
     memberMode=mode;
-    if(member){
-      show('<div class="inner member-panel"><small>MISIÓN13 · '+tr("PREVIEW ACCOUNT","CUENTA DE PRUEBA")+'</small><h2 id="panel-title">'+tr("Your account","Tu cuenta")+'</h2><p>'+esc(member.email)+'</p><p class="fine">'+tr("This is a preview account. The member price is simulated until the Shopify connection is verified.","Esta es una cuenta de prueba. El precio de miembro es simulado hasta verificar la conexión con Shopify.")+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("Order history (Shopify)","Historial de pedidos (Shopify)")+'</a><button class="continue" data-member-logout>'+tr("Sign out","Cerrar sesión")+'</button></div>');
-      return;
-    }
+    if(member){if(dialog.open)dialog.close();location.hash="account";renderAccountPage();return;}
     const registering=mode==="register";
     show('<div class="inner member-panel"><small>MISIÓN13 · '+tr("PREVIEW ACCOUNT","CUENTA DE PRUEBA")+'</small><h2 id="panel-title">'+(registering?tr("Create your account","Crea tu cuenta"):tr("Sign in","Iniciar sesión"))+'</h2><p>'+tr("Use your MISIÓN13 account or continue as a guest. Test accounts are separate from live checkout.","Usa tu cuenta MISIÓN13 o continúa como invitado. Las cuentas de prueba están separadas del pago real.")+'</p>'+
       '<iframe id="member-google" title="'+tr("Sign in with Google","Acceder con Google")+'" src="/api/preview-member/button/'+lang()+'" allow="identity-credentials-get" referrerpolicy="strict-origin" style="width:100%;height:58px;border:0"></iframe>'+
@@ -1017,10 +1039,10 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
         tools.insertBefore(acc,bagBtn||null);
       }
       acc.href=setup.previewMember?"#account":accountUrl();
-      if(setup.previewMember){acc.removeAttribute("target");acc.onclick=e=>{e.preventDefault();openMember()};}
+      if(setup.previewMember){acc.removeAttribute("target");acc.onclick=e=>{e.preventDefault();openMember("register")};}
       acc.setAttribute("aria-label",setup.previewMember?tr("MISIÓN13 Account","Cuenta MISIÓN13"):tr("Shopify Account & Orders","Cuenta y pedidos en Shopify"));
-      acc.title=tr("Account & Orders (Shopify)","Cuenta y pedidos (Shopify)");
-      acc.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="acc-txt">'+(setup.previewMember&&member?tr("Signed in","Sesión iniciada"):tr("Account","Cuenta"))+'</span>';
+      acc.title=setup.previewMember&&member?memberLabel():tr("Account & Orders","Cuenta y pedidos");
+      acc.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="acc-txt">'+(setup.previewMember&&member?esc(memberLabel()):tr("Account","Cuenta"))+'</span>';
     }
     if(!setup.debugAvailable)return;
     let btn=tools.querySelector("#debug-toggle");
@@ -1186,7 +1208,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     if(setup.previewMember){
       if("memberMode" in el.dataset){openMember(el.dataset.memberMode);return true;}
       if("memberSubmit" in el.dataset){submitMember(el.dataset.memberSubmit);return true;}
-      if("memberLogout" in el.dataset){memberApi("logout").then(()=>refreshMember(true));return true;}
+      if("memberLogout" in el.dataset){memberApi("logout").then(()=>{refreshMember(true);});return true;}
     }
     if("squad" in el.dataset){
       squadIdx=Number(el.dataset.squad)||0;
@@ -1217,7 +1239,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     }
     return false;
   }
-  return {mountHeader,renderBrand,openWelcomeOffer,isMember:()=>setup.previewMember&&!!member,banner,onShelf,extraTabs,isDebug,isPromoPreview,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
+  return {mountHeader,renderBrand,renderAccountPage,openWelcomeOffer,isMember:()=>setup.previewMember&&!!member,banner,onShelf,extraTabs,isDebug,isPromoPreview,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
 }
 
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
@@ -1468,7 +1490,7 @@ const sampleStyles=`
 .dbg-qa-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dbg-qa-row>span{font-size:11px;font-weight:700;color:#9cc9bc;margin-right:2px}
 .dbg-btn.active{background:#1b5e46;border-color:#6ee7b7;color:#fff}
-@media(max-width:860px){.top-nav{display:none}.bio-grid,.ep-grid,.sq-shell{grid-template-columns:1fr}.acc-txt{display:none}}
+.on-member-page main#top> [hidden],.member-account-page[hidden]{display:none!important}.member-account-page{max-width:960px;margin:36px auto 60px;padding:0 16px}.member-account-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}.member-account-head h1{font-size:clamp(26px,4vw,44px);overflow-wrap:anywhere;margin:8px 0}.member-account-head p{color:var(--muted);overflow-wrap:anywhere}.member-account-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:16px}.member-account-card{border:1px solid var(--border);border-radius:18px;background:var(--surface-2);padding:24px;min-width:0}.member-account-card h2{margin:10px 0}.member-account-card p{line-height:1.55;color:var(--muted)}.member-back{display:inline-block;margin:22px 0;color:var(--text)}.on-member-page #sticky-cart,.on-member-page #mobile-cart{display:none!important}.on-member-page main#top{width:100%;max-width:1100px;margin:auto}.tools .acc-txt{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:640px){.member-account-grid{grid-template-columns:1fr}.member-account-head{flex-wrap:wrap}.member-account-card{padding:18px}.member-account-page{padding:0 8px}}@media(max-width:860px){.top-nav{display:none}.bio-grid,.ep-grid,.sq-shell{grid-template-columns:1fr}.acc-txt{display:none}}
 @media(max-width:662px){.brand-hero{height:auto!important;min-height:240px;padding:24px 0}.brand-hero img{width:85%!important;right:-10%!important;opacity:.7}.brand-hero .hero-lead{font-size:13px;margin-bottom:14px}.hero-ctas .cta{font-size:12.5px;padding:9px 12px;min-height:40px}.sq-photo{max-height:290px}}
 .dbg-toggle{background:#181b23!important;border:1px solid #303645!important;color:#9aa3b5!important;font-size:11px!important;padding:0 9px!important;min-width:auto!important}
 .dbg-toggle.is-on{background:#102e25!important;border-color:#34d399!important;color:#86efac!important}

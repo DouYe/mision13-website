@@ -411,13 +411,16 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     return choice(p,size)?.photo||p.photo;
   };
   const key=(p,s=chosen(p))=>p.id+(s?"~"+s:"");
-  const promoMode=()=>!canonical?true:(!!setup.shopifyPromoSynced||!!(ext?.isDebug?.()&&ext?.isPromoPreview?.()));
+  const previewPricing=()=>!!setup.previewMember&&!setup.shopifyPromoSynced&&!ext?.isPromoPreview?.();
+  const pricingEvents=()=>previewPricing()?events.filter(e=>Date.now()<Date.parse(e.endUtc)):current();
+  const pricingIdentity=()=>previewPricing()?(ext?.isMember?.()?"qualifying":"signed_out"):identity;
+  const promoMode=()=>!canonical?true:(!!setup.shopifyPromoSynced||previewPricing()||!!(ext?.isDebug?.()&&ext?.isPromoPreview?.()));
   function quoteItem(p,size=chosen(p)){
     const amounts=p===single&&trio(p,size)?p.sizes[packCount(p,size)]:choice(p,size)?.prices||p.prices;
     const target=amounts[markets.indexOf(m)];
     if(canonical&&events.length&&promoMode()){
       const reg=promoRegular(target,precision[m]);
-      const q=quote({regular:{[m]:reg},promoMarkets:markets},m,current(),identity,promoData);
+      const q=quote({regular:{[m]:reg},promoMarkets:markets},m,pricingEvents(),pricingIdentity(),promoData);
       return {...q,target};
     }
     if(retail){
@@ -431,10 +434,11 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     if(canonical){
       const live=current();
       const dbgBanner=ext?.banner?.();
-      const promoBanner=!dbgBanner&&promoMode()&&live.length?tr("Launch −15% + New Year −10% · Ends in ","Lanzamiento −15% + Año Nuevo −10% · Termina en ")+'<time data-end="'+live[0].endUtc+'">'+timer(live[0].endUtc)+'</time>':"";
+      const promoBanner=!dbgBanner&&!previewPricing()&&promoMode()&&live.length?tr("Launch −15% + New Year −10% · Ends in ","Lanzamiento −15% + Año Nuevo −10% · Termina en ")+'<time data-end="'+live[0].endUtc+'">'+timer(live[0].endUtc)+'</time>':"";
       const early=setup.publicStore&&events[0]&&now()<Date.parse(events[0].startUtc)?
         tr("Early access · We are still preparing the store. Shop before the official opening in ","Acceso anticipado · Seguimos preparando la tienda. Compra antes de la apertura oficial en ")+'<time data-end="'+events[0].startUtc+'">'+timer(events[0].startUtc)+'</time>':"";
-      const html=dbgBanner||promoBanner||early;
+      const simulation=previewPricing()?tr("Campaign preview · prices are simulated until Shopify sync","Vista previa de campaña · precios simulados hasta sincronizar Shopify"):"";
+      const html=dbgBanner||promoBanner||early||simulation;
       $("#preview-label").hidden=!html;
       $("#preview-label").className=dbgBanner?(ext?.isPromoPreview?.()?"is-debug is-promo-preview":"is-debug"):early?"early-access":"";
       $("#preview-label").innerHTML=html;
@@ -479,7 +483,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     if(canonical&&!lineLimit(p)&&!ext?.isDebug?.())return "";
     const q=quoteItem(p);
     const active=q.promoActive;
-    const auth=identity==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>':
+    const auth=pricingIdentity()==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>':
       badge(q.emailApplied?tr("Applied","Aplicado"):identity==="redeemed"?tr("Used","Canjeado"):tr("Pending","Pendiente"),q.emailApplied?"":"muted");
     const synced=!!setup.shopifyPromoSynced;
     const regLabel=canonical&&synced?tr("Regular price","Precio regular"):tr("Regular · preview","Regular · simulación");
@@ -489,7 +493,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       q.rows.map(({ev,pct})=>'<div class="ct-row"><span class="ct-name">'+ev.name[l]+'</span><time class="ct-timer" data-end="'+ev.endUtc+'">'+timer(ev.endUtc)+'</time><span class="ct-pct">−'+pct+'%</span></div>').join("")+
       '<div class="ct-row ct-email'+(q.emailApplied?" is-active":"")+'"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act">'+auth+'</span><span class="ct-pct'+(q.emailApplied?'':' is-muted')+'">−5%</span></div>'+
       '<div class="ct-row ct-total"><span class="ct-name">'+tr("Total discount","Descuento total")+'</span><strong class="ct-pct is-total">−'+q.totalPct+'%</strong></div></div>':"")+
-      (canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel):'<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+finalLabel+'</span></div>')+'</div>';
+      (canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel)+(previewPricing()&&active?'<small class="campaign-pending">'+tr("Preview price · Shopify checkout currently ","Precio de prueba · Precio actual en Shopify ")+money(q.target)+'</small>':""):'<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+finalLabel+'</span></div>')+'</div>';
   }
   function login(){
     if(canonical){
@@ -648,6 +652,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     if(ext)$("#note").textContent=testNote();
     $("#credit").textContent=tr("Design credit for the articulated model.","Crédito del diseño de la figura articulada.");
     list();
+    ext?.renderAccountPage?.();
   }
   function resetLink(hash="",open=false){
     const u=new URL(location.href);u.hash=hash;u.searchParams.set("lang",l);u.searchParams.set("currency",m);
@@ -729,7 +734,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       for(const r of qr.rows||[])eventOff.set(r.ev.id,(eventOff.get(r.ev.id)||0)+q*Math.round(r.off*scale));
       lines.push([id,q]);
     }
-    const activeEv=canonical&&promoMode()?current():[];
+    const activeEv=canonical&&promoMode()?pricingEvents():[];
     if(canonical&&promoMode()&&activeEv.length&&lines.length){
       eventOff.clear();
       let savedOrder=0;
@@ -738,7 +743,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
         eventOff.set(ev.id,d);
         savedOrder+=d;
       }
-      emailOff=identity==="qualifying"?Math.round(regularSub*promoData.emailSignupPct/100):0;
+      emailOff=pricingIdentity()==="qualifying"?Math.round(regularSub*promoData.emailSignupPct/100):0;
       savedOrder+=emailOff;
       subtotal=regularSub-savedOrder;
     }
@@ -776,7 +781,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const shippingText=lines.length&&!remaining?tr("Your order qualifies for free shipping","Tu pedido tiene envío gratis"):
       lines.length?tr("Add "+money(remaining/scale)+" for free shipping","Agrega "+money(remaining/scale)+" para envío gratis"):tr("Free shipping from "+money(threshold),"Envío gratis desde "+money(threshold));
     const status='<div class="cart-shipping'+(!remaining&&count?' qualified':'')+'"><strong>'+shippingText+'</strong>'+(count?'<div class="cart-shipping-fee"><span>'+tr("Estimated shipping","Envío estimado")+'</span><b>'+(shipping?money(shipping/scale):tr("Free","Gratis"))+'</b></div>':"")+'<progress class="cart-progress" max="100" value="'+progress+'"></progress></div>';
-    const parity=promoMode()&&!setup.shopifyPromoSynced?'<p class="cart-fine">'+tr("Campaign simulation; actual Shopify price differs.","Simulación de campaña; el precio de Shopify difiere.")+'</p>':"";
+    const parity=promoMode()&&!setup.shopifyPromoSynced?'<p class="cart-fine">'+tr("Preview totals only. Shopify checkout currently charges "+money(bill.payload.targetSub/scale)+" before shipping and tax.","Totales de prueba. Shopify cobra actualmente "+money(bill.payload.targetSub/scale)+" antes de envío e impuestos.")+'</p>':"";
     side.innerHTML='<div class="cart-head"><strong>'+tr("Your cart","Tu carrito")+' ('+count+')</strong><button data-open-bag>'+tr("View","Ver")+'</button></div>'+
       status+(count?'<div class="side-lines">'+lines.map(line=>bagRow(line)).join("")+'</div>': '<p class="side-empty">'+tr("Your cart is empty.","Tu carrito está vacío.")+'</p>')+
       (count?'<div class="side-bottom checkout">'+bill.totals+'<p class="cart-fine">'+tr("Taxes confirmed at checkout","Impuestos al pagar")+'</p>'+parity+ext.shopLink(bill)+'</div>':"");
@@ -789,7 +794,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const destination=!retail||canonical?"":'<label class="destination" for="bag-market">'+tr("Ship to","Enviar a")+
       '<select id="bag-market">'+markets.map(code=>'<option value="'+code+'" '+(m===code?'selected':'')+'>'+region(code)+' · '+code+'</option>').join("")+'</select></label>';
     const parityNotice=canonical&&promoMode()&&bill&&lines.length&&!setup.shopifyPromoSynced?
-      '<div class="parity-note"><strong>'+tr("Owner Campaign Preview — Live checkout subtotal: ","Vista previa de campaña — Subtotal actual en tienda: ")+money(bill.payload.targetSub/(10**setup.rates[m][2]))+'</strong><p>'+tr("Owner preview mode only. Live checkout currently charges the verified catalog price above + shipping until campaign prices are synchronized.","Solo vista previa del dueño. El pago actual cobra el precio verificado indicado arriba + envío hasta sincronizar los precios de campaña.")+'</p></div>':"";
+      '<div class="parity-note"><strong>'+tr("Preview pricing — Live checkout subtotal: ","Vista previa de campaña — Subtotal actual en tienda: ")+money(bill.payload.targetSub/(10**setup.rates[m][2]))+'</strong><p>'+tr("These preview totals are not yet applied at Shopify checkout. Real shipping and tax are confirmed there.","Estos totales de prueba aún no se aplican al pagar en Shopify. El envío real y los impuestos se confirman allí.")+'</p></div>':"";
     const pay=bill&&lines.length?bill.totals+parityNotice+ext.shopLink(bill)+
       '<p class="fine address-note">'+(canonical?tr("Final currency, shipping and taxes are confirmed by your shipping address at Shopify checkout.","La moneda final, el envío y los impuestos se confirman según tu dirección de envío en Shopify."):tr("Shipping to "+region(m)+"? Pay in "+m+". If Shop Pay uses a different address, update it at checkout to see the right currency.","¿Envío a "+region(m)+"? Paga en "+m+". Si Shop Pay usa otra dirección, cámbiala al pagar para ver la moneda correcta."))+'</p>':
       lines.length?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':
@@ -812,6 +817,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     }
     fromHistory=true;
     try{
+      if(ext?.renderAccountPage?.())return;
       if(ext&&(id==="checkout"||id==="samples")){review();return}
       if(p){
         if(size&&(choice(p,size)||trio(p,size)))sizes.set(id,size);
@@ -979,13 +985,13 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const total=photos(selected).length;
     if(total>1){activeImage=(activeImage+total+(dx>0?-1:1))%total;if(trio(selected))slot=activeImage;detail(selected,false)}
   },{passive:true});
-  let visibleEvents=()=>promoMode()+":"+current().map(e=>e.id).join(",")+":"+(setup?.publicStore&&events[0]?now()<Date.parse(events[0].startUtc):false);
+  let visibleEvents=()=>promoMode()+":"+pricingEvents().map(e=>e.id).join(",")+":"+(setup?.publicStore&&events[0]?now()<Date.parse(events[0].startUtc):false);
   let previous=visibleEvents();
   setInterval(()=>{
     const live=visibleEvents();
     if(live!==previous){
       previous=live;controls();list();
-      if(dialog.open&&!panel.querySelector("[data-identity],.shop-panel,.dbg-modal"))selected?detail(selected,false):review();
+      if(dialog.open&&!panel.querySelector("[data-identity],.shop-panel,.dbg-modal,.member-panel"))selected?detail(selected,false):review();
     }
     document.querySelectorAll("[data-end]").forEach(el=>el.textContent=timer(el.dataset.end));
   },1000);

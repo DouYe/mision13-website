@@ -12,6 +12,7 @@ const rand=()=>b64(crypto.getRandomValues(new Uint8Array(32)));
 const digest=async value=>b64(await crypto.subtle.digest("SHA-256",enc.encode(value)));
 const now=()=>Math.floor(Date.now()/1000);
 const tables=[
+  "CREATE TABLE IF NOT EXISTS preview_member_session_names (secret TEXT PRIMARY KEY, display_name TEXT NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS preview_member_google_used (nonce TEXT PRIMARY KEY, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS preview_member_accounts (email TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS preview_member_sessions (secret TEXT PRIMARY KEY, email TEXT NOT NULL, provider TEXT NOT NULL, expires INTEGER NOT NULL)",
@@ -49,15 +50,18 @@ async function rate(db,req,email=""){
 async function session(req,db){
   const token=cookie(req,SESSION);
   if(!/^[\w-]{43}$/.test(token))return response(200,{signedIn:false});
-  const row=await db.prepare("SELECT email,provider FROM preview_member_sessions WHERE secret=? AND expires>?").bind(await digest(token),now()).first();
-  return response(200,row?{signedIn:true,email:row.email,provider:row.provider}:{signedIn:false});
+  const row=await db.prepare("SELECT s.email,s.provider,n.display_name AS name FROM preview_member_sessions s LEFT JOIN preview_member_session_names n ON n.secret=s.secret WHERE s.secret=? AND s.expires>?").bind(await digest(token),now()).first();
+  return response(200,row?{signedIn:true,email:row.email,provider:row.provider,name:row.name||""}:{signedIn:false});
 }
-async function start(req,db,email,provider){
-  const token=rand(),old=cookie(req,SESSION),t=now();
+async function start(req,db,email,provider,name=""){
+  const token=rand(),old=cookie(req,SESSION),t=now(),id=await digest(token);
   const q=[db.prepare("DELETE FROM preview_member_sessions WHERE expires<=?").bind(t),db.prepare("INSERT INTO preview_member_sessions(secret,email,provider,expires) VALUES(?,?,?,?)").bind(await digest(token),email,provider,t+TTL)];
   if(/^[\w-]{43}$/.test(old))q.push(db.prepare("DELETE FROM preview_member_sessions WHERE secret=?").bind(await digest(old)));
+  q.push(db.prepare("DELETE FROM preview_member_session_names WHERE expires<=?").bind(t));
+  if(name)q.push(db.prepare("INSERT INTO preview_member_session_names(secret,display_name,expires) VALUES(?,?,?)").bind(id,name,t+TTL));
+  if(/^[\w-]{43}$/.test(old))q.push(db.prepare("DELETE FROM preview_member_session_names WHERE secret=?").bind(await digest(old)));
   await db.batch(q);
-  return response(200,{signedIn:true,email,provider},[[SESSION,token,TTL],[NONCE,"",0]]);
+  return response(200,{signedIn:true,email,provider,name},[[SESSION,token,TTL],[NONCE,"",0]]);
 }
 export function googleFrame(req,lang){
   if(req.method!=="GET"||req.headers.get("Sec-Fetch-Site")!=="same-origin"||req.headers.get("Sec-Fetch-Dest")!=="iframe")return response(403,{error:"request"});
@@ -72,7 +76,7 @@ export async function memberPreview(req,db,action){
     if(action==="session")return session(req,db);
     if(action==="logout"){
       const token=cookie(req,SESSION);
-      if(/^[\w-]{43}$/.test(token))await db.prepare("DELETE FROM preview_member_sessions WHERE secret=?").bind(await digest(token)).run();
+      if(/^[\w-]{43}$/.test(token)){const id=await digest(token);await db.batch([db.prepare("DELETE FROM preview_member_sessions WHERE secret=?").bind(id),db.prepare("DELETE FROM preview_member_session_names WHERE secret=?").bind(id)]);}
       return response(200,{signedIn:false},[[SESSION,"",0],[NONCE,"",0]]);
     }
     if(action==="challenge"){
@@ -91,7 +95,7 @@ export async function memberPreview(req,db,action){
       const t=now(); await db.prepare("DELETE FROM preview_member_google_used WHERE expires<=?").bind(t).run();
       const used=await db.prepare("INSERT INTO preview_member_google_used(nonce,expires) VALUES(?,?) ON CONFLICT(nonce) DO NOTHING RETURNING nonce").bind(payload.nonce,t+600).first();
       if(!used)return response(401,{error:"invalid"});
-      return start(req,db,payload.email.toLowerCase(),"google");
+      return start(req,db,payload.email.toLowerCase(),"google",typeof payload.name==="string"?payload.name.trim().slice(0,120):"");
     }
     if(!["register","login"].includes(action))return response(404,{error:"route"});
     const email=typeof data.email==="string"?data.email.trim().toLowerCase():"",password=data.password;
