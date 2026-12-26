@@ -413,7 +413,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     return choice(p,size)?.photo||p.photo;
   };
   const key=(p,s=chosen(p))=>p.id+(s?"~"+s:"");
-  const previewPricing=()=>!!setup.previewMember&&!setup.shopifyPromoSynced&&!ext?.isPromoPreview?.();
+  const previewPricing=()=>!!setup.previewMember&&!setup.publicStore&&!setup.shopifyPromoSynced&&!ext?.isPromoPreview?.();
   const pricingEvents=()=>previewPricing()?events.filter(e=>Date.now()<Date.parse(e.endUtc)):current();
   const pricingIdentity=()=>previewPricing()?(ext?.isMember?.()?"qualifying":"signed_out"):identity;
   const promoMode=()=>!canonical?true:(!!setup.shopifyPromoSynced||previewPricing()||!!(ext?.isDebug?.()&&ext?.isPromoPreview?.()));
@@ -467,11 +467,11 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       const q=quoteItem(p), planned=events.filter(e=>Date.now()<Date.parse(e.endUtc));
       if(planned.length){
         const regular=promoRegular(q.finalPrice,precision[m]);
-        const memberPreview=setup.previewMember&&ext?.isMember?.();
+        const memberPreview=setup.previewMember&&!setup.publicStore&&ext?.isMember?.();
         const plannedQuote=quote({regular:{[m]:regular},promoMarkets:markets},m,planned,memberPreview?"qualifying":"signed_out",promoData);
         return '<div class="price-wrap"><div class="ct-table">'+
           planned.map(e=>'<div class="ct-row"><span class="ct-name">'+e.name[l]+'</span><time class="ct-timer" data-end="'+e.endUtc+'">'+timer(e.endUtc)+'</time><span class="ct-pct">−'+e.pct+'%</span></div>').join("")+
-          '<div class="ct-row ct-email"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act">'+(ext?.isMember?.()?badge(tr("Member · preview","Miembro · prueba")):'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>')+'</span><span class="ct-pct'+(memberPreview?'':' is-muted')+'">−5%</span></div>'+
+          '<div class="ct-row ct-email"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act">'+(ext?.isMember?.()?badge(setup.publicStore?tr("Signed in","Sesión iniciada"):tr("Member · preview","Miembro · prueba")):'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>')+'</span><span class="ct-pct'+(memberPreview?'':' is-muted')+'">−5%</span></div>'+
           '<div class="ct-row ct-total"><span class="ct-name">'+tr("Planned total discount","Descuento total previsto")+'</span><strong class="ct-pct is-total">−'+plannedQuote.totalPct+'%</strong></div></div>'+
            '<small class="campaign-pending">'+(memberPreview?tr("Preview member price: ","Precio de miembro de prueba: ")+money(plannedQuote.finalPrice)+tr(" · checkout price below"," · precio real abajo"):tr("Upcoming offers · current checkout price below.","Próximas ofertas · precio actual abajo."))+'</small>'+priceHead(q.finalPrice,regular,tr("Current price","Precio actual"),true)+'</div>';
       }

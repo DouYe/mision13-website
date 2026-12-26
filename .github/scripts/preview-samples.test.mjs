@@ -576,7 +576,8 @@ test("Public storefront service renders clean catalog, denies Debug and rejects 
   assert.equal(page.status,200);
   const doc=await page.text(), data=unpack(doc);
   assert.equal(data.setup.publicStore,true);
-  assert.equal(data.setup.previewMember,false);
+  assert.equal(data.setup.previewMember,true);
+  assert.equal(data.setup.shopifyPromoSynced,false);
   assert.equal(data.setup.debugAvailable,false);
   assert.equal(data.setup.owner,false);
   assert.equal(data.currency,"MXN");

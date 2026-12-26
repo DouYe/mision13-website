@@ -31,3 +31,19 @@ test("Preview auth rejects foreign origin, malformed and short passwords",async(
   assert.equal((await memberPreview(req("session"),db,"session")).status,200);
   assert.equal(db.raw.prepare("SELECT count(*) AS c FROM preview_member_accounts").get().c,0);
 });
+
+test("Live website registration stays separate from preview accounts and rejects forged origins",async()=>{
+  const db=fixture(), origin="https://mision13.com", data={email:"live-test@example.invalid",password:"unique-live-test-password-123"};
+  const live=(action,body={},cookie="",from=origin)=>new Request("https://m13-storefront.internal/api/member/"+action,{method:"POST",headers:{Origin:from,"X-M13-Account":"1","Content-Type":"application/json",Cookie:cookie},body:JSON.stringify(body)});
+  const registered=await memberPreview(live("register",data),db,"register",origin);
+  assert.equal(registered.status,200);
+  const c=sessionCookie(registered);
+  assert.equal((await (await memberPreview(live("session",{},c),db,"session",origin)).json()).signedIn,true);
+  assert.equal((await (await memberPreview(req("session",{},c),db,"session")).json()).signedIn,false);
+  assert.equal(db.raw.prepare("SELECT count(*) AS c FROM live_member_accounts").get().c,1);
+  assert.equal(db.raw.prepare("SELECT count(*) AS c FROM preview_member_accounts").get().c,0);
+  assert.equal((await memberPreview(live("register",data,"","https://example.invalid"),db,"register",origin)).status,403);
+  assert.equal((await memberPreview(req("session"),db,"session",origin)).status,403);
+  assert.equal((await memberPreview(live("logout",{},c),db,"logout",origin)).status,200);
+  assert.equal((await (await memberPreview(live("session",{},c),db,"session",origin)).json()).signedIn,false);
+});

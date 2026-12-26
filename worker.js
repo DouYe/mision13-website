@@ -281,6 +281,12 @@ async function fulfillmentTest(req,env,url) {
 export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
+    if(env.STOREFRONT&&HOSTS.has(url.host)&&!url.search&&(/^\/api\/member\/(session|register|login|logout|challenge|google|button\/(en|es))$/.test(url.pathname)||url.pathname==="/account-member-google.js")){
+      const target=new URL(url.pathname,"https://m13-storefront.internal");
+      const headers=new Headers({"X-M13-Account-Origin":url.origin,"CF-Connecting-IP":req.headers.get("CF-Connecting-IP")||"unknown"});
+      for(const key of ["Origin","Cookie","Sec-Fetch-Site","Sec-Fetch-Dest","X-M13-Account","Content-Type","Content-Length"])if(req.headers.has(key))headers.set(key,req.headers.get(key));
+      return env.STOREFRONT.fetch(new Request(target,{method:req.method,headers,body:["GET","HEAD"].includes(req.method)?null:req.body,redirect:"manual"}));
+    }
     if(env.STOREFRONT&&HOSTS.has(url.host)&&(["/","/index.html","/catalog/","/try/shopify"].includes(url.pathname)||url.pathname.startsWith("/shop-assets/"))){
       const p=url.pathname.startsWith("/shop-assets/")?url.pathname.replace("/shop-assets/","/assets/"):url.pathname==="/catalog/"?"/":url.pathname;
       const target=new URL(p+url.search,"https://m13-storefront.internal");

@@ -724,6 +724,16 @@ export function retailBag(lines,currency,formats=null){
 }
 async function publicShop(req,env,url){
   if(!debugOps)return new Response("Shop temporarily unavailable",{status:503});
+  const member=/^\/api\/member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
+  const frame=/^\/api\/member\/button\/(en|es)$/.exec(url.pathname);
+  if(!url.search&&(member||frame||url.pathname==="/account-member-google.js")){
+    const origin=req.headers.get("X-M13-Account-Origin");
+    if(!["https://mision13.com","https://www.mision13.com"].includes(origin))return denyReview();
+    if(member)return memberPreview(req,env.DB,member[1],origin);
+    if(frame)return googleFrame(req,frame[1],"/account-member-google.js");
+    if(req.method==="GET")return env.ASSETS.fetch(new Request(reviewHost+"/account-preview-google.js"));
+    return denyReview();
+  }
   if(!["GET","HEAD"].includes(req.method))return new Response(null,{status:405});
   if(url.pathname==="/try/shopify"){
     const qs=url.searchParams,locale=qs.get("lang"),currency=qs.get("currency"),items=qs.get("items");
@@ -741,15 +751,15 @@ async function publicShop(req,env,url){
   }
   if(!["/","/index.html"].includes(url.pathname))return denyReview();
   const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-  const setup={...marketReview(false),publicStore:true,previewMember:false,debugAvailable:false,owner:false};
+  const setup={...marketReview(false),publicStore:true,previewMember:true,debugAvailable:false,owner:false};
   setup.catalog=setup.catalog.filter(p=>p.limit>0||p.id===setup.baseId).map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)}));
   const geo=req.headers.get("X-M13-Country")||"XX";
   url.searchParams.delete("version");
   const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,{setup,client:canonicalUI,styles:sampleStyles});
   return new Response(html,{headers:{
-    "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
-    "X-Frame-Options":"DENY","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"strict-origin","X-Content-Type-Options":"nosniff",
+    "X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin-allow-popups","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
+    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
 async function reviewRoute(req,url){
@@ -908,12 +918,12 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       '<button type="button" class="continue" data-back>'+tr("Cancel","Cancelar")+'</button></div></div>');
     setTimeout(()=>panel.querySelector("#dbg-pass")?.focus(),20);
   }
-  // Real test accounts live only on preview.mision13.com. No Shopify identity or
-  // discount is inferred from these local test accounts.
+  // Website accounts never imply Shopify account identity or checkout eligibility.
   let member=null, memberMode="register", memberChecked=false;
   const memberLabel=()=>member?.provider==="google"&&member.name?member.name:member?.email||"";
+  const memberPath=setup.publicStore?"/api/member/":"/api/preview-member/";
   const memberApi=async(action,body={})=>{
-    const r=await fetch("/api/preview-member/"+action,{method:"POST",credentials:"same-origin",cache:"no-store",
+    const r=await fetch(memberPath+action,{method:"POST",credentials:"same-origin",cache:"no-store",
       headers:{"Content-Type":"application/json","X-M13-Account":"1"},body:JSON.stringify(body)});
     return {ok:r.ok,data:await r.json()};
   };
@@ -949,8 +959,8 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       pg.innerHTML='<div class="member-account-card"><small>MISIÓN13</small><h1>'+tr("Your account","Tu cuenta")+'</h1><p>'+tr("Create an account or sign in to see your member benefits.","Crea una cuenta o inicia sesión para ver tus beneficios.")+'</p><button class="cta" data-member-mode="register">'+tr("Create account","Crear cuenta")+'</button> <a href="#new">'+tr("Back to shop","Volver a la tienda")+'</a></div>'+accountSettings();
     }else{
       pg.innerHTML='<div class="member-account-head"><div><small>MISIÓN13 · '+tr("MEMBER ACCOUNT","CUENTA DE MIEMBRO")+'</small><h1>'+esc(memberLabel())+'</h1><p>'+esc(member.email)+'</p></div><button type="button" class="member-signout" data-member-logout>'+tr("Sign out","Cerrar sesión")+'</button></div>'+
-        '<div class="member-account-grid"><section class="member-account-card"><small>'+tr("MEMBER BENEFIT","BENEFICIO DE MIEMBRO")+'</small><h2>'+tr("Extra 5%","5% adicional")+'</h2><p>'+tr("Your member discount applies automatically in this preview.","Tu descuento de miembro se aplica automáticamente en esta vista previa.")+'</p><span class="signup-confirmed-pill">'+tr("Active · preview","Activo · prueba")+'</span></section>'+
-        '<section class="member-account-card"><small>'+tr("ORDERS","PEDIDOS")+'</small><h2>'+tr("Order history","Historial de pedidos")+'</h2><p>'+tr("Your Shopify orders aren't synced to this preview account yet. View actual orders, tracking and returns in Shopify.","Tus pedidos de Shopify aún no se sincronizan con esta cuenta de prueba. Consulta tus pedidos, seguimiento y devoluciones en Shopify.")+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("View orders in Shopify","Ver pedidos en Shopify")+' →</a></section></div>'+accountSettings()+
+        '<div class="member-account-grid"><section class="member-account-card"><small>'+tr("MEMBER BENEFIT","BENEFICIO DE MIEMBRO")+'</small><h2>'+tr("Extra 5%","5% adicional")+'</h2><p>'+(setup.publicStore?tr("When available, member savings are confirmed by Shopify when you sign in there.","Cuando esté disponible, Shopify confirma el descuento al iniciar sesión allí."):tr("Your member discount applies automatically in this preview.","Tu descuento de miembro se aplica automáticamente en esta vista previa."))+'</p><span class="signup-confirmed-pill">'+(setup.publicStore?tr("Shopify verification required","Requiere verificación en Shopify"):tr("Active · preview","Activo · prueba"))+'</span></section>'+
+        '<section class="member-account-card"><small>'+tr("ORDERS","PEDIDOS")+'</small><h2>'+tr("Order history","Historial de pedidos")+'</h2><p>'+(setup.publicStore?tr("Your Shopify orders are managed separately. View your actual orders, tracking and returns in Shopify.","Tus pedidos se gestionan por separado. Consulta tus pedidos, seguimiento y devoluciones en Shopify."):tr("Your Shopify orders aren't synced to this preview account yet. View actual orders, tracking and returns in Shopify.","Tus pedidos de Shopify aún no se sincronizan con esta cuenta de prueba. Consulta tus pedidos, seguimiento y devoluciones en Shopify."))+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("View orders in Shopify","Ver pedidos en Shopify")+' →</a></section></div>'+accountSettings()+
         '<a class="member-back" href="#new">← '+tr("Back to shop","Volver a la tienda")+'</a>';
     }
     document.title="MISIÓN13 · "+tr("My account","Mi cuenta");
@@ -960,14 +970,14 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
     memberMode=mode;
     if(member){if(dialog.open)dialog.close();location.hash="account";renderAccountPage();return;}
     const registering=mode==="register";
-    show('<div class="inner member-panel"><small>MISIÓN13 · '+tr("PREVIEW ACCOUNT","CUENTA DE PRUEBA")+'</small><h2 id="panel-title">'+(registering?tr("Create your account","Crea tu cuenta"):tr("Sign in","Iniciar sesión"))+'</h2><p>'+tr("Use your MISIÓN13 account or continue as a guest. Test accounts are separate from live checkout.","Usa tu cuenta MISIÓN13 o continúa como invitado. Las cuentas de prueba están separadas del pago real.")+'</p>'+
-      '<iframe id="member-google" title="'+tr("Sign in with Google","Acceder con Google")+'" src="/api/preview-member/button/'+lang()+'" allow="identity-credentials-get" referrerpolicy="strict-origin" style="width:100%;height:58px;border:0"></iframe>'+
+    show('<div class="inner member-panel"><small>MISIÓN13 · '+(setup.publicStore?tr("MEMBER ACCOUNT","CUENTA DE MIEMBRO"):tr("PREVIEW ACCOUNT","CUENTA DE PRUEBA"))+'</small><h2 id="panel-title">'+(registering?tr("Create your account","Crea tu cuenta"):tr("Sign in","Iniciar sesión"))+'</h2><p>'+(setup.publicStore?tr("Create a MISIÓN13 account or continue as a guest. Shopify manages checkout and order history separately.","Crea una cuenta MISIÓN13 o continúa como invitado. Shopify gestiona el pago y los pedidos por separado."):tr("Use your MISIÓN13 account or continue as a guest. Test accounts are separate from live checkout.","Usa tu cuenta MISIÓN13 o continúa como invitado. Las cuentas de prueba están separadas del pago real."))+'</p>'+
+      '<iframe id="member-google" title="'+tr("Sign in with Google","Acceder con Google")+'" src="'+memberPath+'button/'+lang()+'" allow="identity-credentials-get" referrerpolicy="strict-origin" style="width:100%;height:58px;border:0"></iframe>'+
       '<div class="fine" style="text-align:center;margin:6px 0">'+tr("or use email","o usa correo")+'</div>'+
       '<label for="member-email">'+tr("Email","Correo electrónico")+'</label><input id="member-email" class="dbg-input" inputmode="email" autocomplete="email" maxlength="254" placeholder="'+tr("Email address","Correo electrónico")+'">'+
       '<label for="member-password">'+tr("Password","Contraseña")+'</label><input id="member-password" class="dbg-input" type="password" autocomplete="'+(registering?"new-password":"current-password")+'" minlength="12" maxlength="128" placeholder="'+tr("At least 12 characters","Al menos 12 caracteres")+'">'+
       '<p id="member-status" class="fine" role="status"></p><button type="button" class="cta wide" data-member-submit="'+mode+'">'+(registering?tr("Create account","Crear cuenta"):tr("Sign in","Iniciar sesión"))+'</button>'+
       '<button type="button" class="continue member-switch" style="font-size:12px;font-weight:500;margin:8px auto;min-height:36px" data-member-mode="'+(registering?"login":"register")+'">'+(registering?tr("Already have an account? Sign in here","¿Ya tienes cuenta? Inicia sesión aquí"):tr("Create an account","Crear una cuenta"))+'</button>'+
-      '<button type="button" class="continue" data-back>'+tr("Continue shopping","Seguir comprando")+'</button><p class="fine">'+tr("Use a unique test password. Do not reuse a real password.","Usa una contraseña de prueba única. No reutilices una contraseña real.")+'</p></div>');
+      '<button type="button" class="continue" data-back>'+tr("Continue shopping","Seguir comprando")+'</button><p class="fine">'+(setup.publicStore?tr("Use a unique password. Email ownership is not verified yet. See our ","Usa una contraseña única. El correo aún no está verificado. Consulta nuestra ")+'<a href="/privacy/">'+tr("privacy policy","política de privacidad")+'</a>':tr("Use a unique test password. Do not reuse a real password.","Usa una contraseña de prueba única. No reutilices una contraseña real."))+'</p></div>');
   }
   async function submitMember(mode){
     const email=panel.querySelector("#member-email")?.value.trim()||"",input=panel.querySelector("#member-password");

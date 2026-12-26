@@ -63,14 +63,21 @@ async function start(req,db,email,provider,name=""){
   await db.batch(q);
   return response(200,{signedIn:true,email,provider,name},[[SESSION,token,TTL],[NONCE,"",0]]);
 }
-export function googleFrame(req,lang){
+export function googleFrame(req,lang,script="/account-preview-google.js"){
   if(req.method!=="GET"||req.headers.get("Sec-Fetch-Site")!=="same-origin"||req.headers.get("Sec-Fetch-Dest")!=="iframe")return response(403,{error:"request"});
-  return new Response('<!doctype html><html lang="'+lang+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:transparent;display:grid;place-items:center;height:100vh}</style><div id="google"></div><script src="/account-preview-google.js"></script></html>',{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"SAMEORIGIN","Referrer-Policy":"strict-origin","Content-Security-Policy":"default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'self'; form-action 'none'; base-uri 'none'"}});
+  return new Response('<!doctype html><html lang="'+lang+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:transparent;display:grid;place-items:center;height:100vh}</style><div id="google"></div><script src="'+script+'"></script></html>',{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"SAMEORIGIN","Referrer-Policy":"strict-origin","Content-Security-Policy":"default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'self'; form-action 'none'; base-uri 'none'"}});
 }
-export async function memberPreview(req,db,action){
-  if(new URL(req.url).origin!==ORIGIN||req.method!=="POST"||req.headers.get("Origin")!==ORIGIN||
+export async function memberPreview(req,db,action,liveOrigin=null){
+  const origin=liveOrigin||ORIGIN;
+  const host=new URL(req.url).origin;
+  if(liveOrigin&&(!["https://mision13.com","https://www.mision13.com"].includes(liveOrigin)||host!=="https://m13-storefront.internal"))return response(403,{error:"request"});
+  if((!liveOrigin&&host!==ORIGIN)||req.method!=="POST"||req.headers.get("Origin")!==origin||
     ![null,"same-origin"].includes(req.headers.get("Sec-Fetch-Site"))||req.headers.get("X-M13-Account")!=="1"||
     req.headers.get("Content-Type")?.split(";")[0]!=="application/json")return response(403,{error:"request"});
+  if(liveOrigin){
+    const backing=db;
+    db={prepare:q=>backing.prepare(q.replaceAll("preview_member_","live_member_")),batch:qs=>backing.batch(qs)};
+  }
   try{
     await db.batch(tables.map(q=>db.prepare(q)));
     if(action==="session")return session(req,db);
@@ -108,7 +115,7 @@ export async function memberPreview(req,db,action){
       const added=await db.prepare("INSERT INTO preview_member_accounts(email,salt,password_hash,created) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING RETURNING email").bind(email,salt,b64(derived),now()).first();
       if(!added)return response(401,{error:"invalid"});
     }else if(!row||!timingSafeEqual(derived,Buffer.from(row.password_hash,"base64url")))return response(401,{error:"invalid"});
-    // A password account is only a preview identity. Never link it to a Google
+    // A password account has not verified email ownership. Never link it to a Google
     // identity, any Shopify customer, or orders without separately verifying email ownership.
     return start(req,db,email,"password");
   }catch{return response(503,{error:"unavailable"});}

@@ -5,7 +5,7 @@
   const locale=document.documentElement.lang;
   const send=state=>window.parent.postMessage({type:"m13-google",state},location.origin);
   const post=async (name,body) => {
-    const response=await fetch("/api/preview-member/"+name,{
+    const response=await fetch((location.hostname==="preview.mision13.com"?"/api/preview-member/":"/api/member/")+name,{
       method:"POST",mode:"same-origin",credentials:"same-origin",redirect:"error",cache:"no-store",
       referrerPolicy:"strict-origin",signal:AbortSignal.timeout(14000),
       headers:{"Content-Type":"application/json","X-M13-Account":"1"},body:JSON.stringify(body)
