@@ -1,5 +1,5 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
-import { combinedPreview, renderFirstDrop, resolveDropOption } from "./first-drop.mjs";
+import { combinedPreview, renderFirstDrop, resolveDropOption, quoteUnit, offerEvents, firstDropItems, dropCards, trioPicks } from "./first-drop.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -138,31 +138,106 @@ function capsuleCard(owner){
     note:listingNotes(new URL(reviewHost+"/"),{"capsule-03":capsuleReview.source})?.["new-capsule-03"],
     ...(owner?{testCents:{single:433,four:1892},costCents:{single:425,four:1855},freightCents:199}:{})};
 }
-function checkoutStock(){
-  if(!capsuleReview)return null;
-  const red=sampleColors.find(c=>c[0]==="red");
-  const cap=capsuleCard(true);
-  const lines=[
-    {en:"Assembled T13",es:"T13 armada",detail:"1 × Red · No stand",detalle:"1 × Roja · Sin soporte",photo:photoURL(red[4]),cents:red[3]},
-    {en:"Capsule minis · 03",es:"Minifiguras · Serie 03",detail:"1 × Full set of 4 · 18+",detalle:"1 × Set de 4 · 18+",photo:cap.photos[0],cents:cap.testCents.four},
-    {en:"Capsule minis · 03",es:"Minifiguras · Serie 03",detail:"1 × Random figure · 18+",detalle:"1 × Figura al azar · 18+",photo:cap.photos[1],cents:cap.testCents.single}
-  ];
-  if(!sampleLimit.red||lines.map(x=>x.cents).join()!=="484,1892,433")return null;
-  return {store:"79961948326",match:"8244c26ddde3cfd9b00ca3fd28ceba05db0fdf1e1dc2a958254fc77e3c3f1fcc",lines};
+const previewVariants=/* DROP01_CART_VARIANTS */ null;
+const deliveryRates={USD:[5.99,33,2],MXN:[119,669,0],EUR:[4.99,33,2],CLP:[6000,31990,0],PEN:[20,125,2]};
+function assembledCard(){
+  const text=(en,es)=>({en,es});
+  const choices=sampleColors.filter(([key])=>sampleLimit[key]).map(([code,en,es,,photo])=>({
+    code,label:text(en,es),photo:photoURL(photo),photos:[photoURL(photo)],limit:sampleLimit[code]}));
+  return {id:"new-assembled",type:"figures",title:text("Base 13 · Ready to pose","Base 13 · Lista para posar"),
+    tag:text("Assembled","Armada"),subtitle:text("Choose a color. The figure comes assembled, without a stand.","Elige un color. La figura viene armada, sin soporte."),
+    choices,prices:[26.49,492,23.99,22990,84.9],photo:choices[0].photo,photos:[choices[0].photo],
+    spec:["1 figure","1 figura","Assembled · articulated","Armada · articulada","Stand sold separately.","No incluye soporte."]};
 }
 function marketReview(owner){
   return {
-    capsule:capsuleCard(owner),testOrder:checkoutStock(),
-    characters:characterRecords.map(([code,en,es,format,media])=>({
-      id:"new-"+code,title:{en,es},format,type:"anime",reviewOnly:true,choices:[],
-      photo:photoURL(media),photos:[photoURL(media)],...(owner?{comparison:compareOptions(code)}:{})
-    })),
+    capsule:capsuleCard(owner),stock:assembledCard(),rates:deliveryRates,
+    characters:characterRecords.map(([code,en,es,format,media],i)=>{
+      const [look,aspect]=[["White hair","Cabello blanco"],["Dark uniform","Uniforme oscuro"],["Orange and blue","Naranja y azul"],["Red cape","Capa roja"]][i];
+      return {
+        id:"new-"+code,title:{en,es},format,type:"anime",testOnly:true,choices:[],
+        tag:{en:i===3?"Comics":"Anime",es:i===3?"Cómics":"Anime"},prices:[40.99,759,35.99,36490,142.9],
+        subtitle:{en:look+" · "+format,es:aspect+" · "+format},
+        spec:[look,aspect,format,format,"One figure. Accessories unconfirmed.","Una figura. Accesorios por confirmar."],
+        photo:photoURL(media),photos:[photoURL(media)],...(owner?{comparison:compareOptions(code)}:{})
+      };
+    }),
     owner:!!owner,
     colors:owner?sampleColors.map(([code,en,es,cents,media])=>({code,en,es,cents,limit:sampleLimit[code],photo:photoURL(media)})):[]
   };
 }
+// Resolve the entire bag against the deployed Shopify catalog. This route has no
+// customer fields, order-writing credentials, stock mutations or payment side effects.
+export function testQuote({lines,currency,events,member},refs=previewVariants,index=undefined){
+  if(!Array.isArray(lines)||!lines.length||lines.length>100||!Object.hasOwn(deliveryRates,currency)||
+     !Array.isArray(events)||events.length>offerEvents.length||typeof member!=="boolean")return null;
+  const active=offerEvents.filter(ev=>events.includes(ev.id));
+  if(active.length!==events.length)return null;
+  const [fee,threshold,dec]=deliveryRates[currency],scale=10**dec;
+  const slot=Object.keys(deliveryRates).indexOf(currency);
+  const setup=marketReview(false);
+  const catalog=[...dropCards(firstDropItems(false,index)),...setup.characters,setup.capsule,setup.stock].filter(Boolean);
+  const used=new Set(),variants=new Map(),shop=[];
+  let subtotal=0,pack=false,shopCents=0;
+  for(const line of lines){
+    if(!Array.isArray(line)||line.length!==2)return null;
+    const [key,q]=line;
+    if(typeof key!=="string"||used.has(key)||!Number.isInteger(q)||q<1||q>9)return null;
+    used.add(key);
+    const [id,code]=key.split("~"),slug=id.slice(4);
+    const item=catalog.find(p=>p.id===id);
+    if(!item||key!==id+(code?"~"+code:""))return null;
+    const opt=item.choices.find(c=>c.code===code);
+    const picks=slug==="figure-kit"&&trioPicks(code,item.choices.filter(c=>!c.count),[2,3,6]);
+    if(item.choices.length?!opt&&!picks:code!==undefined)return null;
+    let resolution;
+    if(item.testOnly)resolution={variant:refs?.[slug]};
+    else if(item===setup.stock){
+      if(q>opt.limit)return null;
+      resolution={variant:refs?.[code]};
+      shop.push(code+"."+q);shopCents+=q*sampleColors.find(c=>c[0]===code)[3];
+    }else if(item===setup.capsule){
+      resolution={variant:capsuleReview[code]};
+      shop.push(code+"."+q);shopCents+=q*(code==="four"?1892:433);
+    }else resolution=resolveDropOption(slug,code||"default",index);
+    if(!resolution)return null;
+    for(const row of resolution.components||[resolution]){
+      if(!/^[1-9]\d{12,16}$/.test(row.variant))return null;
+      variants.set(row.variant,(variants.get(row.variant)||0)+q*(row.quantity||1));
+    }
+    const prices=picks?item.sizes[picks.length]:opt?.prices||item.prices;
+    const prod={regular:{[currency]:prices[slot]},promoMarkets:[currency]};
+    const quote=quoteUnit(prod,currency,active,member?"qualifying":"signed_out",{emailSignupPct:5,markets:{[currency]:{dec,threshold}}});
+    subtotal+=Math.round(quote.finalPrice*scale)*q;
+    pack ||= !!picks||opt?.count>1;
+  }
+  const shipping=pack||subtotal>=threshold*scale?0:Math.round(fee*scale);
+  const native=shop.length===lines.length&&sampleLines(shop.join(","),{colors:sampleColors.map(([c])=>refs?.[c])});
+  return {currency,lines,subtotal,shipping,total:subtotal+shipping,matched:variants.size,
+    ...(native?{shopCents,items:shop.join(",")}:{})};
+}
+async function orderPreview(req){
+  if(req.method!=="POST"||req.headers.get("origin")!==reviewHost||req.headers.get("content-type")!=="application/json"||
+     Number(req.headers.get("content-length"))>10000)return denyReview();
+  const raw=await req.text();
+  if(raw.length>10000)return denyReview();
+  let body;
+  try{body=JSON.parse(raw)}catch{return denyReview()}
+  const result=body&&testQuote(body);
+  if(!result||!["quote","finish"].includes(body.step)||result.total!==body.total)
+    return new Response(null,{status:422,headers:reviewHeaders});
+  if(body.step==="finish")result.receipt="TEST-"+crypto.randomUUID().slice(0,8).toUpperCase();
+  return Response.json(result,{headers:reviewHeaders});
+}
 async function reviewRoute(req,url){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
+  if(url.pathname==="/try/preview-order"&&!url.search)return orderPreview(req);
+  if(url.pathname==="/try/shopify"&&req.method==="GET"&&previewVariants&&url.searchParams.size===2){
+    const locale=url.searchParams.get("lang");
+    const pairs=sampleLines(url.searchParams.get("items"),{colors:sampleColors.map(([c])=>previewVariants[c])});
+    if(!pairs||!["es","en"].includes(locale))return denyReview();
+    return redirectReview(shopBase+"/cart/"+pairs+"?locale="+locale);
+  }
   if(url.pathname==="/try/enter"&&req.method==="POST"&&!url.search){
     const origin=req.headers.get("Origin");
     if(!["null","http://127.0.0.1:56874",reviewHost].includes(origin)||
@@ -214,41 +289,15 @@ async function reviewRoute(req,url){
 }
 
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
-function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoTag,refreshBag}){
-  const {owner,colors:tints,characters,capsule}=setup;
-  const minis=owner&&capsule?capsule.choices.map(c=>({code:c.code,en:c.label.en,es:c.label.es,units:c.count,
-    photo:c.photo,cents:capsule.testCents[c.code],limit:Math.floor(9/c.count)})):[];
-  const colors=[...tints,...minis];
-  const USD=cents=>"US$"+(cents/100).toFixed(2);
-  const pick=(n)=>colors[n]?.[lang()]||"";
+function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup,show,dialog,resetLink,showDetails,wish,photoTag,refreshBag}){
+  const {owner,characters}=setup;
   const open=(href,text,cls="sub-action")=>'<a class="'+cls+'" href="'+href+'" rel="noopener noreferrer" target="_blank">'+text+' ↗</a>';
-  function capsuleLinks(p,code){
-    if(!owner||p!==setup.capsule||!p.testCents||!["single","four"].includes(code))return "";
-    const option="/try/capsule?option="+code+"&amp;lang="+lang()+"&amp;view=";
-    const test=USD(p.testCents[code]);
-    const landed=USD(p.costCents[code]+p.freightCents);
-    return '<section class="cap-owner"><small>'+tr("Private · US cost check","Privado · Costos en EE. UU.")+'</small><p>'+
-      tr("Supplier ","Proveedor ")+USD(p.costCents[code])+" + "+USD(p.freightCents)+tr(" shipping = "," de envío = ")+landed+
-      tr(" before tax. Authenticity pending."," antes de impuestos. Autenticidad por verificar.")+'</p><div class="review-map">'+
-      open(option+"product",tr("Shopify item","Ver en Shopify"))+open(option+"maker",tr("Maker’s catalog","Catálogo oficial"))+'</div>'+
-      open(option+"checkout",tr("Private checkout · ","Compra privada · ")+test,"sample-cross")+
-      '<p>'+tr("One selected option at the Shopify test price. Shipping and tax are separate. This does not purchase the preview bag.","Solo la opción elegida al precio de prueba de Shopify. Envío e impuestos aparte. La bolsa de prueba no se incluye.")+'</p></section>';
-  }
   function records(p,choice){
-    if(!owner||p===setup.capsule)return "";
+    if(!owner||p===setup.capsule||p===setup.stock)return "";
     const codes=choice?.startsWith("pick.")?[...new Set(choice.slice(5).split("."))]:[choice||"default"];
-    const stage=p.reviewOnly?tr("On hold","En espera"):p.id==="new-clone-8"?tr("Out of stock","Sin existencias"):tr("Draft","Borrador");
+    const stage=p.testOnly?tr("On hold","En espera"):p.id==="new-clone-8"?tr("Out of stock","Sin existencias"):tr("Draft","Borrador");
     return '<div class="review-map"><span>'+stage+'</span>'+codes.map(c=>open("/try/record?item="+p.id.slice(4)+"&amp;option="+c,"Shopify"+(codes.length>1?" · "+(p.choices.find(a=>a.code===c)?.label[lang()]||""):""))).join("")+'</div>';
   }
-  const series=p=>p.id==="new-ref-04"?tr("Comics","Cómics"):"Anime";
-  const sampleName=p=>({
-    "new-ref-01":tr("14 cm · White hair","14 cm · Pelo blanco"),
-    "new-ref-02":tr("Black uniform","Uniforme negro"),
-    "new-ref-03":tr("Orange and blue suit","Traje naranja y azul"),
-    "new-ref-04":tr("Red cape","Capa roja")
-  })[p.id];
-  const sampleTile=p=>'<article id="'+p.id+'" class="ref-card"><button class="card" data-detail="'+p.id+'"><span class="picture">'+photoTag(p.photo,p.title[lang()],false)+'</span><span class="desc"><small>'+series(p)+'</small><strong>'+p.title[lang()]+'</strong><span>'+sampleName(p)+'</span></span></button>'+wish(p)+
-    '<div class="tile"><div class="review-label">'+tr("Unavailable","No disponible")+'</div><button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>';
   function compare(p){
     if(!owner||!p.comparison)return "";
     const {model,links}=p.comparison;
@@ -258,149 +307,74 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
       tr("Different figure from the one pictured. Retail prices only. No supplier cost or fulfillment confirmed.","Figura distinta de la foto. Precios al público. Costo y envío del proveedor sin confirmar.")+
       '</p>'+rows+'<p>'+tr("Checked Dec 26, 2026","Consulta del 26 dic 2026")+'</p></section>';
   }
-  function showSample(p){
-    const detail=sampleName(p);
-    const others=characters.filter(x=>x.id!==p.id);
-    show('<div class="gallery"><button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(p.photo,p.title[lang()],true)+'<span class="expand" aria-hidden="true">⤢</span></button></div>'+
-      '<div class="inner product"><small>'+series(p).toUpperCase()+' / '+tr("PREVIEW","VISTA PREVIA")+'</small><h2 id="panel-title">'+p.title[lang()]+'</h2>'+
-      '<p class="intro-copy">'+tr("Articulated figure","Figura articulada")+" · "+detail+'</p><div class="review-label">'+tr("Not for sale · Resale rights unconfirmed","Sin venta · Derechos de venta sin confirmar")+'</div>'+records(p)+compare(p)+
-      '<section class="spec"><h3>'+tr("More characters","Más personajes")+'</h3><div class="related-ref">'+others.map(o=>'<button data-related="'+o.id+'">'+photoTag(o.photo,"",false)+'<span>'+o.title[lang()]+'</span></button>').join("")+'</div></section>'+
-      '<div class="actions"><button class="cta" data-back>'+tr("Back to the collection","Volver a la colección")+'</button>'+wish(p)+'</div></div>');
-  }
-  let counts=colors.map((_,i)=>i===0?1:0);
-  const units=i=>colors[i]?.units||1;
-  const count=()=>counts.reduce((a,b,i)=>a+b*units(i),0);
-  const subtotal=()=>colors.reduce((a,c,i)=>a+counts[i]*c.cents,0);
-  let guestRef="";
-  const orderCount=()=>guestRef?setup.testOrder.lines.length:0;
-  const guestButton=()=>'<div class="sample-tools"><button class="open-shop" data-reopen-order>'+tr("Checkout · 3 items","Pagar · 3 artículos")+' →</button></div>';
-  // A Shopify shared order is one buyer's cart. Only the recipient's fragment contains
-  // the invoice reference. Do not embed or log it, or reuse an order between shoppers.
-  async function openGuestBag(ref){
-    const shop="https://nmx7ht-xp.myshopify.com";
-    showDetails(null);
-    const bad=()=>show('<div class="inner shop-panel"><h2 id="panel-title">'+tr("Cart link incomplete","Enlace incompleto")+'</h2><p>'+tr("Open the full link from your order summary.","Abre el enlace completo del resumen de tu pedido.")+'</p><button class="cta wide" data-back>'+tr("Browse figures","Ver figuras")+'</button></div>');
-    if(!setup.testOrder||!/^[a-f0-9]{32}$/.test(ref))return bad();
-    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ref));
-    if(location.hash!=="#checkout/"+ref)return;
-    if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,"0")).join("")!==setup.testOrder.match)return bad();
-    guestRef=ref;
-    refreshBag();
-    const rows=setup.testOrder.lines;
-    const cash=c=>"$"+(c/100).toFixed(2);
-    const total=rows.reduce((s,r)=>s+r.cents,0);
-    const order=shop+"/"+setup.testOrder.store+"/invoices/"+ref;
-    if(!document.querySelector("[data-reopen-order]"))$("#extras").insertAdjacentHTML("afterbegin",guestButton());
-    show('<div class="inner shop-panel checkout-summary"><small>MISIÓN13 &nbsp; / &nbsp; '+tr("TEST ORDER","PEDIDO DE PRUEBA")+'</small><h2 id="panel-title">'+tr("Your bag","Tu bolsa")+'</h2>'+
-      rows.map(r=>'<div class="guest-line">'+photoTag(r.photo,"",true)+'<div><b>'+tr(r.en,r.es)+'</b><span>'+tr(r.detail,r.detalle)+'</span></div><strong>'+cash(r.cents)+'</strong></div>').join("")+
-      '<p class="guest-info">'+tr("The random miniature will repeat one design in the set. Capsule authenticity is unverified.","La minifigura al azar repetirá un diseño del set. La autenticidad de las minifiguras está por verificar.")+'</p>'+
-      '<div class="row guest-total"><b>'+tr("Subtotal · 3 items","Subtotal · 3 artículos")+'</b><strong>USD '+cash(total)+'</strong></div>'+
-      '<p class="guest-info">'+tr("Shipping and taxes are calculated at checkout. Payment places a real order.","El envío y los impuestos se calculan al pagar. Al pagar harás un pedido real.")+'</p>'+
-      '<a class="cta wide" rel="noreferrer nofollow" href="'+order+'">'+tr("Go to checkout","Ir al pago")+' →</a></div>');
-  }
-  const onShelf=()=>(guestRef?guestButton():"")+'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>'+String(characters.length+(setup.capsule?1:0)).padStart(2,'0')+'</b></button>'+
-   (owner?'<button class="open-shop" data-shop>'+tr("Buy samples","Comprar muestras")+' <span>↗</span></button>':"")+'</div>';
-  function sampleBag(reset=true){
-    if(!owner)return;
-    showDetails(null);
-    resetLink("samples",true);
-    const total=count();
-    const blocked=colors.some((c,i)=>counts[i]>c.limit);
-    const status=c=>!c.limit?tr("Sold out","Agotada"):c.limit===1?tr("1 available","Queda 1"):"";
-    const val=colors.flatMap((c,i)=>counts[i]?[c.code+"."+counts[i]]:[]).join(",");
-    const target="/try/bag?lang="+lang()+"&amp;items="+val;
-    const btn=(slug,name)=>'<button data-preset="'+slug+'">'+name+'</button>';
-    const page='<div class="inner shop-panel"><small>'+tr("PRIVATE · SHOPIFY","PRIVADO · SHOPIFY")+'</small><h2 id="panel-title">'+tr("Build your sample set","Arma tu set de muestras")+'</h2><p>'+tr("Up to nine figures total. T13s arrive assembled without display stands.","Hasta nueve figuras en total. Las T13 vienen armadas y sin soporte.")+'</p>'+
-      '<div class="sample-presets">'+btn("red",tr("One red","Una roja"))+btn("three",tr("Red, blue, black","Roja, azul y negra"))+btn("all",tr("All available colors","Colores disponibles"))+(minis.length?btn("mini",tr("1 capsule","1 cápsula"))+btn("four",tr("Set of 4","Set de 4")):"")+btn("clear",tr("Clear","Vaciar"))+'</div>'+
-      '<div class="sample-rows">'+colors.map((c,i)=>(i===tints.length?'<div class="mini-head"><strong>'+capsule.title[lang()]+'</strong><small>'+tr("Fixed pose · 18+ · Authenticity pending","Pose fija · 18+ · Autenticidad por verificar")+'</small></div>':"")+'<div class="sample-row'+(counts[i]>c.limit?' limited':counts[i]?' picked':'')+'"><button class="sample-pic" data-photo="'+i+'" aria-label="'+tr("Enlarge ","Ampliar ")+pick(i)+'">'+photoTag(c.photo,"",true)+'</button><div><strong>'+pick(i)+'</strong><span>'+USD(c.cents)+'</span>'+(status(c)?'<span class="limit">'+status(c)+'</span>':'')+'</div><div class="qty"><button data-delta="-1" data-index="'+i+'" aria-label="'+tr("Remove ","Quitar ")+pick(i)+'" '+(counts[i]?"":"disabled")+'>−</button><b>'+counts[i]+'</b><button data-delta="1" data-index="'+i+'" aria-label="'+tr("Add ","Agregar ")+pick(i)+'" '+(total+units(i)>9||counts[i]>=c.limit?"disabled":"")+'>+</button></div></div>').join("")+'</div>'+
-      '<div class="shop-total">'+(blocked?'<div class="stock-problem" role="alert">'+tr("Reduce the highlighted quantities to continue.","Reduce las cantidades marcadas para continuar.")+'</div>':'')+'<div class="row" aria-live="polite"><span>'+total+" "+(total===1?tr("figure","figura"):tr("figures","figuras"))+'</span><strong>'+USD(subtotal())+'</strong></div><p class="fine">'+tr("Real purchase. Shopify confirms prices, shipping and taxes before payment. Preview discounts don’t apply.","Compra real. Shopify confirma precios, envío e impuestos antes de pagar. Sin descuentos de prueba.")+'</p>'+
-      (total&&!blocked?open(target,tr("Checkout with Shopify","Pagar con Shopify"),"cta wide"):'<button disabled class="cta wide">'+(blocked?tr("Adjust quantities","Ajusta las cantidades"):tr("Choose an item","Elige un artículo"))+'</button>')+'</div>'+
-      '<button class="go-back" data-back>'+tr("Back to preview","Volver a la vista previa")+'</button></div>';
-    const y=reset?0:dialog.scrollTop;show(page);dialog.scrollTop=y;
-  }
-  function jump(lines){
-    if(!owner)return "";
-    const refs=[];
-    const entries=[...lines];
-    if(!entries.length)return "";
-    const onlyMini=entries.length===1&&entries[0][0].startsWith("new-capsule-03~")&&entries[0][1]===1;
-    const direct=onlyMini?capsuleLinks(setup.capsule,entries[0][0].split("~")[1]):"";
-    let hasFigures=false;
-    for(const [key,q] of entries){
-      const [id,selection]=key.split("~");
-      if(id==="new-capsule-03"&&["single","four"].includes(selection)&&setup.capsule){
-        for(let n=0;n<q;n++)refs.push(selection);
-        continue;
-      }
-      if(id!=="new-figure-kit"||!selection){refs.length=0;break}
-      const codes=selection.startsWith("pick.")?selection.slice(5).split("."):[selection];
-      if(codes.some(c=>!tints.some(o=>o.code===c))){refs.length=0;break}
-      hasFigures=true;
-      for(let n=0;n<q;n++)refs.push(...codes);
-    }
-    const weight=refs.reduce((v,c)=>v+(c==="four"?4:1),0);
-    const matches=weight>0&&weight<=9;
-    const label=hasFigures&&refs.some(c=>c==="single"||c==="four")?tr("Review capsules + assembled figures · No stands","Revisar cápsulas y figuras armadas sin soporte"):hasFigures?tr("Use these colors for assembled samples · No stands","Usar estos colores en muestras armadas sin soporte"):
-      tr("Review samples together","Revisar muestras juntas");
-    const different=tr("Choose samples separately","Elegir muestras por separado");
-    return direct+(weight>9?'<p class="fine">'+tr("Each private order can include up to nine figures.","Cada pedido privado admite hasta nueve figuras.")+'</p>':"")+
-      '<button type="button" class="sample-cross" data-shop data-sample="'+(matches?refs.join("."):"")+'">'+(matches?label:different)+' ↗</button>';
-  }
-  function route(id){
-    if(id==="checkout"||id==="samples"&&guestRef){
-      const ref=id==="checkout"?location.hash.slice("#checkout/".length):guestRef;
-      if(id==="samples")resetLink("checkout/"+ref,true);
-      openGuestBag(ref);return true;
-    }
-    if(id==="samples"){
-      if(owner)sampleBag();
-      else{
-        showDetails(null);
-        show('<div class="inner shop-panel"><small>MISIÓN13</small><h2 id="panel-title">'+tr("Your bag","Tu bolsa")+'</h2><p>'+tr("Open your order link to review the items and pay as a guest.","Abre el enlace de tu pedido para revisarlo y pagar como invitado.")+'</p><button class="cta wide" data-back>'+tr("Browse figures","Ver figuras")+'</button></div>');
-      }
-      return true;
-    }
-    return false;
-  }
+  const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>'+String(characters.length+(setup.capsule?1:0)).padStart(2,'0')+'</b></button></div>';
   function click(el,present,openById,openFilter){
-    const x=el.dataset;
-    if("reopenOrder" in x&&guestRef){resetLink("checkout/"+guestRef,true);openGuestBag(guestRef);return true}
-    if("refTab" in x){openFilter("anime");return true}
-    if(x.related){openById(x.related);return true}
-    if(!owner)return false;
-    if("shop" in x){
-      if("sample" in x){
-        const picks=x.sample.split(".").filter(Boolean);
-        counts=colors.map(c=>picks.filter(code=>code===c.code).length);
-      }
-      sampleBag();return true;
-    }
-    if(!present)return false;
-    if(x.preset){
-      const indexes=({red:[0],three:[0,1,2],all:tints.map((_,i)=>i),mini:[tints.length],four:[tints.length+1],clear:[]})[x.preset];
-      counts=colors.map((c,i)=>Number(c.limit>0&&indexes.includes(i)));sampleBag(false);
-      dialog.querySelector('[data-preset="'+x.preset+'"]')?.focus({preventScroll:true});return true;
-    }
-    if(x.delta){
-      const i=Number(x.index),d=Number(x.delta);
-      if(Number.isInteger(i)&&colors[i]&&((d===1&&count()+units(i)<=9&&counts[i]<colors[i].limit)||(d===-1&&counts[i]>0))){
-        counts[i]+=d;sampleBag(false);
-        const root=dialog.querySelectorAll(".sample-row")[i];
-        (root.querySelector('[data-delta="'+d+'"]:enabled')||root.querySelector('button[data-delta]:enabled'))?.focus({preventScroll:true});
-      }
-      return true;
-    }
-    if(x.photo!==undefined&&colors[Number(x.photo)]){
-      const v=$("#viewer"),i=Number(x.photo);
-      v.innerHTML='<button type="button" aria-label="'+tr("Close enlarged image","Cerrar imagen ampliada")+'">×</button>'+photoTag(colors[i].photo,pick(i),true);
-      v.onclose=()=>{v.onclick=v.onclose=null};v.onclick=()=>v.close();v.showModal();return true;
-    }
-    return false;
+    if(!("refTab" in el.dataset))return false;
+    openFilter("anime");return true;
   }
-  return {orderCount,onShelf,sampleTile,showSample,records,route,click,jump,sampleBag,capsuleLinks};
+  function checkout(bill,result){
+    resetLink("checkout",true);
+    const dest=({USD:["United States","Estados Unidos","Test City","CA","90210"],MXN:["Mexico","México","Ciudad de México","CDMX","06000"],EUR:["Spain","España","Madrid","Madrid","28001"],CLP:["Chile","Chile","Santiago","RM","8320000"],PEN:["Peru","Perú","Lima","Lima","15001"]})[currency()];
+    const field=(label,id,type="text")=>'<label>'+label+'<input id="test-'+id+'" type="'+type+'" required maxlength="100" autocomplete="off" '+(type==="text"?'pattern=".*\\S.*"':"")+'></label>';
+    const native=result.items?'<details class="native"><summary>'+tr("Open this bag in Shopify","Abrir esta bolsa en Shopify")+'</summary><p>'+
+      tr("Actual Shopify sample subtotal, before shipping and tax","Subtotal real de muestras en Shopify, sin envío ni impuestos")+': US$'+(result.shopCents/100).toFixed(2)+'. '+
+      tr("Preview discounts do not apply. Store access required. Paying there places a real order.","No se aplican las ofertas de prueba. Se requiere acceso a la tienda. Pagar allí crea un pedido real.")+
+      '</p><a class="sub-action" target="_blank" rel="noopener noreferrer" href="/try/shopify?lang='+lang()+'&amp;items='+encodeURIComponent(result.items)+'">Shopify ↗</a></details>':"";
+    show('<div class="inner checkout shop-panel"><small>MISIÓN13 / '+tr("TEST","PRUEBA")+'</small><h2 id="panel-title">'+tr("Checkout","Finalizar compra")+'</h2>'+
+      '<button class="edit" data-edit>← '+tr("Edit bag","Editar bolsa")+'</button>'+bill.rows+bill.totals+native+
+      '<form id="delivery-test" autocomplete="off"><h3>'+tr("Contact and delivery","Contacto y envío")+'</h3><p class="fine">'+tr("Use sample details. They stay on this screen.","Usa datos de ejemplo. Solo se verán en esta pantalla.")+'</p>'+
+      '<button type="button" class="edit" data-fill>'+tr("Fill sample address","Usar datos de ejemplo")+'</button>'+
+      field(tr("Email","Correo electrónico"),"email","email")+field(tr("Full name","Nombre completo"),"name")+
+      '<div class="dest">'+tr(dest[0],dest[1])+' · '+currency()+'</div>'+field(tr("Address","Dirección"),"street")+field(tr("City","Ciudad"),"city")+
+      '<div class="split">'+field(tr("State / region","Estado / región"),"state")+field(tr("Postal code","Código postal"),"zip")+'</div>'+
+      '<h3>'+tr("Payment","Pago")+'</h3><div class="test-card">✓ &nbsp;'+tr("Test card · No payment required","Tarjeta de prueba · Sin cobro")+'</div>'+
+      footer()+'<button type="submit" class="cta wide">'+tr("Place test order","Confirmar pedido de prueba")+' · '+bill.amount+'</button></form></div>');
+    panel.querySelector("[data-fill]").onclick=()=>{
+      [tr("demo@mision13.com","prueba@mision13.com"),"Alex Demo",tr("123 Example St","Calle Ejemplo 123"),...dest.slice(2)].forEach((s,i)=>$("#test-"+["email","name","street","city","state","zip"][i]).value=s);
+    };
+    $("#delivery-test").onsubmit=e=>{e.preventDefault();runCart("finish",e.target.querySelector('[type="submit"]'),bill)};
+  }
+  let cartRun=0;
+  async function runCart(step,btn,before){
+    const bill=summary(),token=++cartRun;
+    if((before&&JSON.stringify(before.payload)!==JSON.stringify(bill.payload))||String(bill.payload.total)!==panel.dataset.total){
+      review();$("#cart-error").textContent=tr("Your total changed. Review your bag.","Cambió el total. Revisa tu bolsa.");return;
+    }
+    const label=btn.textContent;
+    btn.disabled=true;btn.textContent=tr("Checking your bag…","Revisando tu bolsa…");
+    try{
+      const response=await fetch("/try/preview-order",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({...bill.payload,step}),signal:AbortSignal.timeout(12000)});
+      if(!response.ok)throw Error();
+      const result=await response.json();
+      if(token!==cartRun||!dialog.open||!btn.isConnected)return;
+      if(result.total!==bill.payload.total||result.currency!==currency()||JSON.stringify(result.lines)!==JSON.stringify([...cart]))throw Error();
+      if(step==="quote"){checkout(bill,result);return}
+      if(!/^TEST-[0-9A-F]{8}$/.test(result.receipt))throw Error();
+      const receipt='<div class="inner shop-panel checkout"><small>MISIÓN13 / '+result.receipt+'</small><h2 id="panel-title">'+tr("Test order confirmed","Pedido de prueba confirmado")+'</h2>'+
+        '<p class="positive">'+tr("Nothing charged, shipped or emailed.","Sin cobro, envío ni correo.")+'</p>'+bill.rows+bill.totals+
+        '<button class="cta wide" data-back>'+tr("Continue shopping","Seguir comprando")+'</button></div>';
+      try{sessionStorage.setItem("m13-latest-test",JSON.stringify({receipt:result.receipt,...bill.payload}))}catch{}
+      cart.clear();bag();resetLink("bag",true);show(receipt);
+    }catch{
+      if(btn.isConnected&&$("#cart-error"))$("#cart-error").textContent=tr("Couldn’t verify this bag. Your items are saved. Please retry.","No se pudo verificar la bolsa. Conservamos tus artículos. Vuelve a intentarlo.");
+    }finally{btn.disabled=false;btn.textContent=label}
+  }
+  return {onShelf,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
 }
 
 const sampleStyles=`
+.checkout .variant,.checkout .dest{color:#c5c9d2;line-height:1.5;margin:4px 0;font-size:13px;overflow-wrap:anywhere}
+.checkout .item>div:nth-child(2){min-width:0;flex:1}.checkout .item>b{white-space:nowrap}
+.checkout .totals{margin:18px 0}.checkout .bill{font-variant-numeric:tabular-nums;justify-content:space-between;margin:8px 0;font-size:14px}
+.checkout .positive{color:#80e7bc}.checkout .grand{padding-top:14px;border-top:1px solid #ffffff20;font-weight:700;font-size:19px}
+.checkout h2{padding-right:24px}.checkout h3{margin:25px 0 10px;font-size:20px}.checkout .continue,.checkout .edit,.native summary{cursor:pointer;color:#eee;font-size:14px;background:none;border:none;min-height:40px;text-decoration:underline;text-underline-offset:4px;padding:6px 0}
+.checkout .continue{display:block;margin:4px auto}.checkout .cta{justify-content:center;min-height:50px;width:100%;font-size:16px;line-height:1.3}
+.checkout .cta:disabled{opacity:.65}.checkout label{display:block;font-size:13px;margin:10px 0;min-width:0}
+.checkout input,.checkout .test-card,.checkout .dest{display:block;width:100%;box-sizing:border-box;padding:12px 13px;border-radius:10px;font:16px/1.4 system-ui;background:#101217;border:1px solid #454953;color:white;margin-top:5px}
+.checkout input:focus{outline:2px solid #ff737e}.checkout .split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.checkout .test-card{font-size:14px;border-color:#40745e;background:#142822;color:#adf5ce}
+#cart-error:not(:empty){color:#ffb1ac;margin:14px 0}.checkout .fine,.native p{font-size:13px;color:#c6cbd3;line-height:1.5}.native{border-top:1px solid #ffffff20;padding-top:10px}.native[open]{padding-bottom:14px}
+
 .checkout-summary{padding:clamp(16px,4vw,30px)}.guest-line{display:grid;grid-template-columns:clamp(48px,13vw,76px) 1fr auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #383c45;font-size:clamp(13px,3.5vw,16px)}
 .guest-line img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px;background:white}.guest-line span{display:block;font-size:13px;color:#bec2cb;line-height:1.35;margin-top:5px}.checkout-summary .guest-info{font:500 13px/1.45 Inter,sans-serif;color:#c2c5ce;margin:13px 0}.guest-total{padding-top:12px;border-top:1px solid #383c45}.checkout-summary a.cta{display:flex;align-items:center;justify-content:center;min-height:52px;font-size:17px}
 .sample-tools,.review-map,.sample-presets,.sample-row,.related-ref{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -461,7 +435,7 @@ async function previewHome(req,env,url) {
       ...reviewHeaders, "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
       "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src https://preview.mision13.com/try/preview-order; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
     }});
   }
   // A cached conditional response could retain the previous visitor's market.

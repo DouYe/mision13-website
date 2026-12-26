@@ -261,6 +261,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
   if(extend&&setup){
     items.splice(1,0,...setup.characters.slice(0,2));
     items.splice(6,0,...setup.characters.slice(2));
+    if(setup.stock)items.splice(1,0,setup.stock);
     if(setup.capsule)items.splice(1,0,setup.capsule);
   }
   const byId=new Map(items.map(p=>[p.id,p]));
@@ -313,7 +314,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const badge=(text,kind="")=>'<span class="signup-confirmed-pill '+kind+'">'+text+'</span>';
   const amount=p=>money(quoteItem(p).finalPrice);
   function controls(){
-    $("#preview-label").textContent=setup?.owner?tr("Private preview · Real purchases only in Buy samples","Vista privada · Compras reales solo en Comprar muestras"):clock==="live"?tr("Preview only · ordering closed","Vista previa · pedidos cerrados"):tr("Price simulation · no live offers or orders","Simulación de precios · sin ofertas ni pedidos reales");
+    $("#preview-label").textContent=extend?tr("Preview · Test checkout · No charges","Vista previa · Compra de prueba · Sin cobros"):tr("Preview only · ordering closed","Vista previa · pedidos cerrados");
     $("#mode").innerHTML='<label for="scenario">'+tr("Preview","Simulación")+'</label><select id="scenario">'+
       Object.keys(clockOrigins).map((k,i)=>'<option value="'+k+'" '+(k===clock?'selected':'')+'>'+[tr("Launch + New Year","Lanzamiento + Año Nuevo"),tr("Launch only","Solo lanzamiento"),tr("New Year only","Solo Año Nuevo"),tr("Today · offers off","Hoy · sin ofertas")][i]+'</option>').join("")+'</select>'+
       '<button data-auth>'+({signed_out:tr("Try signup","Probar registro"),qualifying:tr("Signed in","Sesión activa"),pending:tr("Pending","Pendiente"),redeemed:tr("Redeemed","Canjeado")})[identity]+'</button>';
@@ -363,7 +364,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
     if(p===single&&chosen(p)!=="red"||p.id==="new-clone-8"&&chosen(p)!=="black")return [c.photo];
     return [...new Set([heroPhoto(p),...p.photos,c?.photo].filter(Boolean))];
   }
-  const swatch=c=>({red:"#ec273b",blue:"#1e69ed",gray:"#797e8a",duo:"linear-gradient(115deg,#125ace 50%,#ff9139 50%)",black:"#0e0f14",white:"#fcfcff",silver:"#b9c0c9",clear:"linear-gradient(135deg,#f7fafc,#8ca2b1)",mix:"linear-gradient(90deg,#17171e 50%,#fff 50%)"})[c];
+  const swatch=c=>({yellow:"#f3cf24",red:"#ec273b",blue:"#1e69ed",gray:"#797e8a",duo:"linear-gradient(115deg,#125ace 50%,#ff9139 50%)",black:"#0e0f14",white:"#fcfcff",silver:"#b9c0c9",clear:"linear-gradient(135deg,#f7fafc,#8ca2b1)",mix:"linear-gradient(90deg,#17171e 50%,#fff 50%)"})[c];
   const dot=c=>swatch(c)?'<i aria-hidden="true" style="background:'+swatch(c)+'"></i>':"";
   function chooser(p){
     if(!p.choices.length)return "";
@@ -392,14 +393,13 @@ function start(quote,trioPicks,canonicalDrop,extend){
       (packs?'<button class="alternative" data-sets="'+active+'">'+tr("See preset packs","Ver packs prediseñados")+' ↗</button>':"");
   }
   const wish=p=>'<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>';
-  const ext=extend?.({$,tr,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag,refreshBag:bag});
+  const ext=extend?.({$,tr,panel,cart,bag,summary,review,footer:()=>footer(),currency:()=>m,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag,refreshBag:bag});
   function bag(){
     let total=0,count=0;
     for(const [id,q] of cart){const [slug,size]=id.split("~");count+=q;total+=q*Math.round(100*quoteItem(byId.get(slug),size).finalPrice)}
-    const order=!count&&ext?.orderCount?.();
-    if(order)count=order;
+    if(extend)try{sessionStorage.setItem(storageKey,JSON.stringify({lines:[...cart],clock,identity}))}catch{}
     $("#bag").innerHTML=icon("M4 8H20L21 21H3ZM8 9V7a4 4 0 0 1 8 0v2")+' '+count;
-    $("#bag").ariaLabel=(order?tr("Your bag","Tu bolsa"):tr("Preview bag","Bolsa de prueba"))+" ("+count+")";
+    $("#bag").ariaLabel=tr("Your bag","Tu bolsa")+" ("+count+")";
     return total;
   }
   function list(){
@@ -411,7 +411,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       $("#mode").hidden=filter==="anime"&&!setup.capsule;
       $("#grid").dataset.anime=String(filter==="anime");
     }
-    $("#grid").innerHTML=subset.map((p,i)=>p.reviewOnly?ext.sampleTile(p):'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span>'+(p.formatChoice&&filter==="anime"?'<span class="cap-copy">'+(choice(p)?.subtitle||p.subtitle)[l]+'</span>':"")+'</span></button>'+wish(p)+
+    $("#grid").innerHTML=subset.map((p,i)=>'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span>'+(p.formatChoice&&filter==="anime"?'<span class="cap-copy">'+(choice(p)?.subtitle||p.subtitle)[l]+'</span>':"")+'</span></button>'+wish(p)+
     '<div class="tile">'+offerBox(p)+'<button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>').join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
     bag();
   }
@@ -422,7 +422,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
     $("#language").textContent=tr("ES","EN");$("#language").ariaLabel=tr("Español","English");$("#close").ariaLabel=tr("Close","Cerrar");
     $("#intro").innerHTML='<small>DROP 01 &nbsp; / &nbsp; '+tr("PREVIEW","VISTA PREVIA")+'</small><h1>'+tr("Build your<br>crew","Arma tu<br>equipo")+'<b>.</b></h1><a class="cta" href="#new">'+tr("Explore the drop","Ver colección")+' &nbsp;↓</a>';
     $("#note").textContent=tr("Photos and product illustrations come from the original listings. Check the selected option for what’s included. Prices and delivery are under review. Orders are closed.","Fotos e ilustraciones de las publicaciones originales. Revisa la opción elegida para ver qué incluye. Precios y envíos por confirmar. Pedidos cerrados.");
-    if(setup?.owner)$("#note").textContent=tr("Only the separate sample cart can reach checkout. Prices in the preview bag are for review.","Solo el carrito de muestras permite pagar. Los precios de la bolsa de prueba son de referencia.");
+    if(ext)$("#note").textContent=testNote();
     $("#credit").textContent=tr("Design credit for the articulated model.","Crédito del diseño de la figura articulada.");
     list();
   }
@@ -441,7 +441,6 @@ function start(quote,trioPicks,canonicalDrop,extend){
   function detail(p,reset=true){
     if(reset){activeImage=0;slot=0}
     selected=p;
-    if(p.reviewOnly){resetLink(p.id,true);ext.showSample(p);return}
     const custom=selectedUnits(p);
     if(custom){custom.forEach((v,i)=>{picks[i]=v.code});slot=Math.min(slot,custom.length-1)}
     const option=choice(p);
@@ -461,16 +460,61 @@ function start(quote,trioPicks,canonicalDrop,extend){
       '<div class="inner product"><small>DROP 01 / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
       ((option?.note||p.note)?.[l]||"")+(ext?.records(p,selection)||"")+(custom?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
       chooser(p)+
-      offerBox(p)+details(p)+'<p class="fine">'+tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos.")+'</p>'+
-      '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to preview bag","Agregar a bolsa de prueba")+'"><span>'+tr("Add to test bag","Bolsa de prueba")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div>'+((p===single||p===packs||p.formatChoice)&&ext?ext.jump([[key(p),1]]):"")+'</div>');
+      offerBox(p)+details(p)+'<p class="fine">'+(ext?testNote():tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos."))+'</p>'+
+      '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to bag","Agregar a la bolsa")+'"><span>'+tr("Add to bag","Agregar a la bolsa")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div>'+'</div>');
   }
+  const storageKey="m13-drop-bag-v3";
+  if(extend){
+    try{
+      const state=JSON.parse(sessionStorage.getItem(storageKey));
+      if(state&&Array.isArray(state.lines)){
+        for(const [k,q] of state.lines){
+          const [slug,size]=k.split("~"),p=byId.get(slug);
+          if(!p||!Number.isInteger(q)||q<1||q>(choice(p,size)?.limit||9))continue;
+          if(p.choices.length?(!size||!choice(p,size)&&!trio(p,size)):!!size)continue;
+          if(key(p,size)===k)cart.set(k,q);
+        }
+        if(Object.hasOwn(clockOrigins,state.clock))clock=state.clock;
+        if(["signed_out","qualifying","pending","redeemed"].includes(state.identity))identity=state.identity;
+      }
+    }catch{}
+  }
+  function summary(){
+    const [fee,threshold,dec]=setup.rates[m],scale=10**dec;
+    let subtotal=0,regular=0,free=false;
+    const saved=new Map();
+    const discount=(name,v)=>saved.set(name,(saved.get(name)||0)+v);
+    const rows=[...cart].map(([id,q])=>{
+      const [slug,size]=id.split("~"),p=byId.get(slug),quote=quoteItem(p,size);
+      const cents=q*Math.round(quote.finalPrice*scale);
+      regular+=q*Math.round(quote.regular*scale);subtotal+=cents;
+      free ||= packCount(p,size)>1;
+      for(const {ev,off,pct} of quote.rows)discount(ev.name[l]+" · "+pct+"%",q*Math.round(off*scale));
+      if(quote.emailOff)discount(tr("Welcome","Bienvenida")+" · 5%",q*Math.round(quote.emailOff*scale));
+      return '<div class="item"><div class="thumb">'+image(p,true,size)+'</div><div><strong>'+p.title[l]+'</strong><div class="variant">'+chosenText(p,size)+'</div><span>× '+q+'</span></div><b>'+money(cents/scale)+'</b></div>';
+    }).join("");
+    const shipping=free||subtotal>=threshold*scale?0:Math.round(fee*scale),total=subtotal+shipping;
+    const row=(name,amount,cls="")=>'<div class="row bill '+cls+'"><span>'+name+'</span><strong>'+amount+'</strong></div>';
+    const totals='<div class="totals">'+row(tr("Subtotal","Subtotal"),money(regular/scale))+
+      [...saved].map(([label,v])=>row(label,"−"+money(v/scale),"positive")).join("")+
+      row(tr("Standard delivery","Envío estándar"),shipping?money(fee):tr("Free","Gratis"))+
+      row(tr("Total","Total")+" · "+m,money(total/scale),"grand")+'</div>';
+    return {rows,totals,amount:money(total/scale),payload:{lines:[...cart],currency:m,total,events:current().map(e=>e.id),member:identity==="qualifying"}};
+  }
+  const testNote=()=>tr("Test checkout · No charge or shipment. Taxes excluded.","Compra de prueba · Sin cobro ni envío. No incluye impuestos.");
+  const footer=()=>'<div role="alert" id="cart-error"></div><p class="fine">'+testNote()+'</p>';
   function review(){
     selected=null;resetLink("bag",true);
-    const total=bag();
-    show('<div class="inner"><small>DROP 01 / '+tr("PREVIEW","VISTA PREVIA")+'</small><h2 id="panel-title">'+tr("Your bag","Tu bolsa")+'</h2>'+
-      [...cart].map(([id,q])=>{const [slug,size]=id.split("~"),p=byId.get(slug);return '<div class="item"><div class="thumb">'+(trio(p,size)?stripOfThree(selectedUnits(p,size)):photoTag(choice(p,size)?.photo||p.photo,"",true))+'</div><div><strong>'+p.title[l]+(size?" · "+chosenText(p,size):"")+'</strong><div class="qty"><button data-less="'+id+'" aria-label="'+tr("Remove one ","Quitar una unidad de ")+p.title[l]+'">−</button>'+q+'<button data-add="'+id+'" aria-label="'+tr("Add one ","Agregar una unidad de ")+p.title[l]+'" '+(q>=9?"disabled":"")+'>+</button></div></div><b>'+money(q*quoteItem(p,size).finalPrice)+'</b></div>'}).join("")+
-      (cart.size?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':'<p>'+tr("Your preview bag is empty.","Tu bolsa de prueba está vacía.")+'</p>')+
-      '<p class="fine">'+tr("Shipping and taxes are unconfirmed. Checkout is closed. Nothing will be charged.","Envíos e impuestos por confirmar. Tienda cerrada. No se hará ningún cobro.")+'</p><button class="cta" data-back>'+tr("Keep browsing","Seguir explorando")+'</button>'+(ext?.jump(cart)||"")+'</div>');
+    const total=bag(),bill=ext&&cart.size?summary():null;
+    show('<div class="inner checkout"><small>DROP 01 / '+tr("PREVIEW","VISTA PREVIA")+'</small><h2 id="panel-title">'+tr("Your bag","Tu bolsa")+'</h2>'+
+      [...cart].map(([id,q])=>{
+        const [slug,size]=id.split("~"),p=byId.get(slug),limit=choice(p,size)?.limit||9;
+        return '<div class="item"><div class="thumb">'+image(p,true,size)+'</div><div><strong>'+p.title[l]+'</strong><div class="variant">'+chosenText(p,size)+'</div><div class="qty"><button data-less="'+id+'" aria-label="'+tr("Remove one ","Quitar una unidad de ")+p.title[l]+'">−</button>'+q+'<button data-add="'+id+'" aria-label="'+tr("Add one ","Agregar una unidad de ")+p.title[l]+'" '+(q>=limit?"disabled":"")+'>+</button></div></div><b>'+money(q*quoteItem(p,size).finalPrice)+'</b></div>';
+      }).join("")+
+      (bill?bill.totals+footer()+'<button type="button" class="cta wide" data-checkout>'+tr("Checkout","Finalizar compra")+' · '+bill.amount+' →</button>':
+       cart.size?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':'<p>'+tr("Your bag is empty.","Tu bolsa está vacía.")+'</p>')+
+      '<button class="'+(bill?"continue":"cta")+'" data-back>'+tr("Continue shopping","Seguir comprando")+'</button></div>');
+    if(bill)panel.dataset.total=String(bill.payload.total);
   }
   let historyClose=false,fromHistory=false,opener=null,restoreY=null;
   function locationChanged(){
@@ -478,7 +522,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
     const p=byId.get(id);
     fromHistory=true;
     try{
-      if(ext?.route(id))return;
+      if(ext&&(id==="checkout"||id==="samples")){review();return}
       if(p){
         if(size&&(choice(p,size)||trio(p,size)))sizes.set(id,size);
         if(size==="pick"&&p===single&&palette.length)sizes.set(id,"pick."+picks.slice(0,3).join("."));
@@ -499,13 +543,15 @@ function start(quote,trioPicks,canonicalDrop,extend){
   }
   $("#language").onclick=()=>{l=tr("es","en");resetLink(location.hash);render()};
   $("#market").onchange=e=>{m=e.target.value;resetLink(location.hash);render()};
-  $("#bag").onclick=()=>!cart.size&&ext?.orderCount?.()?ext.route("samples"):review();
+  $("#bag").onclick=review;
   $("#close").onclick=()=>dialog.close();
   dialog.onclose=()=>{
+    ext?.cancel();
+    if(panel.querySelector("#delivery-test"))panel.replaceChildren();
     selected=null;
     if(historyClose)historyClose=false;
     else if(history.state?.dropPanel)history.back();
-    else if(location.hash==="#bag"||location.hash.startsWith("#checkout/")||location.hash==="#samples"||location.hash.startsWith("#new-")){resetLink(filter==="anime"?"anime":"new");$("#new").scrollIntoView()}
+    else if(location.hash==="#bag"||location.hash.startsWith("#checkout")||location.hash==="#samples"||location.hash.startsWith("#new-")){resetLink(filter==="anime"?"anime":"new");$("#new").scrollIntoView()}
     if(opener)document.querySelector('button.card[data-detail="'+opener+'"]')?.focus({preventScroll:true});
     opener=null;
   };
@@ -514,6 +560,8 @@ function start(quote,trioPicks,canonicalDrop,extend){
     const el=e.target.closest("button");if(!el)return;
     const a=el.dataset;
     if(ext?.click(el,!!panel.querySelector(".shop-panel"),id=>detail(byId.get(id)),f=>{filter=f;resetLink(f);list();$("#new").scrollIntoView()}))return;
+    if(ext&&"checkout" in a){ext.runCart("quote",el);return}
+    if(ext&&"edit" in a){review();return}
     if("auth" in a){login();return}
     if(a.identity){
       identity=a.identity;render();if(selected)detail(selected,false);else dialog.close();return;
@@ -600,7 +648,8 @@ function start(quote,trioPicks,canonicalDrop,extend){
     if(a.add||a.less){
       const id=a.add||a.less,q=(cart.get(id)||0)+(a.add?1:-1);
       if(!byId.get(id.split("~")[0])?.prices)return;
-      if(q>0)cart.set(id,Math.min(9,q));else cart.delete(id);
+      const [slug,code]=id.split("~"),limit=choice(byId.get(slug),code)?.limit||9;
+      if(q>0)cart.set(id,Math.min(limit,q));else cart.delete(id);
       review();
     }
     if("back" in a)dialog.close();

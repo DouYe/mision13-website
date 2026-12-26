@@ -53,7 +53,7 @@ test("Only an unambiguous combined selection loads the full catalog",async()=>{
     assert.equal(combinedPreview(new URL(base+q)),false);
     const r=await preview.fetch(new Request(base+q),{},{});
     assert.equal(r.status,200);
-    assert.match(r.headers.get("Content-Security-Policy"),/connect-src 'none'/);
+    assert.match(r.headers.get("Content-Security-Policy"),/connect-src https:\/\/preview\.mision13\.com\/try\/preview-order;.*form-action 'none'/);
     assert.match(r.headers.get("X-Robots-Tag"),/noindex/);
     assert.match(await r.text(),/data-version="first"/);
   }

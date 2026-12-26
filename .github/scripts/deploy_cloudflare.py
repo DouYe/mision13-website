@@ -111,7 +111,11 @@ def check_copy(raw, opening=False, *, review_worker=False):
         launcher = 'if(!["null","http://127.0.0.1:56874",reviewHost].includes(origin)||'
         if text.count(launcher) != 1:
             raise ValueError("Review the private entrypoint origin allowlist")
-        text = text.replace(line, "").replace(launcher, "")
+        # Local test-only delivery form. No named fields or browser form submission.
+        test_form = '<form id="delivery-test" autocomplete="off">'
+        if text.count(test_form)!=1 or "form-action 'none'" not in text or 'body:JSON.stringify({...bill.payload,step})' not in text:
+            raise ValueError("Review preview cart form isolation")
+        text = text.replace(line, "").replace(launcher, "").replace(test_form,"")
     if re.search(r"(?i)(?:\btel\s*:|\+852(?:[\s().-]*\d){8}|https?://(?:localhost|127\.0\.0\.1|admin\.shopify\.com)\b)", text):
         # Keep matches out of deployment logs.
         raise ValueError("Review personal contact information or an internal link")
@@ -518,6 +522,18 @@ def main():
         print("Checked review links on the preview Worker only.")
     elif not options.check:
         sys.exit("Missing preview source references")
+    raw_cart = os.environ.get("DROP01_CART_VARIANTS", "").strip()
+    if raw_cart:
+        refs = json.loads(raw_cart)
+        keys = {"red","blue","black","white","green","yellow","ref-01","ref-02","ref-03","ref-04"}
+        marker = b"/* DROP01_CART_VARIANTS */ null"
+        if (not isinstance(refs,dict) or set(refs)!=keys or
+                not all(isinstance(v,str) and re.fullmatch(r"[1-9]\d{12,16}",v) for v in refs.values()) or
+                len(set(refs.values()))!=len(keys) or preview[0].count(marker)!=1 or marker in brand[0]):
+            raise ValueError("Invalid preview cart mapping")
+        preview = (preview[0].replace(marker,json.dumps(refs,separators=(",",":")).encode()),*preview[1:])
+    elif not options.check:
+        sys.exit("Missing cart mapping")
     capsule = os.environ.get("DROP01_CAPSULE_REVIEW","").strip()
     if capsule:
         preview = bind_capsule_review(preview,capsule)

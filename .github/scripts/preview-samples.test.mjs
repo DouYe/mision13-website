@@ -25,7 +25,7 @@ const unlock=(pass=ticket,origin="null",urlBase=url,view="shop")=>{
     Origin:origin,"Content-Length":String(body.length),"Content-Type":"application/x-www-form-urlencoded"
   }}),{},{});
 };
-test("The four photo-only character cards are visible on the first preview and cannot be purchased",async()=>{
+test("The four figure cards support a test bag without paid checkout",async()=>{
   for(const part of ["/?lang=en&currency=USD","/index.html?currency=MXN&lang=es"]){
     const r=await get(primary,part);
     assert.equal(r.status,200);
@@ -37,10 +37,10 @@ test("The four photo-only character cards are visible on the first preview and c
     assert.doesNotMatch(doc,/Gojo|Megumi|Goku|Mark Grayson|Jujutsu Kaisen|Dragon Ball|Invincible|Super Saiyan|new-mark/i);
     assert.deepEqual(setup.characters.map(c=>c.id),["new-ref-01","new-ref-02","new-ref-03","new-ref-04"]);
     for(const p of setup.characters){
-      assert.ok(p.reviewOnly && !p.prices && !p.variant && !p.product && !p.note && !p.choices.length);
+      assert.ok(p.testOnly && p.prices.length===5 && !p.variant && !p.product && !p.note && !p.choices.length);
       assert.match(p.photo,/^https:\/\/nmx7ht-xp\.myshopify\.com\/cdn\/shop\/files\/S\w+\.webp\?width=832$/);
     }
-    assert.doesNotMatch(doc,/\d{13,}|admin\.shopify\.com|\/cart\/\d/);
+    assert.doesNotMatch(doc.replace(/\/cdn\/shop\/files\/S\w{32,34}\.webp/g,""),/\d{13,}|admin\.shopify\.com|\/cart\/\d/);
     for(const script of doc.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
     assert.doesNotMatch(renderFirstDrop("test",new URL("https://mision13.com/"),"US","en",true,null,{setup}),/new-ref-0[1234]|shopify\.com|\/try\/bag/i);
   }
@@ -127,24 +127,31 @@ test("Capsules keep seller links in review, and send only the selected SKU to pr
   for(const alt of ["single&lang=en&view=checkout&next=example.org","four&lang=de&view=checkout","single&lang=en&view=buy"])
     assert.equal((await get(sample,base+alt,sessionCookie)).status,404);
 });
-test("A shared checkout shows the exact three Shopify lines to a guest without exposing an invoice URL",async()=>{
-  const mapping={single:fake(501),four:fake(502),source:"https://www.aliexpress.us/item/1234567890123456.html",handle:"test-minis-03"};
-  const sample=(await import(code(module.replace("/* DROP01_CAPSULE_REVIEW */ null",JSON.stringify(mapping))))).default;
-  for(const lang of ["en","es"]){
-    const response=await get(sample,"/?lang="+lang);
-    const page=await response.text();
-    const {setup}=unpack(page);
-    assert.equal(setup.owner,false);
-    assert.equal(response.headers.get("Referrer-Policy"),"no-referrer");
-    assert.equal(response.headers.get("Set-Cookie"),null);
-    assert.deepEqual(setup.testOrder.lines.map(v=>v.cents),[484,1892,433]);
-    assert.equal(setup.testOrder.lines.reduce((a,v)=>a+v.cents,0),2809);
-    assert.ok(setup.testOrder.lines.every(row=>row.en&&row.es&&row.detail&&row.detalle&&row.photo.startsWith("https://nmx7ht-xp.myshopify.com/cdn/")));
-    assert.doesNotMatch(page,/Shop_checkout\.html|invoices\/[a-f0-9]{32}|admin\.shopify\.com/);
-    assert.match(page,/Go to checkout/);
-    for(const script of page.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
+test("Customer checkout resolves the active bag including all four figures and never uses an invoice",async()=>{
+  const refs={...Object.fromEntries(["red","blue","black","white","green","yellow"].map((c,i)=>[c,session.colors[i]])),
+    ...Object.fromEntries(session.records.map((r,i)=>["ref-0"+(i+1),r[1]]))};
+  const sample=(await import(code(module.replace("/* DROP01_CART_VARIANTS */ null",JSON.stringify(refs))))).default;
+  const page=await (await get(sample,"/")).text();
+  assert.doesNotMatch(page,/Shop_checkout\.html|invoices\/|admin\.shopify\.com|guestRef|testOrder|openGuestBag/);
+  assert.match(page,/data-checkout/);
+  const body={currency:"USD",member:false,events:[],step:"finish",lines:unpack(page).setup.characters.map(p=>[p.id,1]),total:16396};
+  const post=(obj,origin=url)=>sample.fetch(new Request(url+"/try/preview-order",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify(obj)}),{},{});
+  const result=await (await post(body)).json();
+  assert.deepEqual(result.lines,body.lines);assert.equal(result.matched,4);assert.equal(result.items,undefined);
+  assert.match(result.receipt,/^TEST-/);
+  for(const patch of [{total:1},{lines:[]},{lines:[["new-ref-05",1]]},{lines:[["new-assembled~green",1]]},{lines:[["new-assembled~white",2]]},{lines:[["new-ref-01",4],["new-ref-01",1]]}]){
+    assert.equal((await post({...body,...patch})).status,422);
   }
+  assert.equal((await post(body,"https://example.org")).status,404);
+  const red={...body,step:"quote",lines:[["new-assembled~red",2]],total:5298};
+  const one=await (await post(red)).json();
+  assert.equal(one.items,"red.2");assert.equal(one.receipt,undefined);
+  assert.equal((await get(sample,"/try/shopify?lang=en&items=red.2")).headers.get("Location"),"https://nmx7ht-xp.myshopify.com/cart/"+refs.red+":2?locale=en");
+  assert.equal((await get(sample,"/try/shopify?lang=en&items=ref-01.1")).status,404);
+  const mix=await (await post({...body,lines:[...red.lines,["new-ref-03",1]],total:9397})).json();
+  assert.equal(mix.items,undefined);assert.equal(mix.matched,2);
 });
+
 test("Real cart enforces exact supplier caps, quantities and locale",async()=>{
   const path="/try/bag?items=white.1,red.2&lang=es";
   assert.equal((await get(worker,path)).status,404);
