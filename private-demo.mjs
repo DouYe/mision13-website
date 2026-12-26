@@ -3,11 +3,13 @@
  * Customer-facing demonstration only:
  *   - Combined #3 + #5 integrated coupon table with fixed 7-day UTC timers
  *   - Uniform additive order discounts (-15% + -10% = -25%, optional verified first-time -5% = -30%)
- *   - Genuine permanent proposed Six-Figure Squad $79.99 regular ($59.99 -25% / $55.99 -30%)
+ *   - Editable color mixes, itemized stand choices and regional price proposals
  *   - Synthetic @mision13.com test email identity verification (pending / qualifying / redeemed; no manual opt-out toggle)
- *   - Visible "Nuevos / New arrivals" section in default collection (12 rights-safe provisional previews, non-buyable)
+ *   - Shared New arrivals collection with no cart capability
  *   - Zero-payment in-memory sandbox checkout (zero real PII, zero forms, connect-src 'none')
  */
+
+import { newCollection, collectionArt, mountCollection } from "./_preview_src/discover.js";
 
 const HOSTS = new Set(["mision13.com", "www.mision13.com"]);
 const DEMO_DIGEST = "504183bdc1d9274c0867dd60ffbb0704b9e9cc47284003fba87e8c554d005ede";
@@ -101,7 +103,7 @@ const DEMO_DATA = {
         es: "Figura articulada (~13.5 cm) · manos y accesorios incluidos",
         en: "Articulated figure (~13.5 cm) · hands & accessories included",
       },
-      regular: { USD: 23.99, MXN: 479, EUR: 23.99, CLP: 22990, PEN: 84.9 },
+      regular: { USD: 26.49, MXN: 369, EUR: 23.99, CLP: 22990, PEN: 84.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         { id: "red", swatch: "#e11d28", label: { es: "Rojo", en: "Red" }, images: ["/catalog/assets/squad-red.jpg"] },
@@ -116,18 +118,17 @@ const DEMO_DATA = {
       id: "pack-trio-rgb",
       category: "bundles",
       isPack: true,
-      badge: { es: "PACK FAVORITO · 3 + SOPORTE", en: "FAN FAVORITE · 3 + STAND" },
-      title: { es: "Trío RGB", en: "RGB Trio" },
+      badge: { es: "TRÍO RGB · PERSONALIZABLE", en: "RGB TRIO · CUSTOM COLORS" },
+      title: { es: "Trío Base 13", en: "Base 13 Trio" },
       subtitle: {
-        es: "Rojo + Azul + Verde + 1 soporte · envío gratis",
-        en: "Red + Blue + Green + 1 stand · free shipping",
+        es: "Elige tus 3 figuras. Puedes repetir colores.",
+        en: "Pick any 3 figures. Repeats welcome.",
       },
-      basisLabel: {
-        es: "Por separado (3 Base 13 + 1 soporte)",
-        en: "Individually (3 Base 13 + 1 stand)",
+      pack: {
+        colors: ["red", "blue", "green"], stands: 1,
+        bare: { USD: 52.99, MXN: 729, EUR: 39.99, CLP: 38990, PEN: 149.9 },
       },
-      basis: { USD: 84.96, MXN: 1696, EUR: 84.96, CLP: 81960, PEN: 302.6 },
-      regular: { USD: 49.99, MXN: 929, EUR: 49.99, CLP: 47990, PEN: 189.9 },
+      regular: { USD: 65.99, MXN: 899, EUR: 49.99, CLP: 47990, PEN: 189.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -141,24 +142,22 @@ const DEMO_DATA = {
       id: "pack-squad-6",
       category: "bundles",
       isPack: true,
-      badge: { es: "COLECCIÓN FIJA · 6 COLORES + 2 SOPORTES", en: "FIXED LINEUP · 6 COLORS + 2 STANDS" },
+      badge: { es: "ESCUADRÓN · 6 A TU GUSTO", en: "SQUAD · PICK ANY SIX" },
       title: { es: "Escuadrón de seis", en: "Six-Figure Squad" },
       subtitle: {
-        es: "Los 6 colores fijos Base 13 + 2 soportes (distinto del pack aleatorio) · envío gratis",
-        en: "All 6 fixed Base 13 colors + 2 stands (distinct from random pack) · free shipping",
+        es: "Uno de cada color o tu propia mezcla. Tú eliges los 6.",
+        en: "One of each or your own mix. All 6 are your choice.",
       },
-      basisLabel: {
-        es: "Por separado (6 Base 13 + 2 soportes)",
-        en: "Individually (6 Base 13 + 2 stands)",
+      pack: {
+        colors: ["red", "blue", "green", "white", "black", "yellow"], stands: 2,
+        bare: { USD: 104.99, MXN: 1449, EUR: 69.99, CLP: 66990, PEN: 259.9 },
       },
-      basis: { USD: 169.92, MXN: 3392, EUR: 169.92, CLP: 163920, PEN: 605.2 },
-      // Genuine permanent proposed regular ($79.99 USD): cleanly below Boss Vault ($129.99) and stays <=$60 at -25% ($59.99) & -30% ($55.99)
-      regular: { USD: 79.99, MXN: 1599, EUR: 79.99, CLP: 76990, PEN: 299.9 },
+      regular: { USD: 129.99, MXN: 1789, EUR: 79.99, CLP: 76990, PEN: 299.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "squad-6",
-          label: { es: "6 Colores fijos + 2 Soportes", en: "6 Fixed Colors + 2 Stands" },
+          label: { es: "Seis a tu gusto", en: "Pick six" },
           images: [
             "/catalog/assets/squad-red.jpg",
             "/catalog/assets/squad-blue.jpg",
@@ -177,15 +176,14 @@ const DEMO_DATA = {
       badge: { es: "PACK INICIAL", en: "STARTER PACK" },
       title: { es: "Dúo Base 13", en: "Base 13 Duo" },
       subtitle: {
-        es: "Rojo + Azul + 1 soporte · envío gratis incluido",
-        en: "Red + Blue + 1 stand · free shipping included",
+        es: "Elige tus 2 figuras. Puedes repetir color.",
+        en: "Choose both colors. Matching pairs welcome.",
       },
-      basisLabel: {
-        es: "Por separado (2 Base 13 + 1 soporte)",
-        en: "Individually (2 Base 13 + 1 stand)",
+      pack: {
+        colors: ["red", "blue"], stands: 1,
+        bare: { USD: 39.99, MXN: 529, EUR: 31.99, CLP: 30990, PEN: 119.9 },
       },
-      basis: { USD: 60.97, MXN: 1217, EUR: 60.97, CLP: 58970, PEN: 217.7 },
-      regular: { USD: 39.99, MXN: 799, EUR: 39.99, CLP: 37990, PEN: 149.9 },
+      regular: { USD: 52.99, MXN: 699, EUR: 39.99, CLP: 37990, PEN: 149.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -209,7 +207,7 @@ const DEMO_DATA = {
         es: "Armadura jefe (~14–15 cm) · espadas y manos incluidas",
         en: "Boss armor (~14–15 cm) · blades & extra hands included",
       },
-      regular: { USD: 37.99, MXN: 749, EUR: 35.99, CLP: 36490, PEN: 142.9 },
+      regular: { USD: 40.99, MXN: 569, EUR: 35.99, CLP: 36490, PEN: 142.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -230,7 +228,7 @@ const DEMO_DATA = {
         es: "Armadura táctica (~14–15 cm) · bufanda y accesorios",
         en: "Tactical armor (~14–15 cm) · scarf & gear included",
       },
-      regular: { USD: 38.99, MXN: 779, EUR: 37.99, CLP: 37490, PEN: 146.9 },
+      regular: { USD: 41.49, MXN: 579, EUR: 37.99, CLP: 37490, PEN: 146.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -251,7 +249,7 @@ const DEMO_DATA = {
         es: "Brazos arácnidos articulados (~14–15 cm)",
         en: "Articulated spider-limb rig (~14–15 cm)",
       },
-      regular: { USD: 37.99, MXN: 749, EUR: 35.99, CLP: 36490, PEN: 142.9 },
+      regular: { USD: 40.99, MXN: 569, EUR: 35.99, CLP: 36490, PEN: 142.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -272,7 +270,7 @@ const DEMO_DATA = {
         es: "Blindaje translúcido coleccionable · 2 acabados",
         en: "Collectible translucent armor · 2 finishes",
       },
-      regular: { USD: 37.99, MXN: 749, EUR: 35.99, CLP: 36490, PEN: 142.9 },
+      regular: { USD: 40.99, MXN: 569, EUR: 35.99, CLP: 36490, PEN: 142.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -296,15 +294,11 @@ const DEMO_DATA = {
       badge: { es: "PACK DUELO 1 + 1", en: "1 + 1 DUEL PACK" },
       title: { es: "Duelo Boss (1 + 1)", en: "Boss Duel (1 + 1)" },
       subtitle: {
-        es: "Rojo + 1 Jefe a elegir + 1 soporte · envío gratis",
-        en: "Red + your choice of 1 Boss + 1 stand · free shipping",
+        es: "Elige un color y un jefe. Incluye 1 soporte.",
+        en: "Pick a color and a boss. Includes 1 stand.",
       },
-      basisLabel: {
-        es: "Por separado (1 Base 13 + 1 Jefe + 1 soporte)",
-        en: "Individually (1 Base 13 + 1 Boss + 1 stand)",
-      },
-      basis: { USD: 74.97, MXN: 1487, EUR: 72.97, CLP: 72470, PEN: 275.7 },
-      regular: { USD: 54.99, MXN: 939, EUR: 54.99, CLP: 52990, PEN: 209.9 },
+      pack: { colors: ["red"], stands: 1, bosses: [["filo", "aracno", "purple", "clear"]] },
+      regular: { USD: 74.99, MXN: 939, EUR: 54.99, CLP: 52990, PEN: 209.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -343,15 +337,14 @@ const DEMO_DATA = {
       badge: { es: "BÓVEDA COLECCIONISTA · 3 + 3", en: "COLLECTOR VAULT · 3 + 3" },
       title: { es: "Bóveda Boss 3 + 3", en: "Boss Vault 3 + 3" },
       subtitle: {
-        es: "Trío RGB + 3 Jefes + 2 soportes · envío gratis incluido",
-        en: "RGB Trio + 3 Bosses + 2 stands · free shipping included",
+        es: "Elige 3 colores y el acabado de Unidad 9. Incluye 2 soportes.",
+        en: "Pick 3 colors and the Unidad 9 finish. Includes 2 stands.",
       },
-      basisLabel: {
-        es: "Por separado (3 Base 13 + 3 Jefes + 2 soportes)",
-        en: "Individually (3 Base 13 + 3 Bosses + 2 stands)",
+      pack: {
+        colors: ["red", "blue", "green"], stands: 2,
+        bosses: [["filo"], ["aracno"], ["purple", "clear"]],
       },
-      basis: { USD: 211.92, MXN: 4202, EUR: 205.92, CLP: 204420, PEN: 779.2 },
-      regular: { USD: 129.99, MXN: 2599, EUR: 129.99, CLP: 124990, PEN: 486.9 },
+      regular: { USD: 159.99, MXN: 2199, EUR: 129.99, CLP: 124990, PEN: 486.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -378,7 +371,7 @@ const DEMO_DATA = {
         es: "Brazo articulado encajable (no incluye figura)",
         en: "Snap-fit articulated pose stand (figure not included)",
       },
-      regular: { USD: 12.99, MXN: 259, EUR: 12.99, CLP: 12990, PEN: 47.9 },
+      regular: { USD: 13.29, MXN: 179, EUR: 12.99, CLP: 12990, PEN: 47.9 },
       promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
@@ -389,161 +382,7 @@ const DEMO_DATA = {
       ],
     },
   ],
-  // 12 sanitized, rights-safe New Arrival / Draft preview candidates (visible directly in default "All" view AND "New arrivals" tab; non-buyable)
-  newArrivals: [
-    {
-      id: "new-random-6pack",
-      badge: { es: "NUEVO · BORRADOR PROVISIONAL", en: "NEW · PROVISIONAL DRAFT" },
-      title: { es: "Pack Aleatorio 6 Figuras (Práctica)", en: "Random 6-Figure Practice Pack" },
-      subtitle: {
-        es: "6 figuras articuladas en colores aleatorios (sin soportes garantizados · distinto de Escuadrón de seis fijo).",
-        en: "6 articulated figures in assorted random colors (stands not guaranteed · distinct from fixed Six-Figure Squad).",
-      },
-      priceLabel: { es: "Provisional USD $79.99", en: "Provisional USD $79.99" },
-      statusNote: { es: "Vista previa · muestra QC, envío y stock por confirmar", en: "Preview only · QC sample, shipping & stock pending" },
-      images: ["/catalog/assets/squad-green.jpg", "/catalog/assets/squad-yellow.jpg", "/catalog/assets/squad-white.jpg"],
-    },
-    {
-      id: "new-robot-keychain",
-      badge: { es: "NUEVO · COMPLEMENTO PROVISIONAL", en: "NEW · PROVISIONAL ADD-ON" },
-      title: { es: "Llavero Robot Articulado", en: "Movable Articulated Robot Keychain" },
-      subtitle: {
-        es: "Mini robot metálico articulado pensado como complemento dentro de caja o compra individual con envío.",
-        en: "Compact articulated metal robot charm planned as an in-box add-on or standalone paid-shipping item.",
-      },
-      priceLabel: { es: "USD $7.99 complemento · USD $9.99 + envío solo", en: "USD $7.99 add-on · USD $9.99 + shipping standalone" },
-      statusNote: { es: "Vista previa · muestra física y pruebas 14+ pendientes", en: "Preview only · physical sample & 14+ compliance pending" },
-      images: ["/catalog/assets/prod-real-stand13-hero.jpg"],
-    },
-    {
-      id: "new-transform-kit",
-      badge: { es: "NUEVO · CONCEPTO PROVISIONAL", en: "NEW · PROVISIONAL CONCEPT" },
-      title: { es: "Kit Ligero de Transformación", en: "Lightweight Transformation Kit" },
-      subtitle: {
-        es: "2 cascos originales + 3 piezas de armadura encajables + 3 pares de manos intercambiables (~25 g).",
-        en: "2 original helmets + 3 snap-on armor plates + 3 interchangeable hand pairs (~25 g).",
-      },
-      priceLabel: { es: "USD $9.99 complemento · USD $12.99 + envío solo", en: "USD $9.99 add-on · USD $12.99 + shipping standalone" },
-      statusNote: { es: "Concepto · calibración de ajuste y seguridad pendientes", en: "Concept · fit calibration & safety verification pending" },
-      images: ["/catalog/assets/prod-real-clone8-hero.jpg"],
-    },
-    {
-      id: "new-arcane-sorcerer",
-      badge: { es: "NUEVO · CLASE ORIGINAL (VISTA PREVIA)", en: "NEW · ORIGINAL CLASS (PREVIEW)" },
-      title: { es: "Hechicero Arcano", en: "Arcane Sorcerer" },
-      subtitle: {
-        es: "Concepto de mago articulado original en paleta azul y armadura arcana (imagen de referencia temporal).",
-        en: "Original articulated blue-mage fantasy class concept (temporary studio reference visual).",
-      },
-      priceLabel: { es: "Provisional USD $37.99", en: "Provisional USD $37.99" },
-      statusNote: { es: "Vista previa · derechos escritos, muestra QC y flete pendientes", en: "Preview · written originality docs, QC & freight pending" },
-      images: ["/catalog/assets/prod-real-filo-oscuro-hero.jpg"],
-    },
-    {
-      id: "new-crimson-pyromancer",
-      badge: { es: "NUEVO · CLASE ORIGINAL (VISTA PREVIA)", en: "NEW · ORIGINAL CLASS (PREVIEW)" },
-      title: { es: "Piromante Carmesí", en: "Crimson Pyromancer" },
-      subtitle: {
-        es: "Concepto de piromante articulado carmesí con cuernos y armas de llama (imagen de referencia temporal).",
-        en: "Original horned crimson flame-mage articulated concept (temporary studio reference visual).",
-      },
-      priceLabel: { es: "Provisional USD $37.99", en: "Provisional USD $37.99" },
-      statusNote: { es: "Vista previa · derechos escritos, muestra QC y flete pendientes", en: "Preview · written originality docs, QC & freight pending" },
-      images: ["/catalog/assets/prod-real-spidermech-hero.jpg"],
-    },
-    {
-      id: "new-fantasy-5pack",
-      badge: { es: "NUEVO · PACK PROVISIONAL (5 JEFES)", en: "NEW · PROVISIONAL BUNDLE (5 BOSSES)" },
-      title: { es: "Pack 5 Clases Fantasía", en: "5-Class Fantasy Boss Pack" },
-      subtitle: {
-        es: "Set de 5 clases originales: Hechicero, Piromante, Paladín, Serafín y Arquero Sombra.",
-        en: "5-figure original fantasy bundle: Sorcerer, Pyromancer, Paladin, Seraph & Shadow Archer.",
-      },
-      priceLabel: { es: "Provisional USD $89.99", en: "Provisional USD $89.99" },
-      statusNote: { es: "Vista previa · peso real, envío y documentación pendientes", en: "Preview · measured weight, shipping & docs pending" },
-      images: [
-        "/catalog/assets/prod-real-filo-oscuro-hero.jpg",
-        "/catalog/assets/prod-real-spidermech-hero.jpg",
-        "/catalog/assets/prod-real-dummy9-hero.jpg",
-      ],
-    },
-    {
-      id: "new-abyssal-reaper",
-      badge: { es: "NUEVO · JEFE FANTASÍA (VISTA PREVIA)", en: "NEW · FANTASY BOSS (PREVIEW)" },
-      title: { es: "Segador Abisal", en: "Abyssal Reaper" },
-      subtitle: {
-        es: "Jefe articulado de fantasía oscura con alas y guadaña (evaluación de lote piloto).",
-        en: "Dark-fantasy winged articulated boss with scythe (pilot batch evaluation).",
-      },
-      priceLabel: { es: "Provisional USD $38.99", en: "Provisional USD $38.99" },
-      statusNote: { es: "Vista previa · muestra QC, flete y seguridad 14+ pendientes", en: "Preview · QC sample, shipping & 14+ safety pending" },
-      images: ["/catalog/assets/real-squad-dark.jpg"],
-    },
-    {
-      id: "new-gilded-claw",
-      badge: { es: "NUEVO · MECHA (VISTA PREVIA)", en: "NEW · MECH (PREVIEW)" },
-      title: { es: "Mecha Garra Dorada (Set 2 Piezas)", en: "Gilded Claw Mech (2-Piece Set)" },
-      subtitle: {
-        es: "Set mecha articulado prearmado con 4 garras dorsales de exhibición.",
-        en: "Pre-assembled articulated 4-claw display mecha 2-piece set.",
-      },
-      priceLabel: { es: "Provisional USD $38.99", en: "Provisional USD $38.99" },
-      statusNote: { es: "Vista previa · peso volumétrico y derechos pendientes", en: "Preview · volumetric weight & rights check pending" },
-      images: ["/catalog/assets/prod-real-dummy9-hero.jpg"],
-    },
-    {
-      id: "new-bastion-knights",
-      badge: { es: "NUEVO · CABALLEROS (VISTA PREVIA)", en: "NEW · KNIGHTS (PREVIEW)" },
-      title: { es: "Caballero Bastión y Espectral", en: "Bastion & Spectral Knights" },
-      subtitle: {
-        es: "Caballero blindado pesado y caballero esqueleto plateado con escudos y espadas.",
-        en: "Heavy armored medieval knight and silver skeleton knight with shields & blades.",
-      },
-      priceLabel: { es: "Provisional USD $37.99", en: "Provisional USD $37.99" },
-      statusNote: { es: "Vista previa · verificación de armado, stock y envío pendiente", en: "Preview · assembly state, stock & repeat shipping pending" },
-      images: ["/catalog/assets/upcoming/up-688-j2-knight.jpg"],
-    },
-    {
-      id: "new-trident-seraph",
-      badge: { es: "NUEVO · EDICIÓN ALADA (VISTA PREVIA)", en: "NEW · WINGED EDITION (PREVIEW)" },
-      title: { es: "Serafín Tridente y Kit Arsenal", en: "Trident Seraph & Arsenal Kit" },
-      subtitle: {
-        es: "Titán articulado con alas, tridente y set ampliado de accesorios intercambiables.",
-        en: "Winged articulated titan with trident and expanded swappable gear kit.",
-      },
-      priceLabel: { es: "Provisional USD $29.99", en: "Provisional USD $29.99" },
-      statusNote: { es: "Vista previa · confirmación de armado y flete pendiente", en: "Preview · assembled vs kit state & freight pending" },
-      images: ["/catalog/assets/upcoming/up-688-ak2-undead.jpg"],
-    },
-    {
-      id: "new-alloy-sentinel",
-      badge: { es: "NUEVO · ALEACIÓN DIE-CAST (VISTA PREVIA)", en: "NEW · DIE-CAST ALLOY (PREVIEW)" },
-      title: { es: "Centinela Aleación", en: "Alloy Sentinel" },
-      subtitle: {
-        es: "Guerrero articulado prearmado con piezas metálicas die-cast y armadura ABS (~137 g).",
-        en: "Pre-assembled articulated warrior with die-cast metal + ABS armor (~137 g).",
-      },
-      priceLabel: { es: "Provisional USD $38.99", en: "Provisional USD $38.99" },
-      statusNote: { es: "Vista previa · revisión de articulaciones y pruebas 14+ pendientes", en: "Preview · joint-tension sample & 14+ certs pending" },
-      images: ["/catalog/assets/upcoming/up-688-96-mecha9solid.jpg"],
-    },
-    {
-      id: "new-mono-3pack",
-      badge: { es: "NUEVO · PACK TRIPLE PROVISIONAL", en: "NEW · PROVISIONAL 3-PACK" },
-      title: { es: "Pack Triple Monocromo (Negro / Blanco / Gris)", en: "Monochrome 3-Pack (Black / White / Gray)" },
-      subtitle: {
-        es: "3 figuras articuladas en tonos neutros con accesorios múltiples (alternativa monocroma al Trío RGB).",
-        en: "3 neutral-tone articulated figures with multi-piece gear (monochrome alternative to RGB Trio).",
-      },
-      priceLabel: { es: "Provisional USD $49.99", en: "Provisional USD $49.99" },
-      statusNote: { es: "Vista previa · verificación de armado y flete pendiente", en: "Preview · assembly QC & repeat shipping pending" },
-      images: [
-        "/catalog/assets/real-squad-dark.jpg",
-        "/catalog/assets/squad-white.jpg",
-        "/catalog/assets/prod-real-clone8-hero.jpg",
-      ],
-    },
-  ],
+  newArrivals: newCollection(),
   concepts: [
     {
       id: "display-pod",
@@ -608,8 +447,139 @@ const DEMO_DATA = {
   ],
 };
 
-function clientApp() {
+// The picker, cart editor, checkout and receipt all resolve the same configuration.
+// No custom selection may fall back to the old fixed bundle or to the first color.
+export function packModel(data) {
+  const catalog = new Map(data.products.map(p => [p.id, p]));
+  const colors = catalog.get("squad-base").variants;
+  const product = id => catalog.get(id);
+  const colorSet = new Map(colors.map(c => [c.id, c]));
+  function boss(id, parent, variant, es, en, swatch) {
+    const item = product(parent).variants.find(v => v.id === variant);
+    return { ...item, id, parent, variant, label: { es, en }, swatch };
+  }
+  const rivals = new Map([
+    boss("filo", "filo-oscuro", "redblk", "Filo Oscuro", "Filo Oscuro", "#b82734"),
+    boss("aracno", "spider-mech", "spider-black", "Aracno", "Aracno", "#323745"),
+    boss("purple", "dummy-9", "purple", "Unidad 9 morada", "Unidad 9 purple", "#8248c9"),
+    boss("clear", "dummy-9", "clear", "Unidad 9 cristal", "Unidad 9 crystal", "#dae8ef"),
+  ].map(v => [v.id, v]));
+  function initial(p) {
+    return { colors: [...p.pack.colors], bosses: (p.pack.bosses || []).map(opts => opts[0]), stands: p.pack.stands };
+  }
+  function valid(p, selection) {
+    const spec = p?.pack;
+    if (!spec || !selection) return false;
+    const { colors: chosen, bosses, stands } = selection;
+    const roles = spec.bosses || [];
+    return Array.isArray(chosen) && chosen.length === spec.colors.length && Array.from(chosen).every(id => colorSet.has(id))
+      && Array.isArray(bosses) && bosses.length === roles.length && Array.from(bosses).every((id,i) => roles[i].includes(id) && rivals.has(id))
+      && (stands === spec.stands || (Boolean(spec.bare) && stands === 0));
+  }
+  function key(p, s) {
+    if (!valid(p, s)) throw new RangeError("Incomplete pack");
+    return [p.id, s.colors.join("."), s.bosses.join("."), s.stands].join("::");
+  }
+  function prepare(p, s) {
+    const id = key(p, s);
+    const figures = s.colors.map(c => colorSet.get(c)).concat(s.bosses.map(b => rivals.get(b)));
+    const label = {};
+    for (const lang of ["es","en"]) {
+      const end = lang === "es" ? ["Sin soporte","1 soporte","2 soportes"] : ["No stand","1 stand","2 stands"];
+      label[lang] = figures.map(f => f.label[lang]).concat(end[s.stands]).join(" · ");
+    }
+    const variant = { id, figures, label, images: figures.map(f => f.images[0]) };
+    return { key: id, prod: s.stands ? p : { ...p, regular: p.pack.bare }, selection: s, variant };
+  }
+  function resolve(lineKey) {
+    if (typeof lineKey !== "string" || lineKey.length>180) return null;
+    const parts = lineKey.split("::");
+    const p = product(parts[0]);
+    if (!p) return null;
+    if (!p.pack) {
+      const variant = p.variants.find(v => v.id === parts[1]);
+      return parts.length === 2 && variant ? { key: lineKey, prod: p, variant } : null;
+    }
+    if (parts.length !== 4 || !/^[012]$/.test(parts[3])) return null;
+    const s = { colors: parts[1].split("."), bosses: parts[2] ? parts[2].split(".") : [], stands: Number(parts[3]) };
+    return valid(p, s) ? prepare(p,s) : null;
+  }
+  // Change a whole cart line without modifying other mixes of the same pack.
+  function replace(cart, oldKey, newKey) {
+    if (!cart.has(oldKey) || !resolve(newKey) || oldKey.split("::")[0] !== newKey.split("::")[0]) return false;
+    if (oldKey === newKey) return true;
+    const count = cart.get(oldKey) + (cart.get(newKey) || 0);
+    if (count > 10) return false;
+    cart.delete(oldKey);
+    cart.set(newKey,count);
+    return true;
+  }
+  return { product, colors, rivals, initial, valid, key, prepare, resolve, replace };
+}
+
+// Each currency rounds each discount once per displayed unit. Extend those amounts
+// by quantity so every visible line, discount row and receipt agrees to the minor unit.
+export function quoteUnit(prod, currency, live, status, data) {
+  const market = data.markets[currency];
+  const factor = 10 ** market.dec;
+  const regular = prod.regular[currency];
+  const units = Math.round(regular * factor);
+  const eligible = prod.promoMarkets.includes(currency);
+  const promos = eligible ? live : [];
+  const emailApplied = promos.length > 0 && status === "qualifying";
+  const off = pct => Math.round(units * pct / 100);
+  const rows = promos.map(ev => ({ ev, pct: ev.pct, off: off(ev.pct)/factor }));
+  const emailUnits = emailApplied ? off(data.emailSignupPct) : 0;
+  const saved = promos.reduce((v,ev) => v + off(ev.pct), emailUnits);
+  const totalPct = promos.reduce((v,ev) => v + ev.pct, emailApplied ? data.emailSignupPct : 0);
+  const finalPrice = (units - saved) / factor;
+  return { regular, finalPrice, eligible, promoActive: !!promos.length, emailApplied, emailOff: emailUnits/factor,
+    authState: status, rows, totalOff: saved/factor, totalPct, shipsFree: prod.isPack || finalPrice >= market.threshold };
+}
+
+export function quoteCart(state, data, model, live, status, emailLabel, quote) {
+  const m = data.markets[state.currency];
+  const factor = 10 ** m.dec;
+  const minor = v => Math.round(v * factor);
+  const lines = [];
+  const discounts = new Map();
+  let gross = 0, net = 0, eligible = 0, qtyTotal = 0, figureCount = 0, hasPack = false;
+  const record = (id, label, pct, value) => {
+    if (!value) return;
+    const before = discounts.get(id)?.value || 0;
+    discounts.set(id, { id, label, pct, value: before + value });
+  };
+  for (const [key,qty] of state.cart) {
+    const item = model.resolve(key);
+    if (!item || !Number.isInteger(qty) || qty < 1 || qty > 10) throw new RangeError("Invalid preview line");
+    const { prod, variant } = item;
+    const q = quote(prod,state.currency,live,status,data);
+    const listUnits = minor(q.regular) * qty;
+    const lineUnits = minor(q.finalPrice) * qty;
+    gross += listUnits;
+    net += lineUnits;
+    if (q.promoActive) eligible += listUnits;
+    for (const {ev,pct,off} of q.rows) record(ev.id, ev.name[state.lang]+" (−"+pct+"%)", pct, minor(off)*qty);
+    if (q.emailApplied) record("email_signup",emailLabel,data.emailSignupPct,minor(q.emailOff)*qty);
+    hasPack ||= prod.isPack;
+    qtyTotal += qty;
+    figureCount += (variant.figures?.length || (prod.category === "accessories" ? 0 : 1)) * qty;
+    lines.push({ ...item, qty, eligible: q.eligible, unitReg: q.regular, unitNet: q.finalPrice,
+      lineReg: listUnits/factor, lineNet: lineUnits/factor });
+  }
+  const discLines = [...discounts.values()].map(d => ({ id:d.id, label:d.label, amt:d.value/factor }));
+  const totalPct = [...discounts.values()].reduce((n,d)=>n+d.pct,0);
+  const freeShip = !qtyTotal || hasPack || net >= minor(m.threshold);
+  const shipping = freeShip ? 0 : m.fee;
+  return { lines, qtyTotal, figureCount, regularSub: gross/factor, eligibleSub: eligible/factor, allEligible: eligible>0 && eligible===gross,
+    anyCampaign: !!live.length, authState: status, emailRewardUsed: discounts.has("email_signup"),
+    discLines, totalSaved: (gross-net)/factor, totalPct, effPct: gross ? Math.round((gross-net)*1000/gross)/10 : 0,
+    netSub: net/factor, freeShip, shipping, toFree: freeShip ? 0 : (minor(m.threshold)-net)/factor, grandTotal: (net+minor(shipping))/factor };
+}
+
+function clientApp(packModel, quoteUnit, quoteCart, collectionArt, mountCollection) {
   const DATA = JSON.parse(document.getElementById("demo-data").textContent);
+  const model = packModel(DATA);
   const LAUNCH_MS = Date.parse(DATA.launchTargetUtc);
   const STORAGE_KEY = "m13_sandbox_identity_v1";
   const SYNTHETIC_RE = /^[a-z0-9._+-]{1,24}@mision13\.com$/i;
@@ -645,7 +615,7 @@ function clientApp() {
 
   const state = {
     lang: qs.get("lang") === "en" ? "en" : "es",
-    currency: DATA.markets[qs.get("currency")] ? qs.get("currency") : "USD",
+    currency: Object.hasOwn(DATA.markets, qs.get("currency")) ? qs.get("currency") : DATA.defaultCurrency,
     theme: "dark",
     category: "all",
     presetId: initialPreset.id,
@@ -654,6 +624,8 @@ function clientApp() {
     auth: loadAuth(),
     authFeedback: null,
     selectedVariant: new Map(),
+    mixes: new Map(),
+    editor: null,
     cart: new Map(),
     wishlist: new Set(),
     drawerOpen: false,
@@ -661,7 +633,10 @@ function clientApp() {
     payLabel: "card",
     lastOrder: null,
   };
-  for (const p of DATA.products) state.selectedVariant.set(p.id, p.variants[0].id);
+  for (const p of DATA.products) {
+    if (p.pack) state.mixes.set(p.id, { ...model.initial(p), slot: 0 });
+    else state.selectedVariant.set(p.id, p.variants[0].id);
+  }
 
   function authStatus() {
     const a = state.auth;
@@ -681,7 +656,7 @@ function clientApp() {
       liveStatus: "Reloj real (hoy)",
       toggleToLive: "Reloj real",
       toggleToSim: "Simular 7d",
-      jumpNew: "↓ Ver 12 Nuevos",
+      jumpNew: "Novedades ↓",
       authTitle: "Cuenta de prueba para −5% de 1.ª compra (Sandbox)",
       authSub: "Ingresa solo un correo sintético @mision13.com (sin envío ni guardado de correos reales). El −5% se activa solo al verificar y se aplica una vez por cuenta.",
       authPlaceholder: "new@mision13.com (solo pruebas)",
@@ -693,8 +668,8 @@ function clientApp() {
       authPendingBadge: "Pendiente de verificación · confirma tu correo para activar −5%",
       authQualBadge: "Cuenta verificada · 1.ª compra activa (−5% automático, sin desactivar)",
       authUsedBadge: "Cupón de 1.ª compra ya canjeado en esta cuenta (sin descuento extra)",
-      tabs: { all: "Todo", newArrivals: "Nuevos (12)", bundles: "Packs", core: "Base 13", bosses: "Jefes", accessories: "Soporte", concepts: "Conceptos" },
-      regularPrice: "Precio regular",
+      tabs: { all: "Todo", newArrivals: "Novedades", bundles: "Packs", core: "Base 13", bosses: "Jefes", accessories: "Soporte", concepts: "Conceptos" },
+      regularPrice: "Antes de ofertas",
       emailRow: "Registro por email",
       signUpBtn: "Suscribirme",
       activeBadge: "Activado ✓",
@@ -703,18 +678,13 @@ function clientApp() {
       totalDiscount: "Descuento total",
       discountedPrice: "Precio con descuentos",
       regularOnlyPrice: "Precio regular",
-      excludedBadge: "Excluido de esta oferta",
+      excludedBadge: "Precio México",
       shippingLbl: "Envío",
       taxesLbl: "Impuestos",
       taxesVal: "Se calculan al pagar",
       freeShip: "Gratis",
       addToCart: "Agregar al carrito",
       addedInCart: "En carrito",
-      newSecTitle: "Nuevos · Candidatos en evaluación (12)",
-      newSecLead: "Nuevas figuras, llavero, kit y packs de catálogo integrados en vista previa provisional. No disponibles para compra todavía.",
-      newRefPill: "Imagen de referencia · muestra pendiente",
-      newBtnLocked: "Solo vista previa · no disponible aún",
-      rightsPendingBanner: "Revisión interna de derechos: {n} muestras personales adicionales permanecen fuera de esta vista previa hasta verificación legal (no publicadas ni a la venta).",
       conceptsTitle: "Próximos conceptos (En desarrollo)",
       conceptsLead: "Diseños conceptuales en evaluación. Tu interés se guarda solo en esta pestaña.",
       conceptBadge: "EN DESARROLLO · NO DISPONIBLE",
@@ -770,7 +740,7 @@ function clientApp() {
       liveStatus: "Live clock (today)",
       toggleToLive: "Live Clock",
       toggleToSim: "Simulate 7d",
-      jumpNew: "↓ View 12 New arrivals",
+      jumpNew: "New arrivals ↓",
       authTitle: "Test account for first-time −5% (Sandbox)",
       authSub: "Enter a synthetic @mision13.com test email only (no real emails collected or sent). The −5% activates automatically once verified and redeems once per account.",
       authPlaceholder: "new@mision13.com (test only)",
@@ -782,8 +752,8 @@ function clientApp() {
       authPendingBadge: "Verification pending · confirm email to unlock −5%",
       authQualBadge: "Verified account · first-time −5% auto-active (cannot toggle off)",
       authUsedBadge: "First-time −5% already redeemed on this account (not re-awarded)",
-      tabs: { all: "All", newArrivals: "New arrivals (12)", bundles: "Packs", core: "Base 13", bosses: "Bosses", accessories: "Stand", concepts: "Concepts" },
-      regularPrice: "Regular price",
+      tabs: { all: "All", newArrivals: "New arrivals", bundles: "Packs", core: "Base 13", bosses: "Bosses", accessories: "Stand", concepts: "Concepts" },
+      regularPrice: "Before offers",
       emailRow: "Email sign-up",
       signUpBtn: "Sign up",
       activeBadge: "Active ✓",
@@ -792,18 +762,13 @@ function clientApp() {
       totalDiscount: "Total discount",
       discountedPrice: "Discounted price",
       regularOnlyPrice: "Regular price",
-      excludedBadge: "Excluded from promo",
+      excludedBadge: "Mexico price",
       shippingLbl: "Shipping",
       taxesLbl: "Taxes",
       taxesVal: "Calculated at checkout",
       freeShip: "Free",
       addToCart: "Add to cart",
       addedInCart: "In cart",
-      newSecTitle: "New arrivals · Preview candidates (12)",
-      newSecLead: "Newly researched figures, keychain add-on, transformation kit, and bundles shown directly in preview. Provisional pricing — not yet available for sale.",
-      newRefPill: "Reference photo · sample pending",
-      newBtnLocked: "Preview only · not yet available",
-      rightsPendingBanner: "Internal rights review: {n} additional personal review samples remain excluded from this preview pending legal verification (not published or for sale).",
       conceptsTitle: "Upcoming concepts (In development)",
       conceptsLead: "Concept previews in development. Tapping interest stays only in this tab.",
       conceptBadge: "IN DEVELOPMENT · NOT FOR SALE",
@@ -898,10 +863,6 @@ function clientApp() {
     return DATA.events.filter(ev => ms >= Date.parse(ev.startUtc) && ms < Date.parse(ev.endUtc));
   }
 
-  function isEligible(prod, cur) {
-    return Array.isArray(prod.promoMarkets) && prod.promoMarkets.includes(cur);
-  }
-
   function signInSynthetic(rawInput) {
     const cleaned = String(rawInput || "").trim().toLowerCase();
     if (!SYNTHETIC_RE.test(cleaned)) {
@@ -924,105 +885,12 @@ function clientApp() {
     return true;
   }
 
-  // Additive order discounts on the SAME original merchandise subtotal (Shopify non-Plus Order + Order rule)
   function priceProduct(prod, cur, ms) {
-    const m = DATA.markets[cur];
-    const regular = prod.regular[cur];
-    const eligible = isEligible(prod, cur);
-    const live = eligible ? activeEvents(ms) : [];
-    const promoActive = live.length > 0;
-    const status = authStatus();
-    const emailApplied = eligible && promoActive && status === "qualifying";
-    const rows = [];
-    let totalOff = 0;
-    let totalPct = 0;
-    for (const ev of live) {
-      const off = roundMarket(regular * (ev.pct / 100), m.dec);
-      totalOff = roundMarket(totalOff + off, m.dec);
-      totalPct += ev.pct;
-      rows.push({ ev, pct: ev.pct, off, remainingMs: Math.max(0, Date.parse(ev.endUtc) - ms) });
-    }
-    if (emailApplied) {
-      const off = roundMarket(regular * (DATA.emailSignupPct / 100), m.dec);
-      totalOff = roundMarket(totalOff + off, m.dec);
-      totalPct += DATA.emailSignupPct;
-    }
-    const finalPrice = roundMarket(Math.max(0, regular - totalOff), m.dec);
-    const shipsFree = prod.isPack || finalPrice >= m.threshold;
-    return { regular, finalPrice, eligible, promoActive, emailApplied, authState: status, rows, totalOff, totalPct, shipsFree };
+    return quoteUnit(prod,cur,activeEvents(ms),authStatus(),DATA);
   }
 
   function computeCart(ms) {
-    const m = mkt();
-    const lines = [];
-    let regularSub = 0;
-    let eligibleSub = 0;
-    let qtyTotal = 0;
-    let hasPack = false;
-    const live = activeEvents(ms);
-    const anyCampaign = live.length > 0;
-    const status = authStatus();
-    const emailQualifies = anyCampaign && status === "qualifying";
-
-    for (const [key, qty] of state.cart) {
-      if (qty <= 0) continue;
-      const [prodId, varId] = key.split("::");
-      const prod = DATA.products.find(p => p.id === prodId);
-      if (!prod) continue;
-      const variant = prod.variants.find(v => v.id === varId) || prod.variants[0];
-      const eligible = isEligible(prod, state.currency);
-      const unitReg = prod.regular[state.currency];
-      const lineReg = roundMarket(unitReg * qty, m.dec);
-      if (prod.isPack) hasPack = true;
-      regularSub = roundMarket(regularSub + lineReg, m.dec);
-      if (eligible && anyCampaign) eligibleSub = roundMarket(eligibleSub + lineReg, m.dec);
-
-      let unitOff = 0;
-      if (eligible && anyCampaign) {
-        for (const ev of live) unitOff = roundMarket(unitOff + roundMarket(unitReg * (ev.pct / 100), m.dec), m.dec);
-        if (emailQualifies) unitOff = roundMarket(unitOff + roundMarket(unitReg * (DATA.emailSignupPct / 100), m.dec), m.dec);
-      }
-      const unitNet = roundMarket(Math.max(0, unitReg - unitOff), m.dec);
-      const lineNet = roundMarket(unitNet * qty, m.dec);
-      qtyTotal += qty;
-      lines.push({ key, prod, variant, qty, eligible, unitReg, unitNet, lineReg, lineNet });
-    }
-
-    const discLines = [];
-    let totalSaved = 0;
-    let totalPct = 0;
-    let emailRewardUsed = false;
-    if (eligibleSub > 0 && anyCampaign) {
-      for (const ev of live) {
-        const amt = roundMarket(eligibleSub * (ev.pct / 100), m.dec);
-        if (amt > 0) {
-          discLines.push({ id: ev.id, label: ev.name[state.lang] + " (−" + ev.pct + "%)", amt });
-          totalSaved = roundMarket(totalSaved + amt, m.dec);
-          totalPct += ev.pct;
-        }
-      }
-      if (emailQualifies) {
-        const amt = roundMarket(eligibleSub * (DATA.emailSignupPct / 100), m.dec);
-        if (amt > 0) {
-          discLines.push({ id: "email_signup", label: t().cartEmailRow, amt });
-          totalSaved = roundMarket(totalSaved + amt, m.dec);
-          totalPct += DATA.emailSignupPct;
-          emailRewardUsed = true;
-        }
-      }
-    }
-
-    const netSub = roundMarket(Math.max(0, regularSub - totalSaved), m.dec);
-    const allEligible = eligibleSub > 0 && eligibleSub === regularSub;
-    const effPct = regularSub > 0 ? Math.round((totalSaved / regularSub) * 1000) / 10 : 0;
-    const freeShip = qtyTotal === 0 || hasPack || netSub >= m.threshold;
-    const shipping = qtyTotal === 0 || freeShip ? 0 : m.fee;
-    const toFree = freeShip ? 0 : roundMarket(Math.max(0, m.threshold - netSub), m.dec);
-    const grandTotal = roundMarket(netSub + shipping, m.dec);
-    return {
-      lines, qtyTotal, regularSub, eligibleSub, allEligible, anyCampaign, authState: status, emailRewardUsed,
-      discLines, totalSaved, totalPct, effPct, netSub, freeShip, shipping, toFree, grandTotal,
-    };
+    return quoteCart(state,DATA,model,activeEvents(ms),authStatus(),t().cartEmailRow,quoteUnit);
   }
 
   function esc(str) {
@@ -1048,6 +916,7 @@ function clientApp() {
     const liveLbl = document.getElementById("live-clock-lbl");
 
     jumpNewBtn.textContent = copy.jumpNew;
+    document.getElementById("jump-pack-btn").textContent = state.lang === "es" ? "Arma tu pack ↓" : "Build a pack ↓";
     if (isSim) {
       statusPill.textContent = copy.simStatus;
       statusPill.className = "cal-pill is-sim";
@@ -1066,8 +935,15 @@ function clientApp() {
       }
     }
 
+    const hasOffers = DATA.products.some(p => p.promoMarkets.includes(state.currency));
+    document.getElementById("cal-presets").hidden = !hasOffers;
+    toggleBtn.hidden = !hasOffers;
+    if (!hasOffers) {
+      liveClockRow.hidden = true;
+      statusPill.textContent = state.lang==="es" ? "México · Sin descuentos de evento" : "Mexico · No event discounts";
+    }
     document.getElementById("cal-presets").innerHTML = DATA.presets.map(p =>
-      '<button type="button" class="preset-btn' + (state.presetId === p.id ? " is-active" : "") + '" data-preset="' + esc(p.id) + '" aria-label="preset ' + esc(p.id) + '">' + esc(p.label[state.lang]) + "</button>"
+      '<button type="button" class="preset-btn' + (state.presetId === p.id ? " is-active" : "") + '" data-preset="' + esc(p.id) + '" aria-pressed="' + (state.presetId === p.id) + '">' + esc(p.label[state.lang]) + "</button>"
     ).join("");
   }
 
@@ -1122,11 +998,210 @@ function clientApp() {
     const tabs = t().tabs;
     const keys = ["all", "newArrivals", "bundles", "core", "bosses", "accessories", "concepts"];
     document.getElementById("cat-tabs").innerHTML = keys.map(k =>
-      '<button type="button" class="tab-btn' + (state.category === k ? " is-active" : "") + '" data-cat="' + k + '" aria-label="tab ' + k + '">' + esc(tabs[k]) + "</button>"
+      '<button type="button" class="tab-btn' + (state.category === k ? " is-active" : "") + '" data-cat="' + k + '" aria-pressed="' + (state.category === k) + '">' + esc(tabs[k]) + "</button>"
     ).join("");
   }
 
-  function renderProducts(ms) {
+  const mixCopy = () => state.lang === "es" ? {
+    figure:"Figura", pick:"Elige el color", reset:"Restablecer", only:"Solo figuras",
+    stand:"Con 1 soporte", stands:"Con 2 soportes", opponent:"Elige un jefe", finish:"Acabado de Unidad 9",
+    edit:"Editar pack", save:"Guardar cambios", cancel:"Cancelar", each:"por pack", included:"Incluido",
+    limit:"Máximo 10 packs de la misma combinación.", change:"Cambiar", total:"Total", picked:"Elegiste",
+    saved:"Pack actualizado", added:"Agregado al carrito", selected:"Seleccionado", open:"Arma tu pack", all:"6 colores",
+  } : {
+    figure:"Figure", pick:"Choose color", reset:"Reset", only:"Figures only",
+    stand:"With 1 stand", stands:"With 2 stands", opponent:"Choose a boss", finish:"Unidad 9 finish",
+    edit:"Edit pack", save:"Save changes", cancel:"Cancel", each:"per pack", included:"Included",
+    limit:"Maximum 10 of the same mix.", change:"Change", total:"Total", picked:"Selected",
+    saved:"Pack updated", added:"Added to cart", selected:"Selected", open:"Build a pack", all:"All 6 colors",
+  };
+  const dialog = document.getElementById("mix-dialog");
+  const tell = message => { document.getElementById("mix-status").textContent = message; };
+  const check = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg>';
+  function mixPhotos(prod, mix, variant) {
+    const c = mixCopy();
+    const count = variant.figures.length;
+    return '<div class="lineup lineup-' + count + '" data-pack="' + prod.id + '">' +
+      variant.figures.map((v,i) => {
+        const isBase = i < mix.colors.length;
+        const editable = isBase || prod.pack.bosses[i - mix.colors.length].length > 1;
+        const target = isBase ? i : -1;
+        const active = editable && target === mix.slot;
+        const name = v.label[state.lang];
+        const short = isBase ? name : v.id === "purple" || v.id === "clear" ? "Unidad 9" : name;
+        const label = c.figure + " " + (i+1) + ", " + name + (editable ? ". " + c.change : "");
+        const tag = editable ? "button" : "div";
+        return "<" + tag + ' class="figure-cell' + (active ? " chosen-slot" : "") + '"' +
+          (editable ? ' type="button" data-mix="slot" data-pick="' + target + '" aria-pressed="' + active + '"' : ' role="img"') +
+          ' aria-label="' + esc(label) + '">' +
+          '<img src="' + esc(v.images[0]) + '" alt="" loading="lazy">' +
+          '<span class="slot-number">' + (i+1) + '</span><span class="slot-name"><i style="background:' + esc(v.swatch) + '"></i>' +
+          esc(short) + '</span></' + tag + '>';
+      }).join("") + '</div>';
+  }
+
+  function mixControls(prod, mix, ms) {
+    const lang = state.lang;
+    const c = mixCopy();
+    const slot = Math.max(mix.slot,0);
+    const spec = prod.pack;
+    const bossIndex = spec.bosses?.findIndex(opts => opts.length > 1) ?? -1;
+    let html = '<div class="mix-controls" data-pack="' + prod.id + '">' +
+      '<div class="pick-head"><strong>' + esc(c.pick) + ' <span>· ' + esc(c.figure) + ' ' + (slot+1) + '</span></strong>' +
+      '<button type="button" class="mix-reset" data-mix="reset">' + esc(spec.colors.length===6 ? c.all : c.reset) + "</button></div>" +
+      '<div class="paint-grid" role="group" aria-label="' + esc(c.figure+" "+(slot+1)) + '">' +
+      model.colors.map(v => {
+        const active = v.id === mix.colors[slot];
+        return '<button type="button" class="paint' + (["white","yellow"].includes(v.id) ? " bright" : "") + '" data-mix="color" data-pick="' + v.id +
+          '" aria-pressed="' + active + '" aria-label="' + esc(c.figure+" "+(slot+1)+", "+v.label[lang]) + '">' +
+          '<span class="paint-disc" style="background:' + v.swatch + '">' + (active ? check : "") + "</span>" + esc(v.label[lang]) + "</button>";
+      }).join("") + "</div>";
+    if (bossIndex >= 0) {
+      const opts = spec.bosses[bossIndex];
+      const heading = opts.length===2 ? c.finish : c.opponent;
+      html += '<div class="pick-head boss-head"><strong>' + esc(heading) + '</strong></div>' +
+        '<div class="boss-grid" role="group" aria-label="' + esc(heading) + '">' +
+        opts.map(id => {
+          const b = model.rivals.get(id);
+          const chosen = mix.bosses[bossIndex]===id;
+          return '<button type="button" data-mix="boss" data-pick="' + id + '" aria-pressed="' + chosen + '">' +
+            '<img loading="lazy" src="' + esc(b.images[0]) + '" alt=""><span>' + esc(b.label[lang]) + "</span></button>";
+        }).join("") + "</div>";
+    }
+    if (spec.bare) {
+      html += '<div class="stand-grid">' + [0,spec.stands].map(n => {
+        const price = priceProduct(n ? prod : { ...prod, regular: spec.bare },state.currency,ms).finalPrice;
+        return '<button type="button" data-mix="stands" data-pick="' + n + '" aria-pressed="' + (mix.stands===n) + '">' +
+          '<span>' + esc(n ? n===1 ? c.stand : c.stands : c.only) + '</span><b>' + esc(fmtMoney(price)) + "</b></button>";
+      }).join("") + "</div>";
+    }
+    return html + "</div>";
+  }
+
+  function mixLabel(variant,language=state.lang) {
+    return variant.label[language];
+  }
+  function miniImages(v) {
+    if (!v.figures) return '<img src="' + esc(v.images[0]) + '" alt="">';
+    return '<div class="mini-pack mini-' + v.figures.length + '" aria-hidden="true">' +
+      v.images.map(src => '<img src="' + esc(src) + '" alt="">').join("") + '</div>';
+  }
+  function renderEditor(ms) {
+    if (!state.editor) return;
+    const {oldKey, mix, prod} = state.editor;
+    const c = mixCopy();
+    const item = model.prepare(prod,mix);
+    const price = priceProduct(item.prod,state.currency,ms);
+    const count = state.cart.get(oldKey);
+    const tooMany = oldKey !== item.key && count + (state.cart.get(item.key)||0) > 10;
+    dialog.innerHTML = '<div class="edit-body"><div class="pick-head"><h2 id="mix-heading">' +
+      esc(prod.title[state.lang]) + (count>1 ? " × " + count : "") +
+      '</h2><button type="button" data-edit-cancel class="mix-reset">' + esc(c.cancel) + '</button></div>' +
+      mixPhotos(prod,mix,item.variant) + mixControls(prod,mix,ms) +
+      (tooMany ? '<div role="alert">' + esc(c.limit) + '</div>' : "") +
+      '<button type="button" class="add-btn" data-edit-save' + (tooMany ? " disabled" : "") + ">" +
+      esc(c.save) + " · " + esc(fmtMoney(price.finalPrice*count)) + "</button></div>";
+  }
+  const focusIn = (root,selector) => root?.querySelector(selector)?.focus({preventScroll:true});
+  function startEdit(key) {
+    const item = model.resolve(key);
+    if (!item?.selection || !state.cart.has(key)) return;
+    state.editor = {oldKey:key, prod:model.product(item.prod.id), mix:{...item.selection,slot:0}};
+    renderEditor(nowMs());
+    dialog.showModal();
+  }
+  function saveEdit() {
+    if (!state.editor) return;
+    const {oldKey,prod,mix} = state.editor;
+    const nextKey = model.key(prod,mix);
+    if (!model.replace(state.cart,oldKey,nextKey)) return;
+    state.mixes.set(prod.id,{...mix,slot:0});
+    state.editor = null;
+    dialog.close();
+    renderAll();
+    focusIn(document.getElementById("drawer-body"),'[data-edit-mix="'+nextKey+'"]');
+    tell(mixCopy().saved);
+  }
+  dialog.addEventListener("close", () => { state.editor = null; });
+
+  function choosePart(btn) {
+    const id = btn.closest("[data-pack]")?.dataset.pack;
+    const prod = model.product(id);
+    const editing = dialog.contains(btn);
+    const mix = editing ? state.editor?.mix : state.mixes.get(id);
+    if (!prod?.pack || !mix) return;
+    const value = btn.dataset.pick;
+    const spec = prod.pack;
+    const c = mixCopy();
+    const current = Math.max(0,mix.slot);
+    const next = { ...mix, colors:[...mix.colors], bosses:[...mix.bosses] };
+    let message = "";
+    switch (btn.dataset.mix) {
+      case "slot":
+        if (value === "-1") {
+          const selector = '[data-mix="boss"][aria-pressed="true"]';
+          const boss = (editing ? dialog : btn.closest(".card")).querySelector(selector);
+          boss?.focus({preventScroll:true});
+          boss?.scrollIntoView({block:"nearest"});
+          return;
+        }
+        if (!Number.isInteger(+value) || +value < 0 || +value >= spec.colors.length) return;
+        next.slot = +value;
+        break;
+      case "color":
+        next.colors[current] = value;
+        next.slot = (current + 1) % spec.colors.length;
+        message = c.figure + " " + (current+1) + ", " + model.colors.find(v=>v.id===value)?.label[state.lang] + ". ";
+        break;
+      case "boss": {
+        const idx = spec.bosses?.findIndex(opts => opts.includes(value) && opts.length>1) ?? -1;
+        if (idx < 0) return;
+        next.bosses[idx] = value;
+        message = model.rivals.get(value).label[state.lang] + ". ";
+        break;
+      }
+      case "stands": next.stands = +value; break;
+      case "reset": Object.assign(next, model.initial(prod), {slot:0}); break;
+      default: return;
+    }
+    if (!model.valid(prod,next)) return;
+    const focus = '[data-mix="'+btn.dataset.mix+'"]' + (value===undefined ? "" : '[data-pick="'+value+'"]');
+    if (editing) {
+      const scroll = dialog.scrollTop;
+      state.editor.mix = next;
+      renderEditor(nowMs());
+      dialog.scrollTop = scroll;
+      focusIn(dialog,focus);
+    } else {
+      state.mixes.set(id,next);
+      renderProducts(nowMs(),id);
+      focusIn(document.querySelector('[data-prod-id="'+id+'"]'),focus);
+    }
+    tell(message + c.figure + " " + (next.slot+1) + ", " + model.colors.find(v=>v.id===next.colors[next.slot]).label[state.lang]);
+  }
+
+  const discovery = document.getElementById("new-arrivals-section");
+  const shelf = mountCollection(discovery,DATA.newArrivals,collectionArt,state.wishlist);
+  const currentCategory=()=>shelf.isRoute(location.hash) ? "newArrivals" : location.hash==="#packs" ? "bundles" : "all";
+  state.category=currentCategory();
+  function chooseView(category,scroll=true,keepLocation=false) {
+    state.category = category;
+    const anchor=category==="newArrivals" ? "#new" : category==="bundles" ? "#packs" : "";
+    if (!keepLocation && location.hash !== anchor) {
+      try { history.replaceState(null,"",location.pathname+location.search+anchor); } catch {}
+    }
+    renderAll();
+    if (scroll) document.getElementById(category==="newArrivals" ? "new-arrivals-section" : "cat-tabs")
+      .scrollIntoView({block:"start"});
+  }
+  discovery.onCollectionToggle = full => chooseView(full ? "newArrivals" : "all",false);
+  window.addEventListener("hashchange",()=>{
+    const category=currentCategory();
+    chooseView(category,category!=="newArrivals",true);
+    if (category==="newArrivals")requestAnimationFrame(shelf.jump);
+  });
+
+  function renderProducts(ms, justId) {
     const copy = t();
     const m = mkt();
     const grid = document.getElementById("product-grid");
@@ -1144,14 +1219,16 @@ function clientApp() {
     if (showMain) {
       const anyActive = activeEvents(ms).length > 0;
       const list = DATA.products.filter(p => state.category === "all" || p.category === state.category);
-      grid.innerHTML = list.map(prod => {
-        const varId = state.selectedVariant.get(prod.id) || prod.variants[0].id;
-        const variant = prod.variants.find(v => v.id === varId) || prod.variants[0];
-        const priced = priceProduct(prod, state.currency, ms);
-        const key = prod.id + "::" + variant.id;
+      const markup = list.filter(p => !justId || p.id===justId).map(prod => {
+        const mix = state.mixes.get(prod.id);
+        const pack = mix ? model.prepare(prod,mix) : null;
+        const varId = state.selectedVariant.get(prod.id);
+        const variant = pack?.variant || prod.variants.find(v => v.id === varId) || prod.variants[0];
+        const priced = priceProduct(pack?.prod || prod, state.currency, ms);
+        const key = pack?.key || prod.id + "::" + variant.id;
         const inCart = state.cart.get(key) || 0;
 
-        const variantsHtml = prod.variants.length > 1
+        const variantsHtml = mix ? mixControls(prod,mix,ms) : prod.variants.length > 1
           ? '<div class="variant-row">' + prod.variants.map(v => {
               const sw = v.swatch ? '<span class="swatch" style="background:' + esc(v.swatch) + '"></span>' : "";
               return '<button type="button" class="var-chip' + (v.id === variant.id ? " is-active" : "") + '" data-prod="' + esc(prod.id) + '" data-var="' + esc(v.id) + '">' + sw + esc(v.label[state.lang]) + "</button>";
@@ -1163,7 +1240,7 @@ function clientApp() {
           const eventRowsHtml = priced.rows.map(r =>
             '<div class="ct-row">' +
               '<span class="ct-name">' + esc(r.ev.name[state.lang]) + "</span>" +
-              '<span class="ct-timer" data-timer-end="' + esc(r.ev.endUtc) + '">' + esc(fmtTableTimer(r.remainingMs)) + "</span>" +
+              '<span class="ct-timer" data-timer-end="' + esc(r.ev.endUtc) + '">' + esc(fmtTableTimer(Date.parse(r.ev.endUtc) - ms)) + "</span>" +
               '<span class="ct-pct">−' + r.pct + "%</span>" +
             "</div>"
           ).join("");
@@ -1213,71 +1290,44 @@ function clientApp() {
             "</div>";
         }
 
-        const basisHtml = prod.basis
-          ? '<div class="meta-row"><span>' + esc(prod.basisLabel[state.lang]) + '</span><strong>' + esc(fmtMoney(prod.basis[state.currency])) + "</strong></div>"
-          : "";
-
         const shipVal = priced.shipsFree
           ? '<strong class="is-free">' + esc(copy.freeShip) + "</strong>"
           : '<strong>+' + esc(fmtMoney(m.fee)) + "</strong>";
 
         const metaRowsHtml =
           '<div class="meta-rows">' +
-            basisHtml +
             '<div class="meta-row"><span>' + esc(copy.shippingLbl) + "</span>" + shipVal + "</div>" +
             '<div class="meta-row"><span>' + esc(copy.taxesLbl) + '</span><strong>' + esc(copy.taxesVal) + "</strong></div>" +
           "</div>";
 
-        const btnLabel = inCart > 0 ? copy.addedInCart + " (" + inCart + ") · +1" : copy.addToCart;
+        const btnLabel = inCart === 10 ? (state.lang==="es" ? "Máximo 10 en el carrito" : "Limit of 10 in cart") : inCart > 0 ? copy.addedInCart + " (" + inCart + ") · +1" : copy.addToCart;
 
         return (
           '<article class="card" data-prod-id="' + esc(prod.id) + '">' +
-            '<div class="card-media">' +
-              renderMedia(variant.images, prod.title[state.lang]) +
-              '<span class="card-badge">' + esc(prod.badge[state.lang]) + "</span>" +
-            "</div>" +
+            (mix ? mixPhotos(prod,mix,variant) :
+              '<div class="card-media">' +
+                renderMedia(variant.images, prod.title[state.lang]) +
+                '<span class="card-badge">' + esc(prod.badge[state.lang]) + "</span>" +
+              "</div>") +
             '<div class="card-body">' +
-              '<h3>' + esc(prod.title[state.lang]) + "</h3>" +
+              '<h3>' + esc(prod.title[state.lang]) + (prod.id === "pack-trio-rgb" ? ' <small class="rgb-tag">RGB</small>' : "") + "</h3>" +
               '<p class="card-sub">' + esc(prod.subtitle[state.lang]) + "</p>" +
               variantsHtml +
               '<div class="price-wrap">' + priceBlockHtml + metaRowsHtml + "</div>" +
-              '<button type="button" class="add-btn' + (inCart > 0 ? " is-added" : "") + '" data-add="' + esc(key) + '" aria-label="add ' + esc(prod.id) + '">' + esc(btnLabel) + "</button>" +
+              '<button type="button" class="add-btn' + (inCart > 0 ? " is-added" : "") + '" data-add="' + esc(key) + '" aria-label="' + esc(btnLabel + " · " + prod.title[state.lang]) + '"' + (inCart===10 ? " disabled" : "") + '>' + esc(btnLabel) + "</button>" +
             "</div>" +
           "</article>"
         );
       }).join("");
+      if (justId) {
+        const old = grid.querySelector('[data-prod-id="'+justId+'"]');
+        if (old && markup) old.outerHTML = markup;
+        return;
+      }
+      grid.innerHTML = markup;
     }
 
-    if (showNew) {
-      document.getElementById("new-sec-title").textContent = copy.newSecTitle;
-      document.getElementById("new-sec-lead").textContent = copy.newSecLead;
-      document.getElementById("rights-pending-banner").textContent =
-        copy.rightsPendingBanner.replace("{n}", String(DATA.rightsPendingCount));
-      document.getElementById("new-arrivals-grid").innerHTML = DATA.newArrivals.map(item => {
-        const saved = state.wishlist.has(item.id);
-        return (
-          '<article class="card new-card" data-new-id="' + esc(item.id) + '">' +
-            '<div class="card-media">' +
-              renderMedia(item.images, item.title[state.lang]) +
-              '<span class="card-badge is-new">' + esc(item.badge[state.lang]) + "</span>" +
-              '<span class="ref-photo-pill">' + esc(copy.newRefPill) + "</span>" +
-            "</div>" +
-            '<div class="card-body">' +
-              '<h3>' + esc(item.title[state.lang]) + "</h3>" +
-              '<p class="card-sub">' + esc(item.subtitle[state.lang]) + "</p>" +
-              '<div class="new-price-box">' +
-                '<strong>' + esc(item.priceLabel[state.lang]) + "</strong>" +
-                '<span>' + esc(item.statusNote[state.lang]) + "</span>" +
-              "</div>" +
-              '<div class="new-actions">' +
-                '<span class="locked-pill">' + esc(copy.newBtnLocked) + "</span>" +
-                '<button type="button" class="wish-btn' + (saved ? " is-saved" : "") + '" data-wish="' + esc(item.id) + '">' + (saved ? "♥" : "♡") + "</button>" +
-              "</div>" +
-            "</div>" +
-          "</article>"
-        );
-      }).join("");
-    }
+    if (showNew) shelf.set(state.lang,state.currency,state.category==="newArrivals");
 
     if (showConcepts) {
       document.getElementById("concepts-title").textContent = copy.conceptsTitle;
@@ -1329,7 +1379,7 @@ function clientApp() {
           '<div class="sum-row is-disc"><span>' + esc(copy.sbCharged) + '</span><strong>' + esc(fmtMoney(0, ord.currency)) + "</strong></div>" +
         "</div>" +
         '<div class="cart-lines">' + ord.items.map(it =>
-          '<div class="cart-line"><img src="' + esc(it.img) + '" alt="' + esc(it.title) + '"><div class="cart-line-info"><strong>' + esc(it.title) + " × " + it.qty + '</strong><span>' + esc(it.variant + " · " + it.lineFmt) + "</span></div></div>"
+          '<div class="cart-line">' + it.visual + '<div class="cart-line-info"><strong>' + esc(it.title) + " × " + it.qty + '</strong><span>' + esc(it.variant + " · " + it.lineFmt) + "</span></div></div>"
         ).join("") + "</div>" +
         '<button type="button" class="add-btn" id="sb-done-btn">' + esc(copy.sbDoneBtn) + "</button>";
       return;
@@ -1380,7 +1430,7 @@ function clientApp() {
     if (state.checkoutStep === "review") {
       const m = mkt();
       titleEl.textContent = copy.sbTitle;
-      const digesaWarn = state.currency === "PEN" && (cart.qtyTotal >= 4 || cart.lines.some(l => l.prod.id === "pack-squad-6" || l.prod.id === "pack-boss-vault"))
+      const digesaWarn = state.currency === "PEN" && (cart.figureCount >= 4)
         ? '<div class="sb-warn">' + esc(copy.sbDigesa) + "</div>"
         : "";
       const payHtml = ["card", "express", "wallet"].map(k =>
@@ -1392,6 +1442,10 @@ function clientApp() {
       body.innerHTML =
         '<button type="button" class="sb-back" id="sb-back-btn">' + esc(copy.sbBack) + "</button>" +
         '<div class="sb-banner">' + esc(copy.sbBanner) + "</div>" +
+        '<div class="cart-lines review-lines">' + cart.lines.map(l =>
+          '<div class="cart-line">' + miniImages(l.variant) + '<div class="cart-line-info"><strong>' +
+          esc(l.prod.title[state.lang]) + " × " + l.qty + '</strong><span>' + esc(mixLabel(l.variant)) +
+          ' · ' + esc(fmtMoney(l.lineNet)) + '</span></div></div>').join("") + '</div>' +
         '<div class="sb-card">' +
           '<span class="sb-k">' + esc(copy.sbDestLbl) + "</span>" +
           '<div class="variant-row">' + mktChips + "</div>" +
@@ -1420,10 +1474,12 @@ function clientApp() {
 
     const linesHtml = cart.lines.map(l =>
       '<div class="cart-line">' +
-        '<img src="' + esc(l.variant.images[0]) + '" alt="' + esc(l.prod.title[state.lang]) + '">' +
+        miniImages(l.variant) +
         '<div class="cart-line-info">' +
           '<strong>' + esc(l.prod.title[state.lang]) + "</strong>" +
-          '<span>' + esc(l.variant.label[state.lang]) + " · " + esc(fmtMoney(l.unitNet)) + (l.unitNet < l.unitReg ? " (" + esc(fmtMoney(l.unitReg)) + ")" : "") + "</span>" +
+          '<span>' + esc(mixLabel(l.variant)) + "</span>" +
+          '<b class="line-amount">' + (l.qty>1 ? esc(fmtMoney(l.unitNet)) + ' × ' + l.qty + ' = ' : '') + esc(fmtMoney(l.lineNet)) + '</b>' +
+          (l.prod.pack ? '<button type="button" class="edit-mix" data-edit-mix="' + esc(l.key) + '">' + esc(mixCopy().edit) + '</button>' : '') +
         "</div>" +
         '<div class="qty-ctl">' +
           '<button type="button" data-qty-delta="-1" data-key="' + esc(l.key) + '" aria-label="-">−</button>' +
@@ -1449,7 +1505,9 @@ function clientApp() {
     const isSim = state.simAnchorUtc !== null;
     document.documentElement.lang = state.lang;
     document.documentElement.dataset.theme = state.theme;
-    document.getElementById("top-banner").textContent = isSim ? copy.bannerSim : copy.bannerLive;
+    document.getElementById("top-banner").textContent = state.currency==="MXN" ?
+      (state.lang==="es" ? "Vista previa · Precios en MXN · Sin pedidos ni pagos" : "Preview · Prices in MXN · Orders closed") :
+      isSim ? copy.bannerSim : copy.bannerLive;
     document.getElementById("hero-title").textContent = copy.heroTitle;
     document.getElementById("footer-note").textContent = copy.footerNote;
     document.getElementById("age-note").textContent = copy.ageNote;
@@ -1459,9 +1517,12 @@ function clientApp() {
     lastWindowSig = (ms < LAUNCH_MS ? "pre:" : "post:") + activeEvents(ms).map(e => e.id).join(",");
     renderTopStrip(ms);
     renderAuthBox();
+    document.getElementById("auth-box").hidden = ["newArrivals","concepts"].includes(state.category)
+      || !activeEvents(ms).length || !DATA.products.some(p => p.promoMarkets.includes(state.currency));
     renderTabs();
     renderProducts(ms);
     renderCart(ms);
+    if (state.editor) renderEditor(ms);
     const sheet = document.getElementById("cart-sheet");
     sheet.hidden = !state.drawerOpen;
     document.body.classList.toggle("sheet-open", state.drawerOpen);
@@ -1486,17 +1547,18 @@ function clientApp() {
   document.addEventListener("click", e => {
     const btn = e.target.closest("button");
     if (!btn) return;
+    if (btn.dataset.mix) { choosePart(btn); return; }
+    if (btn.dataset.editMix) { startEdit(btn.dataset.editMix); return; }
+    if (btn.hasAttribute("data-edit-save")) { saveEdit(); return; }
+    if (btn.hasAttribute("data-edit-cancel")) { dialog.close(); return; }
     if (btn.id === "lang-btn") { state.lang = state.lang === "es" ? "en" : "es"; renderAll(); return; }
     if (btn.id === "theme-btn") { state.theme = state.theme === "dark" ? "light" : "dark"; renderAll(); return; }
-    if (btn.id === "jump-new-btn") {
-      state.category = "newArrivals";
-      renderAll();
-      document.getElementById("new-arrivals-section").scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
+    if (btn.id === "jump-new-btn") { chooseView("newArrivals"); return; }
+    if (btn.id === "jump-pack-btn") { chooseView("bundles"); return; }
     if (btn.dataset.openAuth) {
       state.drawerOpen = false;
-      renderAll();
+      if(["newArrivals","concepts"].includes(state.category)) chooseView("all",false);
+      else renderAll();
       const box = document.getElementById("auth-box");
       box.scrollIntoView({ behavior: "smooth", block: "center" });
       const inp = document.getElementById("demo-email-input");
@@ -1577,9 +1639,9 @@ function clientApp() {
         shipFmt: snap.shipping === 0 ? t().cartFree : "+" + fmtMoney(snap.shipping),
         totalFmt: fmtMoney(snap.grandTotal),
         items: snap.lines.map(l => ({
-          img: l.variant.images[0],
+          visual: miniImages(l.variant),
           title: l.prod.title[state.lang],
-          variant: l.variant.label[state.lang],
+          variant: mixLabel(l.variant),
           qty: l.qty,
           lineFmt: fmtMoney(l.lineNet),
         })),
@@ -1593,7 +1655,7 @@ function clientApp() {
     }
     if (btn.id === "sb-done-btn") { state.drawerOpen = false; state.checkoutStep = "cart"; state.lastOrder = null; renderAll(); return; }
     if (btn.dataset.pay) { state.payLabel = btn.dataset.pay; renderCart(nowMs()); return; }
-    if (btn.dataset.sbCur && DATA.markets[btn.dataset.sbCur]) { state.currency = btn.dataset.sbCur; renderAll(); return; }
+    if (btn.dataset.sbCur && Object.hasOwn(DATA.markets,btn.dataset.sbCur)) { state.currency = btn.dataset.sbCur; renderAll(); return; }
     if (btn.id === "clear-cart-btn") { state.cart.clear(); state.checkoutStep = "cart"; renderAll(); return; }
     if (btn.dataset.preset) {
       const p = DATA.presets.find(x => x.id === btn.dataset.preset);
@@ -1605,17 +1667,22 @@ function clientApp() {
       }
       return;
     }
-    if (btn.dataset.cat) { state.category = btn.dataset.cat; renderAll(); return; }
+    if (btn.dataset.cat) { chooseView(btn.dataset.cat); return; }
     if (btn.dataset.prod && btn.dataset.var) { state.selectedVariant.set(btn.dataset.prod, btn.dataset.var); renderProducts(nowMs()); return; }
     if (btn.dataset.add) {
-      const curQty = state.cart.get(btn.dataset.add) || 0;
-      state.cart.set(btn.dataset.add, Math.min(10, curQty + 1));
-      renderProducts(nowMs());
+      const item = model.resolve(btn.dataset.add);
+      if (!item) return;
+      const curQty = state.cart.get(item.key) || 0;
+      state.cart.set(item.key, Math.min(10, curQty + 1));
+      renderProducts(nowMs(),item.prod.id);
       renderCart(nowMs());
+      focusIn(document.getElementById("product-grid"),'[data-add="' + item.key + '"]');
+      tell(mixCopy().added + ". " + mixLabel(item.variant));
       return;
     }
     if (btn.dataset.qtyDelta && btn.dataset.key) {
-      const next = (state.cart.get(btn.dataset.key) || 0) + Number(btn.dataset.qtyDelta);
+      if (!state.cart.has(btn.dataset.key)) return;
+      const next = state.cart.get(btn.dataset.key) + Number(btn.dataset.qtyDelta);
       if (next <= 0) state.cart.delete(btn.dataset.key);
       else state.cart.set(btn.dataset.key, Math.min(10, next));
       renderProducts(nowMs());
@@ -1644,13 +1711,15 @@ function clientApp() {
   });
 
   document.getElementById("cur-select").addEventListener("change", e => {
-    if (DATA.markets[e.target.value]) {
+    if (Object.hasOwn(DATA.markets,e.target.value)) {
       state.currency = e.target.value;
       renderAll();
     }
   });
 
   renderAll();
+  if (state.category==="newArrivals")requestAnimationFrame(shelf.jump);
+  else if (state.category==="bundles")requestAnimationFrame(()=>chooseView("bundles"));
   setInterval(tick, 1000);
 }
 
@@ -1755,7 +1824,7 @@ body.sheet-open{overflow:hidden}
 .ct-row.ct-total{grid-template-columns:minmax(0,1fr) 70px;border-top:1px solid var(--border-hi)}
 .ct-name{padding:8px 8px 8px 11px;font-size:12.5px;font-weight:500;color:var(--text);display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ct-reg .ct-name{color:var(--muted);font-size:12px}
-.ct-reg-val{padding:8px 11px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:line-through;text-decoration-thickness:1.6px;display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums}
+.ct-reg-val{padding:8px 11px;font-size:13px;font-weight:600;color:var(--muted);display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums}
 .ct-timer{padding:8px 9px 8px 4px;font-family:'Inter',ui-monospace,SFMono-Regular,monospace;font-size:11.5px;color:var(--muted);display:flex;align-items:center;justify-content:flex-end;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ct-act{padding:5px 8px 5px 4px;display:flex;align-items:center;justify-content:flex-end}
 .ct-pct{background:var(--col-red);color:var(--red-hi);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;border-left:1px solid var(--border)}
@@ -1778,16 +1847,12 @@ body.sheet-open{overflow:hidden}
 .meta-row strong.is-free{color:var(--green)}
 .add-btn{width:100%;min-height:43px;border-radius:11px;border:none;background:var(--red);color:#fff;font:700 14px 'Inter',sans-serif;cursor:pointer}
 .add-btn.is-added{background:var(--surface-2);color:var(--text);border:1px solid var(--red-bd)}
-/* New Arrivals Section (Directly Visible in Default Collection!) */
-.new-sec{margin-top:24px;padding-top:18px;border-top:2px solid var(--red-bd);scroll-margin-top:66px}
-.new-sec h2{margin:0 0 5px;font-family:'Chakra Petch',sans-serif;font-size:20px}
-.new-sec > p{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.4}
-.new-price-box{margin-top:auto;padding:9px 11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--border-hi);display:flex;flex-direction:column;gap:3px}
-.new-price-box strong{font-family:'Chakra Petch',sans-serif;font-size:16px;color:var(--text)}
-.new-price-box span{font-size:11px;color:var(--amber);line-height:1.35}
-.new-actions{display:flex;align-items:center;gap:6px}
-.locked-pill{flex:1;min-height:38px;padding:0 10px;border-radius:10px;border:1px dashed var(--border-hi);background:var(--surface-2);color:var(--muted);font:600 11.5px 'Inter',sans-serif;display:flex;align-items:center;justify-content:center;text-align:center}
-.rights-banner{margin-top:12px;padding:9px 12px;border-radius:11px;background:var(--surface);border:1px dashed var(--border-hi);font-size:11.5px;color:var(--muted);line-height:1.42}
+#cat-tabs{scroll-margin-top:65px}
+#new-arrivals-section{margin-bottom:5px;--new-top:51px}
+#new-arrivals-section.nc{scroll-margin-top:53px}
+#jump-pack-btn{background:var(--red);color:#fff}
+.jump-new-btn{min-height:33px}
+#auth-box[hidden],#cal-presets[hidden],#cal-reset[hidden]{display:none}
 .concepts{margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}
 .concepts h2{margin:0 0 5px;font-family:'Chakra Petch',sans-serif;font-size:19px}
 .concepts > p{margin:0 0 12px;color:var(--muted);font-size:12.5px}
@@ -1851,6 +1916,69 @@ body.sheet-open{overflow:hidden}
 .pay-chip{min-height:36px;padding:6px 10px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 12px 'Inter',sans-serif;text-align:left;cursor:pointer}
 .pay-chip.is-active{border-color:var(--red);background:var(--red-bg)}
 .clear-btn{width:100%;min-height:36px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--muted);font:600 12px 'Inter',sans-serif;cursor:pointer}
+/* Ordered figure tiles double as slot controls. The left-to-right order is the cart order. */
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+button:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.lineup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:#10131c;isolation:isolate}
+.lineup-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.figure-cell{margin:0;padding:0;border:0;display:grid;place-items:center;background:#10131c;color:white;position:relative;min-width:0;overflow:hidden;aspect-ratio:4/6.65;width:100%;font:700 11px 'Inter',sans-serif;touch-action:manipulation}
+.lineup-2 .figure-cell{aspect-ratio:4/4.6}
+.lineup-6 .figure-cell{aspect-ratio:4/4.55}
+.figure-cell img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center;pointer-events:none}
+button.figure-cell{cursor:pointer}
+.figure-cell::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#04051044,transparent 23%,transparent 66%,#05060dd9 100%)}
+.figure-cell.chosen-slot::after{box-shadow:inset 0 0 0 3px #fa3545}
+.figure-cell:focus-visible{outline-offset:-5px;z-index:2}
+.slot-number,.slot-name{position:absolute;z-index:1;display:flex;align-items:center;justify-content:center}
+.slot-number{top:8px;left:8px;border-radius:50%;background:#090c15c9;border:1px solid #ffffff70;height:21px;width:21px;font-size:11px}
+.chosen-slot .slot-number{background:#cd1024;border-color:#fff}
+.slot-name{bottom:8px;left:0;width:100%;gap:5px;font-size:11px;line-height:15px;text-shadow:0 1px 4px #000}
+.slot-name i{width:10px;height:10px;border-radius:50%;border:1px solid #ffffffb8;box-shadow:0 0 1px #111}
+.rgb-tag{font:700 10px 'Inter',sans-serif;letter-spacing:.08em;margin-left:3px;vertical-align:2px;background:var(--surface-2);color:var(--muted);border:1px solid var(--border-hi);padding:2px 5px;border-radius:5px}
+.mix-controls{display:grid;gap:5px;min-width:0}
+.pick-head{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px}
+.pick-head strong{font-weight:680}
+.pick-head strong span{color:var(--red-hi)}
+.mix-reset,.edit-mix{background:none;border:0;cursor:pointer;color:var(--red-hi);font:650 12px 'Inter',sans-serif;padding:4px 0;min-height:32px}
+.mix-reset{color:var(--muted);font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.paint-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px}
+.paint{border:0;background:none;color:var(--muted);font:600 10.5px 'Inter',sans-serif;display:grid;place-items:center;gap:5px;min-height:53px;padding:3px 0 5px;border-radius:8px;cursor:pointer;touch-action:manipulation}
+.paint-disc{width:30px;height:30px;display:grid;place-items:center;border:1px solid #7d849373;border-radius:50%;color:white}
+.paint.bright .paint-disc,.paint[data-pick="green"] .paint-disc{color:#10151d}
+.paint[aria-pressed="true"]{color:var(--text)}
+.paint[aria-pressed="true"] .paint-disc{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--text)}
+.stand-grid,.boss-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:3px}
+.stand-grid button,.boss-grid button{cursor:pointer;min-height:48px;min-width:0;border-radius:10px;border:1px solid var(--border-hi);padding:6px 4px;background:var(--surface-2);color:var(--text);font:600 11px 'Inter',sans-serif;line-height:1.25;touch-action:manipulation}
+.stand-grid button{display:grid;place-items:center;gap:2px}
+.stand-grid button b{font-size:13px;font-variant-numeric:tabular-nums}
+.stand-grid button span::before{content:"";display:inline-block;margin-right:5px;width:9px;height:9px;border:1px solid var(--muted);border-radius:50%;vertical-align:-1px}
+.stand-grid button[aria-pressed="true"] span::before{background:var(--red-hi);box-shadow:inset 0 0 0 2px var(--surface);border-color:var(--red-hi)}
+.stand-grid button[aria-pressed="true"],.boss-grid button[aria-pressed="true"]{border-color:var(--red-hi);background:var(--red-bg);box-shadow:inset 0 0 0 1px var(--red-hi)}
+.boss-grid{margin:0}
+.boss-grid button{display:flex;align-items:center;text-align:left;gap:6px;padding:5px}
+.boss-grid img{width:36px;height:36px;object-fit:cover;border-radius:6px}
+.boss-head{margin-top:4px}
+#mix-dialog{border:1px solid var(--border-hi);background:var(--surface);color:var(--text);border-radius:18px;width:min(94vw,415px);max-width:none;padding:0;max-height:92dvh;overscroll-behavior:contain;box-shadow:var(--shadow)}
+#mix-dialog::backdrop{background:#02050bcc}
+.edit-body{padding:0 13px 12px;display:grid;gap:9px}
+.edit-body>.pick-head{background:var(--surface);position:sticky;top:0;z-index:4;padding:7px 0 4px}
+.edit-body h2{font:700 17px 'Chakra Petch',sans-serif;margin:0}
+.edit-body .lineup{border-radius:10px;overflow:hidden}
+.edit-body .figure-cell{max-height:24dvh}
+.edit-body .lineup-6 .figure-cell{max-height:16dvh}
+.edit-body>.add-btn{position:sticky;bottom:0;box-shadow:0 8px 0 var(--surface);z-index:2}
+.add-btn:disabled{opacity:.65;cursor:default}
+.cart-line .mini-pack{width:56px;flex:0 0 56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:7px;gap:1px;overflow:hidden}
+.cart-line .mini-pack img{width:100%;height:47px;object-fit:cover;border-radius:0}
+.cart-line .mini-6 img{height:27px}
+.cart-line .mini-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cart-line-info .line-amount{display:block;font-size:12px;margin-top:4px}
+.cart-line-info span,.cart-line-info strong,.sum-row span{overflow-wrap:anywhere}
+.cart-line-info strong{white-space:normal}
+.edit-mix{display:block;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+@media(hover:hover){.paint:hover,.mix-reset:hover,.edit-mix:hover{color:var(--text);background:var(--surface-2)}button.figure-cell:hover img{filter:brightness(1.12)}}
+@media(max-width:380px){.paint{font-size:9.5px}.slot-name{font-size:10px}.pick-head{font-size:11px}.mix-reset{font-size:10px}.cart-line{gap:6px}.cart-line .mini-pack{flex-basis:41px;width:41px}.qty-ctl{gap:2px}.stand-grid button,.boss-grid button{font-size:10px}}
+
 @media(max-width:360px){
   .hdr-in{padding:7px 8px;gap:4px}
   .brand span{font-size:12.5px}
@@ -1871,8 +1999,10 @@ body.sheet-open{overflow:hidden}
 @media(min-width:760px){.sheet{align-items:center}.sheet-panel{border-radius:20px}}
 `;
 
-export function renderDemoHtml(nonce) {
-  const payload = JSON.stringify(DEMO_DATA).replace(/</g, "\\u003c");
+export function renderDemoHtml(nonce, country = "") {
+  const defaults=new Map([["US","USD"],["MX","MXN"],["ES","EUR"],["PE","PEN"],["CL","CLP"]]);
+  const defaultCurrency=defaults.get(country) || "USD";
+  const payload = JSON.stringify({ ...DEMO_DATA, defaultCurrency }).replace(/</g, "\\u003c");
   return (
     '<!doctype html><html lang="es" data-theme="dark"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -1900,20 +2030,17 @@ export function renderDemoHtml(nonce) {
           '<div class="clock-controls">' +
             '<span class="cal-pill is-sim" id="clock-pill"></span>' +
             '<button type="button" class="cal-reset" id="cal-reset"></button>' +
+            '<button type="button" class="jump-new-btn" id="jump-pack-btn"></button>' +
             '<button type="button" class="jump-new-btn" id="jump-new-btn"></button>' +
           "</div>" +
         "</div>" +
         '<div class="live-clock-row" id="live-clock-row" hidden><span id="live-clock-lbl"></span><strong id="live-clock-digits">--:--:--</strong></div>' +
         '<div class="presets" id="cal-presets"></div>' +
       "</section>" +
-      '<section class="auth-box" id="auth-box" aria-label="Sandbox test email identity"></section>' +
       '<nav class="tabs" id="cat-tabs" aria-label="Categories"></nav>' +
+      '<section id="new-arrivals-section" aria-label="New arrivals"></section>' +
+      '<section class="auth-box" id="auth-box" aria-label="Sandbox test email identity"></section>' +
       '<section class="grid" id="product-grid" aria-label="Catalog"></section>' +
-      '<section class="new-sec" id="new-arrivals-section" aria-label="New arrivals">' +
-        '<h2 id="new-sec-title"></h2><p id="new-sec-lead"></p>' +
-        '<div class="grid" id="new-arrivals-grid"></div>' +
-        '<div class="rights-banner" id="rights-pending-banner"></div>' +
-      "</section>" +
       '<section class="concepts" id="concepts-section" aria-label="Concepts">' +
         '<h2 id="concepts-title"></h2><p id="concepts-lead"></p>' +
         '<div class="concept-grid" id="concepts-grid"></div>' +
@@ -1928,8 +2055,10 @@ export function renderDemoHtml(nonce) {
         '<div class="sheet-body" id="drawer-body"></div>' +
       "</section>" +
     "</div>" +
+    '<dialog id="mix-dialog" aria-labelledby="mix-heading"></dialog>' +
+    '<div role="status" class="visually-hidden" id="mix-status" aria-live="polite" aria-atomic="true"></div>' +
     '<script type="application/json" nonce="' + nonce + '" id="demo-data">' + payload + "</script>" +
-    '<script nonce="' + nonce + '">(' + clientApp.toString() + ")();</script>" +
+    '<script nonce="' + nonce + '">(' + clientApp.toString() + ")(" + [packModel,quoteUnit,quoteCart,collectionArt,mountCollection].map(fn=>fn.toString()).join(",") + ");</script>" +
     "</body></html>"
   );
 }
@@ -1960,5 +2089,5 @@ export async function privateDemo(req, url) {
     "Content-Security-Policy":
       "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'",
   };
-  return new Response(req.method === "HEAD" ? null : renderDemoHtml(nonce), { status: 200, headers });
+  return new Response(req.method === "HEAD" ? null : renderDemoHtml(nonce, req.cf?.country), { status: 200, headers });
 }

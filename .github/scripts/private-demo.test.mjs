@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {existsSync, readFileSync} from "node:fs";
 import worker from "../../worker.js";
 import preview from "../../_preview_src/worker.js";
-import {renderDemoHtml} from "../../private-demo.mjs";
+import {renderDemoHtml,quoteUnit} from "../../private-demo.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 const env = {ASSETS: {fetch: async () => new Response("missing", {status: 404})}};
@@ -30,7 +30,7 @@ test("unlisted private-testing route fails closed with 404 + noindex on missing,
 });
 
 test("private-demo HTML and module strictly exclude internal supplier, order, account, IP-sample and live-checkout leakage", () => {
-  const src = read("private-demo.mjs");
+  const src = read("private-demo.mjs") + read("_preview_src/discover.js");
   const html = renderDemoHtml("testnonce123");
   assert.match(html, /<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">/);
   assert.match(src, /connect-src 'none'/);
@@ -97,7 +97,7 @@ test("every media reference in private-demo resolves to a cleared first-party ca
   }
 });
 
-test("Squad 6 permanent $79.99 hierarchy, non-toggleable synthetic email auth, 12 visible New Arrivals, and expiry math", () => {
+test("Editable Squad pricing, non-toggleable synthetic email auth, 30 visible new arrivals and expiry math", () => {
   const html = renderDemoHtml("testnonce123");
   const match = html.match(/id="demo-data">([\s\S]+?)<\/script>/);
   assert.ok(match, "Missing demo-data JSON");
@@ -112,10 +112,10 @@ test("Squad 6 permanent $79.99 hierarchy, non-toggleable synthetic email auth, 1
   assert.deepEqual(data.events.map(e => [e.id, e.pct]), [["launch_drop", 15], ["new_year_eve", 10]]);
   assert.equal(data.emailSignupPct, 5);
 
-  // Squad 6 permanent $79.99 cheaper than Boss Vault $129.99 and eligible in USD/EUR/PEN/CLP (held in MXN)
+  // Squad 6 with both stands stays below Boss Vault and eligible in USD/EUR/PEN/CLP (held in MXN)
   const squad6 = data.products.find(p => p.id === "pack-squad-6");
   const vault = data.products.find(p => p.id === "pack-boss-vault");
-  assert.equal(squad6.regular.USD, 79.99);
+  assert.equal(squad6.regular.USD,129.99);
   assert.ok(squad6.regular.USD < vault.regular.USD);
   assert.deepEqual(squad6.promoMarkets, ["USD", "EUR", "PEN", "CLP"]);
 
@@ -126,8 +126,8 @@ test("Squad 6 permanent $79.99 hierarchy, non-toggleable synthetic email auth, 1
   assert.match(html, /id="demo-email-input"/);
   assert.deepEqual(data.testIdentities.map(t => t.addr), ["new@mision13.com", "pending@mision13.com", "used@mision13.com"]);
 
-  // 12 visible rights-safe New Arrivals in default collection & New arrivals nav tab
-  assert.equal(data.newArrivals.length, 12);
+  // 30 display-only New Arrivals in default collection & New arrivals nav tab
+  assert.equal(data.newArrivals.length, 30);
   assert.equal(data.rightsPendingCount, 5);
   assert.ok(data.newArrivals.some(n => n.id === "new-random-6pack" && n.priceLabel.en.includes("$79.99")));
   assert.ok(data.newArrivals.some(n => n.id === "new-robot-keychain" && n.priceLabel.en.includes("$7.99") && n.priceLabel.en.includes("$9.99")));
@@ -136,44 +136,33 @@ test("Squad 6 permanent $79.99 hierarchy, non-toggleable synthetic email auth, 1
   assert.ok(data.newArrivals.some(n => n.id === "new-crimson-pyromancer"));
   assert.ok(data.newArrivals.some(n => n.id === "new-fantasy-5pack"));
 
-  const roundM = (v, d) => {
-    const f = 10 ** d;
-    return Math.round((v + Number.EPSILON) * f) / f;
-  };
   const evalAt = (prodId, cur, iso, emailQual = false) => {
     const prod = data.products.find(p => p.id === prodId);
     const ms = Date.parse(iso);
-    const dec = data.markets[cur].dec;
-    const reg = prod.regular[cur];
-    if (!prod.promoMarkets.includes(cur)) return reg;
     const active = data.events.filter(e => ms >= Date.parse(e.startUtc) && ms < Date.parse(e.endUtc));
-    if (!active.length) return reg;
-    let off = 0;
-    for (const ev of active) off = roundM(off + roundM(reg * (ev.pct / 100), dec), dec);
-    if (emailQual) off = roundM(off + roundM(reg * (data.emailSignupPct / 100), dec), dec);
-    return roundM(reg - off, dec);
+    return quoteUnit(prod,cur,active,emailQual ? "qualifying" : "signed_out",data).finalPrice;
   };
 
   // Pre-launch = regular even with qualifying email
-  assert.equal(evalAt("squad-base", "USD", "2026-12-27T18:40:59Z", true), 23.99);
-  assert.equal(evalAt("pack-squad-6", "USD", "2026-12-27T18:40:59Z", true), 79.99);
+  assert.equal(evalAt("squad-base", "USD", "2026-12-27T18:40:59Z", true), 26.49);
+  assert.equal(evalAt("pack-squad-6", "USD", "2026-12-27T18:40:59Z", true), 129.99);
   // Active 7d window (-25% normal / -30% qualifying verified email)
-  assert.equal(evalAt("squad-base", "USD", "2026-12-27T19:01:00Z", false), 17.99);
-  assert.equal(evalAt("squad-base", "USD", "2026-12-27T19:01:00Z", true), 16.79);
-  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T19:01:00Z", false), 37.49);
-  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T19:01:00Z", true), 34.99);
-  assert.equal(evalAt("pack-squad-6", "USD", "2026-12-27T19:01:00Z", false), 59.99);
-  assert.equal(evalAt("pack-squad-6", "USD", "2026-12-27T19:01:00Z", true), 55.99);
+  assert.equal(evalAt("squad-base", "USD", "2026-12-27T19:01:00Z", false), 19.87);
+  assert.equal(evalAt("squad-base", "USD", "2026-12-27T19:01:00Z", true), 18.55);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T19:01:00Z", false), 49.49);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T19:01:00Z", true), 46.19);
+  assert.equal(evalAt("pack-squad-6", "USD", "2026-12-27T19:01:00Z", false), 97.49);
+  assert.equal(evalAt("pack-squad-6", "USD", "2026-12-27T19:01:00Z", true), 90.99);
   // Squad 6 stays strictly cheaper than Boss Vault in all active states
   assert.ok(evalAt("pack-squad-6", "USD", "2026-12-27T19:01:00Z", false) < evalAt("pack-boss-vault", "USD", "2026-12-27T19:01:00Z", false));
   assert.ok(evalAt("pack-squad-6", "USD", "2026-12-27T19:01:00Z", true) < evalAt("pack-boss-vault", "USD", "2026-12-27T19:01:00Z", true));
   // MXN still held at regular
-  assert.equal(evalAt("pack-squad-6", "MXN", "2026-12-27T19:01:00Z", true), 1599);
-  assert.equal(evalAt("squad-base", "MXN", "2026-12-27T19:01:00Z", true), 479);
+  assert.equal(evalAt("pack-squad-6", "MXN", "2026-12-27T19:01:00Z", true), 1789);
+  assert.equal(evalAt("squad-base", "MXN", "2026-12-27T19:01:00Z", true), 369);
   // Exact expiry boundaries
-  assert.equal(evalAt("pack-squad-6", "USD", "2027-01-03T18:40:59Z", false), 59.99);
-  assert.equal(evalAt("pack-squad-6", "USD", "2027-01-03T18:41:00Z", false), 71.99);
-  assert.equal(evalAt("pack-squad-6", "USD", "2027-01-03T19:00:00Z", true), 79.99);
+  assert.equal(evalAt("pack-squad-6", "USD", "2027-01-03T18:40:59Z", false), 97.49);
+  assert.equal(evalAt("pack-squad-6", "USD", "2027-01-03T18:41:00Z", false), 116.99);
+  assert.equal(evalAt("pack-squad-6", "USD", "2027-01-03T19:00:00Z", true), 129.99);
 });
 
 test("functional sandbox checkout supports all 5 markets without forms, live auth calls or real charges", () => {

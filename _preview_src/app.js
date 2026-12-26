@@ -1,4 +1,5 @@
 /* MISIÓN13 · Demo catalog. The preview never sends a cart or personal details. */
+import {newCollection, collectionArt, mountCollection, previewPacks} from "./discover.js?v=d296f2f222be";
 (function () {
   const DATA = window.MISION13_PREVIEW;
   // The stylesheet is render-blocking. If it failed, keep the static recovery
@@ -13,7 +14,7 @@
       "regular": "Precio normal",
       "event": "Simular oferta",
       "eventLabel": "Ejemplo de oferta",
-      "eventNotice": "Oferta de prueba · Pedidos y pagos cerrados",
+      "eventNotice": "Simulación de lanzamiento · Sin pedidos ni pagos",
       "alone": "Si lo pides solo",
       "noOrders": "Sin pedidos ni pagos.",
       "vsParts": "menos que por separado",
@@ -60,6 +61,7 @@
       "previewBadge": "VISTA PREVIA",
       "navCatalog": "Catálogo",
       "navBuilder": "Packs",
+      "navNew": "Novedades",
       "navUpcoming": "En desarrollo",
       "navSquad": "Escuadrón",
       "navFaq": "Preguntas",
@@ -99,10 +101,10 @@
       "heroH1": "ELIGE A TU <span>ESCUADRÓN.</span>",
       "heroLead": "Compara los seis colores de <strong>Base 13</strong>, descubre a los jefes y mira qué incluye cada pack. La tienda sigue en preparación.",
       "heroCta1": "Comparar precios →",
-      "heroCta2": "Ver catálogo",
+      "heroCta2": "Arma tu pack",
       "metric1": "Colores Base 13",
       "metric2": "Modelos de jefe",
-      "metric3": "Combinaciones de pack",
+      "metric3": "Packs personalizables",
       "heroFloatTag": "3 FIGURAS + 1 SOPORTE",
       "heroFloatTitle": "Trío RGB",
       "heroFloatBtn": "Ver pack",
@@ -111,7 +113,7 @@
       "trust1P": "Elige uno de los seis colores de Base 13.",
       "trust2T": "Jefes",
       "trust2P": "Filo Oscuro, Clone 8, Aracno y Unidad 9.",
-      "trust3T": "Packs fijos",
+      "trust3T": "Packs a tu gusto",
       "trust3P": "Revisa los colores y la cantidad de soportes de cada pack.",
       "trust4T": "Envío estimado",
       "trust4P": "Los precios son ejemplos. Las tarifas y fechas aún pueden cambiar.",
@@ -119,8 +121,8 @@
       "catTitle": "Figuras, packs y accesorios",
       "catSub": "Toca una imagen para ver los detalles. Las imágenes son ilustrativas. Los colores, los acabados y los accesorios finales pueden variar.",
       "bldKicker": "GUÍA DE PACKS",
-      "bldTitle": "Compara las combinaciones",
-      "bldSub": "Elige un pack para ver sus figuras y soportes. Los colores de cada combinación son fijos.",
+      "bldTitle": "Arma tu pack",
+      "bldSub": "Elige una posición y luego un color. Puedes repetir colores.",
       "bldTotalLbl": "Precio de ejemplo",
       "bldAddBtn": "Añadir pack",
       "upKicker": "LABORATORIO MISIÓN13",
@@ -212,7 +214,7 @@
       "regular": "Regular price",
       "event": "Try event prices",
       "eventLabel": "Event example",
-      "eventNotice": "Event example · Orders and payments closed",
+      "eventNotice": "Simulated launch · Orders and payments closed",
       "alone": "On its own",
       "noOrders": "Preview only. No orders or payments.",
       "vsParts": "less than buying separately",
@@ -259,6 +261,7 @@
       "previewBadge": "PREVIEW",
       "navCatalog": "Catalog",
       "navBuilder": "Packs",
+      "navNew": "New arrivals",
       "navUpcoming": "In development",
       "navSquad": "Squad",
       "navFaq": "FAQ",
@@ -298,10 +301,10 @@
       "heroH1": "PICK YOUR <span>SQUAD.</span>",
       "heroLead": "Explore the six <strong>Base 13</strong> colors, meet the Bosses and see what's in each pack. The store is still in development.",
       "heroCta1": "Compare prices →",
-      "heroCta2": "View catalog",
+      "heroCta2": "Build a pack",
       "metric1": "Base 13 colors",
       "metric2": "Boss models",
-      "metric3": "Pack combinations",
+      "metric3": "Customizable packs",
       "heroFloatTag": "3 FIGURES + 1 STAND",
       "heroFloatTitle": "RGB Trio",
       "heroFloatBtn": "View pack",
@@ -310,7 +313,7 @@
       "trust1P": "Choose one of six Base 13 colors.",
       "trust2T": "Bosses",
       "trust2P": "Filo Oscuro, Clone 8, Aracno and Unidad 9.",
-      "trust3T": "Fixed packs",
+      "trust3T": "Customize your pack",
       "trust3P": "Check the colors and number of stands in each pack.",
       "trust4T": "Shipping estimates",
       "trust4P": "Prices are examples. Rates and dates may change.",
@@ -318,8 +321,8 @@
       "catTitle": "Figures, packs and accessories",
       "catSub": "Tap an image for details. These are reference images. Final colors, finishes and accessories may vary.",
       "bldKicker": "PACK GUIDE",
-      "bldTitle": "Compare the lineups",
-      "bldSub": "Select a pack to see its figures and stands. Each combination has fixed colors.",
+      "bldTitle": "Build a pack",
+      "bldSub": "Pick a position, then a color. Repeat a favorite or mix all six.",
       "bldTotalLbl": "Sample price",
       "bldAddBtn": "Add pack",
       "upKicker": "MISIÓN13 LAB",
@@ -458,16 +461,34 @@
     }
     state.selections.set(product.id, product.variants[0].sku);
   }
+  const kit = previewPacks(DATA.products,bySku);
+  const newSection = byId("new");
+  const newCatalog = newSection && mountCollection(newSection,newCollection(),collectionArt);
+  let expanded = !!newCatalog?.isRoute(location.hash);
+  if(newSection) newSection.onCollectionToggle = full => {
+    expanded = full;
+    newCatalog.set(state.lang,state.currency,full,true);
+    try { history.replaceState(null,"",location.pathname+location.search+(full?"#new":"")); } catch {}
+
+  };
+  window.addEventListener("hashchange",()=>{
+    expanded=!!newCatalog?.isRoute(location.hash);
+    newCatalog?.set(state.lang,state.currency,expanded,true);
+    if(expanded){requestAnimationFrame(newCatalog.jump);return;}
+    const destination=location.hash==="#packs" ? byId("pack-builder") :
+      location.hash ? document.getElementById(location.hash.slice(1)) : null;
+    if(destination)requestAnimationFrame(()=>destination.scrollIntoView({block:"start"}));
+  });
   // A tab may retain demo quantities on refresh. Never restore prices or personal data.
   const cartKey = qaMode ? "m13_check_cart" : "m13_demo_cart_1";
   const maxPerVariant = 50;
   let sessionWarning = false;
   try {
     const saved = JSON.parse(sessionStorage.getItem(cartKey));
-    if (Array.isArray(saved)) for (const entry of saved.slice(0, bySku.size)) {
+    if (Array.isArray(saved)) for (const entry of saved.slice(0, 250)) {
       if (!Array.isArray(entry) || entry.length !== 2) continue;
       const [sku,qty] = entry;
-      if (bySku.has(sku) && Number.isInteger(qty) && qty > 0 && qty <= maxPerVariant) state.cart.set(sku,qty);
+      if (kit.restore(sku) && Number.isInteger(qty) && qty > 0 && qty <= maxPerVariant) state.cart.set(sku,qty);
     }
   } catch {}
   // Only stored cart lines supply these defaults. Never remember a separate browsing history.
@@ -480,7 +501,7 @@
     try {
       if (state.cart.size) sessionStorage.setItem(cartKey,JSON.stringify([...state.cart]));
       else sessionStorage.removeItem(cartKey);
-      if (state.cart.size && examples >= 0) sessionStorage.setItem(offerKey, String(examples));
+      if (state.cart.size && chosenExample !== null) sessionStorage.setItem(offerKey, String(chosenExample));
       else sessionStorage.removeItem(offerKey);
       sessionWarning = false;
     } catch {
@@ -489,7 +510,8 @@
       try { sessionStorage.removeItem(cartKey); sessionStorage.removeItem(offerKey); } catch {}
     }
   }
-  const packs = [...bySku.values()].filter(item => item.components);
+  const packs = () => ["pack-duo-base-13","pack-trio-rgb","pack-squad-6","pack-boss-duel","pack-boss-vault"]
+    .map(id=>bySku.get(state.selections.get(id))).filter(Boolean);
   const parts = item => item.components.map(sku => bySku.get(sku));
   // A bundle counts as one cart line. Show what the buyer would actually receive.
   function physicalSummary() {
@@ -512,7 +534,7 @@
     const key = item.product.id;
     if (state.selections.get(key) !== sku) {
       state.selections.set(key, sku);
-      if (eligible(item)) renderOffers();
+      if (eligible(item) || item.product.bare) renderOffers();
       const card = byId("card-" + key);
       if (card) paintCard(card, item);
     }
@@ -524,7 +546,8 @@
   const title = item => label(item.product.title) + (item.label ? " · " + label(item.label) : "");
   // Preview math only. No browser state is proof of eligibility at checkout.
   const duoSku = "M13-BUNDLE-DUO-RB", trioSku = "M13-BUNDLE-TRIO-RGB";
-  const regularCents = item => Math.round(item.product.prices[state.currency] * 100);
+  const priceSource = item => item.bare ? item.product.bare : item.product;
+  const regularCents = item => Math.round(priceSource(item).prices[state.currency] * 100);
   const delivery = () => DATA.delivery?.[state.currency];
   const offersReady = () => Boolean(byId("precios") && byId("cart-delivery") && delivery() &&
     DATA.products.every(p => Number.isFinite(p.eventPrices?.[state.currency]) && p.eventPrices[state.currency] > 0));
@@ -533,21 +556,24 @@
   // Extra incentive examples are for local rehearsal. Query strings and saved carts cannot enable them.
   const localOfferLab = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(window.location.origin);
   const priceExamples = localOfferLab ? [0,5,10,15] : [0];
-  const pilotProducts = new Set(["squad-base","pack-duo-base-13","pack-trio-rgb","action-stand-13"]);
-  const inExample = item => localOfferLab || state.currency !== "USD" || pilotProducts.has(item.product.id);
-  let examples = -1;
-  if (offersReady() && state.cart.size) {
+  const inExample = () => state.currency !== "MXN";
+  let chosenExample = params.has("regular") ? -1 : null;
+  if (chosenExample === null && offersReady() && state.cart.size) {
     try {
       const saved = sessionStorage.getItem(offerKey);
-      if (priceExamples.map(String).includes(saved)) examples = Number(saved);
+      if (["-1",...priceExamples.map(String)].includes(saved)) chosenExample=Number(saved);
       else if (saved !== null) sessionStorage.removeItem(offerKey);
     } catch {}
   }
+  // A market change should not bring an ineligible discount into Mexico or
+  // silently leave US visitors on the regular price after a Mexico preview.
+  const exampleForMarket = () => inExample() ? chosenExample ?? (state.currency==="USD" ? 0 : -1) : -1;
+  let examples = exampleForMarket();
   const eventCents = item => inExample(item)
-    ? Math.round((item.product.eventPrices?.[state.currency] ?? item.product.prices[state.currency]) * 100)
+    ? Math.round((priceSource(item).eventPrices?.[state.currency] ?? priceSource(item).prices[state.currency]) * 100)
     : regularCents(item);
   const sampleCents = (item, pct) => {
-    if (!priceExamples.includes(pct)) return regularCents(item);
+    if (!inExample() || !priceExamples.includes(pct)) return regularCents(item);
     const raw = eventCents(item);
     // Convert CLP to whole pesos before rounding a per-figure example.
     const step = state.currency === "CLP" ? 100 : 1;
@@ -559,17 +585,17 @@
   const amount = cents => money(cents / 100);
   const cost = (item, qty) => amount(unitCents(item) * qty);
   function quote(lines, pct = examples) {
-    let regular = 0, goods = 0, packsOnly = true, bases = 0;
+    let regular = 0, goods = 0, hasPack = false, bases = 0;
     for (const [sku,n] of lines) {
       const item = bySku.get(sku);
       regular += (priceExamples.includes(pct) ? eventCents(item) : regularCents(item))*n;
       goods += sampleCents(item,pct)*n;
-      if (!item.components) packsOnly = false;
+      if (item.components) hasPack = true;
       if (eligible(item)) bases += n;
     }
     const rate = delivery();
     const threshold = rate ? Math.round(rate.threshold * 100) : 0;
-    const left = goods && !packsOnly ? Math.max(0, threshold - goods) : 0;
+    const left = goods && !hasPack ? Math.max(0, threshold - goods) : 0;
     const shipping = left ? Math.round(rate.fee * 100) : 0;
     return { regular, goods, bases, saved:regular-goods, shipping, left, threshold, total:goods+shipping };
   }
@@ -580,7 +606,7 @@
   const currentSingle = () => bySku.get(state.selections.get("squad-base"));
   const escape = text => String(text).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
-  // An event example is opt-in. The default is the actually assigned market catalog.
+  // The US opens on the same explicitly simulated launch proposal as the mobile demo.
   function optionButtons(scope, showExtras = true) {
     const mode = (key,value,on) => `<button type="button" id="${scope}-${key}" data-try="${value}" aria-pressed="${on}">${t(key)}</button>`;
     const choice = (key, value) => {
@@ -588,6 +614,7 @@
       return `<button type="button" id="${scope}-${key}" data-try="${value}" aria-pressed="${on}">
         <span aria-hidden="true">${on ? "✓" : "+"}</span>${t(key)} <b>−${value}%</b></button>`;
     };
+    if (state.currency==="MXN") return "";
     const modes = `<div class="offer-choices offer-mode" role="group" aria-label="${t("priceRegion")}">${mode("regular",-1,examples<0)}${mode("event",0,examples>=0)}</div>`;
     if (!localOfferLab || examples < 0) return modes;
     return modes + (showExtras ? `<div class="try-label">${t("offerIntro")}</div>
@@ -598,8 +625,8 @@
   }
   function optionPrompt() {
     if (examples < 0) return t("noOrders");
-    if (!localOfferLab) return t(state.currency === "USD" ? "pilotScope" : "previewOnly");
-    if (examples === 0) return t("welcomeScope");
+    if (state.currency==="MXN") return state.lang==="es"?"Precio México · sin descuentos de evento":"Mexico prices · no event discounts";
+    if (!localOfferLab || examples===0) return state.lang==="es"?"Ejemplo de lanzamiento · 25% de descuento · Sin pedidos":"Launch example · 25% off · Orders closed";
     return "Base 13 · " + priceLabel() + " · −" + examples + "% · " + cost(currentSingle(),1);
   }
   function bindExamples(host) {
@@ -614,6 +641,7 @@
         const active = examples === value || examples === 15;
         examples += active ? -value : value;
       }
+      chosenExample = examples;
       if (state.cart.size) rememberCart();
       renderOffers();
       renderProducts();
@@ -630,7 +658,7 @@
 
   function renderOffers() {
     if (!offersReady()) return;
-    const base = currentSingle(), duo = bySku.get(duoSku), trio = bySku.get(trioSku);
+    const base = currentSingle(), duo = bySku.get(state.selections.get("pack-duo-base-13")), trio = bySku.get(state.selections.get("pack-trio-rgb"));
     const region = automaticMarket && !guessedMarket ? t("outsideMarket") : t("countries")[state.currency];
     const single = lineQuote(base);
     byId("precios").hidden = false;
@@ -642,7 +670,7 @@
     const hero = byId("hero-prices");
     hero.hidden = false;
     hero.innerHTML = `<span>Base 13 <b>${cost(base,1)}</b> + ${amount(single.shipping)} ${t("shipping").toLowerCase()}</span>
-      <span>${t("duoIncludes")} <b>${cost(duo,1)}</b></span>`;
+      <span>${duo.bare ? label(duo.product.title) : t("duoIncludes")} <b>${cost(duo,1)}</b></span>`;
     const head = byId("price-options");
     head.innerHTML = `${optionButtons("lineup")}
       <div class="examples-label">${optionPrompt()}</div>`;
@@ -656,7 +684,7 @@
       const partsNote = i ? (packParts(item)>q.goods ? `<span class="vs-parts">${amount(packParts(item)-q.goods)} ${t("vsParts")}</span>` : "") : `<span class="stand-note">${t("noStand")}</span>`;
       return `<article class="offer-card${i===1 ? " feature-duo" : ""}">
         <div class="offer-top"><div><h3>${label(item.product.title)}</h3>
-          <p>${t(["justOne","redBlue","rgbSet"][i])}</p></div>
+          <p>${i ? shots.map(s=>label(s.label)).join(", ") + (item.bare ? " · "+t("noStand") : " + "+t("stand")) : t("justOne")}</p></div>
           <div class="figure-line" aria-hidden="true">${shots.map(part=>imageFor(part,true)).join("")}</div>
         </div>
         <div class="offer-value">${amount(q.goods)}</div>
@@ -681,6 +709,7 @@
 
   function applyStaticText() {
     document.documentElement.lang = state.lang;
+    newCatalog?.set(state.lang,state.currency,expanded);
     document.title = t("pageTitle");
     // A visitor can have the previous markup during a rolling asset update.
     byId("language-group")?.setAttribute("aria-label", t("language"));
@@ -1088,7 +1117,7 @@
   function imageFor(item, small = false) {
     if (item.components) {
       const cells = parts(item);
-      return `<span class="parts-grid" style="--part-cols:${cells.length === 8 ? 4 : 2}">${cells.map(part => imageFor(part, true)).join("")}</span>`;
+      return `<span class="parts-grid" style="--part-cols:${cells.length === 8 ? 4 : cells.length===6 ? 3 : 2}">${cells.map(part => imageFor(part, true)).join("")}</span>`;
     }
     if (item.image) return `<img src="${item.image}" alt="${escape(title(item))}" loading="lazy">`;
     const sample = colorSamples.get(item.sku);
@@ -1107,8 +1136,9 @@
   function packSize(item) {
     const pieces = parts(item);
     const stands = pieces.filter(p => p.product.category === "accessories").length;
-    return (pieces.length - stands) + " " + t("figures").toLowerCase() + " + " +
-      stands + " " + (stands === 1 ? t("stand") : t("stands").toLowerCase());
+    return (pieces.length - stands) + " " + t("figures").toLowerCase() +
+      (stands ? " + " + stands + " " + (stands === 1 ? t("stand") : t("stands").toLowerCase()) :
+        state.lang==="es" ? " · Sin soporte" : " · No stand");
   }
 
   // A model may be shown using a stand. Count separately listed stands only.
@@ -1131,7 +1161,91 @@
       (note ? "." + note : "");
   }
 
+  // Only validated part combinations enter the tab's demo cart.
+  const slotChoice = new Map();
+  const swatches = ["#e51b35","#2466d5","#16a45c","#f4f7fa","#171925","#ffcb28"];
+  function packPicker(item, inCart=false, visualSlots=false) {
+    const es=state.lang==="es";
+    const options=kit.options(item);
+    const positions=options.filter(opt=>opt===kit.colors);
+    const chosen=slotChoice.get(item.sku) ?? 0;
+    const selected=item.components[chosen];
+    const opponent=options.findIndex(opt=>opt!==kit.colors && opt.length>1);
+    const change=es?"Elige el color":"Choose color";
+    const figure=es?"Figura":"Figure";
+    const button=(key,i,v,active,text,aria="")=>'<button type="button" data-kit="'+key+'" data-part="'+i+'" data-opt="'+v+'" aria-pressed="'+active+'"'+(aria?' aria-label="'+escape(aria)+'"':'')+'>'+text+'</button>';
+    const positionsHTML=positions.map((_,i)=>{
+      const part=bySku.get(item.components[i]);
+      const name=label(part.label);
+      const mark=swatches[kit.colors.indexOf(part.sku)];
+      return button("slot",i,"",i===chosen,'<b style="--ink:'+mark+'"></b>'+(i+1)+' · '+name,figure+" "+(i+1)+", "+name+(es?". Cambiar":". Change"));
+    }).join("");
+    const palette=kit.colors.map((sku,i)=>{
+      const name=label(bySku.get(sku).label);
+      return button("color",chosen,sku,sku===selected,'<b style="--ink:'+swatches[i]+'"></b>'+name,figure+" "+(chosen+1)+", "+name);
+    }).join("");
+    let other="";
+    if(opponent!==-1) {
+      const heading=options[opponent].length===2?(es?"Acabado de Unidad 9":"Unidad 9 finish"):(es?"Elige un jefe":"Pick your opponent");
+      other='<p>'+heading+'</p><div class="kit-boss">'+options[opponent].map(s=>{
+        const rival=bySku.get(s);
+        const name=rival.product.id==="dummy-9" ? "Unidad 9 · "+label(rival.label) : label(rival.product.title);
+        return button("boss",opponent,s,item.components[opponent]===s,name);
+      }).join("")+'</div>';
+    }
+    if(item.product.bare) {
+      const count=item.product.variants[0].components.length-options.length;
+      const withStand=count+" "+(count===1?t("stand"):t("stands").toLowerCase());
+      other+='<div class="kit-stands">'+[0,1].map(n=>{
+        const ver=kit.change(item,options.length,String(n));
+        return button("stand",options.length,n,Boolean(n)!==Boolean(item.bare),
+          (n?"+ "+withStand:(es?"Solo figuras":"Figures only"))+'<strong>'+money(price(ver))+'</strong>');
+      }).join("")+'</div>';
+    }
+    const help=es?"Puedes repetir colores.":"Repeats welcome.";
+    const html='<div class="kit-ui" data-kit-key="'+item.sku+'">'+
+      '<div class="kit-head"><span>'+change+' · '+(chosen+1)+'</span>'+button("reset",-1,"",false,es?"Reiniciar":"Reset")+'</div>'+
+      (visualSlots?'':'<div class="kit-slots">'+positionsHTML+'</div>')+'<div class="kit-colors">'+palette+'</div>'+
+      '<small>'+help+'</small>'+other+'</div>';
+    return inCart?'<details class="kit-edit"><summary>'+(es?"Editar pack":"Edit pack")+'</summary>'+html+'</details>':html;
+  }
+  function wirePicker(host,item,where,n=0) {
+    if(!item.components)return;
+    for(const b of host.querySelectorAll("[data-kit]")) b.onclick=()=>{
+      const {kit:action,part,opt}=b.dataset;
+      const index=Number(part);
+      const next=action==="slot" ? item : kit.change(item,index,opt);
+      if(!next)return;
+      const length=kit.options(next).filter(opt=>opt===kit.colors).length;
+      const position=action==="slot"?index:action==="color"?(index+1)%length:action==="reset"?0:slotChoice.get(item.sku)||0;
+      const changed=next.sku!==item.sku;
+      if(where==="cart" && changed && (state.cart.get(next.sku)||0)+n>maxPerVariant) {
+        byId("cart-status").textContent=t("limit"); return;
+      }
+      slotChoice.set(next.sku,position);
+      let target=host;
+      if(where==="cart"){
+        if (changed) {
+          if(!replaceVariant(item.sku,next.sku,n))return;
+          target=[...byId("cart-items").querySelectorAll(".cart-item")].find(row=>row.dataset.sku===next.sku);
+        } else {
+          host.querySelector(".kit-edit").outerHTML=packPicker(next,true);
+          wirePicker(host,next,where,n);
+        }
+        if(target)target.querySelector(".kit-edit").open=true;
+      }else{
+        if(changed)syncChoice(next.sku);
+        else if(where==="card")paintCard(host,next);
+        else if(where==="builder")renderBuilder();
+        if(where==="modal")openProductModal(next.sku,true);
+      }
+      const lookup='[data-kit="'+action+'"][data-opt="'+opt+'"]'+(action==="slot"?'[data-part="'+index+'"]':'');
+      target?.querySelector(lookup)?.focus({preventScroll:true});
+    };
+  }
+
   function selector(item, inCart = 0) {
+    if (item.components) return packPicker(item,Boolean(inCart));
     const choices = item.product.variants;
     if (choices.length === 1) return "";
     const aria = inCart ? t("switchVariant") + " · " + title(item) : t("variant") + " · " + label(item.product.title);
@@ -1167,6 +1281,7 @@
     card.querySelector(".product-media").onclick = card.querySelector(".product-title").onclick = () => openProductModal(sku);
     card.querySelector(".btn").setAttribute("aria-label", t("addBtn") + " · " + title(item));
     card.querySelector(".btn").onclick = () => addToCart(sku);
+    wirePicker(card,item,"card");
     const pick = card.querySelector("select");
     if (pick) pick.onchange = () => {
       syncChoice(pick.value);
@@ -1201,9 +1316,10 @@
         ${shippingLabel(item,true)}
         <button class="btn btn-primary btn-full" id="modal-add-btn" type="button">${t("addToCartFull")} · ${money(price(item))}</button>
         <p class="product-sub safety">${t("par2P")}</p>
-        <p class="product-sub">${sku}</p></div>
+        ${item.custom?"":`<p class="product-sub">${sku}</p>`}</div>
       </div>`;
     byId("modal-add-btn").onclick = () => addToCart(sku);
+    wirePicker(box,item,"modal");
     const pick = box.querySelector("select");
     if (pick) pick.onchange = () => {
       syncChoice(pick.value);
@@ -1216,9 +1332,10 @@
   function renderBuilder() {
     const host = byId("builder-tiers");
     const active = bySku.get(state.currentPack);
-    host.innerHTML = packs.map(item => `
+    const short = state.lang==="es" ? ["Dúo","Trío RGB","Seis","Duelo Boss","Bóveda 3 + 3"] : ["Duo","RGB Trio","Six","Boss Duel","Vault 3 + 3"];
+    host.innerHTML = packs().map((item,i) => `
       <button type="button" class="tier-btn${active === item ? " is-active" : ""}" data-pack="${item.sku}" aria-pressed="${active === item}">
-        <span class="tier-name">${title(item)}</span>
+        <span class="tier-name">${label(item.product.title)}</span><span class="tier-short">${short[i]}</span>
         <span class="tier-price">${money(price(item))}</span>
       </button>`).join("");
     host.querySelectorAll("button").forEach(b => b.onclick = () => {
@@ -1227,9 +1344,28 @@
     });
     const slots = byId("builder-slots");
     slots.style.gridTemplateColumns = "repeat(" + Math.min(active.components.length, 4) + ",minmax(0,1fr))";
-    slots.innerHTML = parts(active).map(p => `<div class="slot-card is-filled">
-      ${imageFor(p)}<div class="slot-label">${p.product.category === "core" ? label(p.label) : label(p.product.title)}</div>
-    </div>`).join("");
+    const chosen=slotChoice.get(active.sku) ?? 0;
+    const es=state.lang==="es";
+    slots.innerHTML = parts(active).map((p,i) => {
+      const editable=p.product.category==="core";
+      const name=editable ? label(p.label) : p.product.category==="accessories" ? t("stand") :
+        p.product.id==="dummy-9" ? "Unidad 9 · "+label(p.label) : label(p.product.title);
+      if(!editable)return '<div class="slot-card is-filled">'+imageFor(p)+'<div class="slot-label">'+name+'</div></div>';
+      const description=(es?"Figura ":"Figure ")+(i+1)+", "+name+(es?". Cambiar":". Change");
+      return '<button class="slot-card is-filled'+(chosen===i?' is-editing':'')+'" type="button" data-position="'+i+
+        '" aria-pressed="'+(chosen===i)+'" aria-label="'+escape(description)+'">'+imageFor(p)+
+        '<span class="slot-label">'+(i+1)+' · '+name+'</span></button>';
+    }).join("");
+    slots.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      const index=Number(b.dataset.position);
+      slotChoice.set(active.sku,index);
+      renderBuilder();
+      slots.querySelector('[data-position="'+index+'"]').focus({preventScroll:true});
+    });
+    if(byId("builder-choice")){
+      byId("builder-choice").innerHTML=packPicker(active,false,true);
+      wirePicker(byId("builder-choice"),active,"builder");
+    }
     byId("builder-tip").textContent = contents(active);
     byId("builder-price").textContent = money(price(active));
     if (byId("builder-offer")) byId("builder-offer").innerHTML = shippingLabel(active,true);
@@ -1408,7 +1544,7 @@
       row.innerHTML = `<div class="preview-photo compact">${imageFor(item,true)}</div>
         <div><strong>${escape(label(item.product.title))}</strong>
         ${selector(item,n)}
-        <div class="cart-ref">${sku}</div>
+        ${item.custom?"":`<div class="cart-ref">${sku}</div>`}
         ${item.components || item.product.category === "accessories" ? `<div class="cart-ref">${contents(item,false)}</div>` : ""}
         ${sku === noteSku ? `<div class="cart-ref">${gearNote()}</div>` : ""}
         <div class="cart-unit">${cost(item,1)} · ${t("unit")}</div>
@@ -1420,6 +1556,7 @@
         <button type="button" class="remove-line" data-remove aria-label="${t("remove")} · ${escape(title(item))}">${t("remove")}</button>
         ${n===maxPerVariant?`<span class="cart-ref"> · ${t("limit")}</span>`:""}
         </div>`;
+      wirePicker(row,item,"cart",n);
       const pick = row.querySelector("select");
       if (pick) pick.onchange = () => {
         if (!replaceVariant(sku, pick.value, n)) pick.value = sku;
@@ -1462,7 +1599,7 @@
     if (!state.cart.size) return;
     byId("checkout-summary").innerHTML = [...state.cart].map(([sku, qty]) => {
       const item = bySku.get(sku);
-      return `<p>${qty}× ${title(item)}<br><small>${sku}</small>
+      return `<p>${qty}× ${title(item)}${item.custom?"":`<br><small>${sku}</small>`}
         ${item.components || item.product.category === "accessories" ? `<br><small>${contents(item,false)}</small>` : ""}
         <br><strong>${cost(item,qty)}</strong></p>`;
     }).join("") + `<hr><p>${physicalSummary()}${firstUnit9() ? `<br><small>${gearNote()}</small>` : ""}</p>
@@ -1571,6 +1708,7 @@
       automaticMarket = false;
       writePref("m13_preview_currency",code);
     }
+    examples=exampleForMarket();
     clearPreset("currency");
     applyStaticText();
     renderOffers();
@@ -1581,7 +1719,7 @@
   };
   byId("edit-selection").onclick = () => openOverlay("cart-drawer");
   byId("open-cart-btn").onclick = () => openOverlay("cart-drawer");
-  byId("hero-inspect-collector").onclick = () => openProductModal("M13-BUNDLE-TRIO-RGB");
+  byId("hero-inspect-collector").onclick = () => openProductModal(state.selections.get("pack-trio-rgb"));
   byId("open-wishlist-stats-btn").onclick = () => {
     renderRanking();
     openOverlay("wishlist-stats-modal");
@@ -1590,5 +1728,9 @@
   byId("checkout-demo-btn").onclick = openSummary;
   renderAll();
   document.body.classList.add("app-ready");
+  if(expanded)requestAnimationFrame(newCatalog.jump);
+  else if(["#pack-builder","#packs"].includes(location.hash))requestAnimationFrame(()=>{
+    byId("pack-builder")?.scrollIntoView({block:"start"});
+  });
   syncWishlistCounts();
 })();

@@ -161,7 +161,7 @@ def collect_assets(root: Path, skip_dirs):
     hash_to_file = {}
     pages = {"index.html", "404.html", "app.js", "robots.txt", "styles.css"}
     if root.name == "_preview_src":
-        pages.add("catalog-data.js")
+        pages.update({"catalog-data.js", "discover.js"})
     else:
         pages.update({"privacy/index.html","privacy/data-deletion/index.html","terms/index.html","qr/index.html",
                       "site-config.js","sitemap.xml","teaser.js","opening.js","launch.css","drop-data.js",
@@ -250,7 +250,7 @@ def prepare_sites(root):
         if worker.count(expected) != 1:
             raise ValueError("Wrong Worker for this site")
         manifest, hashed = collect_assets(src, EXCLUDED_DIRS)
-        server_files = ("launch.mjs", "account.mjs", "private-demo.mjs", ".github/auth/google-jose.mjs", ".github/auth/facebook.mjs")
+        server_files = ("launch.mjs", "account.mjs", "private-demo.mjs", ".github/auth/google-jose.mjs", ".github/auth/facebook.mjs", "_preview_src/discover.js")
         if any("/"+name in manifest for name in server_files):
             raise ValueError("Server files must stay private")
         if preview and any(k in worker for k in (b"LAUNCH_SHEETS_AUTH", b"FACEBOOK_APP_SECRET",
@@ -261,6 +261,7 @@ def prepare_sites(root):
         modules = {} if preview else {n:checked_file(root, root/n) for n in server_files}
         if not preview:
             check_copy(modules["private-demo.mjs"])
+            check_copy(modules["_preview_src/discover.js"])
         site_headers = headers
         if preview:
             site_headers = headers.replace(" frame-src 'self';", "").replace("  Cross-Origin-Opener-Policy: same-origin-allow-popups\n", "")

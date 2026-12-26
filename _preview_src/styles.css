@@ -2286,3 +2286,83 @@ body.theme-hybrid { --delivery-ink: #006749; --choice-ink: #a61023; --choice-bg:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+/* Preview-only mix controls. Card, pack guide, detail and cart use the same picker. */
+#new {scroll-margin-top:104px}
+#new + .hero {padding-top:24px}
+#pack-builder, #catalogo {scroll-margin-top:78px}
+.kit-ui {container-type:inline-size;color:var(--text);margin:10px 0 12px;min-width:0;display:grid;gap:8px;font:600 12px/1.35 Inter,system-ui,sans-serif}
+.kit-ui .kit-head {display:flex;align-items:center;justify-content:space-between;gap:7px}
+.kit-ui button {background:color-mix(in srgb,currentColor 3%,transparent);color:inherit;border:1px solid var(--border);border-radius:9px;min-height:38px;cursor:pointer;font:600 12px/1.25 Inter,system-ui,sans-serif;min-width:0;padding:7px 5px;display:flex;align-items:center;justify-content:center;gap:5px;overflow-wrap:anywhere}
+.kit-ui .kit-head button {padding:4px 8px;font-size:11px;min-height:32px}
+.kit-ui button:focus-visible {outline:2px solid var(--choice-edge);outline-offset:2px}
+.kit-ui button[aria-pressed="true"] {border-color:var(--choice-edge);background:color-mix(in srgb,#ff2845 10%,transparent);box-shadow:inset 0 0 0 1px var(--choice-edge)}
+.kit-ui button b {width:13px;height:13px;border-radius:50%;background:var(--ink);border:1px solid #8b909983;display:inline-block;flex:none}
+.kit-ui .kit-slots, .kit-ui .kit-colors {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.kit-ui .kit-colors {grid-template-columns:repeat(6,minmax(0,1fr))}
+.kit-ui .kit-colors button {flex-direction:column;min-height:54px;font-size:10px;padding:5px 1px}
+.kit-ui .kit-colors b {width:22px;height:22px}
+.kit-ui .kit-boss, .kit-ui .kit-stands {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.kit-ui .kit-stands button {flex-direction:column;gap:3px}
+.kit-ui .kit-stands strong {font-size:13px}
+.kit-ui small, .kit-ui p {font-size:12px;line-height:1.25;margin:0}
+.kit-ui small {font-weight:500;color:var(--muted)}
+.kit-edit {margin:6px 0}
+.kit-edit summary {cursor:pointer;color:var(--choice-ink);font-size:13px;line-height:32px;font-weight:700}
+#builder-choice {min-width:0}
+.kit-ui .kit-slots:has(> :only-child) {grid-template-columns:1fr}
+.kit-ui .kit-slots:has(> :nth-child(2):last-child) {grid-template-columns:repeat(2,minmax(0,1fr))}
+.product-card:has(.kit-ui),.cart-item:has(.kit-ui)>div,.builder-shell>div,.modal-grid>div {min-width:0}
+.product-card:has(.kit-ui) .product-foot {margin-top:auto}
+@container (max-width:241px) {
+  .kit-ui .kit-colors,.kit-ui .kit-slots {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kit-ui .kit-slots button {flex-direction:column;font-size:10px;gap:2px}
+  .kit-ui .kit-colors button {min-height:42px}
+  .kit-ui .kit-stands strong {font-size:11px}
+}
+@media (max-width:670px) {
+  .product-grid .product-card:has(.kit-ui) {grid-column:1/-1}
+  .product-grid .product-card:has(.kit-ui) .product-media {aspect-ratio:1.85;max-height:260px}
+  .kit-ui .kit-boss button {min-height:43px}
+  #pack-builder .tier-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #pack-builder .tier-btn {min-width:0;padding:10px;overflow-wrap:anywhere}
+  .tier-name {font-size:14px}
+  .tier-price {font-size:12px}
+}
+
+#new {--new-top:69px}
+#pack-builder .tier-short {display:none}
+#pack-builder .builder-slots {gap:7px; margin-bottom:4px}
+#pack-builder .slot-card {min-width:0;display:flex;flex-direction:column;align-items:stretch;padding-bottom:7px}
+#pack-builder .slot-card:not(button) {cursor:default;transform:none}
+#pack-builder button.slot-card.is-editing {border-color:var(--choice-edge);box-shadow:0 0 0 1px var(--choice-edge)}
+#pack-builder .slot-card:focus-visible {outline:2px solid var(--choice-edge);outline-offset:2px}
+#pack-builder .slot-label {display:block;margin:6px 0 0;line-height:1.22;padding:0 2px}
+#pack-builder .tier-list {grid-template-columns:repeat(6,minmax(0,1fr));margin-bottom:0}
+#pack-builder .tier-btn {grid-column:span 2}
+#pack-builder .tier-btn:nth-last-child(-n+2) {grid-column:span 3}
+@container (max-width:319px) {
+  .kit-ui .kit-colors {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kit-ui .kit-colors button {min-height:43px;font-size:11px}
+}
+@container (min-width:235px) and (max-width:319px) {
+  .kit-ui .kit-colors button {flex-direction:row;gap:4px}
+  .kit-ui .kit-colors b {width:16px;height:16px}
+}
+@media(max-width:920px) {
+  #pack-builder {padding-top:20px}
+  #pack-builder .section-head {margin-bottom:14px}
+  #pack-builder .builder-shell {gap:14px}
+}
+@media(max-width:768px) { #new {--new-top:55px} }
+@media(max-width:670px) {
+  #pack-builder .tier-btn {text-align:center;padding:9px 1px}
+  #pack-builder .tier-short {display:block;font:700 13px/1.1 var(--font-display)}
+  #pack-builder .tier-name {display:none}
+  #pack-builder .tier-price {font-size:11px;line-height:1.18}
+  #pack-builder .section-kicker,#pack-builder .kit-ui small {display:none}
+  #pack-builder .section-sub {margin-top:5px;font-size:13px}
+  #pack-builder .slot-label {font-size:11px}
+}
+
+#pack-builder button.slot-card {cursor:pointer}

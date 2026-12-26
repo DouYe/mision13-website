@@ -15,7 +15,7 @@
     body:not(.app-ready) main > :not(.load-notice) { display:none }
     body:not(.app-ready) .load-notice { max-width:40rem; margin:2rem auto; padding:1rem; font:1rem/1.5 system-ui }
   </style>
-  <link rel="stylesheet" href="styles.css?v=86e8eaf31aab" />
+  <link rel="stylesheet" href="styles.css?v=a0d19ea0a9fe" />
 </head>
 <body>
   <!-- Announcement Bar -->
@@ -32,6 +32,7 @@
 
       <nav class="main-nav" id="main-nav" aria-label="Navegación principal">
         <a href="#catalogo" data-t="navCatalog">Catálogo</a>
+        <a href="#new" data-t="navNew">Novedades</a>
         <a href="#pack-builder" data-nav-section="packBuilder" data-t="navBuilder">Packs</a>
         <a href="#en-desarrollo" data-nav-section="upcoming" data-t="navUpcoming">En desarrollo</a>
         <a href="#escuadron" data-nav-section="squad" data-t="navSquad">Escuadrón</a>
@@ -68,6 +69,7 @@
       <p lang="en">If the catalog doesn’t appear, check your connection, enable JavaScript and reload. The store is closed.</p>
       <a href="https://mision13.com/">MISIÓN13</a>
     </div>
+    <section id="new" class="container" aria-label="Novedades"></section>
     <!-- Hero -->
     <section class="hero">
       <div class="container hero-grid">
@@ -78,7 +80,7 @@
           <p id="hero-prices" class="hero-prices" hidden></p>
           <div class="hero-ctas">
             <a class="btn btn-primary" id="compare-link" href="#catalogo" data-t="heroCta1">Ver catálogo →</a>
-            <a class="btn btn-ghost" href="#catalogo" data-t="heroCta2">Comparar packs</a>
+            <a class="btn btn-ghost" href="#pack-builder" data-t="heroCta2">Arma tu pack</a>
           </div>
           <div class="hero-metrics">
             <div>
@@ -90,8 +92,8 @@
               <div class="metric-lbl" data-t="metric2">Modelos de jefe</div>
             </div>
             <div>
-              <div class="metric-val">7</div>
-              <div class="metric-lbl" data-t="metric3">Combinaciones de pack</div>
+              <div class="metric-val">5</div>
+              <div class="metric-lbl" data-t="metric3">Packs personalizables</div>
             </div>
           </div>
         </div>
@@ -140,14 +142,14 @@
       </div>
     </section>
 
-    <!-- Fixed pack comparison -->
+    <!-- Pack builder. All combinations are previews. -->
     <section class="section section-alt" id="pack-builder" data-section="packBuilder">
       <div class="container">
         <div class="section-head">
           <div>
             <div class="section-kicker" data-t="bldKicker">GUÍA DE PACKS</div>
             <h2 class="section-title" data-t="bldTitle">Compara las combinaciones</h2>
-            <p class="section-sub" data-t="bldSub">Elige un pack para ver sus figuras y soportes. Los colores de cada combinación son fijos.</p>
+            <p class="section-sub" data-t="bldSub">Toca una figura y elige su color. Puedes repetir colores.</p>
           </div>
         </div>
 
@@ -158,6 +160,7 @@
 
           <div>
             <div class="builder-slots" id="builder-slots"></div>
+            <div id="builder-choice"></div>
             <div class="builder-tip" id="builder-tip"></div>
             <div id="builder-offer"></div>
             <div class="builder-summary">
@@ -421,7 +424,7 @@
     </div>
   </div>
 
-  <script src="catalog-data.js?v=e997ca1f3f3a"></script>
-  <script src="app.js?v=e60b2367f562"></script>
+  <script src="catalog-data.js?v=05b201f539f3"></script>
+  <script type="module" src="app.js?v=1157fae672df"></script>
 </body>
 </html>
