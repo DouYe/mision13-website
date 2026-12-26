@@ -910,7 +910,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
   }
   // Real test accounts live only on preview.mision13.com. No Shopify identity or
   // discount is inferred from these local test accounts.
-  let member=null, memberMode="login", memberChecked=false;
+  let member=null, memberMode="register", memberChecked=false;
   const memberApi=async(action,body={})=>{
     const r=await fetch("/api/preview-member/"+action,{method:"POST",credentials:"same-origin",cache:"no-store",
       headers:{"Content-Type":"application/json","X-M13-Account":"1"},body:JSON.stringify(body)});
@@ -939,7 +939,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
       '<label for="member-email">'+tr("Email","Correo electrónico")+'</label><input id="member-email" class="dbg-input" inputmode="email" autocomplete="email" maxlength="254" placeholder="'+tr("Email address","Correo electrónico")+'">'+
       '<label for="member-password">'+tr("Password","Contraseña")+'</label><input id="member-password" class="dbg-input" type="password" autocomplete="'+(registering?"new-password":"current-password")+'" minlength="12" maxlength="128" placeholder="'+tr("At least 12 characters","Al menos 12 caracteres")+'">'+
       '<p id="member-status" class="fine" role="status"></p><button type="button" class="cta wide" data-member-submit="'+mode+'">'+(registering?tr("Create account","Crear cuenta"):tr("Sign in","Iniciar sesión"))+'</button>'+
-      '<button type="button" class="continue" data-member-mode="'+(registering?"login":"register")+'">'+(registering?tr("Already have an account? Sign in","¿Ya tienes cuenta? Entra"):tr("Create an account","Crear una cuenta"))+'</button>'+
+      '<button type="button" class="continue member-switch" style="font-size:12px;font-weight:500;margin:8px auto;min-height:36px" data-member-mode="'+(registering?"login":"register")+'">'+(registering?tr("Already have an account? Sign in here","¿Ya tienes cuenta? Inicia sesión aquí"):tr("Create an account","Crear una cuenta"))+'</button>'+
       '<button type="button" class="continue" data-back>'+tr("Continue shopping","Seguir comprando")+'</button><p class="fine">'+tr("Use a unique test password. Do not reuse a real password.","Usa una contraseña de prueba única. No reutilices una contraseña real.")+'</p></div>');
   }
   async function submitMember(mode){
