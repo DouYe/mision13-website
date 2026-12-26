@@ -492,7 +492,7 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     for(const [key,q] of bill.payload.lines){
       const [id,code]=key.split("~"),p=byId.get(id);
       const price=p&&selectedCost(p,code);
-      if(!price?.unit||p.testOnly||price.stock===0)return "";
+      if(!price?.unit||testBagOnly(p,code)||price.stock===0)return "";
       items+=price.unit*q;
       current+=(mx?price.unit:price.quote||price.unit)*q;
       units+=q;

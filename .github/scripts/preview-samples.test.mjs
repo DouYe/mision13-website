@@ -179,8 +179,9 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   let cur="USD",out="",renders=0;
   const setup={pricing:{date:null,rows:{"figure-kit~red":{}}},characters:[]};
   const p={id:"new-figure-kit",choices:[{code:"red",label:{en:"Red"}}]};
+  const hoodie={id:"new-hoodie",choices:[{code:"black",label:{en:"Black"}}]};
   const ext=ui({setup,tr:a=>a,lang:()=>"en",currency:()=>cur,render:()=>renders++,
-    byId:new Map([[p.id,p]]),cart:new Map([["new-figure-kit~red",1]]),
+    byId:new Map([[p.id,p],[hoodie.id,hoodie]]),cart:new Map([["new-figure-kit~red",1]]),
     panel:{querySelector:()=>({insertAdjacentHTML:(_,html)=>{out=html}})}});
   const raw={unit:999,mxUnit:555,freight:117,mxFreight:464,basis:"regular",quote:623,sample:452};
   const load=async(row,date="2026-02-07")=>handlers.change({target:{matches:()=>true,files:[{size:332,text:async()=>JSON.stringify({date,rows:{"figure-kit~red":row}})}]}});
@@ -198,6 +199,10 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   await load(raw);
   assert.match(ext.costTag(p,"red"),/11\.16/);
   assert.match(ext.records(p,"red"),/6\.23/);
+  setup.pricing.rows["hoodie~black"]={...raw,freight:null};
+  assert.equal(ext.bagCost({payload:{lines:[["new-hoodie~black",1]]}}),"");
+  assert.equal(ext.bagCost({payload:{lines:[["new-figure-kit~red",1],["new-hoodie~black",1]]}}),"");
+  delete setup.pricing.rows["hoodie~black"];
   assert.match(ext.records(p,"red"),/DSers quote \+ shipping.*7\.40/);
   assert.match(ext.costTag(p,"red"),/DSers \+ shipping.*7\.40/);
   assert.match(ext.bagCost({payload:{lines:[["new-figure-kit~red",1]]}}),/11\.16.*7\.40 incl. shipping/);
