@@ -369,9 +369,18 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     owned:tr("Our inventory","Inventario propio"),
     pending:tr("Repeat price pending","Precio habitual pendiente")
   })[b];
+  const unavailable=(p,code)=>p.id==="new-clone-8"||p.id==="new-hoodie"&&code==="black"||lookup(p,code)?.stock===0;
+  const testBagOnly=(p,code)=>!!pricing&&(p.testOnly||unavailable(p,code));
+  function cartStatus(p,code){
+    if(!pricing)return "";
+    const state=p.testOnly?"test":unavailable(p,code)?"unavailable":"linked";
+    const title=state==="test"?tr("Preview test only","Solo simulación"):
+      state==="unavailable"?tr("Out of stock","Sin existencias"):tr("Shopify checkout","Pago en Shopify");
+    return '<div class="cart-status '+state+'" data-review-only>'+title+'</div>';
+  }
   function costTag(p,code){
     const price=selectedCost(p,code);
-    if(!price)return "";
+    if(!price||p.testOnly||(!price.unit&&unavailable(p,code)))return "";
     const landed=price.unit&&price.freight!=null;
     const label=landed?(price.basis==="regular"?tr("Regular + shipping","Habitual + envío"):
       price.basis==="feed"?tr("DSers + shipping","DSers + envío"):
@@ -383,7 +392,7 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     if(!pricing&&(!owner||p===setup.capsule||p===setup.stock))return "";
     const price=selectedCost(p,choice),codes=[...new Set(parts(p,choice))];
     const stage=p.testOnly?tr("Shopify · Test only","Shopify · Solo prueba"):
-      (price?.stock!=null?price.stock===0:p.id==="new-clone-8"||p.id==="new-hoodie"&&choice==="black")?tr("Shopify · Out of stock","Shopify · Sin existencias"):
+      unavailable(p,choice)?tr("Shopify · Out of stock","Shopify · Sin existencias"):
       pricing?tr("Shopify · Unlisted","Shopify · Solo con enlace"):tr("Draft","Borrador");
     const links=codes.map(c=>open("/try/record?item="+p.id.slice(4)+"&amp;option="+c,tr("Shopify record","Ficha de Shopify")+
       (codes.length>1?" · "+(p.choices.find(a=>a.code===c)?.label[lang()]||""):""))).join("");
@@ -579,12 +588,15 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
       if(btn.isConnected&&$("#cart-error"))$("#cart-error").textContent=tr("Couldn’t verify this bag. Your items are saved. Please retry.","No se pudo verificar la bolsa. Conservamos tus artículos. Vuelve a intentarlo.");
     }finally{btn.disabled=false;btn.textContent=label}
   }
-  return {onShelf,costTag,bagCost,showShopify,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
+  return {onShelf,costTag,cartStatus,testBagOnly,bagCost,showShopify,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
 }
 
 const sampleStyles=`
 .load-costs{position:relative;display:inline-flex;align-items:center;padding:9px 13px;color:#abdbcb;border:1px solid #37564b;border-radius:12px;font:650 13px/1.45 system-ui;background:#13231f;overflow:hidden;cursor:pointer}
 .load-costs input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}.load-costs:focus-within{outline:2px solid #81d8b4;outline-offset:3px}.file-help{color:#a4d5c3;font-size:13px;overflow-wrap:anywhere;margin:4px 0 10px}
+.cart-status{display:flex;align-items:center;gap:6px;margin:6px 0 9px;color:#b7e6d0;font:600 12px/1.35 system-ui;overflow-wrap:anywhere}
+.cart-status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.cart-status.unavailable{color:#ffc688}.cart-status.test{color:#c9c7e7}
 .cost-tag{margin:6px 0 10px;color:#a6d6c1;font:600 11px/1.4 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .supply-box{margin:10px 0 13px;padding:12px 14px 6px;background:#101c1c;border:1px solid #264b43;border-radius:14px;color:#dbede8;font:500 13px/1.45 system-ui;font-variant-numeric:tabular-nums}
 .supply-row,.supply-head{display:flex;gap:5px 12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;margin:4px 0}

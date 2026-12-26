@@ -185,6 +185,12 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   const raw={unit:999,mxUnit:555,freight:117,mxFreight:464,basis:"regular",quote:623,sample:452};
   const load=async(row,date="2026-02-07")=>handlers.change({target:{matches:()=>true,files:[{size:332,text:async()=>JSON.stringify({date,rows:{"figure-kit~red":row}})}]}});
   assert.ok(ext.onShelf().includes("Load costs"));
+  assert.match(ext.cartStatus(p,"red"),/Shopify checkout/);
+  assert.match(ext.cartStatus({id:"new-clone-8"},"gray"),/Out of stock/);
+  assert.match(ext.cartStatus({id:"new-hoodie"},"black"),/Out of stock/);
+  assert.equal(ext.testBagOnly({id:"new-hoodie"},"red"),false);
+  assert.match(ext.cartStatus({id:"new-ref-01",testOnly:true},""),/Preview test only/);
+  assert.equal(ext.testBagOnly({id:"new-ref-01",testOnly:true},""),true);
   assert.equal(ext.costTag(p,"red"),"");
   await load({...raw,unit:"<img>"});
   await load(raw,"<invalid>");
