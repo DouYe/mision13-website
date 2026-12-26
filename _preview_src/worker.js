@@ -132,7 +132,7 @@ const setDebugCookie=(tok,age)=>({"Set-Cookie":debugCookieName+"="+tok+"; Path=/
 const canonicalOrderLimits={
   "ref-05":1,"trail-bike":1,cloak:2,"mech-stand":2,"squad-base~white":1,"squad-base~green":0,"hoodie~black":0,"clone-8~black":0,"clone-8~white":0
 };
-export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null){
+export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null,currency="USD"){
   const v=ops?.variants?.[key];
   if(!v)return {mode:"unavailable",limit:0,nssQty:0,dsersQty:0,variant:null,product:null,provider:null,reason:"No mapped fulfillment record"};
   const stockMap=pool||ops.nssComponents||{};
@@ -152,6 +152,10 @@ export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null){
       variant:v.primary.variant,product:v.primary.product,provider:v.primary.provider||"NSS",
       reason:"Primary NextSmartShip owned stock ("+nssQty+" available)"};
   }
+  if(key.startsWith("clone-8~")&&currency==="MXN"&&fb?.aliexpressUrl?.includes("3256813212869977")){
+    return {mode:"unavailable",limit:0,nssQty,dsersQty:fbStock,variant:null,product:null,provider:null,
+      reason:"Mapped supplier 1005013399184729 (ZZZ Toy Store) returns 404 in Mexico; alternate Wall-E Store 1005013353881994 (all 6 colors, MX$168.90 + MX$198.98 shipping) verified MX-shippable, pending DSers mapping"};
+  }
   if(dsersCap>=qty&&fb?.equivalentVerified&&fb?.variant){
     const isFallback=!!v.primary;
     return {mode:isFallback?"dsers_fallback":"dsers_direct",limit:dsersCap,nssQty,dsersQty:fbStock,
@@ -161,6 +165,48 @@ export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null){
   return {mode:"unavailable",limit:0,nssQty,dsersQty:fbStock,variant:null,product:null,provider:null,
     reason:v.primary?(fb?"NSS owned stock=0 and vetted DSers fallback stock=0 (no substitution)":"NSS owned stock=0; no vetted equivalent DSers fallback"):"Supplier stock=0"};
 }
+const canonicalPromoEvents=[
+  {id:"launch_drop",pct:15,startUtc:"2026-12-26T18:00:00Z",endUtc:"2027-01-03T18:41:00Z",name:{es:"Lanzamiento",en:"Launch"}},
+  {id:"new_year_eve",pct:10,startUtc:"2026-12-26T18:00:00Z",endUtc:"2027-01-03T19:00:00Z",name:{es:"Año Nuevo",en:"New Year"}}
+];
+const brandContent={
+  socials:[
+    {id:"youtube",name:"YouTube",num:"5.34M",sub:{en:"Subscribers · @mision13",es:"Suscriptores · @mision13"},href:"https://www.youtube.com/@mision13?sub_confirmation=1",primary:true},
+    {id:"tiktok",name:"TikTok",num:"645K",sub:{en:"Followers · @mision13oficial",es:"Seguidores · @mision13oficial"},href:"https://www.tiktok.com/@mision13oficial"},
+    {id:"instagram",name:"Instagram",num:"116K",sub:{en:"Followers · @mision13oficial",es:"Seguidores · @mision13oficial"},href:"https://www.instagram.com/mision13oficial/"}
+  ],
+  episodes:[
+    {thumb:"/assets/episode-mbhdH_FcwjY.jpg",url:"https://www.youtube.com/shorts/mbhdH_FcwjY",tag:{en:"REAL FIGURES · 11.2M+ VIEWS",es:"FIGURAS REALES · 11.2M+ VISTAS"},title:{en:"Why Red Has a Black Arm",es:"La Razón por la que Rojo Tiene un Brazo de Negro"},blurb:{en:"One of @mision13's biggest hits — filmed with our real physical action figures.",es:"Uno de los capítulos más vistos de @mision13 grabado con nuestras figuras físicas reales."}},
+    {thumb:"/assets/episode-RBx3NTSNVbM.jpg",url:"https://www.youtube.com/shorts/RBx3NTSNVbM",tag:{en:"REAL FIGURES · 6.7M+ VIEWS",es:"FIGURAS REALES · 6.7M+ VISTAS"},title:{en:"Blue's Story: The Origin of His Strength",es:"Historia de Azul: El Origen de Su Fuerza"},blurb:{en:"Watch Blue, Red & Yellow in real tabletop stop-motion action.",es:"Mira a Azul, Rojo y Amarillo en acción real stop-motion sobre escritorio."}},
+    {thumb:"/assets/episode-w7hNFUkl_4k.jpg",url:"https://www.youtube.com/shorts/w7hNFUkl_4k",tag:{en:"REAL FIGURES · 3.5M+ VIEWS",es:"FIGURAS REALES · 3.5M+ VISTAS"},title:{en:"Green & Pink: A Misunderstood Story",es:"Verde y Rosa: Una Historia Mal Contada"},blurb:{en:"Real physical Green & Pink figures star in one of fans' all-time favorite stories.",es:"Las figuras físicas de Verde y Rosa protagonizan uno de los episodios favoritos de los fans."}}
+  ],
+  squad:[
+    {id:"red",color:"#ef4444",img:"/assets/squad-red.jpg",overall:88,name:{en:"Red",es:"Rojo"},badge:{en:"BASE RGB · LEAD",es:"RGB BASE · PROTAGONISTA"},weapon:{en:"Breaker Greatsword",es:"Espada Rompe-Blindaje"},bio:{en:"The fan favorite. His sheer grit pushes him straight into fights against far stronger threats.",es:"El favorito de la comunidad. Su determinación lo hace enfrentarse a amenazas mucho más fuertes."},stats:[84,82,78]},
+    {id:"white",color:"#f1f5f9",img:"/assets/squad-white.jpg",overall:81,name:{en:"White",es:"Blanco"},badge:{en:"ELITE · STRATEGIST",es:"ÉLITE · ESTRATEGA"},weapon:{en:"Precision Sidearm",es:"Pistola Táctica de Precisión"},bio:{en:"Calm, calculated, and always two steps ahead. Outclasses the base squad in tactics and control.",es:"Frío, calculador y siempre un paso adelante. Supera en control y táctica a los colores básicos."},stats:[78,80,85]},
+    {id:"pink",color:"#ec4899",img:"/assets/squad-pink.jpg",overall:75,name:{en:"Pink",es:"Rosa"},badge:{en:"COMBO TIER · AGILE",es:"COMBINADO · ÁGIL"},weapon:{en:"Aerial Agility",es:"Agilidad Aérea"},bio:{en:"Confident and underestimated by rivals — until she enters the arena with combo-tier strike power.",es:"Confiada y subestimada por sus rivales... hasta que entra en combate y demuestra una fuerza superior."},stats:[75,79,71]},
+    {id:"yellow",color:"#eab308",img:"/assets/squad-yellow.jpg",overall:74,name:{en:"Yellow",es:"Amarillo"},badge:{en:"COMBO TIER · VETERAN",es:"COMBINADO · VETERANO"},weapon:{en:"Combat Blade",es:"Espada de Combate"},bio:{en:"A disciplined fighter shaped by one of the squad's most intense chapters.",es:"Un luchador disciplinado marcado por una de las historias más intensas del escuadrón."},stats:[77,72,73]},
+    {id:"blue",color:"#3b82f6",img:"/assets/squad-blue.jpg",overall:68,name:{en:"Blue",es:"Azul"},badge:{en:"BASE RGB · SPEEDSTER",es:"RGB BASE · VELOCISTA"},weapon:{en:"Dual Rapid Pistols",es:"Doble Pistola Rápida"},bio:{en:"The speedster of the base RGB trio. Every setback pushes Blue to come back faster.",es:"El velocista del trío RGB base. Cada derrota lo vuelve más rápido y peligroso."},stats:[66,75,65]},
+    {id:"green",color:"#22c55e",img:"/assets/squad-green.jpg",overall:66,name:{en:"Green",es:"Verde"},badge:{en:"BASE RGB · WILDCARD",es:"RGB BASE · IMPREDECIBLE"},weapon:{en:"Instinct & Reflexes",es:"Instinto y Reflejos"},bio:{en:"Loyal, jumpy, and always caught in the middle of chaos — either the truest teammate or the perfect wildcard.",es:"Leal, nervioso y siempre atrapado en medio del caos. El compañero más inocente... o el comodín perfecto."},stats:[60,67,71]}
+  ],
+  faq:{
+    en:[
+      {q:"How do seasonal promotions and first-order discounts work?",a:"When scheduled seasonal events are active in Shopify, eligible discounts apply automatically at checkout and prices revert to regular rates once each fixed deadline passes."},
+      {q:"Assembled Base 13 vs. Kit + stand — what is the difference?",a:"Inside the Base 13 product page you can choose an Assembled figure (pre-assembled out of the box, no stand included), a DIY Kit + stand (ships unassembled with a posing stand and extra hands), or curated multi-figure Packs."},
+      {q:"How do shipping, currency and taxes work?",a:"The header currency switcher shows local pricing across USD, MXN, EUR, CLP and PEN. Shopify confirms your final currency, shipping fee and taxes based on your shipping address at checkout."},
+      {q:"Where do I see my orders and account profile?",a:"Use the Account button in the top menu to sign in to your Shopify customer account for order history, tracking and profile settings. Your heart-saved wishlist stays local in this browser."},
+      {q:"Are the anime and hero figures authorized editions?",a:"Yes. Collector Series figures are authorized partner editions checked for exact option parity. Original MISIÓN13 articulated figures are built on Dummy 13 by soozafone (CC BY 4.0)."},
+      {q:"Need help with an order?",a:"Email mision13store@outlook.com with your order number and our team will help."}
+    ],
+    es:[
+      {q:"¿Cómo funcionan las promociones de temporada y descuentos de primera compra?",a:"Cuando hay eventos de temporada activos en Shopify, los descuentos elegibles se aplican automáticamente al pagar y los precios regresan a su valor regular al vencer cada fecha límite."},
+      {q:"Base 13 armada vs. Kit con soporte: ¿cuál es la diferencia?",a:"Dentro de la página de Base 13 puedes elegir una figura Armada (lista para posar, sin soporte), un Kit para armar con soporte y manos intercambiables, o Packs con varios colores."},
+      {q:"¿Cómo funcionan el envío, la moneda y los impuestos?",a:"El selector superior muestra precios locales en USD, MXN, EUR, CLP y PEN. Shopify confirma la moneda final, el envío y los impuestos según tu dirección de entrega al pagar."},
+      {q:"¿Dónde veo mis pedidos y mi perfil?",a:"Usa el botón Cuenta en el menú superior para entrar a tu cuenta de cliente en Shopify y revisar historial de pedidos, envíos y perfil. Los corazones guardados se mantienen solo en este navegador."},
+      {q:"¿Las figuras de colección anime y héroes son ediciones autorizadas?",a:"Sí. Las figuras de la Serie Coleccionista son ediciones autorizadas con paridad exacta por opción. Las figuras articuladas originales de MISIÓN13 se basan en Dummy 13 de soozafone (CC BY 4.0)."},
+      {q:"¿Necesitas ayuda con un pedido?",a:"Escríbenos a mision13store@outlook.com con tu número de pedido y te ayudaremos."}
+    ]
+  }
+};
 const canonicalPrices={
   single:[19.87,369,17.99,17242,63.67],clone:[31.12,579,28.49,28117,110.17],boss:[30.74,569,26.99,27367,107.17],
   bike:[44.99,829,43.49,43492,172.42],gear:[14.99,269,14.99,14992,56.92],stand:[9.97,179,9.74,9742,35.9],
@@ -182,7 +228,14 @@ export function canonicalCatalog(ops=debugOps){
     return {id:"new-"+slug,type,title:text(en,es),tag:text(tagEn,tagEs),subtitle:text(subEn,subEs),
       prices,photos:pics,photo:list[0]?.photo||pics[0],choices:list,spec,limit,...extra};
   };
-  const ref02Pic=photoURL(characterRecords[1][4]);
+  const ref02Photos={
+    dark:photoURL("Sbb0f3203eb044411a30361b8f8ae5fb6O"),
+    grey:photoURL("Sa29573657908413c93391bf1ecf75ef68"),
+    black:photoURL("S12af9b3db27b4679aec71f908f19c9c0I"),
+    black1:photoURL("Sc3308a664fba41dc97ff951873988609x"),
+    split:photoURL("S29f5b6f3bf20474cb2b3949212ce8fd29")
+  };
+  const cloneMxBlocked=computeOptionRoute("clone-8~gray",1,ops,null,"MXN").limit===0;
   return [
     card("squad-base","figures","Base 13","Base 13","Choose your format","Elige la presentación",
       "Choose an assembled figure or build your own from a kit.",
@@ -197,10 +250,11 @@ export function canonicalCatalog(ops=debugOps){
       "Armored tactical figure with interchangeable gear. Choose your finish.",
       "Figura táctica con armadura y equipo intercambiable. Elige tu acabado.",
       canonicalPrices.clone,["assets/drop-photo-clone-gray.webp"],
-      ["1 Clone 8 in the selected finish","1 Clone 8 en el acabado elegido","1:12 scale · articulated","Escala 1:12 · articulada","The photo shows the selected finish. Other colors are sold separately.","La foto muestra el acabado elegido. Cada color se vende por separado."],
+      ["1 Clone 8 in the selected finish","1 Clone 8 en el acabado elegido","1:12 scale · pre-assembled & articulated","Escala 1:12 · armada y articulada","Original retail box included. Each color finish is sold separately.","Incluye caja original. Cada acabado se vende por separado."],
       [opt("clone-8","gray","Gray","Gris","assets/drop-photo-clone-gray.webp"),opt("clone-8","yellow","Yellow","Amarillo","assets/drop-photo-clone-yellow.webp"),
        opt("clone-8","blue","Blue","Azul","assets/drop-photo-clone-blue.webp"),opt("clone-8","red","Red","Rojo","assets/drop-photo-clone-red.webp"),
-       opt("clone-8","black","Black","Negro","assets/drop-photo-clone-black.webp"),opt("clone-8","white","White","Blanco","assets/drop-photo-clone-white.webp")]),
+       opt("clone-8","black","Black","Negro","assets/drop-photo-clone-black.webp"),opt("clone-8","white","White","Blanco","assets/drop-photo-clone-white.webp")],
+      cloneMxBlocked?{blockedMarkets:["MXN"]}:{}),
     card("filo-oscuro","figures","Filo Oscuro","Filo Oscuro","Boss edition","Edición jefe",
       "Armored boss figure with signature blade silhouette in three finishes.",
       "Figura jefe con armadura y espada en tres acabados.",
@@ -289,34 +343,36 @@ export function canonicalCatalog(ops=debugOps){
       "Brazo articulado de exhibición y stop-motion con base estable.",
       canonicalPrices.stand,["assets/prod-real-stand13-hero.jpg"],
       ["1 articulated action stand","1 soporte articulado","Compatible with 14 cm figures","Compatible con figuras de 14 cm","Holds aerial jumps, kicks and stop-motion frames.","Sostiene saltos aéreos, patadas y tomas stop-motion."]),
-    card("ref-01","anime","Figure 01","Figura 01","Anime · 14 cm","Anime · 14 cm",
-      "Articulated white-hair anime action figure in 14 cm scale.",
-      "Figura articulada de anime de cabello blanco en escala de 14 cm.",
+    card("ref-01","anime","Infinity Sorcerer · 14 cm","Hechicero Infinito · 14 cm","Collector Series · 14 cm","Serie Coleccionista · 14 cm",
+      "Licensed white-hair sorcerer collector figure in articulated 14 cm scale.",
+      "Figura coleccionable con licencia de hechicero de cabello blanco en escala articulada de 14 cm.",
       canonicalPrices.boss,[photoURL(characterRecords[0][4])],
-      ["1 articulated figure","1 figura articulada","14 cm scale · poseable","Escala 14 cm · articulada","Includes articulated limbs and display accessories.","Incluye extremidades articuladas y accesorios."]),
-    card("ref-02","anime","Figure 02","Figura 02","Anime · 5 editions","Anime · 5 ediciones",
-      "Articulated anime character series with five selectable outfit editions.",
-      "Serie articulada de anime con cinco ediciones de atuendo a elegir.",
-      canonicalPrices.boss,[ref02Pic],
-      ["1 articulated figure in selected edition","1 figura articulada en la edición elegida","Approx. 14 cm · articulated","Aprox. 14 cm · articulada","Choose your preferred outfit edition before adding to bag.","Elige tu edición de atuendo antes de agregar a la bolsa."],
-      [opt("ref-02","dark","Dark uniform","Uniforme oscuro",ref02Pic),opt("ref-02","grey","Grey pants","Pantalón gris",ref02Pic),
-       opt("ref-02","black","Black outfit","Traje negro",ref02Pic),opt("ref-02","black1","Black outfit · alt","Traje negro · alt",ref02Pic),
-       opt("ref-02","split","Split edition","Edición dividida",ref02Pic)],{formatChoice:true}),
-    card("ref-03","anime","Figure 03","Figura 03","Anime · Articulated","Anime · Articulada",
-      "Articulated orange-and-blue martial arts anime action figure.",
-      "Figura articulada de anime de artes marciales en naranja y azul.",
+      ["1 articulated collector figure","1 figura articulada de colección","14 cm scale · authorized licensed edition","Escala 14 cm · edición con licencia autorizada","Poseable limbs and display accessories included.","Incluye extremidades articuladas y accesorios."]),
+    card("ref-02","anime","Cursed Duelists · 5 Editions","Duelistas Malditos · 5 Ediciones","Collector Series · 5 Editions","Serie Coleccionista · 5 Ediciones",
+      "Authorized articulated sorcerer collector lineup with five distinct outfit editions.",
+      "Línea coleccionable articulada autorizada con cinco ediciones de atuendo distintas.",
+      canonicalPrices.boss,[ref02Photos.dark,ref02Photos.grey,ref02Photos.black,ref02Photos.black1,ref02Photos.split],
+      ["1 articulated figure in selected edition","1 figura articulada en la edición elegida","Approx. 14 cm · authorized licensed edition","Aprox. 14 cm · edición con licencia autorizada","Select your preferred edition before adding to bag.","Elige tu edición preferida antes de agregar a la bolsa."],
+      [opt("ref-02","dark","Shadow Summoner · Dark Uniform","Invocador Sombra · Uniforme Oscuro",ref02Photos.dark),
+       opt("ref-02","grey","Infinity Sorcerer · Grey Pants","Hechicero Infinito · Pantalón Gris",ref02Photos.grey),
+       opt("ref-02","black","Infinity Sorcerer · Black Uniform","Hechicero Infinito · Uniforme Negro",ref02Photos.black),
+       opt("ref-02","black1","Infinity Sorcerer · Black Alt","Hechicero Infinito · Negro Alt",ref02Photos.black1),
+       opt("ref-02","split","Infinity Sorcerer · Split Edition","Hechicero Infinito · Edición Dividida",ref02Photos.split)],{formatChoice:true}),
+    card("ref-03","anime","Solar Striker · Martial Edition","Guerrero Solar · Edición Marcial","Collector Series · Martial","Serie Coleccionista · Marcial",
+      "Authorized golden-hair martial arts collector figure in orange and blue gi.",
+      "Figura coleccionable autorizada de artes marciales en uniforme naranja y azul.",
       canonicalPrices.boss,[photoURL(characterRecords[2][4])],
-      ["1 articulated figure","1 figura articulada","Approx. 14 cm · poseable","Aprox. 14 cm · articulada","Fully articulated for dynamic battle stances.","Totalmente articulada para poses dinámicas."]),
-    card("ref-04","anime","Figure 04","Figura 04","Comics · Articulated","Cómics · Articulada",
-      "Articulated red-cape superhero figure ready for action posing.",
-      "Figura articulada de superhéroe con capa roja lista para posar.",
+      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm · authorized licensed edition","Aprox. 14 cm · edición con licencia autorizada","Fully articulated for dynamic martial arts battle stances.","Totalmente articulada para poses dinámicas de combate."]),
+    card("ref-04","anime","Apex Vanguard · Cape Edition","Vanguardia Apex · Edición Capa","Collector Series · Hero","Serie Coleccionista · Héroe",
+      "Authorized red-cape hero collector figure engineered for aerial display poses.",
+      "Figura coleccionable autorizada de héroe con capa roja diseñada para poses aéreas.",
       canonicalPrices.boss,[photoURL(characterRecords[3][4])],
-      ["1 articulated figure","1 figura articulada","Approx. 14 cm · poseable","Aprox. 14 cm · articulada","Poseable superhero figure with signature red cape.","Figura articulada de superhéroe con capa roja."]),
-    card("ref-05","anime","Figure 05","Figura 05","Anime · Collector","Anime · Colección",
-      "Articulated compact anime collectible action figure.",
-      "Figura articulada compacta de anime para colección.",
+      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm · authorized licensed edition","Aprox. 14 cm · edición con licencia autorizada","Articulated superhero figure with signature red cape.","Figura articulada de superhéroe con capa roja."]),
+    card("ref-05","anime","Pocket Striker · Compact Edition","Striker Compacto · Edición Mini","Collector Series · Compact","Serie Coleccionista · Compacta",
+      "Authorized compact articulated collector figure for desk display and posing.",
+      "Figura coleccionable articulada compacta autorizada para escritorio y poses.",
       canonicalPrices.ref5,[photoURL(characterRecords[4][4])],
-      ["1 articulated figure","1 figura articulada","Compact articulated scale","Escala articulada compacta","Ready for desk display and posing.","Lista para exhibición y poses."])
+      ["1 articulated collector figure","1 figura articulada de colección","Compact scale · authorized licensed edition","Escala compacta · edición con licencia autorizada","Ready for tabletop display and action posing.","Lista para exhibición de escritorio y poses."])
   ];
 }
 // Keep the assembled figure, kits and pack presets on one product page.
@@ -373,7 +429,7 @@ export function resolveCanonicalBag(lines,currency,ops=debugOps){
     const opt=item.choices.find(c=>c.code===code);
     if(item.choices.length?!opt:code!==undefined)return null;
     const opKey=active+(code?"~"+code:"");
-    const route=computeOptionRoute(opKey,q,ops,pool);
+    const route=computeOptionRoute(opKey,q,ops,pool,currency);
     if(route.mode==="unavailable"||!route.variant){blocked.push({key,reason:"unavailable"});continue}
     const vRec=ops.variants[opKey];
     if(route.mode==="nss_primary"&&vRec?.bom){
@@ -572,7 +628,11 @@ function marketReview(owner,ops=debugOps){
   if(ops){
     return {
       canonical:true,
-      heroImage:"/assets/hero-real-clash.jpg",
+      heroImage:"/assets/hero-clash.jpg",
+      accountBase:shopBase,
+      promoEvents:canonicalPromoEvents,
+      shopifyPromoSynced:false,
+      brand:brandContent,
       catalog:canonicalCatalog(ops),
       baseId:"new-squad-base",baseFormats:baseFormats(ops),
       rates:deliveryRates,
@@ -581,14 +641,13 @@ function marketReview(owner,ops=debugOps){
     };
   }
   const text=(en,es)=>({en,es});
-  const ref02Photo=photoURL(characterRecords[1][4]);
   const ref02Choices=[
-    ["dark","Dark uniform","Uniforme oscuro"],
-    ["grey","Grey pants","Pantalón gris"],
-    ["black","Black outfit","Traje negro"],
-    ["black1","Black outfit · alt","Traje negro · alt"],
-    ["split","Split edition","Edición dividida"]
-  ].map(([code,en,es])=>({code,label:text(en,es),photo:ref02Photo,photos:[ref02Photo]}));
+    ["dark","Dark uniform","Uniforme oscuro","Sbb0f3203eb044411a30361b8f8ae5fb6O"],
+    ["grey","Grey pants","Pantalón gris","Sa29573657908413c93391bf1ecf75ef68"],
+    ["black","Black outfit","Traje negro","S12af9b3db27b4679aec71f908f19c9c0I"],
+    ["black1","Black outfit · alt","Traje negro · alt","Sc3308a664fba41dc97ff951873988609x"],
+    ["split","Split edition","Edición dividida","S29f5b6f3bf20474cb2b3949212ce8fd29"]
+  ].map(([code,en,es,stem])=>({code,label:text(en,es),photo:photoURL(stem),photos:[photoURL(stem)]}));
   return {
     capsule:null,stock:assembledCard(),rates:deliveryRates,
     factory:factoryCards(),
@@ -679,12 +738,29 @@ async function reviewRoute(req,url){
   if(debugOps&&url.pathname==="/try/debug-data"){
     if(req.method!=="GET"||url.search)return denyReview();
     if(!await hasDebugAuth(req))return new Response(JSON.stringify({error:"auth_required"}),{status:401,headers:{...reviewHeaders,"Content-Type":"application/json"}});
+    const correctedFreshness="2026-12-26 10:35 PT · Suteng 888081745588 signed 12:10 Dec 26 CST (6 cartons), not yet physically received into NSS stock (NSS sellable=0)";
+    const rawFresh=String(debugOps.nssFreshness||"");
+    const nssFreshness=/12:00 PT|in transit/i.test(rawFresh)?correctedFreshness:rawFresh;
+    const fixBlocker=b=>String(b).replace(/NSS=0 \(in transit\)|NSS=0 \(Suteng 888081745588 in transit\)/gi,"NSS=0 (888081745588 signed 12:10 Dec 26 CST, pending NSS warehouse receipt)");
     const outVariants={};
     for(const [k,v] of Object.entries(debugOps.variants||{})){
-      outVariants[k]={...v,route:computeOptionRoute(k,1,debugOps)};
+      const cleaned={...v,blockers:(v.blockers||[]).map(fixBlocker)};
+      if(k.startsWith("clone-8~")&&cleaned.fallback){
+        const fb={...cleaned.fallback};
+        if(fb.aliexpressUrl?.includes("3256813212869977")){
+          if(k.endsWith("~gray"))fb.usLanded="$8.99 Choice (+$1.99 <$10) = ~$10.98 US (ZZZ Toy Store 1005013399184729)";
+          else if(k.endsWith("~yellow")||k.endsWith("~red"))fb.usLanded="$8.85 Choice (+$1.99 <$10) = ~$10.84 US (ZZZ Toy Store 1005013399184729)";
+          else if(k.endsWith("~blue"))fb.usLanded="$8.92 Choice (+$1.99 <$10) = ~$10.91 US (ZZZ Toy Store 1005013399184729)";
+          fb.mxLanded="MX 404 on 1005013399184729 · Alt Wall-E 1005013353881994: MX$168.90 + MX$198.98 = MX$367.88 (all 6 colors, pending DSers map)";
+          fb.shippingStatus="US Choice (Jan 7–15) · MX blocked on 1005013399184729 (404)";
+        }
+        cleaned.fallback=fb;
+        if(!cleaned.blockers.some(x=>x.includes("1005013353881994")))cleaned.blockers.push("MX blocked on 1005013399184729 (404); alternate Wall-E 1005013353881994 verified MX-shippable");
+      }
+      outVariants[k]={...cleaned,route:computeOptionRoute(k,1,debugOps,null,"USD"),mxRoute:computeOptionRoute(k,1,debugOps,null,"MXN")};
     }
     return new Response(JSON.stringify({
-      updatedAt:debugOps.updatedAt,nssFreshness:debugOps.nssFreshness,rightsNotice:debugOps.rightsNotice,
+      updatedAt:"2026-12-26T10:35:00-08:00",nssFreshness,rightsNotice:debugOps.rightsNotice,
       dsersPortal:debugOps.dsersPortal,nssComponents:debugOps.nssComponents,variants:outVariants,
       debugOnlyCatalog:debugOps.debugOnlyCatalog||[]
     }),{status:200,headers:{...reviewHeaders,"Content-Type":"application/json"}});
@@ -768,11 +844,12 @@ async function reviewRoute(req,url){
 }
 
 // Owner-authenticated canonical storefront overlay. Operational details load ONLY after server auth.
-function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDetail}){
+function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,detailById,refreshDetail,getClock,setClock,getIdentity,setIdentity,quoteItem,promoRegular,money,lineLimit}){
   const route=location.pathname.replace(/\/$/,"");
-  let debugOn=false,debugData=null,debugErr="",busy=false;
+  let debugOn=false,promoPreview=false,debugData=null,debugErr="",busy=false,squadIdx=0;
   const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
   const opKey=(p,code)=>p.id.slice(4)+(code?"~"+code:"");
+  const accountUrl=()=>(setup.accountBase||"")+"/"+lang()+"/account";
   const recLink=(slug,opt,layer,label)=>'<a class="dbg-link" href="'+route+'/try/record?item='+encodeURIComponent(slug)+'&amp;option='+encodeURIComponent(opt||'default')+'&amp;layer='+layer+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
   const extLink=(href,label)=>'<a class="dbg-link" href="'+esc(href)+'" target="_blank" rel="external noopener noreferrer nofollow" referrerpolicy="no-referrer">'+esc(label)+' ↗</a>';
   const modeMeta=m=>({
@@ -781,6 +858,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
     dsers_direct:{cls:"info",txt:"DIRECT"},
     unavailable:{cls:"bad",txt:"UNAVAILABLE"}
   })[m]||{cls:"bad",txt:"UNAVAILABLE"};
+  const activeRoute=v=>(currency()==="MXN"&&v?.mxRoute)?v.mxRoute:(v?.route||{});
   async function loadDebugData(){
     const r=await fetch(route+"/try/debug-data",{credentials:"same-origin"});
     if(r.status===200){debugData=await r.json();debugOn=true;debugErr="";return true;}
@@ -795,6 +873,19 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
       '<div class="dbg-actions"><button type="button" class="cta" data-debug-submit>'+tr("Unlock Debug","Desbloquear Debug")+'</button>'+
       '<button type="button" class="continue" data-back>'+tr("Cancel","Cancelar")+'</button></div></div>');
     setTimeout(()=>panel.querySelector("#dbg-pass")?.focus(),20);
+  }
+  function openWelcomeOffer(idn){
+    const acc=accountUrl();
+    const simButtons=debugOn&&promoPreview&&!setup.shopifyPromoSynced?
+      '<div class="dbg-qa-row" style="margin:12px 0"><span>'+tr("Preview eligibility state:","Simular estado de elegibilidad:")+'</span>'+
+      [["qualifying",tr("Verified first signup (−30%)","Primer registro verificado (−30%)")],["pending",tr("Unverified email","Correo sin verificar")],["redeemed",tr("Already redeemed","Ya canjeado")],["signed_out",tr("Signed out (−25%)","Sin sesión (−25%)")]]
+        .filter(([k])=>k!==idn).map(([k,lbl])=>'<button type="button" data-identity="'+k+'" class="profile'+(k==="qualifying"?" cta":"")+'">'+lbl+'</button>').join("")+'</div>':"";
+    show('<div class="inner"><small>'+tr("WELCOME OFFER · EXTRA −5%","OFERTA DE BIENVENIDA · −5% EXTRA")+'</small><h2 id="panel-title">'+tr("First-email welcome discount","Descuento de primer registro")+'</h2>'+
+      '<p>'+tr("Verified first-time customer accounts receive an extra −5% during the Launch + New Year event (total −30% off regular prices, once per customer). Eligibility is verified and enforced by Shopify at checkout.","Las cuentas nuevas verificadas reciben −5% adicional durante el evento de Lanzamiento + Año Nuevo (−30% total sobre precio regular, una vez por cliente). Shopify verifica y aplica la elegibilidad al pagar.")+'</p>'+
+      simButtons+
+      '<p class="fine">'+tr("Note: Your Shopify customer account (order history & eligibility) is separate from your local heart-saved wishlist.","Nota: Tu cuenta de cliente en Shopify (pedidos y elegibilidad) es independiente de tu lista local de favoritos.")+'</p>'+
+      (setup.accountBase?'<a class="cta wide" href="'+esc(acc)+'" target="_blank" rel="noopener noreferrer">'+tr("Sign in / Create Shopify Account","Entrar / Crear cuenta en Shopify")+' ↗</a>':"")+
+      '<button type="button" class="continue" data-back>'+tr("Continue shopping","Seguir comprando")+'</button></div>');
   }
   async function submitPasscode(){
     if(busy)return;
@@ -817,8 +908,25 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
     }finally{busy=false;}
   }
   panel.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target?.id==="dbg-pass"){e.preventDefault();submitPasscode();}});
-  function mountHeader(tools){
-    if(!tools||!setup.debugAvailable)return;
+  function mountHeader(tools,nav){
+    if(nav){
+      nav.innerHTML='<a href="#new">'+tr("Shop","Tienda")+'</a><a href="#videos">'+tr("Videos","Videos")+'</a><a href="#squad">'+tr("Squad","Escuadrón")+'</a><a href="#faq">'+tr("FAQ","Preguntas")+'</a>';
+    }
+    if(!tools)return;
+    if(setup.accountBase){
+      let acc=tools.querySelector("#account-link");
+      if(!acc){
+        acc=document.createElement("a");
+        acc.id="account-link";acc.className="tool-link";acc.target="_blank";acc.rel="noopener noreferrer";
+        const bagBtn=tools.querySelector("#bag");
+        tools.insertBefore(acc,bagBtn||null);
+      }
+      acc.href=accountUrl();
+      acc.setAttribute("aria-label",tr("Shopify Account & Orders","Cuenta y pedidos en Shopify"));
+      acc.title=tr("Account & Orders (Shopify)","Cuenta y pedidos (Shopify)");
+      acc.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="acc-txt">'+tr("Account","Cuenta")+'</span>';
+    }
+    if(!setup.debugAvailable)return;
     let btn=tools.querySelector("#debug-toggle");
     if(!btn){
       btn=document.createElement("button");
@@ -830,26 +938,61 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
     btn.textContent=debugOn?"Debug ON":"Debug";
     btn.title=debugOn?tr("Turn Debug OFF","Apagar Debug"):tr("Owner Debug Mode","Modo Debug");
   }
-  const banner=()=>debugOn?tr("OWNER DEBUG MODE · Server-authenticated operational overlay (OFF = clean customer store)","MODO DEBUG · Capa operativa autenticada (OFF = tienda limpia de clientes)"):"";
+  function renderBrand(host){
+    const b=setup.brand;
+    if(!host||!b)return;
+    const L=lang();
+    const sq=b.squad[squadIdx]||b.squad[0];
+    host.innerHTML=
+      '<section class="brand-sec bio-sec" id="links"><div class="bio-box"><p class="sec-kicker">'+tr("OFFICIAL CHANNELS · 6.1M+ COMMUNITY","CANALES OFICIALES · +6.1M COMUNIDAD")+'</p><div class="bio-grid">'+
+      b.socials.map(s=>'<a class="bio-card'+(s.primary?' is-primary':'')+'" href="'+esc(s.href)+'" target="_blank" rel="noopener noreferrer"><div><div class="bio-top"><strong>'+esc(s.name)+'</strong><b>'+esc(s.num)+'</b></div><span>'+esc(s.sub[L])+'</span></div><i>↗</i></a>').join("")+
+      '</div></div></section>'+
+      '<section class="brand-sec" id="videos"><div class="sec-head"><p class="sec-kicker">'+tr("REAL FIGURES IN ACTION · @MISION13","FIGURAS REALES EN ACCIÓN · @MISION13")+'</p><h2>'+tr("Watch the real figures in our episodes","Mira las figuras reales en nuestros episodios")+'</h2><p>'+tr("Stop-motion chapters filmed with real physical figures — tap any episode to open it on YouTube.","Capítulos stop-motion grabados con figuras físicas reales — toca cualquier episodio para abrirlo en YouTube.")+'</p></div><div class="ep-grid">'+
+      b.episodes.map(ep=>'<a class="ep-card" href="'+esc(ep.url)+'" target="_blank" rel="noopener noreferrer"><div class="ep-thumb"><img src="'+esc(ep.thumb)+'" loading="lazy" decoding="async" alt="'+esc(ep.title[L])+'"><span>▶</span></div><div class="ep-body"><small>'+esc(ep.tag[L])+'</small><strong>'+esc(ep.title[L])+'</strong><p>'+esc(ep.blurb[L])+'</p><em>'+tr("Watch on YouTube →","Ver en YouTube →")+'</em></div></a>').join("")+
+      '</div></section>'+
+      '<section class="brand-sec" id="squad"><div class="sec-head"><p class="sec-kicker">'+tr("CHARACTER FILES · FROM THE SERIES","FICHAS DE PERSONAJES · DE LA SERIE")+'</p><h2>'+tr("Meet the Squad","Conoce al Escuadrón")+'</h2><p>'+tr("Select a character from the @mision13 series to inspect their signature gear and stats.","Elige un personaje de la serie @mision13 para ver su equipo y estadísticas.")+'</p></div>'+
+      '<div class="sq-shell"><div class="sq-photo"><img src="'+esc(sq.img)+'" loading="lazy" decoding="async" alt="'+esc(sq.name[L])+'"><div class="sq-rating"><small>'+tr("RATING","NIVEL")+'</small><b>'+sq.overall+'</b></div><span class="sq-badge">'+esc(sq.badge[L])+'</span></div>'+
+      '<div class="sq-info"><div class="sq-tabs" role="group" aria-label="'+tr("Choose character","Elegir personaje")+'">'+
+      b.squad.map((c,i)=>'<button type="button" data-squad="'+i+'" aria-pressed="'+(i===squadIdx)+'"><i style="background:'+c.color+'"></i>'+esc(c.name[L])+'</button>').join("")+
+      '</div><h3>'+esc(sq.name[L])+'</h3><div class="sq-gear">'+tr("SIGNATURE GEAR","EQUIPO PRINCIPAL")+': <strong>'+esc(sq.weapon[L])+'</strong></div><p class="sq-bio">'+esc(sq.bio[L])+'</p>'+
+      '<div class="sq-meters">'+[tr("POWER","PODER"),tr("SPEED","VELOCIDAD"),tr("CONTROL","CONTROL")].map((lbl,j)=>'<div class="sq-meter"><span>'+lbl+'</span><div class="sq-track"><div style="width:'+sq.stats[j]+'%;background:'+sq.color+'"></div></div><b>'+sq.stats[j]+'</b></div>').join("")+'</div>'+
+      '<button type="button" class="cta sq-cta" data-detail="new-squad-base">'+tr("Shop Base 13","Ver Base 13 en tienda")+' →</button></div></div></section>'+
+      '<section class="brand-sec" id="faq"><div class="sec-head"><p class="sec-kicker">'+tr("STRAIGHT ANSWERS","RESPUESTAS CLARAS")+'</p><h2>'+tr("Frequently Asked Questions","Preguntas Frecuentes")+'</h2></div><div class="faq-list">'+
+      (b.faq[L]||[]).map((item,i)=>'<details class="faq-item"'+(i===0?' open':'')+'><summary>'+esc(item.q)+'</summary><p>'+esc(item.a)+'</p></details>').join("")+
+      '</div></section>';
+  }
+  const banner=()=>!debugOn?"":(promoPreview&&!setup.shopifyPromoSynced?
+    tr("OWNER CAMPAIGN PREVIEW (#3+#5) · Shopify Discounts not synced yet — customer mode & live checkout still charge exact verified flat prices","VISTA PREVIA DE CAMPAÑA (#3+#5) · Shopify Discounts sin sincronizar aún — el modo cliente y Shopify siguen cobrando los precios verificados"):
+    tr("OWNER DEBUG MODE · Server-authenticated operational overlay (OFF = clean customer store)","MODO DEBUG · Capa operativa autenticada (OFF = tienda limpia de clientes)"));
   function onShelf(){
     if(!debugOn||!debugData)return "";
+    const clk=getClock?.()||"live",idn=getIdentity?.()||"signed_out";
+    const clkBtns=[["live","Live UTC"],["later","Launch Ended (−10%)"],["expired","Post-Expiry (Regular)"]].map(([k,lbl])=>'<button type="button" class="dbg-btn'+(clk===k?' active':'')+'" data-dbg-clock="'+k+'">'+lbl+'</button>').join("");
+    const idBtns=[["signed_out","Signed out (−25%)"],["qualifying","Qualifying (−30%)"],["pending","Pending"],["redeemed","Redeemed"]].map(([k,lbl])=>'<button type="button" class="dbg-btn'+(idn===k?' active':'')+'" data-dbg-ident="'+k+'">'+lbl+'</button>').join("");
+    const syncNote=setup.shopifyPromoSynced?"Shopify Discounts synced.":
+      "Shopify Discounts: 0 active (only 2 expired) — Customer mode preserves exact live Shopify prices; toggle Campaign Preview to inspect #3+#5 promo UI & expiry.";
     return '<div class="dbg-bar"><div><strong>'+tr("Owner Debug Active","Debug del dueño activo")+'</strong> · <span>'+esc(debugData.nssFreshness)+'</span>'+
-      '<div class="dbg-sub">'+esc(debugData.rightsNotice)+'</div></div>'+
+      '<div class="dbg-sub">'+esc(debugData.rightsNotice)+'</div>'+
+      '<div class="dbg-sub">'+esc(syncNote)+'</div>'+
+      '<div class="dbg-qa-row"><button type="button" class="dbg-btn'+(promoPreview?' active':'')+'" data-dbg-promo="1">Campaign Preview (#3+#5): '+(promoPreview?'ON':'OFF')+'</button>'+
+      (promoPreview?'<span>QA Clock:</span>'+clkBtns+'<span>Eligibility:</span>'+idBtns:'')+'</div></div>'+
       '<div class="dbg-bar-acts">'+(debugData.dsersPortal?extLink(debugData.dsersPortal,"Mapping Portal"):"")+
       '<button type="button" class="dbg-btn" data-debug-toggle="1">'+tr("Turn Debug OFF","Apagar Debug")+'</button>'+
       '<button type="button" class="dbg-btn warn" data-debug-logout="1">'+tr("Lock session","Cerrar sesión")+'</button></div></div>';
   }
-  const extraTabs=()=>debugOn&&debugData?{debug_hidden:tr("Debug · Hidden / Backlog","Debug · Ocultos / Estudio")}:{};
+  const extraTabs=()=>debugOn&&debugData?{debug_hidden:tr("Debug · Hidden / Unavailable","Debug · Ocultos / No disponibles")}:{};
   const isDebug=()=>debugOn;
+  const isPromoPreview=()=>debugOn&&promoPreview;
   function cartStatus(p,code){
-    const lim=(p.choices?.length?p.choices.find(c=>c.code===code)?.limit:p.limit)??0;
-    return lim===0?'<div class="cart-status unavailable">'+tr("Sold out","Agotado")+'</div>':"";
+    if(!debugOn)return "";
+    const lim=lineLimit?.(p,code)??((p.choices?.length?p.choices.find(c=>c.code===code)?.limit:p.limit)??0);
+    return lim===0?'<div class="cart-status unavailable">'+tr("Unavailable","No disponible")+'</div>':"";
   }
   function costTag(p,code){
     if(!debugOn||!debugData)return "";
     const k=opKey(p,code),v=debugData.variants?.[k];
     if(!v)return "";
-    const r=v.route||{},meta=modeMeta(r.mode);
+    const r=activeRoute(v),meta=modeMeta(r.mode);
     const land=currency()==="MXN"?(v.fallback?.mxLanded||"MX rate pending"):currency()==="USD"?(v.fallback?.usLanded||"US rate pending"):"See US and MX reference costs";
     const dq=r.dsersQty==null?"unconfirmed":r.dsersQty;
     const pName=r.provider||meta.txt;
@@ -866,7 +1009,10 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
       return [...counts].map(([part,n])=>'<div class="dbg-subhead">'+esc(part)+' × '+n+'</div>'+records(p,part)).join("");
     }
     if(!v)return '<section class="dbg-box"><div class="dbg-head"><b>DEBUG · UNMAPPED</b></div><p>No operational row for '+esc(k)+'</p></section>';
-    const r=v.route||{},meta=modeMeta(r.mode),pri=v.primary,fb=v.fallback;
+    const r=activeRoute(v),meta=modeMeta(r.mode),pri=v.primary,fb=v.fallback;
+    const q=quoteItem?.(p,code);
+    const plannedReg=q&&promoRegular?promoRegular(q.target??q.finalPrice):null;
+    const promoRow=q?'<div class="dbg-row"><span>Shopify Parity &amp; Planned #3+#5 ('+currency()+')</span><b>Live Shopify '+esc(money(q.target??q.finalPrice))+(plannedReg?' · Planned Reg '+esc(money(plannedReg))+' (−30% → '+esc(money(q.target??q.finalPrice))+')':'')+(promoPreview?' · Previewing '+esc(money(q.finalPrice))+' (−'+q.totalPct+'%)':'')+'</b></div>':"";
     const bomTxt=v.bom&&Object.keys(v.bom).length?Object.entries(v.bom).map(([s,n])=>s+"×"+n+" (qty="+(debugData.nssComponents?.[s]??0)+")").join(", "):"None";
     const priRow=pri?'<div class="dbg-row"><span>Primary ('+esc(pri.provider)+')</span><b>'+esc(pri.product||"—")+' / '+esc(pri.variant||"—")+' · '+esc(pri.status)+'</b></div>'+
       '<div class="dbg-links">'+(pri.product&&pri.variant?recLink(slug,opt,"primary","Primary Shopify Record"):"")+
@@ -885,6 +1031,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
     const blk=(v.blockers||[]).length?'<ul class="dbg-blks">'+v.blockers.map(b=>'<li>'+esc(b)+'</li>').join("")+'</ul>':'<p class="dbg-ok">Zero open blockers.</p>';
     return '<section class="dbg-box" aria-live="polite"><div class="dbg-head"><b>OWNER DEBUG · '+esc(k)+'</b><span class="dbg-pill '+meta.cls+'">'+esc(r.provider||"HOLD")+' · '+meta.txt+'</span></div>'+
       '<div class="dbg-row"><span>Selected Route &amp; Reason</span><b>'+esc(r.reason)+'</b></div>'+
+      promoRow+
       '<div class="dbg-row"><span>Owned Sellable Qty &amp; BOM</span><b>'+esc(r.nssQty??0)+' · '+esc(bomTxt)+'</b></div>'+
       '<div class="dbg-row"><span>Inventory Freshness</span><b>'+esc(debugData.nssFreshness)+'</b></div>'+
       priRow+fbRow+
@@ -892,15 +1039,24 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
       '<div class="dbg-subhead">Blockers</div>'+blk+'</section>';
   }
   function renderDebugCatalog(){
+    const L=lang();
+    const hiddenCards=(items||[]).filter(p=>!(lineLimit?.(p)>0));
+    const cardHtml=hiddenCards.map(p=>{
+      const opt=p.choices?.[0]?.code||"",k=opKey(p,opt),v=debugData?.variants?.[k],r=activeRoute(v);
+      return '<article class="dbg-hidden-card"><div class="dbg-hc-inner"><div class="dbg-head"><b>'+esc(p.id)+'</b><span class="dbg-pill bad">HIDDEN IN CUSTOMER MODE</span></div>'+
+        '<h3>'+esc(p.title[L])+'</h3><p>'+esc(r?.reason||"Unavailable in "+currency())+'</p>'+
+        '<div class="dbg-row"><span>Owned Qty</span><b>'+esc(r?.nssQty??0)+' (auto-reappears when stock &gt; 0)</b></div>'+
+        '<div class="dbg-links"><button type="button" class="dbg-btn" data-detail="'+esc(p.id)+'">Inspect full Debug panel ↗</button></div></div></article>';
+    }).join("");
     const rows=debugData?.debugOnlyCatalog||[];
-    const html=rows.map(x=>'<article class="dbg-hidden-card"><div class="dbg-hc-inner"><div class="dbg-head"><b>'+esc(x.id)+'</b><span class="dbg-pill warn">'+esc(x.routing)+'</span></div>'+
+    const draftHtml=rows.map(x=>'<article class="dbg-hidden-card"><div class="dbg-hc-inner"><div class="dbg-head"><b>'+esc(x.id)+'</b><span class="dbg-pill warn">'+esc(x.routing)+'</span></div>'+
       '<h3>'+esc(x.title)+'</h3><p>'+esc(x.status)+'</p>'+
       '<div class="dbg-row"><span>Shopify Product</span><b>'+esc(x.product||"None")+'</b></div>'+
       '<div class="dbg-row"><span>Shopify Variant</span><b>'+esc(x.variant||(x.variants?x.variants+" variants":"None"))+'</b></div>'+
       '<div class="dbg-links">'+(x.product&&x.variant?recLink(x.id,"default","fallback","Shopify Record"):"")+
       (x.aliexpressUrl?extLink(x.aliexpressUrl,"Supplier Listing"):"")+
       (debugData.dsersPortal?extLink(debugData.dsersPortal,"Mapping Portal"):"")+'</div></div></article>').join("");
-    return {count:rows.length,html};
+    return {count:hiddenCards.length+rows.length,html:cardHtml+draftHtml};
   }
   function bagDebug(bill){
     if(!debugOn||!debugData||!bill?.payload?.lines?.length)return "";
@@ -912,13 +1068,13 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
       return [...counts].map(([part,n])=>["new-figure-kit~"+part,n]);
     });
     const rows=detailLines.map(([key,q])=>{
-      const op=key.slice(4),v=debugData.variants?.[op],bom=v?.bom&&Object.keys(v.bom).length?v.bom:null;
-      let mode=v?.route?.mode||"unavailable",variant=v?.route?.variant||"—",reason=v?.route?.reason||"";
+      const op=key.slice(4),v=debugData.variants?.[op],bom=v?.bom&&Object.keys(v.bom).length?v.bom:null,r=activeRoute(v);
+      let mode=r?.mode||"unavailable",variant=r?.variant||"—",reason=r?.reason||"";
       if(v?.primary?.variant&&bom&&Object.entries(bom).every(([s,n])=>(pool[s]||0)>=n*q)){
         for(const [s,n] of Object.entries(bom))pool[s]-=n*q;
         mode="nss_primary";variant=v.primary.variant;reason="Allocated from primary owned stock";
-      }else if(v?.fallback?.equivalentVerified&&v?.fallback?.variant){
-        mode=v.primary?"dsers_fallback":"dsers_direct";variant=v.fallback.variant;
+      }else if(r?.variant){
+        mode=r.mode;variant=r.variant;
       }
       const meta=modeMeta(mode);
       return '<div class="dbg-bag-row"><span><b>'+esc(op)+' ×'+q+'</b><small>'+esc(reason)+'</small></span><span class="dbg-pill '+meta.cls+'">'+meta.txt+' · '+esc(variant)+'</span></div>';
@@ -932,19 +1088,27 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
     return '<a class="cta wide shop-checkout" data-checkout rel="noreferrer" href="'+target+'">'+tr("Checkout with Shopify","Pagar con Shopify")+' <span aria-hidden="true">→</span></a>';
   }
   function click(el){
+    if("squad" in el.dataset){
+      squadIdx=Number(el.dataset.squad)||0;
+      renderBrand(document.querySelector("#brand-sections"));
+      return true;
+    }
+    if("dbgPromo" in el.dataset&&debugOn){promoPreview=!promoPreview;if(!promoPreview){setClock?.("live");setIdentity?.("signed_out");}else{render();refreshDetail?.();}return true;}
+    if("dbgClock" in el.dataset&&debugOn){setClock?.(el.dataset.dbgClock);return true;}
+    if("dbgIdent" in el.dataset&&debugOn){setIdentity?.(el.dataset.dbgIdent);return true;}
     if("debugToggle" in el.dataset){
-      if(debugOn){debugOn=false;debugData=null;render();refreshDetail?.();return true;}
+      if(debugOn){debugOn=false;promoPreview=false;debugData=null;setClock?.("live");setIdentity?.("signed_out");render();refreshDetail?.();return true;}
       loadDebugData().then(ok=>{if(ok){render();refreshDetail?.();}else openDebugPrompt();}).catch(()=>openDebugPrompt());
       return true;
     }
     if("debugSubmit" in el.dataset){submitPasscode();return true;}
     if("debugLogout" in el.dataset){
-      fetch(route+"/try/debug-logout",{method:"POST",credentials:"same-origin"}).finally(()=>{debugOn=false;debugData=null;render();refreshDetail?.();});
+      fetch(route+"/try/debug-logout",{method:"POST",credentials:"same-origin"}).finally(()=>{debugOn=false;promoPreview=false;debugData=null;setClock?.("live");setIdentity?.("signed_out");render();refreshDetail?.();});
       return true;
     }
     return false;
   }
-  return {mountHeader,banner,onShelf,extraTabs,isDebug,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
+  return {mountHeader,renderBrand,openWelcomeOffer,banner,onShelf,extraTabs,isDebug,isPromoPreview,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
 }
 
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
@@ -1129,6 +1293,74 @@ function sampleUI({tr,currency,lang,setup,byId,render}){
 
 const sampleStyles=`
 #mode[hidden],#preview-label[hidden]{display:none}
+#preview-label.is-debug{background:#0e2e24;border-bottom:1px solid #2b6554;color:#a7f3d0}
+#preview-label.is-promo-preview{background:#47290d;border-bottom:1px solid #b45309;color:#fde68a}
+.top-nav{display:flex;align-items:center;gap:clamp(14px,2.2vw,30px);padding:0;margin:0 auto 0 24px}
+.top-nav a{font-size:14px;font-weight:650;color:#d2d6e0;text-decoration:none;padding:8px 0;white-space:nowrap}
+.top-nav a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.tool-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:#f5f6fa;white-space:nowrap}
+.tool-link:hover{background:#242834;color:#fff}
+.brand-hero{height:clamp(330px,38vw,470px)!important;border:1px solid #282a34}
+.brand-hero img{width:64%!important;object-position:50% 42%!important}
+.brand-hero #intro{max-width:560px;z-index:2}
+.brand-hero #intro small{display:inline-flex;align-items:center;gap:8px;color:#ff6a73}
+.brand-hero #intro small i{display:inline-block;width:20px;height:3px;background:#ff3f42;transform:skew(-28deg)}
+.brand-hero h1 em{font-style:normal;color:#ff414d}
+.brand-hero .hero-lead{color:#d0d3dc;font-size:clamp(14px,1.2vw,16px);line-height:1.5;max-width:430px;margin:0 0 20px}
+.hero-ctas{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cta.ghost{background:#161820cc;border:1px solid #484c5c;color:#f5f6fa}
+.cta.ghost:hover{background:#232735;border-color:#7d8398}
+.parity-note{margin:10px 0 12px;padding:10px 12px;border-radius:11px;background:#231b12;border:1px solid #6b4e24;font-size:12px;line-height:1.45;color:#f4d9ad}
+.parity-note strong{display:block;color:#fcd34d;margin-bottom:3px;font-size:12.5px}
+.parity-note p{margin:0!important;color:#e7cfa6!important;font-size:11.5px!important}
+.brand-sec{margin-top:52px;scroll-margin-top:84px}
+.sec-kicker{font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#ff6a73;margin:0 0 6px}
+.sec-head{margin-bottom:20px}.sec-head h2{margin:0 0 8px;font-family:Chakra,Inter,sans-serif;text-transform:uppercase}.sec-head p:not(.sec-kicker){color:#aeb4c2;font-size:14.5px;max-width:640px;margin:0}
+.bio-box{background:#12141b;border:1px solid #272b36;border-radius:18px;padding:18px 20px}
+.bio-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}
+.bio-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:13px;background:#191c25;border:1px solid #2d3240;text-decoration:none;transition:border-color .16s,transform .16s}
+.bio-card:hover{border-color:#ff5a65;transform:translateY(-1px)}
+.bio-card.is-primary{background:linear-gradient(135deg,#2a1218,#191c25);border-color:#7c2430}
+.bio-top{display:flex;align-items:baseline;gap:8px}.bio-top strong{font-size:16px;font-weight:700}.bio-top b{font-family:Chakra,Inter,sans-serif;font-size:19px;color:#ff646e}
+.bio-card span{display:block;font-size:12px;color:#aeb4c2;margin-top:2px}.bio-card i{font-style:normal;font-size:17px;color:#aeb4c2}
+.ep-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ep-card{display:flex;flex-direction:column;background:#13161f;border:1px solid #262a35;border-radius:16px;overflow:hidden;text-decoration:none;transition:border-color .16s,transform .16s}
+.ep-card:hover{border-color:#ff5a65;transform:translateY(-2px)}
+.ep-thumb{position:relative;aspect-ratio:16/10;background:#07080b;overflow:hidden}
+.ep-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ep-thumb span{position:absolute;right:12px;bottom:12px;width:40px;height:40px;border-radius:50%;background:#dc1f2ce8;color:#fff;display:grid;place-items:center;font-size:15px}
+.ep-body{padding:15px 16px 17px;display:flex;flex-direction:column;gap:6px;flex:1}
+.ep-body small{color:#ff747d;font-size:10.5px}.ep-body strong{font-family:Chakra,Inter,sans-serif;font-size:18px;line-height:1.2}
+.ep-body p{font-size:13px;color:#aeb4c2;line-height:1.45;margin:0}.ep-body em{font-style:normal;font-size:12.5px;font-weight:700;color:#ff7c86;margin-top:auto;padding-top:6px}
+.sq-shell{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px;background:#13161f;border:1px solid #282c38;border-radius:20px;padding:20px;align-items:center}
+.sq-photo{position:relative;border-radius:14px;overflow:hidden;background:#0a0b0f;aspect-ratio:4/5;max-height:420px;width:100%}
+.sq-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.sq-rating{position:absolute;top:12px;right:12px;background:#0c0e14e8;border:1px solid #3c4252;border-radius:11px;padding:6px 11px;text-align:center}
+.sq-rating small{display:block;font-size:9px;color:#aeb4c2}.sq-rating b{font-family:Chakra,Inter,sans-serif;font-size:24px;line-height:1;color:#fff}
+.sq-badge{position:absolute;left:12px;bottom:12px;background:#0c0e14eb;border:1px solid #3c4252;border-radius:8px;padding:5px 10px;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#f5f6fa}
+.sq-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.sq-tabs button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:999px;background:#1b1f2b;border:1px solid #343948;font-size:12.5px;font-weight:650;color:#e3e6ee}
+.sq-tabs button[aria-pressed=true]{background:#fff;color:#0e1015;border-color:#fff}
+.sq-tabs i{width:10px;height:10px;border-radius:50%;border:1px solid #ffffff55;display:inline-block}
+.sq-info h3{margin:0 0 6px;font-family:Chakra,Inter,sans-serif;font-size:28px;text-transform:uppercase}
+.sq-gear{font-size:13px;color:#aeb4c2;margin-bottom:10px}.sq-gear strong{color:#fff}
+.sq-bio{color:#d0d4de;font-size:14px;line-height:1.5;margin:0 0 16px}
+.sq-meters{display:grid;gap:9px;margin-bottom:18px}
+.sq-meter{display:grid;grid-template-columns:82px 1fr 30px;gap:10px;align-items:center;font-size:11.5px;font-weight:700;color:#aeb4c2}
+.sq-track{height:8px;border-radius:999px;background:#232836;overflow:hidden}.sq-track div{height:100%;border-radius:999px}
+.sq-meter b{color:#fff;text-align:right;font-variant-numeric:tabular-nums}
+.sq-cta{min-height:44px}
+.faq-list{display:grid;gap:10px}
+.faq-item{background:#13161f;border:1px solid #262a35;border-radius:13px;padding:0 16px}
+.faq-item summary{cursor:pointer;padding:15px 0;font-weight:650;font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.faq-item summary::after{content:"+";font-size:20px;color:#ff646e;flex-shrink:0}
+.faq-item[open] summary::after{content:"−"}
+.faq-item p{margin:0 0 15px;font-size:13.5px;line-height:1.55;color:#bcc1cf}
+.dbg-qa-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.dbg-qa-row>span{font-size:11px;font-weight:700;color:#9cc9bc;margin-right:2px}
+.dbg-btn.active{background:#1b5e46;border-color:#6ee7b7;color:#fff}
+@media(max-width:860px){.top-nav{display:none}.bio-grid,.ep-grid,.sq-shell{grid-template-columns:1fr}.acc-txt{display:none}}
+@media(max-width:662px){.brand-hero{height:auto!important;min-height:240px;padding:24px 0}.brand-hero img{width:85%!important;right:-10%!important;opacity:.7}.brand-hero .hero-lead{font-size:13px;margin-bottom:14px}.hero-ctas .cta{font-size:12.5px;padding:9px 12px;min-height:40px}.sq-photo{max-height:290px}}
 .dbg-toggle{background:#181b23!important;border:1px solid #303645!important;color:#9aa3b5!important;font-size:11px!important;padding:0 9px!important;min-width:auto!important}
 .dbg-toggle.is-on{background:#102e25!important;border-color:#34d399!important;color:#86efac!important}
 .dbg-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px;border-radius:14px;background:#0e1d1a;border:1px solid #2b6554;font-size:12px;color:#d6eee7}

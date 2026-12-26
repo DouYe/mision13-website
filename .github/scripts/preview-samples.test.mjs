@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
-import {renderFirstDrop} from "../../_preview_src/first-drop.mjs";
+import {renderFirstDrop,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -500,4 +500,61 @@ test("Owner Debug endpoints require server-side passcode auth and lock operation
   const out=await canonicalWorker.fetch(new Request(url+root+"/try/debug-logout",{method:"POST",headers:{Origin:url}}),{},{});
   assert.equal(out.status,200);
   assert.match(out.headers.get("Set-Cookie"),/Max-Age=0/);
+});
+
+test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guard, warehouse freshness & owner promo preview math",async()=>{
+  const r=await get(canonicalWorker,root+"?lang=en&currency=USD");
+  const doc=await r.text(),{setup}=unpack(doc);
+  assert.equal(setup.shopifyPromoSynced,false);
+  assert.equal(setup.accountBase,"https://nmx7ht-xp.myshopify.com");
+  assert.equal(setup.heroImage,"/assets/hero-clash.jpg");
+  assert.equal(setup.brand.socials.length,3);
+  assert.equal(setup.brand.episodes.length,3);
+  assert.equal(setup.brand.squad.length,6);
+  // Exact independent names synced with Shopify Admin
+  const byId=new Map(setup.catalog.map(p=>[p.id,p]));
+  assert.equal(byId.get("new-ref-01").title.en,"Infinity Sorcerer · 14 cm");
+  assert.equal(byId.get("new-ref-02").title.en,"Cursed Duelists · 5 Editions");
+  assert.equal(byId.get("new-ref-03").title.en,"Solar Striker · Martial Edition");
+  assert.equal(byId.get("new-ref-04").title.en,"Apex Vanguard · Cape Edition");
+  assert.equal(byId.get("new-ref-05").title.en,"Pocket Striker · Compact Edition");
+  // Exact 5 distinct Shopify CDN photos for ref-02
+  const ref02Stems=Object.fromEntries(byId.get("new-ref-02").choices.map(c=>[c.code,c.photo]));
+  assert.match(ref02Stems.dark,/Sbb0f3203eb044411a30361b8f8ae5fb6O\.webp\?width=832$/);
+  assert.match(ref02Stems.grey,/Sa29573657908413c93391bf1ecf75ef68\.webp\?width=832$/);
+  assert.match(ref02Stems.black,/S12af9b3db27b4679aec71f908f19c9c0I\.webp\?width=832$/);
+  assert.match(ref02Stems.black1,/Sc3308a664fba41dc97ff951873988609x\.webp\?width=832$/);
+  assert.match(ref02Stems.split,/S29f5b6f3bf20474cb2b3949212ce8fd29\.webp\?width=832$/);
+  // Backward-calculated promo ladder math hits exact target at -30% and restores regular post-expiry across all 5 markets
+  const prec={USD:2,MXN:0,EUR:2,CLP:0,PEN:2};
+  const pData={emailSignupPct:5,markets:Object.fromEntries(Object.entries(prec).map(([k,dec])=>[k,{dec,threshold:Infinity}]))};
+  const events=setup.promoEvents;
+  const targets={USD:19.87,MXN:369,EUR:17.99,CLP:17242,PEN:63.67};
+  for(const [cur,target] of Object.entries(targets)){
+    const reg=promoRegular(target,prec[cur]);
+    const prod={regular:{[cur]:reg},promoMarkets:Object.keys(prec)};
+    const at30=quoteUnit(prod,cur,events,"qualifying",pData);
+    const at25=quoteUnit(prod,cur,events,"signed_out",pData);
+    const at10=quoteUnit(prod,cur,[events[1]],"signed_out",pData);
+    const post=quoteUnit(prod,cur,[],"qualifying",pData);
+    assert.equal(at30.finalPrice,target,"exact -30% target for "+cur);
+    assert.equal(at30.totalPct,30);
+    assert.equal(at25.totalPct,25);
+    assert.ok(at25.finalPrice>target&&at25.finalPrice<reg);
+    assert.equal(at10.totalPct,10);
+    assert.equal(post.finalPrice,reg);
+    assert.equal(post.promoActive,false);
+  }
+  // Clone 8 MX 404 route guard when mapped to 3256813212869977 + warehouse freshness normalization
+  const mxOps=structuredClone(dbgOpsFixture);
+  mxOps.variants["clone-8~gray"].fallback.aliexpressUrl="https://www.aliexpress.us/item/3256813212869977.html";
+  assert.equal(canonicalMod.computeOptionRoute("clone-8~gray",1,mxOps,null,"USD").mode,"dsers_fallback");
+  assert.equal(canonicalMod.computeOptionRoute("clone-8~gray",1,mxOps,null,"MXN").mode,"unavailable");
+  assert.deepEqual(canonicalMod.canonicalCatalog(mxOps).find(p=>p.id==="new-clone-8").blockedMarkets,["MXN"]);
+  assert.equal(canonicalMod.resolveCanonicalBag([["new-clone-8~gray",1]],"MXN",mxOps).lines.length,0);
+  const okAuth=await canonicalWorker.fetch(new Request(url+root+"/try/debug-auth",{method:"POST",headers:{Origin:url,"Content-Type":"application/json"},body:JSON.stringify({passcode:dbgPass})}),{},{});
+  const dbgCookie={Cookie:okAuth.headers.get("Set-Cookie").split(";")[0]};
+  const dbgJson=await (await get(canonicalWorker,root+"/try/debug-data",dbgCookie)).json();
+  assert.match(dbgJson.nssFreshness,/signed 12:10 Dec 26 CST/);
+  assert.doesNotMatch(dbgJson.nssFreshness,/12:00 PT|in transit/i);
 });

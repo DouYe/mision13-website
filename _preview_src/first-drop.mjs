@@ -24,6 +24,17 @@ export const offerEvents = [
     },
   ];
 
+export function promoRegular(target, dec) {
+  const factor = 10 ** dec;
+  const targetUnits = Math.round(target * factor);
+  const base = Math.round(targetUnits / 0.7);
+  const at30 = u => u - Math.round(u * 15 / 100) - Math.round(u * 10 / 100) - Math.round(u * 5 / 100);
+  for (const delta of [0, 1, -1, 2, -2]) {
+    if (at30(base + delta) === targetUnits) return (base + delta) / factor;
+  }
+  return base / factor;
+}
+
 export function quoteUnit(prod, currency, live, status, data) {
   const market = data.markets[currency];
   const factor = 10 ** market.dec;
@@ -278,7 +289,8 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
   }
   const addon=!mobile && url.origin==="https://preview.mision13.com" && ["/","/index.html"].includes(url.pathname) && !combinedPreview(url) ? extra : null;
   const isCanonical=!!addon?.setup?.canonical;
-  const data=JSON.stringify({items:isCanonical?[]:retailCatalog(dropCards(items),addon?.setup),markets,currency,lang:initial,events:(isCanonical||addon?.setup?.pricing)?[]:offerEvents,setup:addon?.setup}).replaceAll("<","\\u003c");
+  const activeEvents=isCanonical?(addon?.setup?.promoEvents||[]):addon?.setup?.pricing?[]:offerEvents;
+  const data=JSON.stringify({items:isCanonical?[]:retailCatalog(dropCards(items),addon?.setup),markets,currency,lang:initial,events:activeEvents,setup:addon?.setup}).replaceAll("<","\\u003c");
   const heroSrc=isCanonical&&addon?.setup?.heroImage?addon.setup.heroImage:prefix+'assets/drop-photo-team.webp';
   return '<!doctype html><html lang="'+initial+'" data-version="first" data-market="'+currency+'"><head>'+
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
@@ -286,21 +298,23 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
     '<title>'+(isCanonical?'MISIÓN13':'MISIÓN13 · Drop 01')+'</title><link rel="icon" href="'+prefix+'assets/favicon.png">'+
     '<style>'+styles.replaceAll("ROOT/",prefix)+(addon?.styles||'')+'</style></head><body>'+
     '<div id="preview-label"'+(isCanonical?' hidden':'')+'></div><header><div class="wrap row"><a class="mark" href="#top"><img src="'+prefix+'assets/logo-13-white.png" alt="">MISIÓN13</a>'+
+    (isCanonical?'<nav id="top-nav" class="top-nav" aria-label="Main"></nav>':'')+
     '<div class="tools"><select id="market" aria-label="Currency">'+markets.map(c=>'<option>'+c+'</option>').join('')+'</select>'+
     '<button id="language"></button><button id="bag"></button></div></div></header>'+
-    '<main class="wrap" id="top"><section class="hero"><img src="'+heroSrc+'" fetchpriority="high" alt=""><div id="intro"></div></section>'+
+    '<main class="wrap" id="top"><section class="hero'+(isCanonical?' brand-hero':'')+'"><img src="'+heroSrc+'" fetchpriority="high" alt=""><div id="intro"></div></section>'+
     '<section id="new">'+(addon?'<div id="extras"></div>':'')+'<div id="mode"></div><div id="heading" class="row"></div><nav id="filters"></nav><div id="grid"></div></section>'+
+    (isCanonical?'<div id="brand-sections"></div>':'')+
     '<footer><p id="note"></p><a target="_blank" rel="noopener noreferrer" href="https://www.lucky13toys.com/13-series">Dummy 13 by soozafone</a> · '+
     '<a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <span id="credit"></span></footer></main>'+
     '<dialog aria-labelledby="panel-title"><button id="close">×</button><div id="panel"></div></dialog>'+
     '<dialog id="viewer" aria-label="Zoom"></dialog>'+
     '<div role="status" id="status" aria-live="polite"></div><noscript>Activa JavaScript para ver la colección. Enable JavaScript to preview the collection.</noscript>'+
     '<script type="application/json" nonce="'+nonce+'" id="drop-data">'+data+'</script>'+
-    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+','+trioPicks.toString()+','+canonicalDrop.toString()+','+(addon?addon.client.toString():'null')+')</script></body></html>';
+    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+','+promoRegular.toString()+','+trioPicks.toString()+','+canonicalDrop.toString()+','+(addon?addon.client.toString():'null')+')</script></body></html>';
 }
 
 
-function start(quote,trioPicks,canonicalDrop,extend){
+function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
   const $=s=>document.querySelector(s);
   const {items:rawItems,markets,lang,currency,events,setup}=JSON.parse($("#drop-data").textContent);
   const canonical=!!(extend&&setup?.canonical&&Array.isArray(setup.catalog));
@@ -324,19 +338,32 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const heart="M12 21 3.2 12C-2 6.5 6.2 -1 12 6 17.8 -1 26 6.5 20.8 12Z";
   const precision={USD:2,MXN:0,EUR:2,CLP:0,PEN:2};
   const promoData={emailSignupPct:5,markets:Object.fromEntries(markets.map(c=>[c,{dec:precision[c],threshold:Infinity}]))};
-  const clockOrigins={both:"2026-12-27T19:01:00Z",launch:"2026-12-27T18:42:00Z",later:"2027-01-03T18:42:00Z",live:null};
-  let clock="both",identity="signed_out",startTime=Date.now(),activeImage=0;
+  const clockOrigins={both:"2026-12-27T19:01:00Z",launch:"2026-12-27T18:42:00Z",later:"2027-01-03T18:42:00Z",expired:"2027-01-03T19:05:00Z",live:null};
+  let clock=canonical?"live":"both",identity="signed_out",startTime=Date.now(),activeImage=0;
   const sizes=new Map();
+  if(canonical){
+    try{
+      const savedCur=sessionStorage.getItem("m13-cur");
+      if(!new URL(location.href).searchParams.get("currency")&&savedCur&&markets.includes(savedCur))m=savedCur;
+    }catch{}
+  }
   if(extend&&setup?.pricing&&byId.get("new-hoodie")?.choices.some(v=>v.code==="red"))sizes.set("new-hoodie","red");
   const now=()=>clock==="live"?Date.now():Date.parse(clockOrigins[clock])+Date.now()-startTime;
-  const current=()=>clock==="live"?[]:events.filter(e=>now()>=Date.parse(e.startUtc)&&now()<Date.parse(e.endUtc));
+  const current=()=>!canonical&&clock==="live"?[]:events.filter(e=>now()>=Date.parse(e.startUtc)&&now()<Date.parse(e.endUtc));
   const timer=iso=>{
     const seconds=Math.max(0,Math.floor((Date.parse(iso)-now())/1000));
     const pad=x=>String(Math.floor(x)).padStart(2,"0");
     return Math.floor(seconds/86400)+"d "+pad(seconds%86400/3600)+":"+pad(seconds%3600/60)+":"+pad(seconds%60);
   };
   const money=v=>({USD:"$",MXN:"MX$",EUR:"€",CLP:"CLP $",PEN:"S/ "})[m]+v.toLocaleString(l==="es"?"es-MX":"en-US",{minimumFractionDigits:precision[m],maximumFractionDigits:precision[m]});
-  const chosen=p=>p.choices.length?(sizes.get(p.id)||p.choices[0].code):"";
+  const visibleChoices=p=>canonical&&!ext?.isDebug?.()?p.choices.filter(c=>c.limit!==0):p.choices;
+  const chosen=p=>{
+    const opts=visibleChoices(p);
+    if(!opts.length)return p.choices.length?(sizes.get(p.id)||p.choices[0].code):"";
+    const cur=sizes.get(p.id);
+    if(cur&&(opts.some(c=>c.code===cur)||p===single&&trio(p,cur)))return cur;
+    return opts[0].code;
+  };
   const choice=(p,code=chosen(p))=>p.choices.find(c=>c.code===code);
   const single=byId.get("new-figure-kit"),packs=byId.get("new-multicolor");
   const palette=single?.choices.filter(c=>!c.count)||[];
@@ -348,6 +375,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const quantityLabel=n=>n+tr(n===1?" figure":" figures",n===1?" figura":" figuras");
   const lineLimit=(p,code=chosen(p))=>{
     if(!p?.prices||p.unresolved||p.factoryOwned||p.draftOnly||p.testOnly||p.rightsPending)return 0;
+    if(p.blockedMarkets?.includes(m))return 0;
     const selection=selectedUnits(p,code);
     if(selection){
       if(selection.some(c=>c.limit===0))return 0;
@@ -381,21 +409,31 @@ function start(quote,trioPicks,canonicalDrop,extend){
     return choice(p,size)?.photo||p.photo;
   };
   const key=(p,s=chosen(p))=>p.id+(s?"~"+s:"");
+  const promoMode=()=>!canonical?true:(!!setup.shopifyPromoSynced||!!(ext?.isDebug?.()&&ext?.isPromoPreview?.()));
   function quoteItem(p,size=chosen(p)){
     const amounts=p===single&&trio(p,size)?p.sizes[packCount(p,size)]:choice(p,size)?.prices||p.prices;
-    if(retail){
-      const price=amounts[markets.indexOf(m)];
-      return {regular:price,finalPrice:price,rows:[],emailOff:0,promoActive:false};
+    const target=amounts[markets.indexOf(m)];
+    if(canonical&&events.length&&promoMode()){
+      const reg=promoRegular(target,precision[m]);
+      const q=quote({regular:{[m]:reg},promoMarkets:markets},m,current(),identity,promoData);
+      return {...q,target};
     }
-    return quote({regular:{[m]:amounts[markets.indexOf(m)]},promoMarkets:markets},m,current(),identity,promoData);
+    if(retail){
+      return {regular:target,finalPrice:target,target,rows:[],emailOff:0,promoActive:false,totalPct:0,totalOff:0};
+    }
+    return quote({regular:{[m]:target},promoMarkets:markets},m,current(),identity,promoData);
   }
   const badge=(text,kind="")=>'<span class="signup-confirmed-pill '+kind+'">'+text+'</span>';
   const amount=p=>money(quoteItem(p).finalPrice);
   function controls(){
     if(canonical){
-      const banner=ext?.banner?.();
-      $("#preview-label").hidden=!banner;
-      $("#preview-label").textContent=banner||"";
+      const live=current();
+      const dbgBanner=ext?.banner?.();
+      const promoBanner=!dbgBanner&&promoMode()&&live.length?tr("Launch −15% + New Year −10% · Ends in ","Lanzamiento −15% + Año Nuevo −10% · Termina en ")+'<time data-end="'+live[0].endUtc+'">'+timer(live[0].endUtc)+'</time> · '+tr("Free shipping over ","Envío gratis desde ")+money(setup.rates[m][1]):"";
+      const html=dbgBanner||promoBanner;
+      $("#preview-label").hidden=!html;
+      $("#preview-label").className=dbgBanner?(ext?.isPromoPreview?.()?"is-debug is-promo-preview":"is-debug"):"";
+      $("#preview-label").innerHTML=html;
       $("#mode").hidden=true;
       return;
     }
@@ -406,28 +444,35 @@ function start(quote,trioPicks,canonicalDrop,extend){
     }
     $("#preview-label").textContent=tr("Preview only · ordering closed","Vista previa · pedidos cerrados");
     $("#mode").innerHTML='<label for="scenario">'+tr("Preview","Simulación")+'</label><select id="scenario">'+
-      Object.keys(clockOrigins).map((k,i)=>'<option value="'+k+'" '+(k===clock?'selected':'')+'>'+[tr("Launch + New Year","Lanzamiento + Año Nuevo"),tr("Launch only","Solo lanzamiento"),tr("New Year only","Solo Año Nuevo"),tr("Today · offers off","Hoy · sin ofertas")][i]+'</option>').join("")+'</select>'+
+      Object.keys(clockOrigins).filter(k=>k!=="expired").map((k,i)=>'<option value="'+k+'" '+(k===clock?'selected':'')+'>'+[tr("Launch + New Year","Lanzamiento + Año Nuevo"),tr("Launch only","Solo lanzamiento"),tr("New Year only","Solo Año Nuevo"),tr("Today · offers off","Hoy · sin ofertas")][i]+'</option>').join("")+'</select>'+
       '<button data-auth>'+({signed_out:tr("Try signup","Probar registro"),qualifying:tr("Signed in","Sesión activa"),pending:tr("Pending","Pendiente"),redeemed:tr("Redeemed","Canjeado")})[identity]+'</button>';
   }
   function offerBox(p){
-    if(retail){
+    if(retail&&!(canonical&&events.length&&promoMode())){
       if(!lineLimit(p))return "";
       const caption=trio(p)?tr("Total · individual kits","Total · kits individuales"):m;
       return '<div class="retail-price"><strong>'+amount(p)+'</strong><span>'+caption+'</span></div>';
     }
     if(!p.prices)return '<div class="price-wrap"><div class="final-frame is-regular"><strong class="final-num">—</strong><span class="final-lbl">'+tr("Price pending","Precio pendiente")+'</span></div></div>';
+    if(canonical&&!lineLimit(p)&&!ext?.isDebug?.())return "";
     const q=quoteItem(p);
     const active=q.promoActive;
-    const auth=identity==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign up","Regístrate")+'</button>':
+    const auth=identity==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign up","Suscribirme")+'</button>':
       badge(q.emailApplied?tr("Applied","Aplicado"):identity==="redeemed"?tr("Used","Canjeado"):tr("Pending","Pendiente"),q.emailApplied?"":"muted");
+    const synced=!!setup.shopifyPromoSynced;
+    const regLabel=canonical&&synced?tr("Regular price","Precio regular"):tr("Regular · preview","Regular · simulación");
+    const finalLabel=canonical&&synced?(active?tr("With active offers","Con descuentos"):tr("Regular price","Precio regular")):(active?tr("Preview price","Precio simulado"):tr("Regular · preview","Precio estimado"));
     return '<div class="price-wrap">'+(active?
-      '<div class="ct-table"><div class="ct-row ct-reg"><span class="ct-name">'+tr("Regular · preview","Regular · simulación")+'</span><s class="ct-reg-val">'+money(q.regular)+'</s></div>'+
+      '<div class="ct-table"><div class="ct-row ct-reg"><span class="ct-name">'+regLabel+'</span><s class="ct-reg-val">'+money(q.regular)+'</s></div>'+
       q.rows.map(({ev,pct})=>'<div class="ct-row"><span class="ct-name">'+ev.name[l]+'</span><time class="ct-timer" data-end="'+ev.endUtc+'">'+timer(ev.endUtc)+'</time><span class="ct-pct">−'+pct+'%</span></div>').join("")+
       '<div class="ct-row ct-email'+(q.emailApplied?" is-active":"")+'"><span class="ct-name">'+tr("First email","Primer registro")+'</span><span class="ct-act">'+auth+'</span><span class="ct-pct'+(q.emailApplied?'':' is-muted')+'">−5%</span></div>'+
       '<div class="ct-row ct-total"><span class="ct-name">'+tr("Total discount","Descuento total")+'</span><strong class="ct-pct is-total">−'+q.totalPct+'%</strong></div></div>':"")+
-      '<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+(active?tr("Preview price","Precio simulado"):tr("Regular · preview","Precio estimado"))+'</span></div></div>';
+      '<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+finalLabel+'</span></div></div>';
   }
   function login(){
+    if(canonical){
+      if(ext?.openWelcomeOffer){ext.openWelcomeOffer(identity,clock);return;}
+    }
     show('<div class="inner"><small>'+tr("Simulation only","Solo simulación")+'</small><h2 id="panel-title">'+tr("Try the welcome offer","Prueba el descuento")+'</h2><p>'+tr("Test a verified first signup for another 5% during the event. No real address is collected.","Prueba el 5% extra con un primer registro verificado durante el evento. No se recopila ningún correo real.")+'</p>'+
       [["qualifying",tr("Verified first signup","Primer registro verificado")],["pending",tr("Unverified email","Correo sin verificar")],["redeemed",tr("Already redeemed","Ya canjeado")],["signed_out",tr("Sign out of demo","Salir de la prueba")]].filter(([id])=>id!==identity).map(([id,name])=>'<button data-identity="'+id+'" class="profile '+(id==="qualifying"?"cta":"")+'">'+name+'</button>').join("")+'</div>');
   }
@@ -484,7 +529,10 @@ function start(quote,trioPicks,canonicalDrop,extend){
     const active=packCount(p);
     const countButtons=(values,label)=>'<div class="option-label">'+label+'</div><div class="pack-count">'+
        values.map(n=>'<button data-count="'+n+'" aria-label="'+quantityLabel(n)+'" aria-pressed="'+(active===n)+'">'+n+'</button>').join("")+'</div>';
-    const buttons=(options,swatches)=>'<div class="sizes">'+options.map(v=>'<button data-size="'+v.code+'" aria-pressed="'+(chosen(p)===v.code)+'"'+(v.limit===0&&p.limit>0&&!ext?.isDebug?.()?' disabled':'')+'>'+(swatches?dot(v.code):"")+v.label[l]+(v.limit===0?' · '+tr("Sold out","Agotado"):"")+'</button>').join("")+'</div>';
+    const buttons=(options,swatches)=>{
+      const shown=canonical&&!ext?.isDebug?.()?options.filter(v=>v.limit!==0):options;
+      return '<div class="sizes">'+shown.map(v=>'<button data-size="'+v.code+'" aria-pressed="'+(chosen(p)===v.code)+'"'+(v.limit===0&&p.limit>0&&!ext?.isDebug?.()?' disabled':'')+'>'+(swatches?dot(v.code):"")+v.label[l]+(v.limit===0?' · '+tr("Sold out","Agotado"):"")+'</button>').join("")+'</div>';
+    };
     const summary=c?.description?'<p class="selected-desc" aria-live="polite">'+c.description[l]+'</p>':"";
     if(p===packs){
       const sets=p.choices.filter(v=>v.count===active);
@@ -505,7 +553,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       (packs?'<button class="alternative" data-sets="'+active+'">'+tr("See preset packs","Ver packs prediseñados")+' ↗</button>':"");
   }
   const wish=target=>{const p=family(target)?baseAnchor:target;return '<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>'};
-  const ext=extend?.({$,tr,panel,dialog,currency:()=>m,lang:()=>l,setup,byId,show,render,refreshDetail:()=>selected&&detail(selected,false)});
+  const ext=extend?.({$,tr,panel,dialog,currency:()=>m,lang:()=>l,setup,byId,items,show,render,detailById:id=>{const p=byId.get(id);if(p)detail(p);},refreshDetail:()=>selected&&detail(selected,false),getClock:()=>clock,setClock:v=>{if(Object.hasOwn(clockOrigins,v)){clock=v;startTime=Date.now();render();if(selected)detail(selected,false);}},getIdentity:()=>identity,setIdentity:v=>{if(["signed_out","qualifying","pending","redeemed"].includes(v)){identity=v;render();if(selected)detail(selected,false);}},quoteItem,promoRegular:(t)=>promoRegular(t,precision[m]),money,lineLimit});
   function bag(){
     let total=0,count=0;
     for(const [id,q] of cart){const [slug,size]=id.split("~");if(!lineLimit(byId.get(slug),size))continue;count+=q;total+=q*Math.round(100*quoteItem(byId.get(slug),size).finalPrice)}
@@ -517,13 +565,18 @@ function start(quote,trioPicks,canonicalDrop,extend){
   function list(){
     const extraTabs=ext?.extraTabs?.()||{};
     if(!Object.hasOwn(extraTabs,filter)&&!["all","anime","figures","packs","gear","saved"].includes(filter))filter="all";
+    const buyablePool=canonical?items.filter(p=>lineLimit(p)>0):items;
+    const hasPacks=canonical?(buyablePool.some(p=>p.type==="packs")||(!!built&&!!packs&&lineLimit(packs)>0)):true;
+    const hasGear=canonical?buyablePool.some(p=>p.type==="gear"):true;
+    const hasAnime=canonical?buyablePool.some(p=>p.type==="anime"):true;
     const tabs=canonical?
-      {all:tr("All","Todo"),figures:tr("Figures","Figuras"),packs:tr("Bundles","Packs"),anime:tr("Anime","Anime"),gear:tr("Accessories","Accesorios"),...extraTabs,saved:tr("Saved","Guardados")}:
+      {all:tr("All","Todo"),figures:tr("Figures","Figuras"),...(hasPacks?{packs:tr("Bundles","Packs")}:{}),...(hasAnime?{anime:tr("Anime","Anime")}:{}),...(hasGear?{gear:tr("Accessories","Accesorios")}:{}),...extraTabs,saved:tr("Saved","Guardados")}:
       {all:tr("All","Todo"),...(ext?{anime:tr("Anime + comics","Anime y cómics")}:{}),...extraTabs,figures:tr("Figures","Figuras"),packs:"Packs",gear:tr("Gear","Accesorios"),saved:tr("Saved","Guardados")};
+    if(!Object.hasOwn(tabs,filter))filter="all";
     if(canonical&&filter==="debug_hidden"&&ext?.renderDebugCatalog){
       const view=ext.renderDebugCatalog();
       $("#filters").innerHTML=Object.entries(tabs).map(([id,t])=>'<button data-filter="'+id+'" aria-pressed="'+(id===filter)+'">'+(id==="saved"?icon(heart,saved.size>0)+'<span class="saved-label">'+t+'</span> '+saved.size:t)+'</button>').join("");
-      $("#heading").innerHTML='<h2>'+tabs[filter]+' <sup>'+view.count+'</sup></h2><small>'+region(m)+' · '+m+'</small>';
+      $("#heading").innerHTML='<h2>'+tabs[filter]+' <sup>'+view.count+'</sup></h2><small>'+m+'</small>';
       $("#grid").dataset.anime="false";
       $("#grid").innerHTML=view.html;
       bag();
@@ -533,35 +586,38 @@ function start(quote,trioPicks,canonicalDrop,extend){
       if(filter==="saved")return saved.has(p.id);
       if(filter==="drafts"||filter==="factory")return p.group===filter;
       if(p.group==="drafts"||p.conceptOnly||p.separateTab)return false;
+      if(canonical&&!lineLimit(p))return false;
       return filter==="all"||p.type===filter||canonical&&p===built&&packs&&filter==="packs";
     }).map(activeProduct).sort((a,b)=>Number(!lineLimit(a))-Number(!lineLimit(b)));
     $("#filters").innerHTML=Object.entries(tabs).map(([id,t])=>'<button data-filter="'+id+'" aria-pressed="'+(id===filter)+'">'+(id==="saved"?icon(heart,saved.size>0)+'<span class="saved-label">'+t+'</span> '+saved.size:t)+'</button>').join("");
     $("#heading").innerHTML=canonical?
-      '<h2>'+(filter==="all"?tr("Collection","Colección"):tabs[filter])+' <sup>'+subset.length+'</sup></h2><small>'+region(m)+' · '+m+'</small>':
+      '<h2>'+(filter==="all"?tr("Shop the Collection","Explora la colección"):tabs[filter])+' <sup>'+subset.length+'</sup></h2><small>'+m+'</small>':
       (filter==="anime"||Object.hasOwn(extraTabs,filter))?'<h2>'+tabs[filter]+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview","Vista previa")+' · '+m+'</small>':'<h2>'+tr("New arrivals","Novedades")+' <sup>'+subset.length+'</sup></h2><small>'+(retail?region(m):tr("Preview prices","Precios estimados"))+' · '+m+'</small>';
     if(ext){
       $("#mode").hidden=retail||filter==="anime"&&!setup.capsule;
-      $("#grid").dataset.anime=String(filter==="anime");
+      $("#grid").dataset.anime=String(!canonical&&filter==="anime");
     }
     $("#grid").innerHTML=subset.map((p,i)=>{
-      const quickAdd=ext&&lineLimit(p)?'<div class="tile-actions"><button class="cta" data-add="'+key(p)+'">'+tr("+ Add to bag","+ Agregar")+'</button><button class="sub-add" data-detail="'+p.id+'">'+tr("Details","Detalles")+' ↗</button></div>':
+      const visOpts=visibleChoices(p);
+      const quickAdd=ext&&lineLimit(p)?(canonical?'<button class="cta wide" data-add="'+key(p)+'"><span>'+tr("+ Add to bag","+ Agregar a la bolsa")+'</span></button>':
+        '<div class="tile-actions"><button class="cta" data-add="'+key(p)+'">'+tr("+ Add to bag","+ Agregar")+'</button><button class="sub-add" data-detail="'+p.id+'">'+tr("Details","Detalles")+' ↗</button></div>'):
         '<button class="cta wide" data-detail="'+p.id+'">'+(p.unresolved?tr("View status","Ver estado"):tr("See details","Ver detalles"))+' <span>↗</span></button>';
-      return '<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture'+(p.diagram?' diagram-stage':'')+'">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single&&retail||p===built?chosenText(p):p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span>'+(p.formatChoice&&filter==="anime"?'<span class="cap-copy">'+(choice(p)?.subtitle||p.subtitle)[l]+'</span>':"")+'</span></button>'+wish(p)+
+      return '<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture'+(p.diagram?' diagram-stage':'')+'">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single&&retail||p===built?chosenText(p):p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):visOpts.length>1?chosenText(p)+' · '+visOpts.length+tr(" options"," opciones"):visOpts.length===1?chosenText(p):p.spec[l==="es"?1:0])+'</span>'+(p.formatChoice&&filter==="anime"&&!canonical?'<span class="cap-copy">'+(choice(p)?.subtitle||p.subtitle)[l]+'</span>':"")+'</span></button>'+wish(p)+
       '<div class="tile">'+offerBox(p)+(ext?.cartStatus?.(p,chosen(p))||"")+(ext?.costTag?.(p,chosen(p))||"")+quickAdd+'</div></article>';
     }).join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
     bag();
   }
   function render(){
     controls();document.documentElement.lang=l;
-    if(ext){$("#extras").innerHTML=ext.onShelf();ext.mountHeader?.($(".tools"))}
+    if(ext){$("#extras").innerHTML=ext.onShelf();ext.mountHeader?.($(".tools"),$("#top-nav"));ext.renderBrand?.($("#brand-sections"))}
     document.documentElement.dataset.market=m;
     $("#market").value=m;$("#market").ariaLabel=tr("Currency","Moneda");
-    $("#market").title=region(m)+" · "+m;
+    $("#market").title=m;
     $("#language").textContent=tr("ES","EN");$("#language").ariaLabel=tr("Español","English");$("#close").ariaLabel=tr("Close","Cerrar");
     if(canonical){
-      document.title="MISIÓN13 · "+tr("Shop","Tienda");
+      document.title="MISIÓN13 · "+tr("Official Store","Tienda Oficial");
       const heroImg=$(".hero img");if(setup.heroImage&&heroImg&&!heroImg.dataset.c){heroImg.src=setup.heroImage;heroImg.dataset.c="1"}
-      $("#intro").innerHTML='<small>MISIÓN13 &nbsp; / &nbsp; '+tr("OFFICIAL COLLECTION","COLECCIÓN OFICIAL")+'</small><h1>'+tr("Build your<br>crew","Arma tu<br>equipo")+'<b>.</b></h1><a class="cta" href="#new">'+tr("Shop collection","Ver colección")+' &nbsp;↓</a>';
+      $("#intro").innerHTML='<small><i></i>'+tr("MISIÓN13 OFFICIAL STORE","TIENDA OFICIAL MISIÓN13")+'</small><h1>'+tr("FROM THE SCREEN<br><em>TO YOUR SHELF</em>","DE LA PANTALLA<br><em>A TU REPISA</em>")+'<b>.</b></h1><p class="hero-lead">'+tr("Articulated collector figures from the @mision13 stop-motion universe — built to pose, animate, and display.","Figuras articuladas de colección del universo stop-motion @mision13 — hechas para posar, animar y exhibir.")+'</p><div class="hero-ctas"><a class="cta" href="#new">'+tr("Shop collection","Ver tienda")+' &nbsp;↓</a><a class="cta ghost" href="#videos">'+tr("Watch episodes","Ver episodios")+'</a></div>';
     }else{
       $("#intro").innerHTML='<small>DROP 01 &nbsp; / &nbsp; '+tr("PREVIEW","VISTA PREVIA")+'</small><h1>'+tr("Build your<br>crew","Arma tu<br>equipo")+'<b>.</b></h1><a class="cta" href="#new">'+tr("Explore the drop","Ver colección")+' &nbsp;↓</a>';
     }
@@ -629,28 +685,39 @@ function start(quote,trioPicks,canonicalDrop,extend){
           if(p.choices.length?(!size||!choice(p,size)&&!trio(p,size)):!!size)continue;
           if(key(p,size)===k)cart.set(k,Math.min(q+(cart.get(k)||0),lineLimit(p,size)||9));
         }
-        if(Object.hasOwn(clockOrigins,state.clock))clock=state.clock;
-        if(["signed_out","qualifying","pending","redeemed"].includes(state.identity))identity=state.identity;
+        if(!canonical&&Object.hasOwn(clockOrigins,state.clock))clock=state.clock;
+        if(!canonical&&["signed_out","qualifying","pending","redeemed"].includes(state.identity))identity=state.identity;
       }
     }catch{}
   }
   function summary(){
     const [fee,threshold,dec]=setup.rates[m],scale=10**dec;
-    let subtotal=0;
+    let subtotal=0,regularSub=0,targetSub=0,emailOff=0;
+    const eventOff=new Map();
     const lines=[],held=[];
     for(const [id,q] of cart){
       const [slug,size]=id.split("~"),p=byId.get(slug);
       if(!lineLimit(p,size)){held.push([id,q]);continue}
-      subtotal+=q*Math.round(quoteItem(p,size).finalPrice*scale);
+      const qr=quoteItem(p,size);
+      subtotal+=q*Math.round(qr.finalPrice*scale);
+      regularSub+=q*Math.round(qr.regular*scale);
+      targetSub+=q*Math.round((qr.target??qr.finalPrice)*scale);
+      if(qr.emailApplied)emailOff+=q*Math.round(qr.emailOff*scale);
+      for(const r of qr.rows||[])eventOff.set(r.ev.id,(eventOff.get(r.ev.id)||0)+q*Math.round(r.off*scale));
       lines.push([id,q]);
     }
     const shipping=!lines.length||subtotal>=threshold*scale?0:Math.round(fee*scale);
     const total=subtotal+shipping;
     const row=(name,amount,cls="")=>'<div class="row bill '+cls+'"><span>'+name+'</span><strong>'+amount+'</strong></div>';
-    const totals='<div class="totals">'+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+
+    const hasPromo=canonical&&regularSub>subtotal;
+    const discRows=hasPromo?
+      row(tr("Regular subtotal","Subtotal regular"),money(regularSub/scale))+
+      events.filter(e=>eventOff.get(e.id)).map(e=>row(e.name[l]+" (−"+e.pct+"%)","−"+money(eventOff.get(e.id)/scale),"positive")).join("")+
+      (emailOff?row(tr("First email (−5%)","Primer registro (−5%)"),"−"+money(emailOff/scale),"positive"):""):"";
+    const totals='<div class="totals">'+discRows+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+
       row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"))+
       row(tr("Estimated total","Total estimado")+" · "+m,money(total/scale),"grand")+'</div>';
-    return {held,totals,payload:{lines,currency:m,subtotal,shipping,total}};
+    return {held,totals,targetSub,payload:{lines,currency:m,subtotal,regularSub,targetSub,shipping,total}};
   }
   const testNote=()=>retail?tr("Shopify confirms shipping, taxes and availability before payment.","Shopify confirma el envío, los impuestos y la disponibilidad antes del pago."):tr("Preview only. Ordering is closed.","Solo vista previa. Pedidos cerrados.");
   function bagRow([id,q],held=false){
@@ -666,10 +733,12 @@ function start(quote,trioPicks,canonicalDrop,extend){
     selected=null;resetLink("bag",true);
     const total=bag(),bill=retail?summary():null;
     const lines=bill?bill.payload.lines:[...cart];
-    const destination=!retail?"":'<label class="destination" for="bag-market">'+tr("Ship to","Enviar a")+
+    const destination=!retail||canonical?"":'<label class="destination" for="bag-market">'+tr("Ship to","Enviar a")+
       '<select id="bag-market">'+markets.map(code=>'<option value="'+code+'" '+(m===code?'selected':'')+'>'+region(code)+' · '+code+'</option>').join("")+'</select></label>';
-    const pay=bill&&lines.length?bill.totals+ext.shopLink(bill)+
-      '<p class="fine address-note">'+tr("Shipping to "+region(m)+"? Pay in "+m+". If Shop Pay uses a different address, update it at checkout to see the right currency.","¿Envío a "+region(m)+"? Paga en "+m+". Si Shop Pay usa otra dirección, cámbiala al pagar para ver la moneda correcta.")+'</p>':
+    const parityNotice=canonical&&promoMode()&&bill&&lines.length&&!setup.shopifyPromoSynced?
+      '<div class="parity-note"><strong>'+tr("Owner Campaign Preview — Live Shopify checkout subtotal: ","Vista previa de campaña — Subtotal actual en Shopify: ")+money(bill.payload.targetSub/(10**setup.rates[m][2]))+'</strong><p>'+tr("Shopify Discounts currently have 0 active campaign rules (only 2 expired). Customer mode & live Shopify checkout still charge the verified flat price above + shipping until Shopify campaign discounts & regular base prices are synchronized.","Shopify Discounts tiene 0 reglas de campaña activas (solo 2 vencidas). El modo cliente y el checkout de Shopify cobran el precio verificado indicado arriba + envío hasta sincronizar los descuentos y precios base en Shopify Admin.")+'</p></div>':"";
+    const pay=bill&&lines.length?bill.totals+parityNotice+ext.shopLink(bill)+
+      '<p class="fine address-note">'+(canonical?tr("Final currency, shipping and taxes are confirmed by your shipping address at Shopify checkout.","La moneda final, el envío y los impuestos se confirman según tu dirección de envío en Shopify."):tr("Shipping to "+region(m)+"? Pay in "+m+". If Shop Pay uses a different address, update it at checkout to see the right currency.","¿Envío a "+region(m)+"? Paga en "+m+". Si Shop Pay usa otra dirección, cámbiala al pagar para ver la moneda correcta."))+'</p>':
       lines.length?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':
       !cart.size?'<p>'+tr("Your bag is empty.","Tu bolsa está vacía.")+'</p>':"";
     const held=bill?.held.length?'<section class="held-items"><h3>'+tr("Unavailable","No disponibles")+'</h3><p>'+tr("These items are excluded from checkout.","Estos artículos quedan fuera del pago.")+'</p>'+
@@ -705,7 +774,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
           requestAnimationFrame(()=>window.scrollTo(0,y));
         }else if(ext&&["anime","factory","drafts"].includes(id)){filter=id;list();$("#new").scrollIntoView()}
         else if(id==="pack-builder"){filter="packs";list();$("#new").scrollIntoView()}
-        else if(id==="new"){if(["anime","factory","drafts"].includes(filter)){filter="all";list()}$("#new").scrollIntoView()}
+        else if(id==="shop"||id==="new"){if(["anime","factory","drafts","debug_hidden"].includes(filter)){filter="all";list()}$("#new").scrollIntoView()}
       }
     }finally{fromHistory=false}
   }
@@ -716,7 +785,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
     if(location.hash==="#bag"||location.hash.startsWith("#checkout")||location.hash==="#samples"||location.hash.startsWith("#new-"))resetLink(target);
   }
   $("#language").onclick=()=>{l=tr("es","en");resetLink(location.hash);render()};
-  $("#market").onchange=e=>{m=e.target.value;resetLink(location.hash);render()};
+  $("#market").onchange=e=>{m=e.target.value;try{sessionStorage.setItem("m13-cur",m)}catch{}resetLink(location.hash);render()};
   $("#bag").onclick=review;
   $("#close").onclick=dismissDialog;
   dialog.onclose=()=>{
@@ -856,13 +925,13 @@ function start(quote,trioPicks,canonicalDrop,extend){
     const total=photos(selected).length;
     if(total>1){activeImage=(activeImage+total+(dx>0?-1:1))%total;if(trio(selected))slot=activeImage;detail(selected,false)}
   },{passive:true});
-  let visibleEvents=()=>current().map(e=>e.id).join(",");
+  let visibleEvents=()=>promoMode()+":"+current().map(e=>e.id).join(",");
   let previous=visibleEvents();
   setInterval(()=>{
     const live=visibleEvents();
     if(live!==previous){
-      previous=live;list();
-      if(dialog.open&&!panel.querySelector("[data-identity],.shop-panel"))selected?detail(selected,false):review();
+      previous=live;controls();list();
+      if(dialog.open&&!panel.querySelector("[data-identity],.shop-panel,.dbg-modal"))selected?detail(selected,false):review();
     }
     document.querySelectorAll("[data-end]").forEach(el=>el.textContent=timer(el.dataset.end));
   },1000);
@@ -898,7 +967,7 @@ a:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #fea
 header{background:#0a0b0df7;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3;backdrop-filter:blur(14px)}
 .row,.mark,.tools,.tools button,nav,nav button,.wish,.amount,.actions,.qty,.item{display:flex;align-items:center;gap:10px}
 .row,.amount{justify-content:space-between}header .row{height:70px}.mark{font:700 24px Chakra,Inter,sans-serif;text-decoration:none;letter-spacing:-1px}
-.mark img{width:40px;height:40px;object-fit:contain}.tools{gap:6px}.tools button,.tools select,.qty button,.wish,#close{min-height:42px;min-width:42px;background:#191b20;padding:0 11px;justify-content:center;border-radius:12px;font-size:13px;font-weight:700}.tools select{padding:0 6px}
+.mark img{width:40px;height:40px;object-fit:contain}.tools{gap:6px}.tools button,.tools select,.tools a.tool-link,.qty button,.wish,#close{min-height:42px;min-width:42px;background:#191b20;padding:0 11px;justify-content:center;border-radius:12px;font-size:13px;font-weight:700}.tools select{padding:0 8px;height:42px;line-height:normal}
 .hero{background:#000;display:flex;align-items:center;position:relative;isolation:isolate;border-radius:24px;overflow:hidden;height:clamp(275px,31vw,412px);margin:24px auto 36px}
 .hero img{height:100%;width:68%;object-fit:cover;object-position:50% 48%;position:absolute;right:0;z-index:-2}
 .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000 32%,transparent 58%);z-index:-1}
