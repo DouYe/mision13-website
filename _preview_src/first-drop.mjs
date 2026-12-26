@@ -430,7 +430,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     if(canonical){
       const live=current();
       const dbgBanner=ext?.banner?.();
-      const promoBanner=!dbgBanner&&promoMode()&&live.length?tr("Launch −15% + New Year −10% · Ends in ","Lanzamiento −15% + Año Nuevo −10% · Termina en ")+'<time data-end="'+live[0].endUtc+'">'+timer(live[0].endUtc)+'</time> · '+tr("Free shipping over ","Envío gratis desde ")+money(setup.rates[m][1]):"";
+      const promoBanner=!dbgBanner&&promoMode()&&live.length?tr("Launch −15% + New Year −10% · Ends in ","Lanzamiento −15% + Año Nuevo −10% · Termina en ")+'<time data-end="'+live[0].endUtc+'">'+timer(live[0].endUtc)+'</time>':"";
       const html=dbgBanner||promoBanner;
       $("#preview-label").hidden=!html;
       $("#preview-label").className=dbgBanner?(ext?.isPromoPreview?.()?"is-debug is-promo-preview":"is-debug"):"";
@@ -448,16 +448,10 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       Object.keys(clockOrigins).filter(k=>k!=="expired").map((k,i)=>'<option value="'+k+'" '+(k===clock?'selected':'')+'>'+[tr("Launch + New Year","Lanzamiento + Año Nuevo"),tr("Launch only","Solo lanzamiento"),tr("New Year only","Solo Año Nuevo"),tr("Today · offers off","Hoy · sin ofertas")][i]+'</option>').join("")+'</select>'+
       '<button data-auth>'+({signed_out:tr("Try signup","Probar registro"),qualifying:tr("Signed in","Sesión activa"),pending:tr("Pending","Pendiente"),redeemed:tr("Redeemed","Canjeado")})[identity]+'</button>';
   }
-  function shippingLabel(price){
-    if(!canonical||!setup.rates?.[m])return "";
-    const [fee,threshold]=setup.rates[m];
-    const free=price>=threshold;
-    return '<span class="ship-label'+(free?' free':'')+'">'+(free?tr("Free shipping","Envío gratis"):"+"+money(fee)+" "+tr("shipping","envío"))+'</span>';
-  }
   function priceHead(price,regular,label,planned=false){
     return '<div class="final-frame"><div class="price-pair"><strong class="final-num">'+money(price)+'</strong>'+
-      (regular!=null&&regular>price?'<span class="price-reference">'+(planned?'<small>'+tr("Planned regular","Regular previsto")+'</small>':'')+'<s>'+money(regular)+'</s></span>':'')+
-      '</div>'+shippingLabel(price)+(canonical?"":'<span class="final-lbl">'+label+'</span>')+'</div>';
+      (regular!=null&&regular>price?'<span class="price-reference">'+'<s>'+money(regular)+'</s>'+(planned?'<small>'+tr("Planned","Previsto")+'</small>':'')+'</span>':'')+
+      '</div>'+(canonical?"":'<span class="final-lbl">'+label+'</span>')+'</div>';
   }
   function offerBox(p){
     if(canonical&&!setup.shopifyPromoSynced&&!promoMode()&&events.length&&lineLimit(p)){
@@ -465,11 +459,11 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       if(planned.length){
         const regular=promoRegular(q.finalPrice,precision[m]);
         const plannedQuote=quote({regular:{[m]:regular},promoMarkets:markets},m,planned,"signed_out",promoData);
-        return '<div class="price-wrap">'+priceHead(q.finalPrice,regular,tr("Current price","Precio actual"),true)+'<div class="ct-table">'+
+        return '<div class="price-wrap"><div class="ct-table">'+
           planned.map(e=>'<div class="ct-row"><span class="ct-name">'+e.name[l]+'</span><time class="ct-timer" data-end="'+e.endUtc+'">'+timer(e.endUtc)+'</time><span class="ct-pct">−'+e.pct+'%</span></div>').join("")+
           '<div class="ct-row ct-email"><span class="ct-name">'+tr("Email subscriber","Suscripción por correo")+'</span><span class="ct-act"><button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign up","Suscribirme")+'</button></span><span class="ct-pct is-muted">−5%</span></div>'+
           '<div class="ct-row ct-total"><span class="ct-name">'+tr("Planned total discount","Descuento total previsto")+'</span><strong class="ct-pct is-total">−'+plannedQuote.totalPct+'%</strong></div></div>'+
-           '<small class="campaign-pending">' +tr("Upcoming offers · checkout currently uses the price shown.","Próximas ofertas · el pago usa el precio actual mostrado.")+'</small></div>';
+           '<small class="campaign-pending">'+tr("Upcoming offers · current checkout price below.","Próximas ofertas · precio actual abajo.")+'</small>'+priceHead(q.finalPrice,regular,tr("Current price","Precio actual"),true)+'</div>';
       }
     }
     if(retail&&!(canonical&&events.length&&promoMode())){
@@ -486,12 +480,12 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const synced=!!setup.shopifyPromoSynced;
     const regLabel=canonical&&synced?tr("Regular price","Precio regular"):tr("Regular · preview","Regular · simulación");
     const finalLabel=canonical&&synced?(active?tr("With active offers","Con descuentos"):tr("Regular price","Precio regular")):(active?tr("Preview price","Precio simulado"):tr("Regular · preview","Precio estimado"));
-    return '<div class="price-wrap">'+(canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel):"")+(active?
+    return '<div class="price-wrap">'+(active?
       '<div class="ct-table">'+(canonical?"":'<div class="ct-row ct-reg"><span class="ct-name">'+regLabel+'</span><s class="ct-reg-val">'+money(q.regular)+'</s></div>')+
       q.rows.map(({ev,pct})=>'<div class="ct-row"><span class="ct-name">'+ev.name[l]+'</span><time class="ct-timer" data-end="'+ev.endUtc+'">'+timer(ev.endUtc)+'</time><span class="ct-pct">−'+pct+'%</span></div>').join("")+
       '<div class="ct-row ct-email'+(q.emailApplied?" is-active":"")+'"><span class="ct-name">'+tr("First email","Primer registro")+'</span><span class="ct-act">'+auth+'</span><span class="ct-pct'+(q.emailApplied?'':' is-muted')+'">−5%</span></div>'+
       '<div class="ct-row ct-total"><span class="ct-name">'+tr("Total discount","Descuento total")+'</span><strong class="ct-pct is-total">−'+q.totalPct+'%</strong></div></div>':"")+
-      (canonical?"":'<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+finalLabel+'</span></div>')+'</div>';
+      (canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel):'<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+finalLabel+'</span></div>')+'</div>';
   }
   function login(){
     if(canonical){
@@ -753,7 +747,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       events.filter(e=>eventOff.get(e.id)).map(e=>row(e.name[l]+" (−"+e.pct+"%)","−"+money(eventOff.get(e.id)/scale),"positive")).join("")+
       (emailOff?row(tr("First email (−5%)","Primer registro (−5%)"),"−"+money(emailOff/scale),"positive"):""):"";
     const totals='<div class="totals">'+discRows+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+
-      row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"))+
+      row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"),"shipping-bill")+
       row(tr("Estimated total","Total estimado")+" · "+m,money(total/scale),"grand")+'</div>';
     return {held,totals,targetSub,payload:{lines,currency:m,subtotal,regularSub,targetSub,shipping,total}};
   }
@@ -777,7 +771,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const progress=lines.length?Math.min(100,subtotal/(threshold*scale)*100):0;
     const shippingText=lines.length&&!remaining?tr("Your order qualifies for free shipping","Tu pedido tiene envío gratis"):
       lines.length?tr("Add "+money(remaining/scale)+" for free shipping","Agrega "+money(remaining/scale)+" para envío gratis"):tr("Free shipping from "+money(threshold),"Envío gratis desde "+money(threshold));
-    const status='<div class="cart-shipping'+(!remaining&&count?' qualified':'')+'"><strong>'+shippingText+'</strong><progress class="cart-progress" max="100" value="'+progress+'"></progress></div>';
+    const status='<div class="cart-shipping'+(!remaining&&count?' qualified':'')+'"><strong>'+shippingText+'</strong>'+(count?'<div class="cart-shipping-fee"><span>'+tr("Estimated shipping","Envío estimado")+'</span><b>'+(shipping?money(shipping/scale):tr("Free","Gratis"))+'</b></div>':"")+'<progress class="cart-progress" max="100" value="'+progress+'"></progress></div>';
     const parity=promoMode()&&!setup.shopifyPromoSynced?'<p class="cart-fine">'+tr("Campaign simulation; actual Shopify price differs.","Simulación de campaña; el precio de Shopify difiere.")+'</p>':"";
     side.innerHTML='<div class="cart-head"><strong>'+tr("Your cart","Tu carrito")+' ('+count+')</strong><button data-open-bag>'+tr("View","Ver")+'</button></div>'+
       status+(count?'<div class="side-lines">'+lines.map(line=>bagRow(line)).join("")+'</div>': '<p class="side-empty">'+tr("Your cart is empty.","Tu carrito está vacío.")+'</p>')+
@@ -995,11 +989,11 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
 }
 
 const cartLayoutStyles=`
-.price-pair{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;min-width:0}
-.price-reference{display:inline-flex;align-items:center;gap:3px;flex-direction:column;color:var(--muted);font-size:14px;font-weight:650;line-height:1.1;white-space:nowrap}
+.price-pair{display:flex;align-items:baseline;gap:9px;flex-wrap:nowrap;min-width:0;width:100%}
+.price-reference{display:inline-flex;align-items:baseline;gap:4px;color:var(--muted);font-size:13px;font-weight:650;line-height:1.1;white-space:nowrap}
 .price-reference small{text-transform:none;letter-spacing:0;font-size:9px;font-weight:500;color:var(--muted);margin:0}
 .price-reference s{text-decoration-thickness:1.5px}
-.final-frame{flex-wrap:wrap;justify-content:space-between;gap:5px}
+.final-frame{padding:5px 0 2px;justify-content:space-between;gap:5px;background:none;border:0;border-radius:0}.final-frame .final-num{color:#52d78c;font-size:clamp(23px,2.3vw,30px)}.price-wrap{gap:4px}.campaign-pending{margin:1px 0;font-size:10px}.ct-row{min-height:27px}.ct-name,.ct-reg-val,.ct-timer{padding-top:4px;padding-bottom:4px}.signup-cta-btn{min-height:25px}.cart-shipping-fee{display:flex;justify-content:space-between;gap:6px;margin-top:5px;color:var(--muted)}.cart-shipping-fee b{color:var(--text)}#sticky-cart .shipping-bill{display:none}
 .ship-label{font-size:11.5px;font-weight:650;color:var(--muted);white-space:nowrap;padding:4px 7px;border:1px solid var(--border-hi);border-radius:15px}
 .ship-label.free{color:#52d78c;background:#113424;border-color:#276745}
 #sticky-cart,#mobile-cart{display:none}
