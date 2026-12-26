@@ -174,7 +174,7 @@ def collect_assets(root: Path, skip_dirs):
     hash_to_file = {}
     pages = {"index.html", "404.html", "app.js", "robots.txt", "styles.css"}
     if root.name == "_preview_src":
-        pages.update({"catalog-data.js", "discover.js"})
+        pages.update({"catalog-data.js", "discover.js", "account-preview-google.js"})
     else:
         pages.update({"privacy/index.html","privacy/data-deletion/index.html","terms/index.html","qr/index.html",
                       "site-config.js","sitemap.xml","teaser.js","opening.js","launch.css","drop-data.js",
@@ -453,9 +453,11 @@ def prepare_sites(root):
             raise ValueError("Missing production integration")
         # Neither the mobile capability handler nor account modules belong on the preview host.
         public_modules = ("first-drop.mjs", "discover.js")
-        modules = {n:checked_file(src, src/n) for n in public_modules} if preview else {
+        modules = {**{n:checked_file(src, src/n) for n in (*public_modules, "member-preview.mjs")}, "google-jose.mjs":checked_file(root, root/".github/auth/google-jose.mjs")} if preview else {
             n:checked_file(root, root/n) for n in server_files
         }
+        if preview:
+            modules["member-preview.mjs"]=modules["member-preview.mjs"].replace(b"../.github/auth/google-jose.mjs",b"./google-jose.mjs")
         for name in public_modules:
             check_copy(modules[name if preview else "_preview_src/" + name])
         if not preview:

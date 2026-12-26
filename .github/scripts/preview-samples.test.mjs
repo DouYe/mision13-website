@@ -12,7 +12,7 @@ const fake=n=>String(11000000000000+n);
 const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].map(fake),
   records:[7,8,9,10].map(i=>[fake(100+i),fake(200+i)]),pack:fake(11)};
 const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
-const read=n=>readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
+const read=n=>{const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");return n==="worker.js"?raw.replace("./member-preview.mjs",new URL("../../_preview_src/member-preview.mjs",import.meta.url).href):raw;};
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
 const digest=createHash("sha256").update(ticket).digest("hex");
 const drop=code(read("first-drop.mjs").replace("./discover.js",code(read("discover.js"))));
@@ -576,6 +576,7 @@ test("Public storefront service renders clean catalog, denies Debug and rejects 
   assert.equal(page.status,200);
   const doc=await page.text(), data=unpack(doc);
   assert.equal(data.setup.publicStore,true);
+  assert.equal(data.setup.previewMember,false);
   assert.equal(data.setup.debugAvailable,false);
   assert.equal(data.setup.owner,false);
   assert.equal(data.currency,"MXN");

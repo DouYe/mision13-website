@@ -1,6 +1,7 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
 import { combinedPreview, renderFirstDrop, resolveDropOption, firstDropItems, dropCards, retailCatalog, trioPicks } from "./first-drop.mjs";
 import { newCollection, collectionArt } from "./discover.js";
+import {memberPreview,googleFrame} from "./member-preview.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -631,6 +632,7 @@ function marketReview(owner,ops=debugOps){
       canonical:true,
       heroImage:"/assets/hero-clash.jpg",
       accountBase:shopBase,
+      previewMember:true,
       promoEvents:canonicalPromoEvents,
       shopifyPromoSynced:false,
       brand:brandContent,
@@ -739,7 +741,7 @@ async function publicShop(req,env,url){
   }
   if(!["/","/index.html"].includes(url.pathname))return denyReview();
   const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-  const setup={...marketReview(false),publicStore:true,debugAvailable:false,owner:false};
+  const setup={...marketReview(false),publicStore:true,previewMember:false,debugAvailable:false,owner:false};
   setup.catalog=setup.catalog.filter(p=>p.limit>0||p.id===setup.baseId).map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)}));
   const geo=req.headers.get("X-M13-Country")||"XX";
   url.searchParams.delete("version");
@@ -906,7 +908,68 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
       '<button type="button" class="continue" data-back>'+tr("Cancel","Cancelar")+'</button></div></div>');
     setTimeout(()=>panel.querySelector("#dbg-pass")?.focus(),20);
   }
+  // Real test accounts live only on preview.mision13.com. No Shopify identity or
+  // discount is inferred from these local test accounts.
+  let member=null, memberMode="login", memberChecked=false;
+  const memberApi=async(action,body={})=>{
+    const r=await fetch("/api/preview-member/"+action,{method:"POST",credentials:"same-origin",cache:"no-store",
+      headers:{"Content-Type":"application/json","X-M13-Account":"1"},body:JSON.stringify(body)});
+    return {ok:r.ok,data:await r.json()};
+  };
+  async function refreshMember(reopen=false){
+    if(!setup.previewMember)return;
+    try{
+      const r=await memberApi("session");
+      member=r.ok&&r.data.signedIn===true?r.data:null;
+    }catch{member=null}
+    memberChecked=true;
+    render();
+    if(reopen)openMember();
+  }
+  function openMember(mode=memberMode){
+    memberMode=mode;
+    if(member){
+      show('<div class="inner member-panel"><small>MISIÓN13 · '+tr("PREVIEW ACCOUNT","CUENTA DE PRUEBA")+'</small><h2 id="panel-title">'+tr("Your account","Tu cuenta")+'</h2><p>'+esc(member.email)+'</p><p class="fine">'+tr("This is a preview account. The member price is simulated until the Shopify connection is verified.","Esta es una cuenta de prueba. El precio de miembro es simulado hasta verificar la conexión con Shopify.")+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("Order history (Shopify)","Historial de pedidos (Shopify)")+'</a><button class="continue" data-member-logout>'+tr("Sign out","Cerrar sesión")+'</button></div>');
+      return;
+    }
+    const registering=mode==="register";
+    show('<div class="inner member-panel"><small>MISIÓN13 · '+tr("PREVIEW ACCOUNT","CUENTA DE PRUEBA")+'</small><h2 id="panel-title">'+(registering?tr("Create your account","Crea tu cuenta"):tr("Sign in","Iniciar sesión"))+'</h2><p>'+tr("Use your MISIÓN13 account or continue as a guest. Test accounts are separate from live checkout.","Usa tu cuenta MISIÓN13 o continúa como invitado. Las cuentas de prueba están separadas del pago real.")+'</p>'+
+      '<iframe id="member-google" title="'+tr("Sign in with Google","Acceder con Google")+'" src="/api/preview-member/button/'+lang()+'" allow="identity-credentials-get" referrerpolicy="strict-origin" style="width:100%;height:58px;border:0"></iframe>'+
+      '<div class="fine" style="text-align:center;margin:6px 0">'+tr("or use email","o usa correo")+'</div>'+
+      '<label for="member-email">'+tr("Email","Correo electrónico")+'</label><input id="member-email" class="dbg-input" inputmode="email" autocomplete="email" maxlength="254" placeholder="'+tr("Email address","Correo electrónico")+'">'+
+      '<label for="member-password">'+tr("Password","Contraseña")+'</label><input id="member-password" class="dbg-input" type="password" autocomplete="'+(registering?"new-password":"current-password")+'" minlength="12" maxlength="128" placeholder="'+tr("At least 12 characters","Al menos 12 caracteres")+'">'+
+      '<p id="member-status" class="fine" role="status"></p><button type="button" class="cta wide" data-member-submit="'+mode+'">'+(registering?tr("Create account","Crear cuenta"):tr("Sign in","Iniciar sesión"))+'</button>'+
+      '<button type="button" class="continue" data-member-mode="'+(registering?"login":"register")+'">'+(registering?tr("Already have an account? Sign in","¿Ya tienes cuenta? Entra"):tr("Create an account","Crear una cuenta"))+'</button>'+
+      '<button type="button" class="continue" data-back>'+tr("Continue shopping","Seguir comprando")+'</button><p class="fine">'+tr("Use a unique test password. Do not reuse a real password.","Usa una contraseña de prueba única. No reutilices una contraseña real.")+'</p></div>');
+  }
+  async function submitMember(mode){
+    const email=panel.querySelector("#member-email")?.value.trim()||"",input=panel.querySelector("#member-password");
+    const password=input?.value||"",status=panel.querySelector("#member-status"),button=panel.querySelector("[data-member-submit]");
+    if(!button||button.disabled)return;
+    if(!email||password.length<12){status.textContent=tr("Enter an email and a password of at least 12 characters.","Introduce un correo y una contraseña de al menos 12 caracteres.");return;}
+    button.disabled=true;status.textContent=tr("Working…","Procesando…");
+    try{
+      const r=await memberApi(mode,{email,password});
+      input.value="";
+      if(r.ok&&r.data.signedIn){await refreshMember(true);return;}
+      status.textContent=tr("Could not sign in or create account. Try again later or use a different email.","No se pudo entrar o crear la cuenta. Intenta de nuevo más tarde o usa otro correo.");
+    }catch{input.value="";status.textContent=tr("Connection unavailable.","Conexión no disponible.");}
+    finally{button.disabled=false;}
+  }
+  if(setup.previewMember){
+    window.addEventListener("message",e=>{
+      const frame=panel.querySelector("#member-google");
+      if(e.origin===location.origin&&frame&&e.source===frame.contentWindow&&e.data?.type==="m13-google"){
+        if(e.data.state==="complete")refreshMember(true);
+        if(e.data.state==="failure"){const status=panel.querySelector("#member-status");if(status)status.textContent=tr("Google sign-in could not complete. Try email or retry.","No se pudo acceder con Google. Intenta con correo o reintenta.");}
+      }
+    });
+    panel.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target?.id==="member-password"){e.preventDefault();submitMember(memberMode);}});
+    // Let the main renderer finish constructing its state before refreshing.
+    queueMicrotask(()=>refreshMember());
+  }
   function openWelcomeOffer(idn){
+    if(setup.previewMember&&!promoPreview){openMember();return;}
     const acc=accountUrl();
     const simButtons=debugOn&&promoPreview&&!setup.shopifyPromoSynced?
       '<div class="dbg-qa-row" style="margin:12px 0"><span>'+tr("Preview eligibility state:","Simular estado de elegibilidad:")+'</span>'+
@@ -953,10 +1016,11 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
         const bagBtn=tools.querySelector("#bag");
         tools.insertBefore(acc,bagBtn||null);
       }
-      acc.href=accountUrl();
-      acc.setAttribute("aria-label",tr("Shopify Account & Orders","Cuenta y pedidos en Shopify"));
+      acc.href=setup.previewMember?"#account":accountUrl();
+      if(setup.previewMember){acc.removeAttribute("target");acc.onclick=e=>{e.preventDefault();openMember()};}
+      acc.setAttribute("aria-label",setup.previewMember?tr("MISIÓN13 Account","Cuenta MISIÓN13"):tr("Shopify Account & Orders","Cuenta y pedidos en Shopify"));
       acc.title=tr("Account & Orders (Shopify)","Cuenta y pedidos (Shopify)");
-      acc.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="acc-txt">'+tr("Account","Cuenta")+'</span>';
+      acc.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="acc-txt">'+(setup.previewMember&&member?tr("Signed in","Sesión iniciada"):tr("Account","Cuenta"))+'</span>';
     }
     if(!setup.debugAvailable)return;
     let btn=tools.querySelector("#debug-toggle");
@@ -1119,6 +1183,11 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     return '<a class="cta wide shop-checkout" data-checkout rel="noreferrer" href="'+target+'">'+tr("Checkout with Shopify","Pagar con Shopify")+' <span aria-hidden="true">→</span></a>';
   }
   function click(el){
+    if(setup.previewMember){
+      if("memberMode" in el.dataset){openMember(el.dataset.memberMode);return true;}
+      if("memberSubmit" in el.dataset){submitMember(el.dataset.memberSubmit);return true;}
+      if("memberLogout" in el.dataset){memberApi("logout").then(()=>refreshMember(true));return true;}
+    }
     if("squad" in el.dataset){
       squadIdx=Number(el.dataset.squad)||0;
       renderBrand(document.querySelector("#brand-sections"));
@@ -1148,7 +1217,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     }
     return false;
   }
-  return {mountHeader,renderBrand,openWelcomeOffer,banner,onShelf,extraTabs,isDebug,isPromoPreview,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
+  return {mountHeader,renderBrand,openWelcomeOffer,isMember:()=>setup.previewMember&&!!member,banner,onShelf,extraTabs,isDebug,isPromoPreview,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
 }
 
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
@@ -1530,12 +1599,12 @@ async function previewHome(req,env,url) {
     if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
     const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,overlay);
     const dbgBase=reviewHost+(reviewPath||"");
-    const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout"):"'none'";
+    const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"):"'none'";
     return new Response(html, {headers:{
       ...reviewHeaders, "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
       "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src "+connectSrc+"; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src "+connectSrc+"; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
     }});
   }
   // A cached conditional response could retain the previous visitor's market.
@@ -1675,6 +1744,13 @@ export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
     if(url.origin===publicShopOrigin)return publicShop(req,env,url);
+    if(url.origin===reviewHost&&debugOps){
+      const member=/^\/api\/preview-member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
+      const frame=/^\/api\/preview-member\/button\/(en|es)$/.exec(url.pathname);
+      if(member&&!url.search)return memberPreview(req,env.DB,member[1]);
+      if(frame&&!url.search)return googleFrame(req,frame[1]);
+      if(url.pathname==="/account-preview-google.js"&&req.method==="GET")return env.ASSETS.fetch(req);
+    }
     if(PREVIEW&&supply){
       if(url.origin!==reviewHost)return denyReview();
       const path=url.pathname;
