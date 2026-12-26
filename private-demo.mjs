@@ -10,6 +10,7 @@
  */
 
 import { newCollection, collectionArt, mountCollection } from "./_preview_src/discover.js";
+import { combinedPreview, renderFirstDrop } from "./_preview_src/first-drop.mjs";
 
 const HOSTS = new Set(["mision13.com", "www.mision13.com"]);
 const DEMO_DIGEST = "504183bdc1d9274c0867dd60ffbb0704b9e9cc47284003fba87e8c554d005ede";
@@ -2089,5 +2090,8 @@ export async function privateDemo(req, url) {
     "Content-Security-Policy":
       "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'",
   };
-  return new Response(req.method === "HEAD" ? null : renderDemoHtml(nonce, req.cf?.country), { status: 200, headers });
+  const page = req.method === "HEAD" ? null : combinedPreview(url)
+    ? renderDemoHtml(nonce, req.cf?.country)
+    : renderFirstDrop(nonce, url, req.cf?.country, req.headers.get("Accept-Language"), true);
+  return new Response(page, { status: 200, headers });
 }

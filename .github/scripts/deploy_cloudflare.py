@@ -178,6 +178,12 @@ def collect_assets(root: Path, skip_dirs):
                 if name.startswith("catalog/") and asset.startswith("assets/"):
                     asset = "catalog/" + asset
                 referenced.add(asset)
+    # Both entry points use the same curated art. Only its public media ships as assets.
+    module = root / "first-drop.mjs" if root.name == "_preview_src" else root / "_preview_src" / "first-drop.mjs"
+    for asset in MEDIA_REF.findall(check_copy(checked_file(root, module))):
+        if not asset.startswith("assets/"):
+            raise ValueError("Unexpected preview media location")
+        referenced.add(asset if root.name == "_preview_src" else "catalog/" + asset)
     legacy = json.loads(LEGACY_MEDIA.read_text(encoding="utf-8"))
     prefix = "_preview_src/" if root.name == "_preview_src" else ""
     for path in sorted(root.rglob("*")):
@@ -250,7 +256,7 @@ def prepare_sites(root):
         if worker.count(expected) != 1:
             raise ValueError("Wrong Worker for this site")
         manifest, hashed = collect_assets(src, EXCLUDED_DIRS)
-        server_files = ("launch.mjs", "account.mjs", "private-demo.mjs", ".github/auth/google-jose.mjs", ".github/auth/facebook.mjs", "_preview_src/discover.js")
+        server_files = ("launch.mjs", "account.mjs", "private-demo.mjs", ".github/auth/google-jose.mjs", ".github/auth/facebook.mjs", "_preview_src/discover.js", "_preview_src/first-drop.mjs")
         if any("/"+name in manifest for name in server_files):
             raise ValueError("Server files must stay private")
         if preview and any(k in worker for k in (b"LAUNCH_SHEETS_AUTH", b"FACEBOOK_APP_SECRET",
@@ -258,10 +264,15 @@ def prepare_sites(root):
             raise ValueError("Do not bind private integrations to a preview")
         if not preview and any(b'from "./'+n.encode()+b'"' not in worker for n in server_files[:3]):
             raise ValueError("Missing production integration")
-        modules = {} if preview else {n:checked_file(root, root/n) for n in server_files}
+        # Neither the mobile capability handler nor account modules belong on the preview host.
+        public_modules = ("first-drop.mjs", "discover.js")
+        modules = {n:checked_file(src, src/n) for n in public_modules} if preview else {
+            n:checked_file(root, root/n) for n in server_files
+        }
+        for name in public_modules:
+            check_copy(modules[name if preview else "_preview_src/" + name])
         if not preview:
             check_copy(modules["private-demo.mjs"])
-            check_copy(modules["_preview_src/discover.js"])
         site_headers = headers
         if preview:
             site_headers = headers.replace(" frame-src 'self';", "").replace("  Cross-Origin-Opener-Policy: same-origin-allow-popups\n", "")

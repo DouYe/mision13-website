@@ -1,4 +1,5 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
+import { combinedPreview, renderFirstDrop } from "./first-drop.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -12,6 +13,16 @@ const country = req => /^[A-Z]{2}$/.test(req.cf?.country || "") ? req.cf.country
 // Never echo a country, visitor header or arbitrary query value into HTML.
 const MARKETS = new Map([["MX","MXN"],["US","USD"],["ES","EUR"],["CL","CLP"],["PE","PEN"]]);
 async function previewHome(req,env,url) {
+  if (!combinedPreview(url)) {
+    const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"));
+    return new Response(html, {headers:{
+      ...noStore, "Cache-Control":"no-store, no-transform", "Content-Type":"text/html; charset=utf-8",
+      "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
+      "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
+      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    }});
+  }
   // A cached conditional response could retain the previous visitor's market.
   const asset = await env.ASSETS.fetch(new Request(new URL("/",url.origin)));
   if (asset.status !== 200 || !asset.headers.get("Content-Type")?.includes("text/html")) {
@@ -168,7 +179,8 @@ export default {
       }
       return collector(req,env,ctx,url,route[1]);
     }
-    if (PREVIEW && ["/","/index.html"].includes(url.pathname) && ["GET","HEAD"].includes(req.method)) {
+    if (PREVIEW && ["/","/index.html"].includes(url.pathname)) {
+      if (!["GET","HEAD"].includes(req.method)) return reply(405);
       return previewHome(req,env,url);
     }
     const asset=await env.ASSETS.fetch(req);
