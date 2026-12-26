@@ -243,7 +243,7 @@ test("Real handoff sums repeated colors and maps pack aliases without substituti
   assert.equal(post.status,404);
 });
 test("All five retail markets use local fixed prices and explicit Shopify country context", async()=>{
-  const cases=[["USD","US",1987,599],["MXN","MX",369,119],["EUR","ES",1799,499],["CLP","CL",17242,6000],["PEN","PE",6367,2000]];
+  const cases=[["USD","US",1987,599],["MXN","MX",36900,11900],["EUR","ES",1799,499],["CLP","CL",17242,6000],["PEN","PE",6367,2000]];
   for(const [currency,country,unit,shipping] of cases){
     const lines=[["new-figure-kit~red",1]];
     const bill=priceCheck(lines,currency);
@@ -421,10 +421,10 @@ test("The last unit stays buyable, but the bag cannot reserve a second unit or b
   assert.equal(canonicalMod.computeOptionRoute("ref-05",1,ops).limit,1);
   ops.variants["ref-05"].fallback.stock=1;
   const single=canonicalMod.resolveCanonicalBag([["new-ref-05",1]],"MXN",ops);
-  assert.equal(single.subtotal,279);
+  assert.equal(single.subtotal,27900);
   const held=canonicalMod.resolveCanonicalBag([["new-ref-05",2],["new-squad-base~red",1]],"MXN",ops);
   assert.equal(held.items,"new-squad-base~red:1");
-  assert.equal(held.subtotal,369);
+  assert.equal(held.subtotal,36900);
   assert.equal(held.blocked.length,1);
   ops.variants["squad-base~green"].fallback.stock=3;
   assert.equal(canonicalMod.computeOptionRoute("squad-base~green",1,ops).limit,3);
@@ -451,7 +451,7 @@ test("Saved kits, preset packs and assembled colors stay distinct when the catal
   const cart=[["new-figure-kit~red",1],["new-multicolor~2",1],["new-assembled~red",1],
     ["new-clone-8~gray",1],["new-capsule-03~single",1],["new-squad-base~green",1]];
   const b=canonicalMod.resolveCanonicalBag(cart,"MXN");
-  assert.equal(b.subtotal,369+529+369+579);
+  assert.equal(b.subtotal,(369+529+369+579)*100);
   assert.equal(b.shipping,0);
   assert.equal(b.lines.length,4);
   assert.equal(b.blocked.length,2);
@@ -505,7 +505,7 @@ test("Owner Debug endpoints require server-side passcode auth and lock operation
 test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guard, warehouse freshness & owner promo preview math",async()=>{
   const r=await get(canonicalWorker,root+"?lang=en&currency=USD");
   const doc=await r.text(),{setup}=unpack(doc);
-  assert.equal(setup.shopifyPromoSynced,false);
+  assert.equal(setup.shopifyPromoSynced,true);
   assert.equal(setup.accountBase,"https://nmx7ht-xp.myshopify.com");
   assert.equal(setup.heroImage,"/assets/hero-clash.jpg");
   assert.equal(setup.brand.socials.length,3);
@@ -532,8 +532,8 @@ test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guar
   const pData={emailSignupPct:5,markets:Object.fromEntries(Object.entries(prec).map(([k,dec])=>[k,{dec,threshold:Infinity}]))};
   const events=setup.promoEvents;
   assert.deepEqual(events.map(e=>[e.id,e.pct,e.startUtc,e.endUtc]),[
-    ["launch_drop",15,"2026-12-27T18:51:00Z","2027-01-03T18:51:00Z"],
-    ["new_year_eve",10,"2026-12-27T18:51:00Z","2027-01-03T18:51:00Z"]
+    ["launch_drop",15,"2026-12-26T18:51:00Z","2027-01-03T18:51:00Z"],
+    ["new_year_eve",10,"2026-12-26T18:51:00Z","2027-01-03T18:51:00Z"]
   ]);
   assert.doesNotMatch(doc,/0 active|only 2 expired|Shopify Discounts|电子邮件订阅者|awaiting 68-variant/i);
   const targets={USD:19.87,MXN:369,EUR:17.99,CLP:17242,PEN:63.67};
@@ -577,7 +577,7 @@ test("Public storefront service renders clean catalog, denies Debug and rejects 
   const doc=await page.text(), data=unpack(doc);
   assert.equal(data.setup.publicStore,true);
   assert.equal(data.setup.previewMember,true);
-  assert.equal(data.setup.shopifyPromoSynced,false);
+  assert.equal(data.setup.shopifyPromoSynced,true);
   assert.equal(data.setup.debugAvailable,false);
   assert.equal(data.setup.owner,false);
   assert.equal(data.currency,"MXN");

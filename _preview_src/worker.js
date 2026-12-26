@@ -168,8 +168,8 @@ export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null,currency="US
     reason:v.primary?(fb?"NSS owned stock=0 and vetted DSers fallback stock=0 (no substitution)":"NSS owned stock=0; no vetted equivalent DSers fallback"):"Supplier stock=0"};
 }
 const canonicalPromoEvents=[
-  {id:"launch_drop",pct:15,startUtc:"2026-12-27T18:51:00Z",endUtc:"2027-01-03T18:51:00Z",name:{es:"Lanzamiento",en:"Launch"}},
-  {id:"new_year_eve",pct:10,startUtc:"2026-12-27T18:51:00Z",endUtc:"2027-01-03T18:51:00Z",name:{es:"Año Nuevo",en:"New Year"}}
+  {id:"launch_drop",pct:15,startUtc:"2026-12-26T18:51:00Z",endUtc:"2027-01-03T18:51:00Z",name:{es:"Lanzamiento",en:"Launch"}},
+  {id:"new_year_eve",pct:10,startUtc:"2026-12-26T18:51:00Z",endUtc:"2027-01-03T18:51:00Z",name:{es:"Año Nuevo",en:"New Year"}}
 ];
 const brandContent={
   socials:[
@@ -474,7 +474,7 @@ function storeRecord(slug,option){
     resolveDropOption(slug,option)?.variant;
   return id===record.variant ? record : null;
 }
-const deliveryRates={USD:[5.99,33,2],MXN:[119,669,0],EUR:[4.99,33,2],CLP:[6000,31990,0],PEN:[20,125,2]};
+const deliveryRates={USD:[5.99,33,2],MXN:[119,669,2],EUR:[4.99,33,2],CLP:[6000,31990,0],PEN:[20,125,2]};
 function assembledCard(){
   const text=(en,es)=>({en,es});
   const choices=sampleColors.filter(([key])=>supply||sampleLimit[key]).map(([code,en,es,,photo])=>({
@@ -634,7 +634,8 @@ function marketReview(owner,ops=debugOps){
       accountBase:shopBase,
       previewMember:true,
       promoEvents:canonicalPromoEvents,
-      shopifyPromoSynced:false,
+      shopifyPromoSynced:true,
+      officialOpening:"2026-12-27T18:51:00Z",
       brand:brandContent,
       catalog:canonicalCatalog(ops),
       baseId:"new-squad-base",baseFormats:baseFormats(ops),
@@ -959,7 +960,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       pg.innerHTML='<div class="member-account-card"><small>MISIÓN13</small><h1>'+tr("Your account","Tu cuenta")+'</h1><p>'+tr("Create an account or sign in to see your member benefits.","Crea una cuenta o inicia sesión para ver tus beneficios.")+'</p><button class="cta" data-member-mode="register">'+tr("Create account","Crear cuenta")+'</button> <a href="#new">'+tr("Back to shop","Volver a la tienda")+'</a></div>'+accountSettings();
     }else{
       pg.innerHTML='<div class="member-account-head"><div><small>MISIÓN13 · '+tr("MEMBER ACCOUNT","CUENTA DE MIEMBRO")+'</small><h1>'+esc(memberLabel())+'</h1><p>'+esc(member.email)+'</p></div><button type="button" class="member-signout" data-member-logout>'+tr("Sign out","Cerrar sesión")+'</button></div>'+
-        '<div class="member-account-grid"><section class="member-account-card"><small>'+tr("MEMBER BENEFIT","BENEFICIO DE MIEMBRO")+'</small><h2>'+tr("Extra 5%","5% adicional")+'</h2><p>'+(setup.publicStore?tr("When available, member savings are confirmed by Shopify when you sign in there.","Cuando esté disponible, Shopify confirma el descuento al iniciar sesión allí."):tr("Your member discount applies automatically in this preview.","Tu descuento de miembro se aplica automáticamente en esta vista previa."))+'</p><span class="signup-confirmed-pill">'+(setup.publicStore?tr("Shopify verification required","Requiere verificación en Shopify"):tr("Active · preview","Activo · prueba"))+'</span></section>'+
+        '<div class="member-account-grid"><section class="member-account-card"><small>'+tr("MEMBER BENEFIT","BENEFICIO DE MIEMBRO")+'</small><h2>'+tr("Extra 5%","5% adicional")+'</h2><p>'+(setup.publicStore?tr("Your member discount is active. Sign in to your Shopify account at checkout to receive it.","Tu descuento de miembro está activo. Inicia sesión en Shopify al pagar para recibirlo."):tr("Your member discount applies automatically in this preview.","Tu descuento de miembro se aplica automáticamente en esta vista previa."))+'</p><span class="signup-confirmed-pill">'+(setup.publicStore?tr("Shopify verification required","Requiere verificación en Shopify"):tr("Active · preview","Activo · prueba"))+'</span></section>'+
         '<section class="member-account-card"><small>'+tr("ORDERS","PEDIDOS")+'</small><h2>'+tr("Order history","Historial de pedidos")+'</h2><p>'+(setup.publicStore?tr("Your Shopify orders are managed separately. View your actual orders, tracking and returns in Shopify.","Tus pedidos se gestionan por separado. Consulta tus pedidos, seguimiento y devoluciones en Shopify."):tr("Your Shopify orders aren't synced to this preview account yet. View actual orders, tracking and returns in Shopify.","Tus pedidos de Shopify aún no se sincronizan con esta cuenta de prueba. Consulta tus pedidos, seguimiento y devoluciones en Shopify."))+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("View orders in Shopify","Ver pedidos en Shopify")+' →</a></section></div>'+accountSettings()+
         '<a class="member-back" href="#new">← '+tr("Back to shop","Volver a la tienda")+'</a>';
     }
