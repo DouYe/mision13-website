@@ -547,7 +547,7 @@ function start(quote,trioPicks,canonicalDrop){
       const previous=dialog.scrollTop;
       const switching=selected!==target;
       sizes.set(target.id,next);slot=0;activeImage=0;list();detail(target,false);
-      dialog.scrollTop=switching?0:previous;
+      dialog.scrollTop=switching||previous<90?0:previous;
       if(!switching)panel.querySelector('[data-count="'+n+'"]')?.focus({preventScroll:true});
       return;
     }
@@ -559,7 +559,8 @@ function start(quote,trioPicks,canonicalDrop){
       }else if(/^[0-5]$/.test(a.slot)&&Number(a.slot)<packCount(selected))slot=Number(a.slot);
       else return;
       activeImage=slot;detail(selected,false);dialog.scrollTop=y;
-      panel.querySelector(a.pick?'[data-pick="'+a.pick+'"]':'[data-slot="'+slot+'"]')?.focus({preventScroll:true});
+      const target=a.pick?'[data-pick="'+a.pick+'"]':(el.classList.contains("pose")?".pose":".slot-row button")+'[data-slot="'+slot+'"]';
+      panel.querySelector(target)?.focus({preventScroll:true});
       return;
     }
     if(a.size&&selected&&choice(selected,a.size)){
@@ -794,8 +795,28 @@ dialog{max-height:94dvh}#close{position:sticky;top:10px;margin:0 10px -42px auto
 .line-6 .unit-cut{max-height:100%;margin:auto}
 .trio-stage.line-6{padding:10px 22px 25px;gap:6px;height:clamp(270px,43dvh,460px)}
 .trio-stage.line-6 .unit-cut{max-width:min(8.3dvh,98px)}
-.trio-stage.line-6 .pose b{top:4px;left:4px}
+.trio-stage.line-6 .pose b{bottom:5px;left:4px;width:22px;height:22px;font-size:12px;padding:0}
 .trio-stage.line-6 .pose{height:100%;min-height:0;padding:1px}
+@media(max-width:859px){
+ .trio-stage.line-6{height:clamp(212px,33dvh,360px);padding:10px 55px 12px;gap:14px 6px}
+ .trio-stage.line-6 .unit-cut{max-width:clamp(39px,calc(8.25dvh - 13px),78px)}
+ .trio-stage.line-6 .pose b{left:calc(50% - 9.5px);bottom:-8px;width:19px;height:19px;font-size:11px}
+ .trio-stage.line-6 .pose{padding:0 0 7px}
+ #panel .product:has(.slot-row)>small{display:none}
+ #panel .product:has(.slot-row) h2{margin:0 0 5px}
+ #panel .product:has(.slot-row)>.option-label{margin:7px 0}
+ #panel .product:has(.slot-row) .choose-now{margin:8px 0 6px}
+ #panel .slot-row button{min-height:44px}
+ #panel .palette button{height:44px}
+}
+@media(max-width:859px) and (max-height:675px){
+ #panel .product:has(.slot-row) .actions{position:relative;bottom:auto}
+}
+@media(max-width:360px){
+ #panel .product:has(.slot-row) h2+div>a{padding-inline:7px!important;font-size:12px!important}
+ #panel .product:has(.slot-row) h2+div>span{font-size:10px}
+ #panel .product:has(.slot-row) .pack-count{margin-bottom:7px}
+}
 .trio-pics .unit-cut{display:block;margin:auto;max-height:100%;max-width:100%}
 .trio-pics.line-2 .unit-cut{width:90%}
 .trio-pics.line-6 .unit-cut{width:72%}
