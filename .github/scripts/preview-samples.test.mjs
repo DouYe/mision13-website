@@ -169,3 +169,68 @@ test("Real cart enforces exact supplier caps, quantities and locale",async()=>{
   assert.equal((await get(worker,rec,sessionCookie)).headers.get("Location"),"https://admin.shopify.com/store/nmx7ht-xp/products/"+fake(107)+"/variants/"+fake(207));
   assert.equal((await get(worker,rec+"&next=https://invalid.example",sessionCookie)).status,404);
 });
+
+// Synthetic stock and identifiers only. The review path and real costs are never committed.
+const supplyRefs={...Object.fromEntries(["red","blue","black","white","green","yellow"].map((n,i)=>[n,session.colors[i]])),
+  ...Object.fromEntries(session.records.map(([p,v],i)=>["ref-0"+(i+1),v]))};
+const stockData={path:"/TrialAccess",date:"2026-01-01",rows:{}};
+const catalog={};
+for(const [i,[slug,choices]] of Object.entries([
+  ["figure-kit",["red","white","blue","black","gray","duo"]],["mono-3pack",["mono","mix"]],["trail-bike",["default"]],
+  ["motion-stand",["default"]],["motion-trio",["default"]],["multicolor",["2","3","9"]],["random-6pack",["default"]],
+  ["hoodie",["black","red"]],["mech-stand",["default"]],["silver-knight",["default"]],["cloak",["default"]],["robot-dog",["default"]],
+  ["clone-8",["black","white","gray"]]
+])){
+  const product=fake(slug==="mono-3pack"?300:300+Number(i));
+  const variants=Object.fromEntries(choices.map((c,j)=>[c,fake(500+Number(i)*10+j)]));
+  catalog[slug]={product,variants};
+  for(const [opt,variant] of Object.entries(variants)){
+    const key=({"mono-3pack":"multicolor~"+opt,"motion-stand":"figure-kit~rig","motion-trio":"multicolor~surprise","random-6pack":"multicolor~6"})[slug]||slug+(opt==="default"?"":"~"+opt);
+    stockData.rows[key]={product,variant,unit:678,freight:null,basis:"feed",sample:null,stock:slug==="clone-8"||key==="hoodie~black"?0:4};
+  }
+}
+for(const [key,id] of Object.entries(supplyRefs)){
+  const ref=key.startsWith("ref-");
+  stockData.rows[ref?key:"assembled~"+key]={product:ref?session.records[Number(key.slice(-1))-1][0]:fake(890),variant:id,unit:432,stock:ref?0:4,basis:"feed",sample:null,freight:null};
+}
+const routedDrop=code(read("first-drop.mjs").replace("./discover.js",code(read("discover.js"))).replace("/* DROP01_BINDING */ null",JSON.stringify(catalog)));
+const {default:routed,testQuote:priceCheck}=await import(code(read("worker.js").replace("./first-drop.mjs",routedDrop)
+  .replace("/* DROP01_PREVIEW_SUPPLY */ null",JSON.stringify(stockData)).replace("/* DROP01_CART_VARIANTS */ null",JSON.stringify(supplyRefs))));
+const root=stockData.path,quote=(...lines)=>priceCheck({lines,currency:"USD",events:[],member:false});
+const nativeUrl=items=>root+"/try/shopify?lang=en&items="+encodeURIComponent(items);
+test("Only the new review route can display prices or process its cart",async()=>{
+  for(const path of ["/","/index.html","/?version=combined","/try/record?item=ref-01&option=default","/try/shopify?items=red.1&lang=en",root+"2",root+"/unknown"]){
+    const r=await get(routed,path);assert.equal(r.status,404);assert.equal(r.headers.get("location"),null);
+  }
+  const p=await get(routed,root+"?lang=en");
+  assert.equal(p.status,200);assert.ok(p.headers.get("content-security-policy").includes(root+"/try/preview-order"));
+  assert.equal(p.headers.get("referrer-policy"),"no-referrer");
+  const doc=await p.text();
+  assert.equal(unpack(doc).setup.pricing.rows["figure-kit~red"].unit,678);
+  assert.equal(unpack(doc).setup.pricing.rows["figure-kit~red"].variant,undefined);
+  assert.ok(!doc.includes(fake(300))&&!doc.includes(fake(500)));
+  assert.equal((await get(routed,root.toLowerCase()+"/?lang=es")).headers.get("location"),root+"?lang=es");
+  for(const script of doc.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
+});
+test("Real handoff sums repeated colors and maps pack aliases without substituting any line",async()=>{
+  const result=quote(["new-figure-kit~pick.red.red.white",1],["new-figure-kit~white",1],["new-multicolor~mono",2],["new-trail-bike",1]);
+  assert.ok(result.items);assert.equal(result.matched,4);
+  assert.ok(!JSON.stringify(result).includes(fake(500)));
+  const r=await get(routed,nativeUrl(result.items));
+  assert.equal(r.status,303);
+  assert.equal(r.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+[fake(500)+":2",fake(501)+":2",fake(510)+":2",fake(520)+":1"].join(",")+"?locale=en");
+  const post=await routed.fetch(new Request(url+root+"/try/preview-order",{method:"POST",headers:{Origin:url,"Content-Type":"application/json"},body:JSON.stringify({...result,events:[],member:false,step:"quote"})}),{},{});
+  assert.equal(post.status,200);assert.equal((await post.json()).items,result.items);
+});
+test("No-charge figures and unavailable choices keep exact Shopify records, with no paid handoff",async()=>{
+  for(const [key,reason] of [["new-clone-8~gray","stock"],["new-hoodie~black","stock"],["new-figure-kit~pick.red.red.red.red.red.red","quantity"],...[1,2,3,4].map(i=>["new-ref-0"+i,"test"])]){
+    const q=quote([key,1],["new-trail-bike",1]);
+    assert.equal(q.items,undefined);assert.equal(q.blocked[0].reason,reason);
+    assert.equal((await get(routed,nativeUrl(key+":1,new-trail-bike:1"))).status,404);
+  }
+  const rec=await get(routed,root+"/try/record?item=ref-01&option=default");
+  assert.equal(rec.status,303);assert.ok(rec.headers.get("location").endsWith("/variants/"+session.records[0][1]));
+  for(const unsafe of ["new-assembled~green:1","new-no-such-item:1","new-trail-bike:2,new-trail-bike:1",fake(230)+":1","new-trail-bike:0","new-multicolor~notvalid:1"]){
+    assert.equal((await get(routed,nativeUrl(unsafe))).status,404);
+  }
+});

@@ -393,7 +393,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       (packs?'<button class="alternative" data-sets="'+active+'">'+tr("See preset packs","Ver packs prediseñados")+' ↗</button>':"");
   }
   const wish=p=>'<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>';
-  const ext=extend?.({$,tr,panel,cart,bag,summary,review,footer:()=>footer(),currency:()=>m,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag,refreshBag:bag});
+  const ext=extend?.({$,tr,panel,cart,bag,summary,review,footer:()=>footer(),currency:()=>m,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag,refreshBag:bag,byId,chosenText});
   function bag(){
     let total=0,count=0;
     for(const [id,q] of cart){const [slug,size]=id.split("~");count+=q;total+=q*Math.round(100*quoteItem(byId.get(slug),size).finalPrice)}
@@ -412,7 +412,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       $("#grid").dataset.anime=String(filter==="anime");
     }
     $("#grid").innerHTML=subset.map((p,i)=>'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span>'+(p.formatChoice&&filter==="anime"?'<span class="cap-copy">'+(choice(p)?.subtitle||p.subtitle)[l]+'</span>':"")+'</span></button>'+wish(p)+
-    '<div class="tile">'+offerBox(p)+'<button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>').join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
+    '<div class="tile">'+offerBox(p)+(ext?.costTag?.(p,chosen(p))||"")+'<button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>').join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
     bag();
   }
   function render(){
@@ -458,9 +458,9 @@ function start(quote,trioPicks,canonicalDrop,extend){
       '<button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>';
     show('<div class="gallery">'+stage+g+'</div>'+
       '<div class="inner product"><small>DROP 01 / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
-      ((option?.note||p.note)?.[l]||"")+(ext?.records(p,selection)||"")+(custom?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
+      ((option?.note||p.note)?.[l]||"")+(custom?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
       chooser(p)+
-      offerBox(p)+details(p)+'<p class="fine">'+(ext?testNote():tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos."))+'</p>'+
+      offerBox(p)+(ext?.records(p,selection)||"")+details(p)+'<p class="fine">'+(ext?testNote():tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos."))+'</p>'+
       '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to bag","Agregar a la bolsa")+'"><span>'+tr("Add to bag","Agregar a la bolsa")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div>'+'</div>');
   }
   const storageKey="m13-drop-bag-v3";

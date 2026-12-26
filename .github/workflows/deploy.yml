@@ -40,6 +40,8 @@ jobs:
           LAUNCH_SHEETS_AUTH: ${{ secrets.LAUNCH_SHEETS_AUTH }}
           DROP01_PRODUCT_INDEX: ${{ secrets.DROP01_PRODUCT_INDEX }}
           DROP01_PREVIEW_URLS: ${{ secrets.DROP01_PREVIEW_URLS }}
+          DROP01_REVIEW_ROUTE: ${{ secrets.DROP01_REVIEW_ROUTE }}
+          DROP01_PREVIEW_SUPPLY: ${{ secrets.DROP01_PREVIEW_SUPPLY }}
           DROP01_CART_VARIANTS: ${{ secrets.DROP01_CART_VARIANTS }}
           DROP01_CAPSULE_REVIEW: ${{ secrets.DROP01_CAPSULE_REVIEW }}
         run: python3 .github/scripts/deploy_cloudflare.py

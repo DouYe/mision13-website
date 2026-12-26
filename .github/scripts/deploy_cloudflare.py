@@ -102,7 +102,7 @@ def check_copy(raw, opening=False, *, review_worker=False):
     for address in CONTACT.findall(text.lower()):
         if not (address == "mision13store@outlook.com" or address.endswith("@mision13.com")):
             raise ValueError("Review the customer contact before publishing")
-    # Only the owner-only server redirect may contain the fixed store's Admin origin.
+    # Only the server-side review redirect may contain the fixed store's Admin origin.
     # Rendered pages, client modules, links and the brand Worker still reject it.
     if review_worker:
         line = 'return redirectReview("https://admin.shopify.com/store/nmx7ht-xp/products/"+r.product+"/variants/"+r.variant);'
@@ -295,7 +295,7 @@ def reject_review_links(site):
     """Fail before uploading if review metadata appears in any launch artifact."""
     if b"/* DROP01_BINDING */ null" not in site[4].get("_preview_src/first-drop.mjs",b""):
         raise ValueError("Launch must not contain private Shopify draft references")
-    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|DROP01_CAPSULE_REVIEW|listingURLs", re.I)
+    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|DROP01_CAPSULE_REVIEW|DROP01_PREVIEW_SUPPLY|listingURLs", re.I)
     def inspect(raw):
         text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
         if forbidden.search(text):
@@ -502,6 +502,65 @@ def brand_worker_routes(manifest):
     return routes
 
 
+def bind_review_supply(preview,raw,catalog,refs,capsule,route=""):
+    """Only the review Worker gets the unlisted path, stock and item costs."""
+    marker = b"/* DROP01_PREVIEW_SUPPLY */ null"
+    def unique(pairs):
+        if len(dict(pairs))!=len(pairs):
+            raise ValueError("Duplicate preview supply field")
+        return dict(pairs)
+    # Route-only deployments use the already authorized Shopify ID mappings.
+    # Do not upload or embed commercial data unless a separate supply binding is present.
+    ids = json.loads(route,object_pairs_hook=unique) if route else None
+    if ids is not None and (not isinstance(ids,dict) or set(ids)!={"path","products"} or
+            set(ids["products"])!={"assembled~red","capsule-03~single","ref-01","ref-02","ref-03","ref-04"} or
+            any(not isinstance(n,str) or not re.fullmatch(r"[1-9]\d{12,16}",n) for n in ids["products"].values())):
+        raise ValueError("Invalid preview product references")
+    cfg = json.loads(raw,object_pairs_hook=unique) if raw else {"path":ids["path"],"date":None,"rows":{}}
+    if ids and cfg["path"]!=ids["path"]:
+        raise ValueError("Review route mismatch")
+    if (preview[0].count(marker)!=1 or b"const PREVIEW = true;" not in preview[0] or
+            not isinstance(cfg,dict) or set(cfg)!={"path","date","rows"} or
+            not re.fullmatch(r"/[A-Za-z0-9_-]{6,64}",cfg["path"]) or
+            (raw and not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",cfg["date"]))):
+        raise ValueError("Review path or date invalid")
+    aliases = {("motion-stand","default"):"figure-kit~rig",("random-6pack","default"):"multicolor~6",
+               ("motion-trio","default"):"multicolor~surprise",("mono-3pack","mono"):"multicolor~mono",
+               ("mono-3pack","mix"):"multicolor~mix"}
+    expected = {}
+    for slug,entry in catalog.items():
+        for opt,vid in entry["variants"].items():
+            key = aliases.get((slug,opt),slug+("~"+opt if opt!="default" else ""))
+            expected[key] = (entry["product"],vid)
+    for slug,vid in refs.items():
+        if slug!="green":
+            expected[slug if slug.startswith("ref-") else "assembled~"+slug] = (None,vid)
+    for opt in ["single","four"]:
+        expected["capsule-03~"+opt] = (None,capsule[opt])
+    if ids:
+        for key,(pid,vid) in list(expected.items()):
+            if pid is None:
+                source = "assembled~red" if key.startswith("assembled~") else "capsule-03~single" if key.startswith("capsule-03~") else key
+                expected[key] = (ids["products"][source],vid)
+    if not raw:
+        cfg["rows"]={k:{"product":pid,"variant":vid} for k,(pid,vid) in expected.items()}
+    rows = cfg["rows"]
+    if not isinstance(rows,dict) or set(rows)!=set(expected) or len({vid for _,vid in expected.values()})!=len(rows):
+        raise ValueError("Supply table does not cover the selected catalog")
+    for name,r in rows.items():
+        product,variant = expected[name]
+        if not raw:
+            continue
+        if (not isinstance(r,dict) or set(r)!={"product","variant","unit","stock","basis","freight","sample"} or
+                not re.fullmatch(r"[1-9]\d{12,16}",r["product"]) or r["variant"]!=variant or
+                (product and r["product"]!=product) or type(r["stock"]) is not int or not 0<=r["stock"]<=1000000 or
+                (name.startswith("ref-") and (r["stock"] or r["sample"] is not None)) or
+                r["basis"] not in ("regular","feed","import","owned","pending","list") or
+                any(v is not None and (type(v) is not int or not 0<=v<=1000000) for v in (r["unit"],r["freight"],r["sample"]))):
+            raise ValueError("Invalid option, stock or price in preview supply")
+    return (preview[0].replace(marker,json.dumps(cfg,separators=(",",":")).encode()),*preview[1:])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Review both sites offline, without uploading")
@@ -538,6 +597,15 @@ def main():
     if capsule:
         preview = bind_capsule_review(preview,capsule)
         print("Checked two capsule choices on the preview Worker only.")
+    supply = os.environ.get("DROP01_PREVIEW_SUPPLY","").strip()
+    route = os.environ.get("DROP01_REVIEW_ROUTE","").strip()
+    if supply or route:
+        if not source or not raw_cart or not capsule:
+            raise ValueError("Incomplete preview bindings")
+        preview = bind_review_supply(preview,supply,json.loads(source),refs,json.loads(capsule),route)
+        print("Checked all review variants and the route." if not supply else "Checked review route, prices and stock against every variant.")
+    elif not options.check:
+        sys.exit("Missing private preview access and supply settings")
     reject_review_links(brand)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
