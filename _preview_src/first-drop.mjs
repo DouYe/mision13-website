@@ -296,7 +296,7 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     '<meta name="robots" content="noindex,nofollow,noarchive,nosnippet"><meta name="theme-color" content="#0a0b0d">'+
     '<title>'+(isCanonical?'MISIÓN13':'MISIÓN13 · Drop 01')+'</title><link rel="icon" href="'+prefix+'assets/favicon.png">'+
-    '<style>'+styles.replaceAll("ROOT/",prefix)+(addon?.styles||'')+'</style></head><body>'+
+    '<style>'+styles.replaceAll("ROOT/",prefix)+(addon?.styles||'')+(isCanonical?'.brand-hero{height:auto!important;min-height:clamp(330px,38vw,520px);padding:36px 0!important}.brand-hero #intro{min-width:0;max-width:min(53%,620px);margin-right:20px}.brand-hero h1{font-size:clamp(32px,4.9vw,73px);line-height:1.02;overflow-wrap:normal}.brand-hero .hero-ctas{flex-wrap:wrap}.brand-hero .hero-ctas a{flex:none;white-space:nowrap}.campaign-pending{display:block;margin:6px 2px 0;text-transform:none;letter-spacing:0;font-size:11px;line-height:1.3;color:var(--grey)}@media(max-width:740px){.brand-hero{min-height:270px;padding:22px 0!important}.brand-hero #intro{max-width:90%;margin-right:12px}.brand-hero h1{font-size:clamp(30px,7vw,48px)}.brand-hero .hero-ctas a{font-size:12px;padding:9px 11px}}':'')+'</style></head><body>'+
     '<div id="preview-label"'+(isCanonical?' hidden':'')+'></div><header><div class="wrap row"><a class="mark" href="#top"><img src="'+prefix+'assets/logo-13-white.png" alt="">MISIÓN13</a>'+
     (isCanonical?'<nav id="top-nav" class="top-nav" aria-label="Main"></nav>':'')+
     '<div class="tools"><select id="market" aria-label="Currency">'+markets.map(c=>'<option>'+c+'</option>').join('')+'</select>'+
@@ -448,6 +448,18 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       '<button data-auth>'+({signed_out:tr("Try signup","Probar registro"),qualifying:tr("Signed in","Sesión activa"),pending:tr("Pending","Pendiente"),redeemed:tr("Redeemed","Canjeado")})[identity]+'</button>';
   }
   function offerBox(p){
+    if(canonical&&!setup.shopifyPromoSynced&&!promoMode()&&events.length&&lineLimit(p)){
+      const q=quoteItem(p), planned=events.filter(e=>Date.now()<Date.parse(e.endUtc));
+      if(planned.length){
+        const regular=promoRegular(q.finalPrice,precision[m]);
+        const plannedQuote=quote({regular:{[m]:regular},promoMarkets:markets},m,planned,"signed_out",promoData);
+        return '<div class="price-wrap"><div class="ct-table"><div class="ct-row ct-reg"><span class="ct-name">'+tr("Upcoming regular price","Próximo precio regular")+'</span><span class="ct-reg-val">'+money(regular)+'</span></div>'+
+          planned.map(e=>'<div class="ct-row"><span class="ct-name">'+e.name[l]+'</span><time class="ct-timer" data-end="'+e.endUtc+'">'+timer(e.endUtc)+'</time><span class="ct-pct">−'+e.pct+'%</span></div>').join("")+
+          '<div class="ct-row ct-email"><span class="ct-name">'+tr("Email subscriber","Suscripción por correo")+'</span><span class="ct-act"><button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign up","Suscribirme")+'</button></span><span class="ct-pct is-muted">−5%</span></div>'+
+          '<div class="ct-row ct-total"><span class="ct-name">'+tr("Planned total discount","Descuento total previsto")+'</span><strong class="ct-pct is-total">−'+plannedQuote.totalPct+'%</strong></div></div>'+
+          '<div class="final-frame"><strong class="final-num">'+money(q.finalPrice)+'</strong><span class="final-lbl">'+tr("Current price","Precio actual")+'</span></div><small class="campaign-pending">'+tr("Upcoming offers · checkout currently uses the price shown.","Próximas ofertas · el pago usa el precio actual mostrado.")+'</small></div>';
+      }
+    }
     if(retail&&!(canonical&&events.length&&promoMode())){
       if(!lineLimit(p))return "";
       const caption=trio(p)?tr("Total · individual kits","Total · kits individuales"):m;
