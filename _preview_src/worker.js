@@ -229,11 +229,11 @@ export function canonicalCatalog(ops=debugOps){
       prices,photos:pics,photo:list[0]?.photo||pics[0],choices:list,spec,limit,...extra};
   };
   const ref02Photos={
-    dark:photoURL("Sbb0f3203eb044411a30361b8f8ae5fb6O"),
-    grey:photoURL("Sa29573657908413c93391bf1ecf75ef68"),
-    black:photoURL("S12af9b3db27b4679aec71f908f19c9c0I"),
-    black1:photoURL("Sc3308a664fba41dc97ff951873988609x"),
-    split:photoURL("S29f5b6f3bf20474cb2b3949212ce8fd29")
+    dark:"assets/drop-collector-ref02-dark.webp",
+    grey:"assets/drop-collector-ref02-grey.webp",
+    black:"assets/drop-collector-ref02-black.webp",
+    black1:"assets/drop-collector-ref02-black1.webp",
+    split:"assets/drop-collector-ref02-split.webp"
   };
   const cloneMxBlocked=computeOptionRoute("clone-8~gray",1,ops,null,"MXN").limit===0;
   return [
@@ -352,7 +352,7 @@ export function canonicalCatalog(ops=debugOps){
       "Authorized articulated sorcerer collector lineup with five distinct outfit editions.",
       "Línea coleccionable articulada autorizada con cinco ediciones de atuendo distintas.",
       canonicalPrices.boss,[ref02Photos.dark,ref02Photos.grey,ref02Photos.black,ref02Photos.black1,ref02Photos.split],
-      ["1 articulated figure in selected edition","1 figura articulada en la edición elegida","Approx. 14 cm · authorized licensed edition","Aprox. 14 cm · edición con licencia autorizada","Select your preferred edition before adding to bag.","Elige tu edición preferida antes de agregar a la bolsa."],
+      ["1 articulated figure in selected edition","1 figura articulada en la edición elegida","Approx. 14 cm · authorized 9L3D partner edition","Aprox. 14 cm · edición de socio autorizada 9L3D","Select your preferred edition before adding to bag.","Elige tu edición preferida antes de agregar a la bolsa."],
       [opt("ref-02","dark","Shadow Summoner · Dark Uniform","Invocador Sombra · Uniforme Oscuro",ref02Photos.dark),
        opt("ref-02","grey","Infinity Sorcerer · Grey Pants","Hechicero Infinito · Pantalón Gris",ref02Photos.grey),
        opt("ref-02","black","Infinity Sorcerer · Black Uniform","Hechicero Infinito · Uniforme Negro",ref02Photos.black),
@@ -361,13 +361,13 @@ export function canonicalCatalog(ops=debugOps){
     card("ref-03","anime","Solar Striker · Martial Edition","Guerrero Solar · Edición Marcial","Collector Series · Martial","Serie Coleccionista · Marcial",
       "Authorized golden-hair martial arts collector figure in orange and blue gi.",
       "Figura coleccionable autorizada de artes marciales en uniforme naranja y azul.",
-      canonicalPrices.boss,[photoURL(characterRecords[2][4])],
-      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm · authorized licensed edition","Aprox. 14 cm · edición con licencia autorizada","Fully articulated for dynamic martial arts battle stances.","Totalmente articulada para poses dinámicas de combate."]),
+      canonicalPrices.boss,["assets/drop-collector-ref03.webp"],
+      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm · authorized 9L3D partner edition","Aprox. 14 cm · edición de socio autorizada 9L3D","Fully articulated for dynamic martial arts battle stances.","Totalmente articulada para poses dinámicas de combate."]),
     card("ref-04","anime","Apex Vanguard · Cape Edition","Vanguardia Apex · Edición Capa","Collector Series · Hero","Serie Coleccionista · Héroe",
       "Authorized red-cape hero collector figure engineered for aerial display poses.",
       "Figura coleccionable autorizada de héroe con capa roja diseñada para poses aéreas.",
-      canonicalPrices.boss,[photoURL(characterRecords[3][4])],
-      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm · authorized licensed edition","Aprox. 14 cm · edición con licencia autorizada","Articulated superhero figure with signature red cape.","Figura articulada de superhéroe con capa roja."]),
+      canonicalPrices.boss,["assets/drop-collector-ref04.webp"],
+      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm · authorized 9L3D partner edition","Aprox. 14 cm · edición de socio autorizada 9L3D","Articulated superhero figure with signature red cape.","Figura articulada de superhéroe con capa roja."]),
     card("ref-05","anime","Pocket Striker · Compact Edition","Striker Compacto · Edición Mini","Collector Series · Compact","Serie Coleccionista · Compacta",
       "Authorized compact articulated collector figure for desk display and posing.",
       "Figura coleccionable articulada compacta autorizada para escritorio y poses.",

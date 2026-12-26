@@ -518,13 +518,15 @@ test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guar
   assert.equal(byId.get("new-ref-03").title.en,"Solar Striker · Martial Edition");
   assert.equal(byId.get("new-ref-04").title.en,"Apex Vanguard · Cape Edition");
   assert.equal(byId.get("new-ref-05").title.en,"Pocket Striker · Compact Edition");
-  // Exact 5 distinct Shopify CDN photos for ref-02
+  // Exact 7 watermark-cleaned first-party Collector Series WebP assets for ref-02 (5 variants), ref-03 & ref-04
   const ref02Stems=Object.fromEntries(byId.get("new-ref-02").choices.map(c=>[c.code,c.photo]));
-  assert.match(ref02Stems.dark,/Sbb0f3203eb044411a30361b8f8ae5fb6O\.webp\?width=832$/);
-  assert.match(ref02Stems.grey,/Sa29573657908413c93391bf1ecf75ef68\.webp\?width=832$/);
-  assert.match(ref02Stems.black,/S12af9b3db27b4679aec71f908f19c9c0I\.webp\?width=832$/);
-  assert.match(ref02Stems.black1,/Sc3308a664fba41dc97ff951873988609x\.webp\?width=832$/);
-  assert.match(ref02Stems.split,/S29f5b6f3bf20474cb2b3949212ce8fd29\.webp\?width=832$/);
+  assert.equal(ref02Stems.dark,"/assets/drop-collector-ref02-dark.webp");
+  assert.equal(ref02Stems.grey,"/assets/drop-collector-ref02-grey.webp");
+  assert.equal(ref02Stems.black,"/assets/drop-collector-ref02-black.webp");
+  assert.equal(ref02Stems.black1,"/assets/drop-collector-ref02-black1.webp");
+  assert.equal(ref02Stems.split,"/assets/drop-collector-ref02-split.webp");
+  assert.equal(byId.get("new-ref-03").photo,"/assets/drop-collector-ref03.webp");
+  assert.equal(byId.get("new-ref-04").photo,"/assets/drop-collector-ref04.webp");
   // Backward-calculated promo ladder math hits exact target at -30% with zero .5 ties and matches exact Dec 27-Jan 3 schedule
   const prec={USD:2,MXN:0,EUR:2,CLP:0,PEN:2};
   const pData={emailSignupPct:5,markets:Object.fromEntries(Object.entries(prec).map(([k,dec])=>[k,{dec,threshold:Infinity}]))};
