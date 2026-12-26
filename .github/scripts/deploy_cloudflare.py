@@ -299,7 +299,7 @@ def reject_review_links(site):
     """Fail before uploading if review metadata appears in any launch artifact."""
     if b"/* DROP01_BINDING */ null" not in site[4].get("_preview_src/first-drop.mjs",b""):
         raise ValueError("Launch must not contain private Shopify draft references")
-    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|DROP01_CAPSULE_REVIEW|DROP01_PREVIEW_SUPPLY|DROP01_EXTRA_MAPPINGS|listingURLs", re.I)
+    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|DROP01_CAPSULE_REVIEW|DROP01_PREVIEW_SUPPLY|DROP01_EXTRA_MAPPINGS|DROP01_DEBUG_OPS|DROP01_DEBUG_HASH|listingURLs", re.I)
     def inspect(raw):
         text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
         if forbidden.search(text):
@@ -403,6 +403,26 @@ def bind_extra_mappings(preview, raw):
                 raise ValueError(f"Duplicate variant ID in extra mappings: {row['variant']}")
             seen_variants.add(row["variant"])
     return (worker.replace(marker, json.dumps(table, separators=(",", ":")).encode()), *preview[1:])
+
+
+def bind_debug_ops(preview, raw_ops, raw_hash):
+    """Server-only canonical routing, NSS inventory, and owner-authenticated debug metadata (preview only)."""
+    worker = preview[0]
+    ops_marker = b"/* DROP01_DEBUG_OPS */ null"
+    hash_marker = b'/* DROP01_DEBUG_HASH */ ""'
+    if worker.count(ops_marker) != 1 or worker.count(hash_marker) != 1 or b"const PREVIEW = true;" not in worker:
+        raise ValueError("Expected debug ops/hash markers on the preview worker only")
+    if raw_ops:
+        ops = json.loads(raw_ops)
+        required = {"updatedAt", "nssFreshness", "rightsNotice", "nssComponents", "variants", "debugOnlyCatalog"}
+        if not isinstance(ops, dict) or not required.issubset(ops) or not isinstance(ops["variants"], dict):
+            raise ValueError("Invalid DROP01_DEBUG_OPS structure")
+        worker = worker.replace(ops_marker, json.dumps(ops, separators=(",", ":")).encode())
+    if raw_hash:
+        if not re.fullmatch(r"[0-9a-f]{64}", raw_hash):
+            raise ValueError("DROP01_DEBUG_HASH must be a 64-char SHA-256 hex digest")
+        worker = worker.replace(hash_marker, json.dumps(raw_hash).encode())
+    return (worker, *preview[1:])
 
 
 def prepare_sites(root):
@@ -648,6 +668,11 @@ def main():
     if extra_map:
         preview = bind_extra_mappings(preview, extra_map)
         print(f"Checked {len(json.loads(extra_map))} extra Shopify preview mappings on the preview Worker only.")
+    debug_ops = os.environ.get("DROP01_DEBUG_OPS", "").strip()
+    debug_hash = os.environ.get("DROP01_DEBUG_HASH", "").strip()
+    if debug_ops or debug_hash:
+        preview = bind_debug_ops(preview, debug_ops, debug_hash)
+        print("Checked canonical NSS->DSers routing and owner-authenticated debug bindings on preview only.")
     reject_review_links(brand)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")

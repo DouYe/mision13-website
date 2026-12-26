@@ -314,3 +314,137 @@ test("Only in-stock SKUs are included in a mixed bag. Held stock cannot redirect
     assert.equal((await get(routed,nativeUrl(unsafe))).status,404);
   }
 });
+
+const dbgPass="M13-TEST-PASS-999";
+const dbgHash=createHash("sha256").update(dbgPass).digest("hex");
+const dbgOpsFixture={
+  updatedAt:"2026-12-26T09:28:00-08:00",
+  nssFreshness:"2026-12-26 12:00 PT · NSS Receiving All=0",
+  rightsNotice:"Owner confirmed rights 2026-12-26 09:28 PT.",
+  dsersPortal:"https://www.dsers.com/application/my_products",
+  nssComponents:{"M13-688-51-RED":0,"M13-688-51-BLUE":0,"M13-688-51-GREEN":0,"M13-688-51-WHITE":0,"M13-688-51-BLACK":0,"M13-688-51-YELLOW":0,"M13-688-25-STAND":0,"M13-688-C4-GRAY":0,"M13-688-C2-BLACK":0,"M13-688-C1-WHITE":0,"M13-688-Y1-REDBLK":0},
+  variants:{
+    "squad-base~red":{bom:{"M13-688-51-RED":1},primary:{provider:"NSS",product:fake(101),variant:fake(1101),sku:"M13-688-51-RED",status:"Active · 0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(201),variant:fake(2101),sku:"red no stand",status:"Unlisted · qty=50",stock:50,dsersStatus:"Mapped",aliexpressUrl:"https://www.aliexpress.us/item/3256810267362882.html",supplierOption:"red no stand",usLanded:"$4.75+$1.99=$6.74",mxLanded:"$4.62+$2.99=$7.61",shippingStatus:"Tracked",shopifyParity:"$19.87+$5.99"},lastChecked:"2026-12-26",blockers:["NSS=0"]},
+    "squad-base~blue":{bom:{"M13-688-51-BLUE":1},primary:{provider:"NSS",product:fake(101),variant:fake(1102),sku:"M13-688-51-BLUE",status:"Active · 0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(201),variant:fake(2102),sku:"blue no stand",status:"Unlisted · qty=50",stock:50,dsersStatus:"Mapped",aliexpressUrl:"https://www.aliexpress.us/item/3256810267362882.html",supplierOption:"blue no stand",usLanded:"$4.72+$1.99",mxLanded:"$4.64+$2.99",shippingStatus:"Tracked",shopifyParity:"$19.87"},lastChecked:"2026-12-26",blockers:[]},
+    "squad-base~green":{bom:{"M13-688-51-GREEN":1},primary:{provider:"NSS",product:fake(101),variant:fake(1103),sku:"M13-688-51-GREEN",status:"Active · 0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(201),variant:fake(2103),sku:"green no stand",status:"OOS (0)",stock:0,dsersStatus:"Mapped",aliexpressUrl:"https://www.aliexpress.us/item/3256810267362882.html",supplierOption:"green no stand",usLanded:"OOS",mxLanded:"OOS",shippingStatus:"Unavailable",shopifyParity:"$19.87"},lastChecked:"2026-12-26",blockers:["NSS=0","DSers=0"]},
+    "squad-base~white":{bom:{"M13-688-51-WHITE":1},primary:{provider:"NSS",product:fake(101),variant:fake(1104),sku:"M13-688-51-WHITE",status:"Active · 0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(201),variant:fake(2104),sku:"white no stand",status:"qty=1",stock:1,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"white",usLanded:"$6.67",mxLanded:"$7.59",shippingStatus:"Tracked",shopifyParity:"$19.87"},lastChecked:"2026-12-26",blockers:["max 1"]},
+    "squad-base~black":{bom:{"M13-688-51-BLACK":1},primary:{provider:"NSS",product:fake(101),variant:fake(1105),sku:"M13-688-51-BLACK",status:"Active · 0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(201),variant:fake(2105),sku:"black",status:"qty=50",stock:50,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"black",usLanded:"$6.59",mxLanded:"$7.98",shippingStatus:"Tracked",shopifyParity:"$19.87"},lastChecked:"2026-12-26",blockers:[]},
+    "squad-base~yellow":{bom:{"M13-688-51-YELLOW":1},primary:{provider:"NSS",product:fake(101),variant:fake(1106),sku:"M13-688-51-YELLOW",status:"Active · 0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(201),variant:fake(2106),sku:"yellow",status:"qty=50",stock:50,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"yellow",usLanded:"$6.58",mxLanded:"$7.87",shippingStatus:"Tracked",shopifyParity:"$19.87"},lastChecked:"2026-12-26",blockers:[]},
+    "clone-8~gray":{bom:{"M13-688-C4-GRAY":1},primary:{provider:"NSS",product:fake(102),variant:fake(1201),sku:"M13-688-C4-GRAY",status:"Active · 0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(202),variant:fake(2201),sku:"Gray",status:"stocked",stock:99,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"Gray",usLanded:"pending",mxLanded:"pending",shippingStatus:"Tracked",shopifyParity:"$31.12"},lastChecked:"2026-12-26",blockers:[]},
+    "clone-8~yellow":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:fake(202),variant:fake(2202),sku:"Yellow",status:"stocked",stock:99,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"Yellow",usLanded:"pending",mxLanded:"pending",shippingStatus:"Tracked",shopifyParity:"$31.12"},lastChecked:"2026-12-26",blockers:[]},
+    "clone-8~blue":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:fake(202),variant:fake(2203),sku:"Blue",status:"stocked",stock:99,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"Blue",usLanded:"pending",mxLanded:"pending",shippingStatus:"Tracked",shopifyParity:"$31.12"},lastChecked:"2026-12-26",blockers:[]},
+    "clone-8~red":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:fake(202),variant:fake(2204),sku:"Red",status:"stocked",stock:99,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"Red",usLanded:"pending",mxLanded:"pending",shippingStatus:"Tracked",shopifyParity:"$31.12"},lastChecked:"2026-12-26",blockers:[]},
+    "clone-8~black":{bom:{"M13-688-C2-BLACK":1},primary:{provider:"NSS",product:fake(102),variant:fake(1205),sku:"M13-688-C2-BLACK",status:"0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(202),variant:fake(2205),sku:"Black",status:"OOS",stock:0,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"Black",usLanded:"OOS",mxLanded:"OOS",shippingStatus:"Unavailable",shopifyParity:"$31.12"},lastChecked:"2026-12-26",blockers:["OOS"]},
+    "clone-8~white":{bom:{"M13-688-C1-WHITE":1},primary:{provider:"NSS",product:fake(102),variant:fake(1206),sku:"M13-688-C1-WHITE",status:"0 NSS"},fallback:{provider:"DSers",equivalentVerified:true,product:fake(202),variant:fake(2206),sku:"White",status:"OOS",stock:0,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"White",usLanded:"OOS",mxLanded:"OOS",shippingStatus:"Unavailable",shopifyParity:"$31.12"},lastChecked:"2026-12-26",blockers:["OOS"]},
+    "pack-duo-base-13":{bom:{"M13-688-51-RED":1,"M13-688-51-BLUE":1,"M13-688-25-STAND":1},primary:{provider:"NSS",product:fake(103),variant:fake(1301),sku:"M13-BUNDLE-DUO",status:"0 NSS"},fallback:null,lastChecked:"2026-12-26",blockers:["NSS=0"]},
+    "pack-trio-rgb":{bom:{"M13-688-51-RED":1,"M13-688-51-BLUE":1,"M13-688-51-GREEN":1,"M13-688-25-STAND":1},primary:{provider:"NSS",product:fake(104),variant:fake(1302),sku:"M13-BUNDLE-TRIO-RGB",status:"0 NSS"},fallback:null,lastChecked:"2026-12-26",blockers:["NSS=0"]},
+    "filo-oscuro~redblk":{bom:{"M13-688-Y1-REDBLK":1},primary:{provider:"NSS",product:fake(105),variant:fake(1303),sku:"M13-688-Y1-REDBLK",status:"0 NSS"},fallback:null,lastChecked:"2026-12-26",blockers:["NSS=0"]},
+    "trail-bike":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:fake(203),variant:fake(2301),sku:"bike",status:"qty=1",stock:1,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"bike",usLanded:"$23.49",mxLanded:"$20.34",shippingStatus:"Tracked",shopifyParity:"$44.99"},lastChecked:"2026-12-26",blockers:[]},
+    "hoodie~red":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:fake(204),variant:fake(2401),sku:"red",status:"qty=10",stock:10,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"red",usLanded:"$9.60",mxLanded:"$7.00",shippingStatus:"Tracked",shopifyParity:"$14.99"},lastChecked:"2026-12-26",blockers:[]},
+    "hoodie~black":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:fake(204),variant:fake(2402),sku:"black",status:"OOS",stock:0,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"black",usLanded:"OOS",mxLanded:"OOS",shippingStatus:"Unavailable",shopifyParity:"$14.99"},lastChecked:"2026-12-26",blockers:["OOS"]},
+    "capsule-03~single":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:fake(205),variant:fake(2501),sku:"1Pcs",status:"qty=23",stock:23,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"1Pcs",usLanded:"$6.24",mxLanded:"$11.42",shippingStatus:"Tracked",shopifyParity:"$11.99"},lastChecked:"2026-12-26",rightsConfirmed:true,blockers:[]},
+    "ref-02~grey":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:fake(206),variant:fake(2601),sku:"Gojo Grey Pants",status:"Owner-authorized",stock:null,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"Gojo Grey Pants",usLanded:"pending",mxLanded:"pending",shippingStatus:"Verify",shopifyParity:"$30.74"},lastChecked:"2026-12-26",rightsConfirmed:true,blockers:[]},
+    "ref-05":{bom:{},primary:null,fallback:{provider:"DSers",equivalentVerified:true,product:null,variant:fake(2701),sku:"Opt 1",status:"Owner-authorized",stock:null,dsersStatus:"Mapped",aliexpressUrl:"",supplierOption:"Opt 1",usLanded:"$8.48",mxLanded:"pending",shippingStatus:"US $1.99",shopifyParity:"$14.99"},lastChecked:"2026-12-26",rightsConfirmed:true,blockers:["Product ID pending"]}
+  },
+  debugOnlyCatalog:[
+    {id:"figure-kit",title:"Base 13 DIY Kit (hidden)",product:fake(901),variant:fake(902),routing:"DSers",status:"Hidden DIY backup",aliexpressUrl:"https://www.aliexpress.us/item/1234567890123456.html"},
+    {id:"joint-kit",title:"Jointed Kit (unresolved)",product:fake(903),variant:null,routing:"DSers",status:"Variant unresolved",aliexpressUrl:""}
+  ]
+};
+const canonicalMod=await import(code(read("worker.js").replace("./first-drop.mjs",routedDrop).replace("./discover.js",code(read("discover.js")))
+  .replace("/* DROP01_PREVIEW_SUPPLY */ null",JSON.stringify(stockData)).replace("/* DROP01_CART_VARIANTS */ null",JSON.stringify(supplyRefs))
+  .replace("/* DROP01_EXTRA_MAPPINGS */ null",JSON.stringify(extraFixture))
+  .replace("/* DROP01_DEBUG_OPS */ null",JSON.stringify(dbgOpsFixture))
+  .replace('/* DROP01_DEBUG_HASH */ ""',JSON.stringify(dbgHash))));
+const canonicalWorker=canonicalMod.default;
+
+test("Canonical customer mode shows ONE Base 13, ONE Clone 8, licensed anime, and zero sourcing or admin leaks",async()=>{
+  const r=await get(canonicalWorker,root+"?lang=en&currency=USD");
+  assert.equal(r.status,200);
+  const doc=await r.text();
+  const data=unpack(doc);
+  assert.equal(data.items.length,0);
+  assert.equal(data.setup.canonical,true);
+  assert.equal(data.setup.debugAvailable,true);
+  assert.equal(data.setup.catalog.length,23);
+  const ids=data.setup.catalog.map(p=>p.id);
+  assert.ok(ids.includes("new-squad-base")&&ids.includes("new-clone-8")&&ids.includes("new-capsule-03")&&ids.includes("new-ref-02"));
+  assert.ok(!ids.includes("new-figure-kit")&&!ids.includes("new-assembled")&&!ids.includes("new-multicolor")&&!ids.includes("new-joint-kit"));
+  const base13=data.setup.catalog.find(p=>p.id==="new-squad-base");
+  assert.deepEqual(base13.choices.filter(c=>c.limit>0).map(c=>c.code),["red","blue","black","white","yellow"]);
+  assert.equal(base13.choices.find(c=>c.code==="white").limit,1);
+  assert.equal(base13.choices.find(c=>c.code==="green").limit,0);
+  assert.equal(data.setup.catalog.find(p=>p.id==="new-ref-02").choices.find(c=>c.code==="grey").limit,9);
+  assert.doesNotMatch(doc,/aliexpress\.us|3256810267362882|M13-688-51-RED|Hidden DIY backup|Load costs|Factory · NSS|Drafts \/ Hold|admin\.shopify\.com/i);
+  assert.doesNotMatch(doc.replace(/\/cdn\/shop\/files\/S\w{32,34}\.webp/g,""),/\d{13,}/);
+  for(const script of doc.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
+});
+
+test("Dynamic routing enforces NSS primary -> vetted equivalent DSers fallback -> unavailable and prevents double fulfillment",async()=>{
+  // 1. NSS=0 -> vetted DSers fallback for Base 13 Red & Clone 8 Gray; direct DSers for licensed anime; 404 for OOS/no-fallback
+  const fb=await get(canonicalWorker,nativeUrl("new-squad-base~red:1,new-clone-8~gray:1,new-ref-02~grey:1,new-capsule-03~single:1"));
+  assert.equal(fb.status,303);
+  assert.equal(new URL(fb.headers.get("location")).pathname,"/buy/"+[fake(2101)+":1",fake(2201)+":1",fake(2601)+":1",fake(2501)+":1"].join(","));
+  for(const bad of ["new-squad-base~green:1","new-squad-base~white:2","new-clone-8~black:1","new-pack-trio-rgb:1","new-filo-oscuro~redblk:1","new-hoodie~black:1"]){
+    assert.equal((await get(canonicalWorker,nativeUrl(bad))).status,404,bad);
+  }
+  // 2. NSS Primary when stock > 0 + Bundle + Mixed NSS/DSers basket with BOM pool deduction & zero double fulfillment
+  const stockedOps=structuredClone(dbgOpsFixture);
+  stockedOps.nssComponents["M13-688-51-RED"]=1;
+  stockedOps.nssComponents["M13-688-51-BLUE"]=1;
+  stockedOps.nssComponents["M13-688-51-GREEN"]=1;
+  stockedOps.nssComponents["M13-688-25-STAND"]=1;
+  // Single Base 13 Red uses NSS Primary (not DSers)
+  const priRoute=canonicalMod.computeOptionRoute("squad-base~red",1,stockedOps);
+  assert.equal(priRoute.mode,"nss_primary");
+  assert.equal(priRoute.variant,fake(1101));
+  // Mixed basket: RGB Trio consumes the 1 NSS Red/Blue/Green/Stand -> Base 13 Red falls back to vetted DSers -> Trail Bike & Gojo use direct DSers
+  const mixed=canonicalMod.resolveCanonicalBag([["new-pack-trio-rgb",1],["new-squad-base~red",1],["new-trail-bike",1],["new-ref-02~grey",1]],"USD",stockedOps);
+  assert.equal(mixed.blocked.length,0);
+  assert.equal(mixed.matched,4);
+  assert.deepEqual(mixed.routed.map(r=>[r.opKey,r.mode,r.variant]),[
+    ["pack-trio-rgb","nss_primary",fake(1302)],
+    ["squad-base~red","dsers_fallback",fake(2101)],
+    ["trail-bike","dsers_direct",fake(2301)],
+    ["ref-02~grey","dsers_direct",fake(2601)]
+  ]);
+  // Two NSS bundles competing for 1 stand: first succeeds via NSS primary, second is honestly blocked
+  const compete=canonicalMod.resolveCanonicalBag([["new-pack-trio-rgb",1],["new-pack-duo-base-13",1]],"USD",stockedOps);
+  assert.equal(compete.lines.length,1);
+  assert.deepEqual(compete.blocked,[{key:"new-pack-duo-base-13",reason:"unavailable"}]);
+});
+
+test("Owner Debug endpoints require server-side passcode auth and lock operational data when unauthenticated",async()=>{
+  assert.equal((await get(canonicalWorker,root+"/try/debug-data")).status,401);
+  assert.equal((await get(canonicalWorker,root+"/try/record?item=squad-base&option=red&layer=primary")).status,404);
+  assert.equal((await get(canonicalWorker,root+"/try/sample-cart?lang=en&currency=USD&items=new-squad-base~red:1&layer=primary")).status,404);
+  const badAuth=await canonicalWorker.fetch(new Request(url+root+"/try/debug-auth",{method:"POST",headers:{Origin:url,"Content-Type":"application/json"},body:JSON.stringify({passcode:"WRONG"})}),{},{});
+  assert.equal(badAuth.status,403);
+  const okAuth=await canonicalWorker.fetch(new Request(url+root+"/try/debug-auth",{method:"POST",headers:{Origin:url,"Content-Type":"application/json"},body:JSON.stringify({passcode:dbgPass})}),{},{});
+  assert.equal(okAuth.status,200);
+  const cookieHeader=okAuth.headers.get("Set-Cookie");
+  assert.match(cookieHeader,/__Host-m13-debug=[0-9a-f]{64}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=43200/);
+  const dbgCookie={Cookie:cookieHeader.split(";")[0]};
+  const dataRes=await get(canonicalWorker,root+"/try/debug-data",dbgCookie);
+  assert.equal(dataRes.status,200);
+  const payload=await dataRes.json();
+  assert.equal(payload.variants["squad-base~red"].route.mode,"dsers_fallback");
+  assert.equal(payload.variants["squad-base~green"].route.mode,"unavailable");
+  assert.equal(payload.debugOnlyCatalog.length,2);
+  const recPri=await get(canonicalWorker,root+"/try/record?item=squad-base&option=red&layer=primary",dbgCookie);
+  assert.equal(recPri.status,303);
+  assert.equal(recPri.headers.get("Location"),"https://admin.shopify.com/store/nmx7ht-xp/products/"+fake(101)+"/variants/"+fake(1101));
+  const recFb=await get(canonicalWorker,root+"/try/record?item=squad-base&option=red&layer=fallback",dbgCookie);
+  assert.equal(recFb.status,303);
+  assert.equal(recFb.headers.get("Location"),"https://admin.shopify.com/store/nmx7ht-xp/products/"+fake(201)+"/variants/"+fake(2101));
+  const recHidden=await get(canonicalWorker,root+"/try/record?item=figure-kit&option=default&layer=fallback",dbgCookie);
+  assert.equal(recHidden.status,303);
+  assert.equal(recHidden.headers.get("Location"),"https://admin.shopify.com/store/nmx7ht-xp/products/"+fake(901)+"/variants/"+fake(902));
+  assert.equal((await get(canonicalWorker,root+"/try/record?item=squad-base&option=red&next=evil",dbgCookie)).status,404);
+  const samplePri=await get(canonicalWorker,root+"/try/sample-cart?lang=en&currency=USD&items=new-squad-base~red:1&layer=primary",dbgCookie);
+  assert.equal(samplePri.status,303);
+  assert.equal(new URL(samplePri.headers.get("Location")).pathname,"/buy/"+fake(1101)+":1");
+  const out=await canonicalWorker.fetch(new Request(url+root+"/try/debug-logout",{method:"POST",headers:{Origin:url}}),{},{});
+  assert.equal(out.status,200);
+  assert.match(out.headers.get("Set-Cookie"),/Max-Age=0/);
+});

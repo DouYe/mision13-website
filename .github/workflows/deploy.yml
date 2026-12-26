@@ -45,4 +45,6 @@ jobs:
           DROP01_CART_VARIANTS: ${{ secrets.DROP01_CART_VARIANTS }}
           DROP01_CAPSULE_REVIEW: ${{ secrets.DROP01_CAPSULE_REVIEW }}
           DROP01_EXTRA_MAPPINGS: ${{ secrets.DROP01_EXTRA_MAPPINGS }}
+          DROP01_DEBUG_OPS: ${{ secrets.DROP01_DEBUG_OPS }}
+          DROP01_DEBUG_HASH: ${{ secrets.DROP01_DEBUG_HASH }}
         run: python3 .github/scripts/deploy_cloudflare.py

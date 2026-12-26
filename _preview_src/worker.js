@@ -105,8 +105,266 @@ const previewVariants=/* DROP01_CART_VARIANTS */ null;
 // Deployment injects this on the review host alone. Never serialize the path or record IDs.
 const supply=/* DROP01_PREVIEW_SUPPLY */ null;
 const extraMappings=/* DROP01_EXTRA_MAPPINGS */ null;
+const debugOps=/* DROP01_DEBUG_OPS */ null;
+const debugHash=/* DROP01_DEBUG_HASH */ "";
+const debugCookieName="__Host-m13-debug";
 const reviewPath=supply?.path||"";
 const pairKey=Symbol("server-only cart");
+async function sha256Hex(text){
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,"0")).join("");
+}
+function constEq(a,b){
+  if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;
+  let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);
+  return d===0;
+}
+async function expectedDebugToken(){
+  return debugHash?sha256Hex("m13-debug-session:"+debugHash):"";
+}
+async function hasDebugAuth(req){
+  if(await ownerSession(req))return true;
+  const expected=await expectedDebugToken();
+  if(!expected)return false;
+  const matches=(req.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(s=>s.startsWith(debugCookieName+"="));
+  return matches.length===1&&constEq(matches[0].slice(debugCookieName.length+1),expected);
+}
+const setDebugCookie=(tok,age)=>({"Set-Cookie":debugCookieName+"="+tok+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+age});
+const canonicalOrderLimits={
+  "trail-bike":1,cloak:2,"mech-stand":2,"squad-base~white":1,"squad-base~green":0,"hoodie~black":0,"clone-8~black":0,"clone-8~white":0
+};
+export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null){
+  const v=ops?.variants?.[key];
+  if(!v)return {mode:"unavailable",limit:0,nssQty:0,dsersQty:0,variant:null,product:null,provider:null,reason:"No mapped fulfillment record"};
+  const stockMap=pool||ops.nssComponents||{};
+  const bom=v.bom&&Object.keys(v.bom).length?v.bom:null;
+  let nssQty=0;
+  if(v.primary?.variant&&bom){
+    const caps=Object.entries(bom).map(([sku,need])=>Math.floor((Number(stockMap[sku])||0)/need));
+    nssQty=caps.length?Math.max(0,Math.min(...caps)):0;
+  }
+  const fb=v.fallback;
+  const fbStock=fb?.equivalentVerified&&fb?.variant?(fb.stock===null||fb.stock===undefined?null:Number(fb.stock)):0;
+  const maxOrder=canonicalOrderLimits[key]??9;
+  const dsersCap=fb?.equivalentVerified&&fb?.variant?(fbStock===null?maxOrder:Math.min(maxOrder,Math.max(0,fbStock))):0;
+  if(nssQty>=qty&&v.primary?.variant){
+    return {mode:"nss_primary",limit:Math.min(maxOrder,nssQty),nssQty,dsersQty:fbStock,
+      variant:v.primary.variant,product:v.primary.product,provider:v.primary.provider||"NSS",
+      reason:"Primary NextSmartShip owned stock ("+nssQty+" available)"};
+  }
+  if(dsersCap>=qty&&fb?.equivalentVerified&&fb?.variant){
+    const isFallback=!!v.primary;
+    return {mode:isFallback?"dsers_fallback":"dsers_direct",limit:dsersCap,nssQty,dsersQty:fbStock,
+      variant:fb.variant,product:fb.product,provider:fb.provider||"DSers",
+      reason:isFallback?"NSS owned stock=0 -> routed to vetted equivalent assembled DSers variant":"Direct DSers fulfillment"};
+  }
+  return {mode:"unavailable",limit:0,nssQty,dsersQty:fbStock,variant:null,product:null,provider:null,
+    reason:v.primary?(fb?"NSS owned stock=0 and vetted DSers fallback stock=0 (no substitution)":"NSS owned stock=0; no vetted equivalent DSers fallback"):"Supplier stock=0"};
+}
+const canonicalPrices={
+  single:[19.87,369,17.99,17242,63.67],clone:[31.12,579,28.49,28117,110.17],boss:[30.74,569,26.99,27367,107.17],
+  bike:[44.99,829,43.49,43492,172.42],gear:[14.99,269,14.99,14992,56.92],stand:[9.97,179,9.74,9742,35.9],
+  duo:[39.74,699,29.99,28492,112.42],trio:[49.49,899,37.49,35992,142.42],squad6:[79.99,1499,59.99,57742,224.92],
+  duel:[56.24,939,41.24,39742,157.42],vault:[119.99,2199,97.49,93742,365.2],
+  cap1:[11.99,219,11.99,10990,44.99],cap4:[35.99,649,35.99,33990,134.99],ref5:[14.99,279,13.49,12742,48.67]
+};
+export function canonicalCatalog(ops=debugOps){
+  const text=(en,es)=>({en,es});
+  const lim=k=>computeOptionRoute(k,1,ops).limit;
+  const opt=(slug,code,en,es,photo,extra={})=>{
+    const p=photo.startsWith("http")?photo:"/"+photo;
+    return {code,label:text(en,es),photo:p,photos:[p],limit:lim(slug+"~"+code),...extra};
+  };
+  const card=(slug,type,en,es,tagEn,tagEs,subEn,subEs,prices,photos,spec,choices=[],extra={})=>{
+    const pics=photos.map(f=>f.startsWith("http")?f:"/"+f);
+    const list=[...choices].sort((a,b)=>Number(!a.limit)-Number(!b.limit));
+    const limit=list.length?Math.max(...list.map(c=>c.limit)):lim(slug);
+    return {id:"new-"+slug,type,title:text(en,es),tag:text(tagEn,tagEs),subtitle:text(subEn,subEs),
+      prices,photos:pics,photo:list[0]?.photo||pics[0],choices:list,spec,limit,...extra};
+  };
+  const ref02Pic=photoURL(characterRecords[1][4]);
+  const capPics=["S72f396215b064fe798870033af54601bn","Scd6c2794cff8456b86214592eba2f433M","Se0cb982c47504fcaa6834d9d158633c2r","Safd76573387c48948964dca6ec882ed2G"].map(photoURL);
+  return [
+    card("squad-base","figures","Base 13","Base 13","6 colors · Assembled","6 colores · Armada",
+      "Our signature articulated Base 13 action figure. Arrives assembled and ready to pose.",
+      "Nuestra figura articulada Base 13. Llega armada y lista para posar.",
+      canonicalPrices.single,
+      ["assets/squad-red.jpg","assets/squad-blue.jpg","assets/real-squad-dark.jpg","assets/squad-white.jpg","assets/squad-yellow.jpg","assets/squad-green.jpg"],
+      ["1 assembled Base 13 figure","1 figura Base 13 armada","Approx. 14 cm · fully articulated","Aprox. 14 cm · totalmente articulada","Select your color finish. Stand sold separately.","Elige tu color. El soporte se vende por separado."],
+      [opt("squad-base","red","Red","Rojo","assets/squad-red.jpg"),opt("squad-base","blue","Blue","Azul","assets/squad-blue.jpg"),
+       opt("squad-base","black","Black","Negro","assets/real-squad-dark.jpg"),opt("squad-base","white","White","Blanco","assets/squad-white.jpg"),
+       opt("squad-base","yellow","Yellow","Amarillo","assets/squad-yellow.jpg"),opt("squad-base","green","Green","Verde","assets/squad-green.jpg")]),
+    card("clone-8","figures","Clone 8","Clone 8","Tactical edition","Edición táctica",
+      "Armored tactical figure with interchangeable gear. Choose your finish.",
+      "Figura táctica con armadura y equipo intercambiable. Elige tu acabado.",
+      canonicalPrices.clone,["assets/drop-photo-clone-gray.webp"],
+      ["1 Clone 8 in the selected finish","1 Clone 8 en el acabado elegido","1:12 scale · articulated","Escala 1:12 · articulada","The photo shows the selected finish. Other colors are sold separately.","La foto muestra el acabado elegido. Cada color se vende por separado."],
+      [opt("clone-8","gray","Gray","Gris","assets/drop-photo-clone-gray.webp"),opt("clone-8","yellow","Yellow","Amarillo","assets/drop-photo-clone-yellow.webp"),
+       opt("clone-8","blue","Blue","Azul","assets/drop-photo-clone-blue.webp"),opt("clone-8","red","Red","Rojo","assets/drop-photo-clone-red.webp"),
+       opt("clone-8","black","Black","Negro","assets/drop-photo-clone-black.webp"),opt("clone-8","white","White","Blanco","assets/drop-photo-clone-white.webp")]),
+    card("filo-oscuro","figures","Filo Oscuro","Filo Oscuro","Boss edition","Edición jefe",
+      "Armored boss figure with signature blade silhouette in three finishes.",
+      "Figura jefe con armadura y espada en tres acabados.",
+      canonicalPrices.boss,["assets/prod-real-filo-oscuro-hero.jpg"],
+      ["1 Filo Oscuro boss figure","1 figura jefe Filo Oscuro","Approx. 14 cm · articulated","Aprox. 14 cm · articulada","Includes boss armor and blade accessories.","Incluye armadura de jefe y accesorios."],
+      [opt("filo-oscuro","redblk","Black / Red","Negro / Rojo","assets/prod-real-filo-oscuro-hero.jpg"),
+       opt("filo-oscuro","whtred","White / Red","Blanco / Rojo","assets/prod-real-filo-oscuro-hero.jpg"),
+       opt("filo-oscuro","whtblu","White / Blue","Blanco / Azul","assets/prod-real-filo-oscuro-hero.jpg")]),
+    card("spider-mech","figures","Aracno Spider-Mech","Aracno Spider-Mech","Boss edition","Edición jefe",
+      "Articulated spider-mech boss with multi-limb back rig in three finishes.",
+      "Jefe araña mecha articulado con brazos traseros en tres acabados.",
+      canonicalPrices.boss,["assets/prod-real-spidermech-hero.jpg"],
+      ["1 Aracno Spider-Mech figure","1 figura Aracno Spider-Mech","Articulated mech limbs","Extremidades mecha articuladas","Choose from Matte Black, Crimson Red or Cobalt Blue.","Elige entre Negro Mate, Rojo Carmesí o Azul Cobalto."],
+      [opt("spider-mech","black","Matte Black","Negro Mate","assets/prod-real-spidermech-hero.jpg"),
+       opt("spider-mech","red","Crimson Red","Rojo Carmesí","assets/prod-real-spidermech-hero.jpg"),
+       opt("spider-mech","blue","Cobalt Blue","Azul Cobalto","assets/prod-real-spidermech-hero.jpg")]),
+    card("dummy-9","figures","Unidad 9","Unidad 9","Translucent edition","Edición translúcida",
+      "Translucent cyber-mecha figure engineered for glowing backlit poses.",
+      "Figura mecha translúcida diseñada para poses con contraluz.",
+      canonicalPrices.boss,["assets/prod-real-dummy9-hero.jpg","assets/prod-real-dummy9-clear-hero.jpg"],
+      ["1 Unidad 9 translucent figure","1 figura translúcida Unidad 9","Translucent articulated armor","Armadura articulada translúcida","Available in Purple, Crystal Clear and Red.","Disponible en Morado, Cristal y Rojo."],
+      [opt("dummy-9","purple","Translucent Purple","Morado Translúcido","assets/prod-real-dummy9-hero.jpg"),
+       opt("dummy-9","clear","Translucent Crystal","Cristal Translúcido","assets/prod-real-dummy9-clear-hero.jpg"),
+       opt("dummy-9","red","Translucent Red","Rojo Translúcido","assets/prod-real-dummy9-hero.jpg")]),
+    card("pack-duo-base-13","packs","Base 13 Duo","Dúo Base 13","2 figures + stand","2 figuras + soporte",
+      "Red and Blue Base 13 figures paired with one articulated action stand.",
+      "Figuras Base 13 Roja y Azul con un soporte articulado.",
+      canonicalPrices.duo,["assets/squad-red.jpg","assets/squad-blue.jpg","assets/prod-real-stand13-hero.jpg"],
+      ["2 Base 13 figures (Red + Blue) + 1 stand","2 figuras Base 13 (Roja + Azul) + 1 soporte","Official bundle · assembled","Pack oficial · armadas","Includes both fixed colors plus one action stand.","Incluye ambos colores fijos y un soporte."],[],{packCount:2}),
+    card("pack-trio-rgb","packs","RGB Trio","Trío RGB","3 figures + stand","3 figuras + soporte",
+      "Red, Blue and Green Base 13 figures with an articulated action stand.",
+      "Figuras Base 13 Roja, Azul y Verde con soporte articulado.",
+      canonicalPrices.trio,["assets/prod-real-trio-rgb.jpg"],
+      ["3 Base 13 figures (Red, Blue, Green) + 1 stand","3 figuras Base 13 (Roja, Azul, Verde) + 1 soporte","Official bundle · assembled","Pack oficial · armadas","Fixed RGB trio with one action stand included.","Trío RGB fijo con un soporte incluido."],[],{packCount:3}),
+    card("pack-squad-6","packs","Six-Figure Squad","Escuadrón de seis","6 colors + 2 stands","6 colores + 2 soportes",
+      "All six signature Base 13 colors together with two articulated action stands.",
+      "Los seis colores Base 13 completos junto con dos soportes articulados.",
+      canonicalPrices.squad6,["assets/prod-real-6pack-hero.jpg"],
+      ["6 Base 13 figures (all 6 colors) + 2 stands","6 figuras Base 13 (los 6 colores) + 2 soportes","Complete squad · assembled","Escuadrón completo · armadas","All six fixed colors with two posing stands.","Los seis colores fijos con dos soportes."],[],{packCount:6}),
+    card("pack-boss-duel","packs","Boss Duel","Duelo Boss","2 figures + stand","2 figuras + soporte",
+      "Red Base 13 matched against your choice of boss rival plus an action stand.",
+      "Base 13 Rojo frente al jefe rival que elijas más un soporte.",
+      canonicalPrices.duel,["assets/prod-real-boss-duel-hero.jpg"],
+      ["1 Red Base 13 + 1 boss figure + 1 stand","1 Base 13 Rojo + 1 figura jefe + 1 soporte","Official duel set","Set oficial de duelo","Choose Filo Oscuro, Aracno or Unidad 9 as the rival.","Elige Filo Oscuro, Aracno o Unidad 9 como rival."],
+      [opt("pack-boss-duel","y1","Red + Filo Oscuro","Rojo + Filo Oscuro","assets/prod-real-boss-duel-hero.jpg"),
+       opt("pack-boss-duel","65","Red + Aracno","Rojo + Aracno","assets/prod-real-boss-duel-hero.jpg"),
+       opt("pack-boss-duel","95","Red + Unidad 9","Rojo + Unidad 9","assets/prod-real-boss-duel-hero.jpg")],{packCount:2}),
+    card("pack-boss-vault","packs","Boss Vault 3 + 3","Bóveda Boss 3 + 3","6 figures + 2 stands","6 figuras + 2 soportes",
+      "RGB Trio paired with all three boss figures and two articulated stands.",
+      "Trío RGB junto con los tres jefes y dos soportes articulados.",
+      canonicalPrices.vault,["assets/prod-real-boss-vault-hero.jpg"],
+      ["3 Base 13 + 3 bosses + 2 stands","3 Base 13 + 3 jefes + 2 soportes","Ultimate collector vault","Bóveda completa de colección","Includes Red, Blue, Green, Filo Oscuro, Aracno, Unidad 9 and 2 stands.","Incluye Rojo, Azul, Verde, Filo Oscuro, Aracno, Unidad 9 y 2 soportes."],[],{packCount:6}),
+    card("trail-bike","figures","Trail bike & rider","Moto con piloto","Rider included · 14+","Incluye piloto · 14+",
+      "Red and black dirt bike with an articulated rider, rolling wheels and kickstand.",
+      "Moto roja y negra con piloto articulado, ruedas giratorias y pata de apoyo.",
+      canonicalPrices.bike,["assets/drop-photo-rider.webp","assets/drop-photo-trail.webp","assets/drop-photo-bike.webp","assets/drop-photo-bike-spec.webp"],
+      ["1 motorcycle + 1 articulated rider","1 moto y 1 piloto articulado","Plastic · recommended ages 14+","Plástico · recomendado 14+","Turn the handlebars, roll the wheels or fold out the kickstand.","Gira el manubrio, mueve las ruedas y despliega el soporte."]),
+    card("cloak","figures","Cloaked reaper","Segador con capa","Black / red","Negro / rojo",
+      "Hooded articulated figure with black armor, red accents and a scythe.",
+      "Figura articulada con capucha, armadura negra, detalles rojos y guadaña.",
+      canonicalPrices.boss,["assets/drop-photo-cloak.webp","assets/drop-photo-cloak-kit.webp"],
+      ["1 black and red reaper","1 segador negro y rojo","Approx. 14 cm · assembly required","Aprox. 14 cm · para armar","Includes hooded cloak and scythe weapon.","Incluye capa con capucha y guadaña."]),
+    card("silver-knight","figures","Silver skeleton knight","Caballero esqueleto","Silver armor","Armadura plateada",
+      "Articulated skeleton figure with removable silver armor and dark cape.",
+      "Esqueleto articulado con armadura plateada desmontable y capa oscura.",
+      canonicalPrices.boss,["assets/drop-photo-silver.webp","assets/drop-photo-silver-kit.webp"],
+      ["1 skeleton knight kit","1 kit de caballero esqueleto","Removable silver armor","Armadura plateada desmontable","Includes cape and removable armor pieces.","Incluye capa y armadura desmontable."]),
+    card("mech-stand","figures","Winged mech & stand","Mecha alado con soporte","Mecha Nova · Red","Mecha Nova · Rojo",
+      "Red winged mech kit mounted on an included round display stand.",
+      "Mecha rojo con alas y base redonda de exhibición incluida.",
+      canonicalPrices.boss,["assets/drop-photo-mech.webp","assets/drop-photo-mech-size.webp","assets/drop-photo-mech-pose.webp"],
+      ["1 red mech kit with stand","1 mecha rojo con soporte","Approx. 14 × 4.5 × 2 cm · assembly required","Aprox. 14 × 4.5 × 2 cm · para armar","One red winged model with round stand included.","Modelo rojo con alas y soporte redondo incluido."]),
+    card("robot-dog","figures","Blue robot dog","Perro robot azul","Companion","Compañero",
+      "Articulated quadruped robot companion with jointed legs and tail.",
+      "Compañero robot cuadrúpedo con patas y cola articuladas.",
+      canonicalPrices.single,["assets/drop-photo-dog.webp"],
+      ["1 blue robot dog","1 perro robot azul","Jointed body and tail","Cuerpo y cola articulados","Humanoid figure shown in scenes is sold separately.","La figura humanoide se vende por separado."]),
+    card("hoodie","gear","Mini hoodie","Sudadera mini","Figure apparel","Ropa para figura",
+      "Tailored miniature fabric hoodie sized for 14 cm articulated figures.",
+      "Sudadera de tela en miniatura a medida para figuras articuladas de 14 cm.",
+      canonicalPrices.gear,["assets/drop-photo-hoodie-red.webp","assets/drop-photo-hoodie-black.webp","assets/drop-photo-hoodie.webp","assets/drop-photo-hoodie-size.webp"],
+      ["1 miniature fabric hoodie","1 sudadera en miniatura","Fabric · approx. 10.2 × 7.2 cm","Tela · aprox. 10.2 × 7.2 cm","Figures are shown for fit only.","Las figuras solo muestran el ajuste."],
+      [opt("hoodie","red","Red","Roja","assets/drop-photo-hoodie-red.webp"),opt("hoodie","black","Black","Negra","assets/drop-photo-hoodie-black.webp")]),
+    card("action-stand-13","gear","Stop-Motion Stand 13","Soporte Stop-Motion 13","Posing stand","Soporte de pose",
+      "Articulated display and stop-motion posing arm with weighted base.",
+      "Brazo articulado de exhibición y stop-motion con base estable.",
+      canonicalPrices.stand,["assets/prod-real-stand13-hero.jpg"],
+      ["1 articulated action stand","1 soporte articulado","Compatible with 14 cm figures","Compatible con figuras de 14 cm","Holds aerial jumps, kicks and stop-motion frames.","Sostiene saltos aéreos, patadas y tomas stop-motion."]),
+    card("capsule-03","anime","Capsule minis · 03","Minifiguras · Serie 03","Anime · Fixed pose","Anime · Pose fija",
+      "Collectible fixed-pose anime display miniatures. Pick one random capsule or the full 4-piece set.",
+      "Minifiguras coleccionables de anime en pose fija. Elige 1 cápsula al azar o el set completo de 4.",
+      canonicalPrices.cap1,capPics,
+      ["1 random miniature or full 4-piece set","1 minifigura al azar o set completo de 4","Fixed-pose display miniature","Minifigura de exhibición con pose fija","Select Single (1 random) or Full set (4 pieces).","Elige 1 pieza al azar o el set completo de 4."],
+      [opt("capsule-03","single","Single · 1 random","Individual · 1 al azar",capPics[0],{prices:canonicalPrices.cap1,count:1,description:text("One random miniature from the 4-figure series.","Una minifigura al azar de la serie de 4.")}),
+       opt("capsule-03","four","Full set · 4 pieces","Set completo · 4 piezas",capPics[0],{prices:canonicalPrices.cap4,count:4,description:text("Complete 4-figure display set.","Set completo con las 4 figuras.")})],{formatChoice:true}),
+    card("ref-01","anime","Figure 01","Figura 01","Anime · 14 cm","Anime · 14 cm",
+      "Articulated white-hair anime action figure in 14 cm scale.",
+      "Figura articulada de anime de cabello blanco en escala de 14 cm.",
+      canonicalPrices.boss,[photoURL(characterRecords[0][4])],
+      ["1 articulated figure","1 figura articulada","14 cm scale · poseable","Escala 14 cm · articulada","Includes articulated limbs and display accessories.","Incluye extremidades articuladas y accesorios."]),
+    card("ref-02","anime","Figure 02","Figura 02","Anime · 5 editions","Anime · 5 ediciones",
+      "Articulated anime character series with five selectable outfit editions.",
+      "Serie articulada de anime con cinco ediciones de atuendo a elegir.",
+      canonicalPrices.boss,[ref02Pic],
+      ["1 articulated figure in selected edition","1 figura articulada en la edición elegida","Approx. 14 cm · articulated","Aprox. 14 cm · articulada","Choose your preferred outfit edition before adding to bag.","Elige tu edición de atuendo antes de agregar a la bolsa."],
+      [opt("ref-02","dark","Dark uniform","Uniforme oscuro",ref02Pic),opt("ref-02","grey","Grey pants","Pantalón gris",ref02Pic),
+       opt("ref-02","black","Black outfit","Traje negro",ref02Pic),opt("ref-02","black1","Black outfit · alt","Traje negro · alt",ref02Pic),
+       opt("ref-02","split","Split edition","Edición dividida",ref02Pic)],{formatChoice:true}),
+    card("ref-03","anime","Figure 03","Figura 03","Anime · Articulated","Anime · Articulada",
+      "Articulated orange-and-blue martial arts anime action figure.",
+      "Figura articulada de anime de artes marciales en naranja y azul.",
+      canonicalPrices.boss,[photoURL(characterRecords[2][4])],
+      ["1 articulated figure","1 figura articulada","Approx. 14 cm · poseable","Aprox. 14 cm · articulada","Fully articulated for dynamic battle stances.","Totalmente articulada para poses dinámicas."]),
+    card("ref-04","anime","Figure 04","Figura 04","Comics · Articulated","Cómics · Articulada",
+      "Articulated red-cape superhero figure ready for action posing.",
+      "Figura articulada de superhéroe con capa roja lista para posar.",
+      canonicalPrices.boss,[photoURL(characterRecords[3][4])],
+      ["1 articulated figure","1 figura articulada","Approx. 14 cm · poseable","Aprox. 14 cm · articulada","Poseable superhero figure with signature red cape.","Figura articulada de superhéroe con capa roja."]),
+    card("ref-05","anime","Figure 05","Figura 05","Anime · Collector","Anime · Colección",
+      "Articulated compact anime collectible action figure.",
+      "Figura articulada compacta de anime para colección.",
+      canonicalPrices.ref5,[photoURL(characterRecords[4][4])],
+      ["1 articulated figure","1 figura articulada","Compact articulated scale","Escala articulada compacta","Ready for desk display and posing.","Lista para exhibición y poses."])
+  ];
+}
+export function resolveCanonicalBag(lines,currency,ops=debugOps){
+  if(!ops||!Array.isArray(lines)||!lines.length||lines.length>100||
+     typeof currency!=="string"||!Object.hasOwn(deliveryRates,currency))return null;
+  const catalog=canonicalCatalog(ops);
+  const [fee,threshold,dec]=deliveryRates[currency],scale=10**dec;
+  const slot=Object.keys(deliveryRates).indexOf(currency);
+  const pool={...(ops.nssComponents||{})};
+  const used=new Set(),variants=new Map(),eligible=[],blocked=[],routed=[];
+  let subtotal=0;
+  for(const line of lines){
+    if(!Array.isArray(line)||line.length!==2)return null;
+    const [key,q]=line;
+    if(typeof key!=="string"||used.has(key)||!Number.isInteger(q)||q<1||q>9)return null;
+    used.add(key);
+    const [id,code]=key.split("~"),slug=id.slice(4);
+    const item=catalog.find(p=>p.id===id);
+    if(!item||key!==id+(code?"~"+code:""))return null;
+    const opt=item.choices.find(c=>c.code===code);
+    if(item.choices.length?!opt:code!==undefined)return null;
+    const opKey=slug+(code?"~"+code:"");
+    const route=computeOptionRoute(opKey,q,ops,pool);
+    if(route.mode==="unavailable"||!route.variant){blocked.push({key,reason:"unavailable"});continue}
+    const vRec=ops.variants[opKey];
+    if(route.mode==="nss_primary"&&vRec?.bom){
+      for(const [sku,need] of Object.entries(vRec.bom))pool[sku]=(pool[sku]||0)-need*q;
+    }else if(route.dsersQty!=null&&(variants.get(route.variant)||0)+q>route.dsersQty){
+      blocked.push({key,reason:"quantity"});continue;
+    }
+    variants.set(route.variant,(variants.get(route.variant)||0)+q);
+    const prices=opt?.prices||item.prices;
+    subtotal+=Math.round(prices[slot]*scale)*q;
+    eligible.push(line);
+    routed.push({key,opKey,qty:q,mode:route.mode,provider:route.provider,variant:route.variant,reason:route.reason});
+  }
+  const shipping=!eligible.length||subtotal>=threshold*scale?0:Math.round(fee*scale);
+  return {currency,lines:eligible,subtotal,shipping,total:subtotal+shipping,matched:variants.size,blocked,routed,
+    items:eligible.map(([key,q])=>key+":"+q).join(","),
+    [pairKey]:Array.from(variants,([variant,q])=>variant+":"+q).join(",")};
+}
 function pricingReview(){
   if(!supply)return {};
   const entries=Object.entries(supply.rows).filter(([key])=>!key.startsWith("capsule-03~")).map(([id,{unit,mxUnit,freight,mxFreight,basis,stock,sample,quote}])=>[id,{unit,mxUnit,freight,mxFreight,basis,stock,sample,quote}]);
@@ -275,7 +533,17 @@ function draftCards(){
   }));
   return [...mapped,...concepts];
 }
-function marketReview(owner){
+function marketReview(owner,ops=debugOps){
+  if(ops){
+    return {
+      canonical:true,
+      heroImage:"/assets/hero-real-clash.jpg",
+      catalog:canonicalCatalog(ops),
+      rates:deliveryRates,
+      debugAvailable:!!(debugHash||owner),
+      owner:!!owner
+    };
+  }
   const text=(en,es)=>({en,es});
   const ref02Photo=photoURL(characterRecords[1][4]);
   const ref02Choices=[
@@ -358,15 +626,56 @@ export function retailBag(lines,currency){
 }
 async function reviewRoute(req,url){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
-  if(["/try/preview-order","/try/bag","/try/capsule","/try/sample-cart"].includes(url.pathname))return denyReview();
-  if(supply&&url.pathname==="/try/shopify"){
+  if(["/try/preview-order","/try/bag","/try/capsule"].includes(url.pathname))return denyReview();
+  if(debugOps&&url.pathname==="/try/debug-auth"){
+    if(req.method!=="POST"||url.search||req.headers.get("Origin")!==reviewHost)return denyReview();
+    if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||"")||Number(req.headers.get("Content-Length")||0)>512)return reply(400,{ok:false});
+    let body;try{body=await req.json();}catch{return reply(400,{ok:false});}
+    const pass=typeof body?.passcode==="string"?body.passcode.trim():"";
+    if(!pass||!debugHash||!constEq(await sha256Hex(pass),debugHash))return new Response(JSON.stringify({ok:false}),{status:403,headers:{...reviewHeaders,"Content-Type":"application/json"}});
+    const tok=await expectedDebugToken();
+    return new Response(JSON.stringify({ok:true}),{status:200,headers:{...reviewHeaders,"Content-Type":"application/json",...setDebugCookie(tok,43200)}});
+  }
+  if(debugOps&&url.pathname==="/try/debug-logout"){
+    if(req.method!=="POST"||url.search||req.headers.get("Origin")!==reviewHost)return denyReview();
+    return new Response(JSON.stringify({ok:true}),{status:200,headers:{...reviewHeaders,"Content-Type":"application/json",...setDebugCookie("",0)}});
+  }
+  if(debugOps&&url.pathname==="/try/debug-data"){
+    if(req.method!=="GET"||url.search)return denyReview();
+    if(!await hasDebugAuth(req))return new Response(JSON.stringify({error:"auth_required"}),{status:401,headers:{...reviewHeaders,"Content-Type":"application/json"}});
+    const outVariants={};
+    for(const [k,v] of Object.entries(debugOps.variants||{})){
+      outVariants[k]={...v,route:computeOptionRoute(k,1,debugOps)};
+    }
+    return new Response(JSON.stringify({
+      updatedAt:debugOps.updatedAt,nssFreshness:debugOps.nssFreshness,rightsNotice:debugOps.rightsNotice,
+      dsersPortal:debugOps.dsersPortal,nssComponents:debugOps.nssComponents,variants:outVariants,
+      debugOnlyCatalog:debugOps.debugOnlyCatalog||[]
+    }),{status:200,headers:{...reviewHeaders,"Content-Type":"application/json"}});
+  }
+  if(url.pathname==="/try/sample-cart"){
+    if(!debugOps||req.method!=="GET"||!await hasDebugAuth(req))return denyReview();
+    const qs=url.searchParams;
+    const locale=qs.get("lang"),currency=qs.get("currency")||"USD",items=qs.get("items"),layer=qs.get("layer")||"primary";
+    const cc=Array.from(MARKETS).find(([,code])=>code===currency)?.[0];
+    if(!["es","en"].includes(locale)||!cc||!["primary","fallback"].includes(layer)||!items||items.length>2000||
+       !/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
+    const pairs=[];
+    for(const entry of items.split(",")){
+      const [key,n]=entry.split(":"),opKey=key.slice(4),rec=debugOps.variants?.[opKey]?.[layer];
+      if(!rec?.variant)return denyReview();
+      pairs.push(rec.variant+":"+n);
+    }
+    return redirectReview(shopBase+"/buy/"+pairs.join(",")+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
+  }
+  if((supply||debugOps)&&url.pathname==="/try/shopify"){
     const qs=url.searchParams;
     const locale=qs.get("lang"),currency=qs.get("currency"),items=qs.get("items");
     const cc=Array.from(MARKETS).find(([,code])=>code===currency)?.[0];
     if(req.method!=="GET"||qs.size!==3||!["es","en"].includes(locale)||!cc||
        !items||items.length>6000||!/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
-    const quote=retailBag(lines,currency);
+    const quote=debugOps?resolveCanonicalBag(lines,currency,debugOps):retailBag(lines,currency);
     const pairs=quote?.[pairKey];
     if(!pairs)return denyReview();
     // Shopify's advertised cart permalink format selects presentment currency by destination.
@@ -387,7 +696,8 @@ async function reviewRoute(req,url){
   }
   if(req.method!=="GET")return denyReview();
   const session=await ownerSession(req);
-  if(!session&&!(supply&&url.pathname==="/try/record"))return denyReview();
+  const dbgAuthed=debugOps?await hasDebugAuth(req):false;
+  if(!session&&!(debugOps?dbgAuthed:(supply&&url.pathname==="/try/record")))return denyReview();
   if(url.pathname==="/try/leave"&&!url.search)return redirectReview((reviewPath||"/")+"#new",setReviewCookie("",0));
   const qs=url.searchParams;
   if(url.pathname==="/try/compare"){
@@ -396,15 +706,198 @@ async function reviewRoute(req,url){
     return redirectReview(alternatives[item].links[source][4]);
   }
   if(url.pathname==="/try/record"){
-    const slug=qs.get("item"),option=qs.get("option");
-    if(qs.size!==2||!slug||!option||!/^[a-z0-9-]{3,24}$/.test(slug)||!/^[a-z0-9.-]{1,12}$/.test(option))return denyReview();
-    const character=characterRecords.findIndex(([id])=>id===slug);
-    const target=character>=0 && option==="default" ? session?.records[character] : null;
-    const r=supply?storeRecord(slug,option):target?{product:target[0],variant:target[1]}:resolveDropOption(slug,option);
+    const slug=qs.get("item"),option=qs.get("option"),layer=qs.get("layer");
+    const validSize=(qs.size===2&&!qs.has("layer"))||(qs.size===3&&["primary","fallback"].includes(layer));
+    if(!validSize||!slug||!option||!/^[a-z0-9-]{3,24}$/.test(slug)||!/^[a-z0-9.-]{1,12}$/.test(option))return denyReview();
+    let r=null;
+    if(debugOps){
+      const opKey=slug+(option==="default"?"":"~"+option);
+      const v=debugOps.variants?.[opKey];
+      if(v){
+        const chosen=layer?v[layer]:(computeOptionRoute(opKey,1,debugOps).mode==="nss_primary"?v.primary:(v.fallback||v.primary));
+        if(chosen?.product&&chosen?.variant)r={product:chosen.product,variant:chosen.variant};
+      }else{
+        const hidden=(debugOps.debugOnlyCatalog||[]).find(x=>x.id===slug);
+        if(hidden?.product&&hidden?.variant)r={product:hidden.product,variant:hidden.variant};
+      }
+    }else{
+      const character=characterRecords.findIndex(([id])=>id===slug);
+      const target=character>=0 && option==="default" ? session?.records[character] : null;
+      r=supply?storeRecord(slug,option):target?{product:target[0],variant:target[1]}:resolveDropOption(slug,option);
+    }
     if(!r?.product||!r.variant||r.components)return denyReview();
     return redirectReview("https://admin.shopify.com/store/nmx7ht-xp/products/"+r.product+"/variants/"+r.variant);
   }
   return denyReview();
+}
+
+// Owner-authenticated canonical storefront overlay. Operational details load ONLY after server auth.
+function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDetail}){
+  const route=location.pathname.replace(/\/$/,"");
+  let debugOn=false,debugData=null,debugErr="",busy=false;
+  const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+  const opKey=(p,code)=>p.id.slice(4)+(code?"~"+code:"");
+  const recLink=(slug,opt,layer,label)=>'<a class="dbg-link" href="'+route+'/try/record?item='+encodeURIComponent(slug)+'&amp;option='+encodeURIComponent(opt||'default')+'&amp;layer='+layer+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
+  const extLink=(href,label)=>'<a class="dbg-link" href="'+esc(href)+'" target="_blank" rel="external noopener noreferrer nofollow" referrerpolicy="no-referrer">'+esc(label)+' ↗</a>';
+  const modeMeta=m=>({
+    nss_primary:{cls:"ok",txt:"PRIMARY"},
+    dsers_fallback:{cls:"warn",txt:"FALLBACK"},
+    dsers_direct:{cls:"info",txt:"DIRECT"},
+    unavailable:{cls:"bad",txt:"UNAVAILABLE"}
+  })[m]||{cls:"bad",txt:"UNAVAILABLE"};
+  async function loadDebugData(){
+    const r=await fetch(route+"/try/debug-data",{credentials:"same-origin"});
+    if(r.status===200){debugData=await r.json();debugOn=true;debugErr="";return true;}
+    return false;
+  }
+  function openDebugPrompt(){
+    show('<div class="inner dbg-modal"><small>OWNER DEBUG</small><h2 id="panel-title">'+tr("Owner Debug Mode","Modo Debug del dueño")+'</h2>'+
+      '<p>'+tr("Authenticate with the server to inspect live fulfillment routing, inventory freshness, store links, landed costs and blockers. Nothing is sent in customer HTML.","Autentícate con el servidor para ver el enrutamiento, inventario, enlaces, costos y bloqueos. Nada se envía en el HTML público.")+'</p>'+
+      '<label class="dbg-lbl" for="dbg-pass">'+tr("Debug passcode","Código de acceso")+'</label>'+
+      '<input type="password" id="dbg-pass" class="dbg-input" autocomplete="off" spellcheck="false" placeholder="'+tr("Enter owner passcode","Ingresa el código")+'">'+
+      '<p id="dbg-err" class="dbg-err" role="alert">'+esc(debugErr)+'</p>'+
+      '<div class="dbg-actions"><button type="button" class="cta" data-debug-submit>'+tr("Unlock Debug","Desbloquear Debug")+'</button>'+
+      '<button type="button" class="continue" data-back>'+tr("Cancel","Cancelar")+'</button></div></div>');
+    setTimeout(()=>panel.querySelector("#dbg-pass")?.focus(),20);
+  }
+  async function submitPasscode(){
+    if(busy)return;
+    const inp=panel.querySelector("#dbg-pass");
+    const val=(inp?.value||"").trim();
+    if(!val){debugErr=tr("Enter the passcode.","Ingresa el código.");const e=panel.querySelector("#dbg-err");if(e)e.textContent=debugErr;return;}
+    busy=true;
+    try{
+      const r=await fetch(route+"/try/debug-auth",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({passcode:val})});
+      if(r.status===200&&await loadDebugData()){
+        if(dialog.open)dialog.close();
+        render();
+      }else{
+        debugErr=tr("Invalid passcode.","Código incorrecto.");
+        const e=panel.querySelector("#dbg-err");if(e)e.textContent=debugErr;
+      }
+    }catch{
+      debugErr=tr("Connection error.","Error de conexión.");
+      const e=panel.querySelector("#dbg-err");if(e)e.textContent=debugErr;
+    }finally{busy=false;}
+  }
+  panel.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target?.id==="dbg-pass"){e.preventDefault();submitPasscode();}});
+  function mountHeader(tools){
+    if(!tools||!setup.debugAvailable)return;
+    let btn=tools.querySelector("#debug-toggle");
+    if(!btn){
+      btn=document.createElement("button");
+      btn.id="debug-toggle";btn.type="button";btn.dataset.debugToggle="1";
+      tools.appendChild(btn);
+    }
+    btn.setAttribute("aria-pressed",String(debugOn));
+    btn.className="dbg-toggle"+(debugOn?" is-on":"");
+    btn.textContent=debugOn?"Debug ON":"Debug";
+    btn.title=debugOn?tr("Turn Debug OFF","Apagar Debug"):tr("Owner Debug Mode","Modo Debug");
+  }
+  const banner=()=>debugOn?tr("OWNER DEBUG MODE · Server-authenticated operational overlay (OFF = clean customer store)","MODO DEBUG · Capa operativa autenticada (OFF = tienda limpia de clientes)"):"";
+  function onShelf(){
+    if(!debugOn||!debugData)return "";
+    return '<div class="dbg-bar"><div><strong>'+tr("Owner Debug Active","Debug del dueño activo")+'</strong> · <span>'+esc(debugData.nssFreshness)+'</span>'+
+      '<div class="dbg-sub">'+esc(debugData.rightsNotice)+'</div></div>'+
+      '<div class="dbg-bar-acts">'+(debugData.dsersPortal?extLink(debugData.dsersPortal,"Mapping Portal"):"")+
+      '<button type="button" class="dbg-btn" data-debug-toggle="1">'+tr("Turn Debug OFF","Apagar Debug")+'</button>'+
+      '<button type="button" class="dbg-btn warn" data-debug-logout="1">'+tr("Lock session","Cerrar sesión")+'</button></div></div>';
+  }
+  const extraTabs=()=>debugOn&&debugData?{debug_hidden:tr("Debug · Hidden / Backlog","Debug · Ocultos / Estudio")}:{};
+  const isDebug=()=>debugOn;
+  function cartStatus(p,code){
+    const lim=(p.choices?.length?p.choices.find(c=>c.code===code)?.limit:p.limit)??0;
+    return lim===0?'<div class="cart-status unavailable">'+tr("Sold out","Agotado")+'</div>':"";
+  }
+  function costTag(p,code){
+    if(!debugOn||!debugData)return "";
+    const k=opKey(p,code),v=debugData.variants?.[k];
+    if(!v)return "";
+    const r=v.route||{},meta=modeMeta(r.mode);
+    const land=currency()==="MXN"?(v.fallback?.mxLanded||v.fallback?.usLanded||"—"):(v.fallback?.usLanded||"—");
+    const dq=r.dsersQty===null?"live":r.dsersQty;
+    const pName=r.provider||meta.txt;
+    return '<div class="dbg-chip-row"><span class="dbg-pill '+meta.cls+'">'+esc(pName)+' · '+meta.txt+'</span>'+
+      '<span class="dbg-mini">Owned:'+esc(r.nssQty??0)+' · Backup:'+esc(dq)+'</span>'+
+      (v.fallback?'<div class="dbg-mini-cost">'+esc(land)+'</div>':"")+'</div>';
+  }
+  function records(p,code){
+    if(!debugOn||!debugData)return "";
+    const slug=p.id.slice(4),opt=code||"default",k=opKey(p,code),v=debugData.variants?.[k];
+    if(!v)return '<section class="dbg-box"><div class="dbg-head"><b>DEBUG · UNMAPPED</b></div><p>No operational row for '+esc(k)+'</p></section>';
+    const r=v.route||{},meta=modeMeta(r.mode),pri=v.primary,fb=v.fallback;
+    const bomTxt=v.bom&&Object.keys(v.bom).length?Object.entries(v.bom).map(([s,n])=>s+"×"+n+" (qty="+(debugData.nssComponents?.[s]??0)+")").join(", "):"None";
+    const priRow=pri?'<div class="dbg-row"><span>Primary ('+esc(pri.provider)+')</span><b>'+esc(pri.product||"—")+' / '+esc(pri.variant||"—")+' · '+esc(pri.status)+'</b></div>'+
+      '<div class="dbg-links">'+(pri.product&&pri.variant?recLink(slug,opt,"primary","Primary Shopify Record"):"")+
+      (pri.variant?'<a class="dbg-link" href="'+route+'/try/sample-cart?lang='+lang()+'&amp;currency='+currency()+'&amp;items='+encodeURIComponent(p.id+(code?"~"+code:"")+':1')+'&amp;layer=primary" target="_blank" rel="noopener noreferrer">Test Primary Cart ↗</a>':"")+'</div>':
+      '<div class="dbg-row"><span>Primary Owned Record</span><b>None</b></div>';
+    const fbRow=fb?'<div class="dbg-row"><span>Fallback / Supplier ('+esc(fb.provider)+')</span><b>'+esc(fb.product||"Product ID pending")+' / '+esc(fb.variant||"—")+' · '+esc(fb.status)+'</b></div>'+
+      '<div class="dbg-row"><span>Mapping Status &amp; SKU</span><b>'+esc(fb.dsersStatus)+' · '+esc(fb.sku||"—")+'</b></div>'+
+      '<div class="dbg-row"><span>Supplier Option</span><b>'+esc(fb.supplierOption||"—")+'</b></div>'+
+      '<div class="dbg-row"><span>Regular Landed (US / MX)</span><b>'+esc(fb.usLanded)+' | '+esc(fb.mxLanded)+'</b></div>'+
+      '<div class="dbg-row"><span>Shipping Status</span><b>'+esc(fb.shippingStatus)+'</b></div>'+
+      '<div class="dbg-row"><span>Checkout Parity</span><b>'+esc(fb.shopifyParity)+'</b></div>'+
+      '<div class="dbg-links">'+(fb.product&&fb.variant?recLink(slug,opt,"fallback","Fallback Shopify Record"):"")+
+      (debugData.dsersPortal?extLink(debugData.dsersPortal,"Mapping Portal"):"")+
+      (fb.aliexpressUrl?extLink(fb.aliexpressUrl,"Supplier Listing"):"")+'</div>':
+      '<div class="dbg-row"><span>Vetted Equivalent Fallback</span><b>None (no substitution)</b></div>';
+    const blk=(v.blockers||[]).length?'<ul class="dbg-blks">'+v.blockers.map(b=>'<li>'+esc(b)+'</li>').join("")+'</ul>':'<p class="dbg-ok">Zero open blockers.</p>';
+    return '<section class="dbg-box" aria-live="polite"><div class="dbg-head"><b>OWNER DEBUG · '+esc(k)+'</b><span class="dbg-pill '+meta.cls+'">'+esc(r.provider||"HOLD")+' · '+meta.txt+'</span></div>'+
+      '<div class="dbg-row"><span>Selected Route &amp; Reason</span><b>'+esc(r.reason)+'</b></div>'+
+      '<div class="dbg-row"><span>Owned Sellable Qty &amp; BOM</span><b>'+esc(r.nssQty??0)+' · '+esc(bomTxt)+'</b></div>'+
+      '<div class="dbg-row"><span>Inventory Freshness</span><b>'+esc(debugData.nssFreshness)+'</b></div>'+
+      priRow+fbRow+
+      '<div class="dbg-row"><span>Last Checked</span><b>'+esc(v.lastChecked)+(v.rightsConfirmed?' · Owner rights confirmed (2026-12-26)':'')+'</b></div>'+
+      '<div class="dbg-subhead">Blockers</div>'+blk+'</section>';
+  }
+  function renderDebugCatalog(){
+    const rows=debugData?.debugOnlyCatalog||[];
+    const html=rows.map(x=>'<article class="dbg-hidden-card"><div class="dbg-hc-inner"><div class="dbg-head"><b>'+esc(x.id)+'</b><span class="dbg-pill warn">'+esc(x.routing)+'</span></div>'+
+      '<h3>'+esc(x.title)+'</h3><p>'+esc(x.status)+'</p>'+
+      '<div class="dbg-row"><span>Shopify Product</span><b>'+esc(x.product||"None")+'</b></div>'+
+      '<div class="dbg-row"><span>Shopify Variant</span><b>'+esc(x.variant||(x.variants?x.variants+" variants":"None"))+'</b></div>'+
+      '<div class="dbg-links">'+(x.product&&x.variant?recLink(x.id,"default","fallback","Shopify Record"):"")+
+      (x.aliexpressUrl?extLink(x.aliexpressUrl,"Supplier Listing"):"")+
+      (debugData.dsersPortal?extLink(debugData.dsersPortal,"Mapping Portal"):"")+'</div></div></article>').join("");
+    return {count:rows.length,html};
+  }
+  function bagDebug(bill){
+    if(!debugOn||!debugData||!bill?.payload?.lines?.length)return "";
+    const pool={...(debugData.nssComponents||{})};
+    const rows=bill.payload.lines.map(([key,q])=>{
+      const op=key.slice(4),v=debugData.variants?.[op],bom=v?.bom&&Object.keys(v.bom).length?v.bom:null;
+      let mode=v?.route?.mode||"unavailable",variant=v?.route?.variant||"—",reason=v?.route?.reason||"";
+      if(v?.primary?.variant&&bom&&Object.entries(bom).every(([s,n])=>(pool[s]||0)>=n*q)){
+        for(const [s,n] of Object.entries(bom))pool[s]-=n*q;
+        mode="nss_primary";variant=v.primary.variant;reason="Allocated from primary owned stock";
+      }else if(v?.fallback?.equivalentVerified&&v?.fallback?.variant){
+        mode=v.primary?"dsers_fallback":"dsers_direct";variant=v.fallback.variant;
+      }
+      const meta=modeMeta(mode);
+      return '<div class="dbg-bag-row"><span><b>'+esc(op)+' ×'+q+'</b><small>'+esc(reason)+'</small></span><span class="dbg-pill '+meta.cls+'">'+meta.txt+' · '+esc(variant)+'</span></div>';
+    }).join("");
+    return '<section class="dbg-box"><div class="dbg-head"><b>DEBUG · BAG FULFILLMENT ROUTING</b><span>1 Variant ID / line · No double fulfillment</span></div>'+rows+'</section>';
+  }
+  function shopLink(bill){
+    if(!bill?.payload?.lines?.length)return "";
+    const items=bill.payload.lines.map(([key,q])=>key+":"+q).join(",");
+    const target=route+"/try/shopify?lang="+lang()+"&amp;currency="+currency()+"&amp;items="+encodeURIComponent(items);
+    return '<a class="cta wide shop-checkout" data-checkout rel="noreferrer" href="'+target+'">'+tr("Checkout with Shopify","Pagar con Shopify")+' <span aria-hidden="true">→</span></a>';
+  }
+  function click(el){
+    if("debugToggle" in el.dataset){
+      if(debugOn){debugOn=false;debugData=null;render();refreshDetail?.();return true;}
+      loadDebugData().then(ok=>{if(ok){render();refreshDetail?.();}else openDebugPrompt();}).catch(()=>openDebugPrompt());
+      return true;
+    }
+    if("debugSubmit" in el.dataset){submitPasscode();return true;}
+    if("debugLogout" in el.dataset){
+      fetch(route+"/try/debug-logout",{method:"POST",credentials:"same-origin"}).finally(()=>{debugOn=false;debugData=null;render();refreshDetail?.();});
+      return true;
+    }
+    return false;
+  }
+  return {mountHeader,banner,onShelf,extraTabs,isDebug,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
 }
 
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
@@ -588,7 +1081,38 @@ function sampleUI({tr,currency,lang,setup,byId,render}){
 }
 
 const sampleStyles=`
-#mode[hidden]{display:none}
+#mode[hidden],#preview-label[hidden]{display:none}
+.dbg-toggle{background:#181b23!important;border:1px solid #303645!important;color:#9aa3b5!important;font-size:11px!important;padding:0 9px!important;min-width:auto!important}
+.dbg-toggle.is-on{background:#102e25!important;border-color:#34d399!important;color:#86efac!important}
+.dbg-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px;border-radius:14px;background:#0e1d1a;border:1px solid #2b6554;font-size:12px;color:#d6eee7}
+.dbg-bar strong{color:#86efac}.dbg-bar .dbg-sub{color:#9cc9bc;margin-top:4px;font-size:11.5px;line-height:1.35}
+.dbg-bar-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dbg-btn,.dbg-link{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #3d6357;background:#152c26;color:#b8f3dd;font:650 11.5px Inter,system-ui;text-decoration:none;cursor:pointer}
+.dbg-btn.warn{border-color:#7c3a44;background:#2a161b;color:#fda4af}
+.dbg-chip-row{margin:6px 0 8px;padding:7px 9px;border-radius:10px;background:#0f1720;border:1px solid #29384a;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;color:#cbd5e1}
+.dbg-mini{font-family:ui-monospace,SFMono-Regular,monospace;font-size:10.5px;color:#94a3b8}
+.dbg-mini-cost{width:100%;font-size:11px;color:#a7f3d0;font-variant-numeric:tabular-nums}
+.dbg-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font:700 10px/1.4 Inter,system-ui;letter-spacing:.03em}
+.dbg-pill.ok{background:#123828;color:#6ee7b7;border:1px solid #2d7a58}
+.dbg-pill.warn{background:#3a2810;color:#fcd34d;border:1px solid #8c6220}
+.dbg-pill.info{background:#122947;color:#93c5fd;border:1px solid #2c5f9e}
+.dbg-pill.bad{background:#3c161d;color:#fca5a5;border:1px solid #8a2c3a}
+.dbg-box{margin:12px 0;padding:13px 14px;border-radius:14px;background:#0d161b;border:1px solid #295264;color:#d6e9f2;font:500 12px/1.45 Inter,system-ui}
+.dbg-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:#7dd3fc}
+.dbg-row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #ffffff14;font-size:11.5px;align-items:baseline}
+.dbg-row span{color:#94a3b8;flex-shrink:0}.dbg-row b{text-align:right;overflow-wrap:anywhere;color:#f1f5f9;font-weight:600}
+.dbg-links{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 4px}
+.dbg-subhead{margin:8px 0 4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#fcd34d}
+.dbg-blks{margin:0;padding-left:16px;color:#fde68a;font-size:11.5px}.dbg-ok{color:#86efac;margin:4px 0 0}
+.dbg-hidden-card{grid-column:span 1;background:#111722!important;border-color:#2c3a50!important}
+.dbg-hc-inner{padding:14px;display:flex;flex-direction:column;gap:6px;height:100%}
+.dbg-hc-inner h3{margin:0;font-size:15px;line-height:1.25}.dbg-hc-inner p{margin:0;font-size:12px;color:#cbd5e1;line-height:1.4}
+.dbg-bag-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #ffffff16;font-size:11.5px}
+.dbg-bag-row small{display:block;color:#94a3b8;font-size:10.5px}
+.dbg-modal .dbg-lbl{display:block;margin:12px 0 6px;font-size:13px;font-weight:650}
+.dbg-input{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid #485063;background:#0e1016;color:#fff;font-size:15px}
+.dbg-err{color:#fca5a5!important;min-height:18px;font-size:13px!important;margin:8px 0!important}
+.dbg-actions{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .retail-price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:8px 0 13px;line-height:1;font-variant-numeric:tabular-nums}
 .retail-price strong{font:700 clamp(24px,2.2vw,30px)/1.1 Chakra,Inter,sans-serif;letter-spacing:-.04em}
 .retail-price span{font-size:12px;color:#b7bfce;font-weight:600;line-height:1.2}
@@ -680,15 +1204,17 @@ const sampleStyles=`
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-    const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req)),client:sampleUI,styles:sampleStyles}:null;
-    const notes=listingNotes(url);
-    if(overlay&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
+    const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req)),client:debugOps?canonicalUI:sampleUI,styles:sampleStyles}:null;
+    const notes=debugOps?null:listingNotes(url);
+    if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
     const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,overlay);
+    const dbgBase=reviewHost+(reviewPath||"");
+    const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout"):"'none'";
     return new Response(html, {headers:{
       ...reviewHeaders, "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
       "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src "+connectSrc+"; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
     }});
   }
   // A cached conditional response could retain the previous visitor's market.
