@@ -238,6 +238,37 @@ def collect_assets(root: Path, skip_dirs):
     return manifest, hash_to_file
 
 
+def bind_catalog(modules, preview, source):
+    # Only product and variant references, never Shopify Admin credentials or supplier data.
+    key = "first-drop.mjs" if preview else "_preview_src/first-drop.mjs"
+    code = modules[key]
+    tag = b"/* DROP01_BINDING */ null"
+    if code.count(tag) != 1:
+        raise ValueError("Missing unique preview catalog marker")
+    start = code.index(b"const selection=[") + len(b"const selection=")
+    end = code.index(b"];\n", start) + 1 if b"];\n" in code[start:] else code.index(b"];\r\n", start)+1
+    rows = json.loads(code[start:end])
+    def unique(pairs):
+        out = dict(pairs)
+        if len(out)!=len(pairs):
+            raise ValueError("Duplicate catalog entry")
+        return out
+    catalog = json.loads(source, object_pairs_hook=unique)
+    wanted = {r["slug"]:{v["code"] for v in r.get("choices",[{"code":"default"}])} for r in rows}
+    if len(wanted)!=len(rows) or set(wanted)!=set(catalog):
+        raise ValueError("Incomplete catalog binding")
+    products, variants=set(), set()
+    for slug, entry in catalog.items():
+        if set(entry)!={"product","variants"} or set(entry["variants"])!=wanted[slug]:
+            raise ValueError("Unrecognized product or choice")
+        for value,group in [(entry["product"],products),*((v,variants) for v in entry["variants"].values())]:
+            if not isinstance(value,str) or not re.fullmatch(r"[0-9]{10,18}",value) or value in group:
+                raise ValueError("Invalid or duplicate Shopify reference")
+            group.add(value)
+    modules[key] = code.replace(tag,json.dumps(catalog,separators=(",",":")).encode())
+    return len(products),len(variants)
+
+
 def prepare_sites(root):
     # Validate both bundles before sending either one. Keep exactly the checked
     # bytes in memory so the upload cannot pick up newly copied files.
@@ -379,6 +410,14 @@ def main():
     options = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     brand, preview = prepare_sites(root)
+    source = os.environ.get("DROP01_PRODUCT_INDEX","").strip()
+    if source:
+        counts = bind_catalog(brand[4],False,source)
+        if bind_catalog(preview[4],True,source)!=counts:
+            raise ValueError("Inconsistent preview variants")
+        print(f"Verified draft catalog for {counts[0]} products and {counts[1]} choices.")
+    elif not options.check:
+        sys.exit("Missing private preview catalog")
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
         return
