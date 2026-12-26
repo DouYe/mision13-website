@@ -10,7 +10,7 @@
  */
 
 import { newCollection, collectionArt, mountCollection } from "./_preview_src/discover.js";
-import { combinedPreview, renderFirstDrop } from "./_preview_src/first-drop.mjs";
+import { combinedPreview, renderFirstDrop, quoteUnit, offerEvents, couponStyles } from "./_preview_src/first-drop.mjs";
 
 const HOSTS = new Set(["mision13.com", "www.mision13.com"]);
 const DEMO_DIGEST = "504183bdc1d9274c0867dd60ffbb0704b9e9cc47284003fba87e8c554d005ede";
@@ -70,22 +70,7 @@ const DEMO_DATA = {
     },
   },
   // Two genuinely fixed 7-day additive order-discount windows (exact 604,800,000 ms each)
-  events: [
-    {
-      id: "launch_drop",
-      pct: 15,
-      startUtc: "2026-12-27T18:41:00Z",
-      endUtc: "2027-01-03T18:41:00Z",
-      name: { es: "Lanzamiento", en: "Launch" },
-    },
-    {
-      id: "new_year_eve",
-      pct: 10,
-      startUtc: "2026-12-27T19:00:00Z",
-      endUtc: "2027-01-03T19:00:00Z",
-      name: { es: "Año Nuevo", en: "New Year" },
-    },
-  ],
+  events: offerEvents,
   defaultPresetId: "sim_7d",
   presets: [
     { id: "sim_7d", utc: "2026-12-27T19:01:00Z", label: { es: "Simulado · 7d (−25%)", en: "Simulated · 7d (−25%)" } },
@@ -520,23 +505,7 @@ export function packModel(data) {
 
 // Each currency rounds each discount once per displayed unit. Extend those amounts
 // by quantity so every visible line, discount row and receipt agrees to the minor unit.
-export function quoteUnit(prod, currency, live, status, data) {
-  const market = data.markets[currency];
-  const factor = 10 ** market.dec;
-  const regular = prod.regular[currency];
-  const units = Math.round(regular * factor);
-  const eligible = prod.promoMarkets.includes(currency);
-  const promos = eligible ? live : [];
-  const emailApplied = promos.length > 0 && status === "qualifying";
-  const off = pct => Math.round(units * pct / 100);
-  const rows = promos.map(ev => ({ ev, pct: ev.pct, off: off(ev.pct)/factor }));
-  const emailUnits = emailApplied ? off(data.emailSignupPct) : 0;
-  const saved = promos.reduce((v,ev) => v + off(ev.pct), emailUnits);
-  const totalPct = promos.reduce((v,ev) => v + ev.pct, emailApplied ? data.emailSignupPct : 0);
-  const finalPrice = (units - saved) / factor;
-  return { regular, finalPrice, eligible, promoActive: !!promos.length, emailApplied, emailOff: emailUnits/factor,
-    authState: status, rows, totalOff: saved/factor, totalPct, shipsFree: prod.isPack || finalPrice >= market.threshold };
-}
+export { quoteUnit };
 
 export function quoteCart(state, data, model, live, status, emailLabel, quote) {
   const m = data.markets[state.currency];
@@ -1818,30 +1787,7 @@ body.sheet-open{overflow:hidden}
 .swatch{width:10px;height:10px;border-radius:50%;border:1px solid rgba(255,255,255,.35);display:inline-block}
 .price-wrap{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 /* Combined #3 Integrated Coupon Table + #5 Red Signup Button & Highlighted Final Frame */
-.ct-table{border:1px solid var(--border-hi);border-radius:12px;overflow:hidden;background:var(--surface-2)}
-.ct-row{display:grid;grid-template-columns:minmax(0,1fr) auto 70px;align-items:stretch;border-top:1px solid var(--border);min-height:36px}
-.ct-row:first-child{border-top:none}
-.ct-row.ct-reg{grid-template-columns:minmax(0,1fr) auto}
-.ct-row.ct-total{grid-template-columns:minmax(0,1fr) 70px;border-top:1px solid var(--border-hi)}
-.ct-name{padding:8px 8px 8px 11px;font-size:12.5px;font-weight:500;color:var(--text);display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ct-reg .ct-name{color:var(--muted);font-size:12px}
-.ct-reg-val{padding:8px 11px;font-size:13px;font-weight:600;color:var(--muted);display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums}
-.ct-timer{padding:8px 9px 8px 4px;font-family:'Inter',ui-monospace,SFMono-Regular,monospace;font-size:11.5px;color:var(--muted);display:flex;align-items:center;justify-content:flex-end;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ct-act{padding:5px 8px 5px 4px;display:flex;align-items:center;justify-content:flex-end}
-.ct-pct{background:var(--col-red);color:var(--red-hi);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;border-left:1px solid var(--border)}
-.ct-pct.is-muted{background:var(--col-muted);color:var(--dim);text-decoration:line-through;text-decoration-thickness:1.6px;font-weight:700}
-.ct-pct.is-total{background:var(--col-total);color:#fff;font-size:13.5px;font-weight:800;border-left-color:transparent}
-.ct-email .ct-name{color:var(--dim)}
-.ct-email.is-active .ct-name{color:var(--text)}
-.ct-total .ct-name{font-weight:700;color:var(--text)}
-.signup-cta-btn{min-height:28px;padding:0 10px;border-radius:7px;border:none;background:var(--red);color:#fff;font:700 11.5px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
-.signup-confirmed-pill{display:inline-flex;align-items:center;min-height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--green-bd);background:var(--green-bg);color:var(--green);font:700 11px 'Inter',sans-serif;white-space:nowrap;user-select:none}
-.signup-muted-pill{display:inline-flex;align-items:center;min-height:26px;padding:0 8px;border-radius:7px;border:1px solid var(--border-hi);background:var(--surface);color:var(--muted);font:700 10.5px 'Inter',sans-serif;white-space:nowrap;user-select:none}
-.signup-muted-pill.is-pend{border-color:var(--amber-bd);background:var(--amber-bg);color:var(--amber)}
-.final-frame{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:12px;background:var(--frame-bg);border:1px solid var(--red-bd)}
-.final-frame.is-regular{background:var(--surface-2);border-color:var(--border-hi)}
-.final-num{font-family:'Chakra Petch',sans-serif;font-size:31px;font-weight:700;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--text)}
-.final-lbl{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.25}
+${couponStyles}
 .meta-rows{display:flex;flex-direction:column;gap:4px;padding:2px 2px 0}
 .meta-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);line-height:1.35}
 .meta-row strong{color:var(--text);font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
