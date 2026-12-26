@@ -318,11 +318,11 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
     '<dialog id="viewer" aria-label="Zoom"></dialog>'+
     '<div role="status" id="status" aria-live="polite"></div><noscript>Activa JavaScript para ver la colección. Enable JavaScript to preview the collection.</noscript>'+
     '<script type="application/json" nonce="'+nonce+'" id="drop-data">'+data+'</script>'+
-    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+','+promoRegular.toString()+','+trioPicks.toString()+','+canonicalDrop.toString()+','+(addon?addon.client.toString():'null')+')</script></body></html>';
+    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+','+promoRegular.toString()+','+guestCampaignRegular.toString()+','+trioPicks.toString()+','+canonicalDrop.toString()+','+(addon?addon.client.toString():'null')+')</script></body></html>';
 }
 
 
-function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
+function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,extend){
   const $=s=>document.querySelector(s);
   const {items:rawItems,markets,lang,currency,events,setup}=JSON.parse($("#drop-data").textContent);
   const canonical=!!(extend&&setup?.canonical&&Array.isArray(setup.catalog));
