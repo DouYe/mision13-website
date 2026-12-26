@@ -341,6 +341,12 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
   const dialog=$("dialog"),panel=$("#panel");
   let l=lang,m=currency,filter="all",selected=null;
   const saved=new Set(), cart=new Map();
+  const wishKey="m13-drop-saved-v1";
+  try{
+    const ids=JSON.parse(localStorage.getItem(wishKey)||"[]");
+    if(Array.isArray(ids))for(const id of ids)if(typeof id==="string"&&byId.has(normalizeId(id)))saved.add(normalizeId(id));
+  }catch{}
+  function persistWish(){try{localStorage.setItem(wishKey,JSON.stringify([...saved]));}catch{}}
   const tr=(en,es)=>l==="en"?en:es;
   const icon=(path,active=false)=>'<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" fill="'+(active?"currentColor":"none")+'"><path d="'+path+'"/></svg>';
   const heart="M12 21 3.2 12C-2 6.5 6.2 -1 12 6 17.8 -1 26 6.5 20.8 12Z";
@@ -404,7 +410,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     USD:tr("United States","Estados Unidos"),MXN:tr("Mexico","México"),EUR:tr("Spain","España"),
     CLP:"Chile",PEN:tr("Peru","Perú")
   })[code];
-  const unavailableLabel=p=>p.testOnly||p.draftOnly||p.unresolved?tr("Unavailable","No disponible"):tr("Sold out","Agotado");
+  const unavailableLabel=p=>p.blockedMarkets?.includes(m)?tr("Unavailable for this destination","No disponible para este destino"):p.testOnly||p.draftOnly||p.unresolved?tr("Unavailable","No disponible"):tr("Sold out","Agotado");
   const chosenText=(p,code=chosen(p))=>{
     const custom=selectedUnits(p,code);
     if(custom)return quantityLabel(custom.length)+" · "+custom.map(c=>c.label[l]).join(" / ");
@@ -496,10 +502,10 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     const q=quoteItem(p);
     const active=q.promoActive;
     const auth=pricingIdentity()==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>':
-      badge(q.emailApplied?tr("Applied","Aplicado"):identity==="redeemed"?tr("Used","Canjeado"):tr("Pending","Pendiente"),q.emailApplied?"":"muted");
+      badge(q.emailApplied?(canonical&&setup.shopifyPromoSynced?tr("At checkout","Al pagar"):tr("Applied","Aplicado")):identity==="redeemed"?tr("Used","Canjeado"):tr("Pending","Pendiente"),q.emailApplied?"":"muted");
     const synced=!!setup.shopifyPromoSynced;
     const regLabel=canonical&&synced?tr("Regular price","Precio regular"):tr("Regular · preview","Regular · simulación");
-    const finalLabel=canonical&&synced?(active?tr("With active offers","Con descuentos"):tr("Regular price","Precio regular")):(active?tr("Preview price","Precio simulado"):tr("Regular · preview","Precio estimado"));
+    const finalLabel=canonical&&synced?(active?(q.emailApplied?tr("Member estimate","Estimación de miembro"):tr("With active offers","Con descuentos")):tr("Regular price","Precio regular")):(active?tr("Preview price","Precio simulado"):tr("Regular · preview","Precio estimado"));
     return '<div class="price-wrap">'+(active?
       '<div class="ct-table">'+(canonical?"":'<div class="ct-row ct-reg"><span class="ct-name">'+regLabel+'</span><s class="ct-reg-val">'+money(q.regular)+'</s></div>')+
       q.rows.map(({ev,pct})=>'<div class="ct-row"><span class="ct-name">'+ev.name[l]+'</span><time class="ct-timer" data-end="'+ev.endUtc+'">'+timer(ev.endUtc)+'</time><span class="ct-pct">−'+pct+'%</span></div>').join("")+
@@ -782,7 +788,9 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       row(tr("Regular subtotal","Subtotal regular"),money(regularSub/scale))+
       events.filter(e=>eventOff.get(e.id)).map(e=>row(e.name[l]+" (−"+e.pct+"%)","−"+money(eventOff.get(e.id)/scale),"positive")).join("")+
       (emailOff?row(tr("Member discount (−5%)","Descuento de miembro (−5%)"),"−"+money(emailOff/scale),"positive"):""):"";
-    const totals='<div class="totals">'+plannedRows+discRows+(hasPromo?row(tr("Total discount","Descuento total"),"-"+(activeEv.reduce((v,e)=>v+e.pct,0)+(emailOff?5:0))+"%","positive"):"")+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+(memberCurrent?row(tr("Member discount now (-5%)","Descuento actual de miembro (-5%)"),"-"+money(memberCurrent/scale),"positive")+row(tr("Member subtotal","Subtotal de miembro"),money((subtotal-memberCurrent)/scale),"positive")+'<p class="cart-fine">'+tr("Shopify confirms membership and final shipping at checkout.","Shopify confirma la membresía y el envío final al pagar.")+'</p>':"")+
+    const lineSum=lines.reduce((v,[id,q])=>{const [slug,size]=id.split("~");return v+q*Math.round(quoteItem(byId.get(slug),size).finalPrice*scale)},0);
+    const roundingNote=canonical&&lineSum!==subtotal?'<p class="cart-fine">'+tr("Line prices are estimates; offers are rounded on the order subtotal.","Los precios individuales son estimados; los descuentos se redondean sobre el subtotal.")+'</p>':"";
+    const totals='<div class="totals">'+roundingNote+plannedRows+discRows+(hasPromo?row(tr("Total discount","Descuento total"),"-"+(activeEv.reduce((v,e)=>v+e.pct,0)+(emailOff?5:0))+"%","positive"):"")+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+(memberCurrent?row(tr("Member discount now (-5%)","Descuento actual de miembro (-5%)"),"-"+money(memberCurrent/scale),"positive")+row(tr("Member subtotal","Subtotal de miembro"),money((subtotal-memberCurrent)/scale),"positive")+'<p class="cart-fine">'+tr("Shopify confirms membership and final shipping at checkout.","Shopify confirma la membresía y el envío final al pagar.")+'</p>':"")+
       row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"),"shipping-bill")+
       row(tr("Estimated total","Total estimado")+" · "+m,money(total/scale),"grand")+'</div>';
     return {held,totals,targetSub,payload:{lines,currency:m,subtotal,regularSub,targetSub,shipping,total}};
@@ -797,6 +805,10 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     return '<div class="item'+(held?' held':'')+'"><div class="thumb">'+image(p,true,size)+'</div><div><strong>'+p.title[l]+'</strong><div class="variant">'+
       chosenText(p,size)+'</div>'+edit+cap+'</div><b>'+(held?unavailableLabel(p):money(q*quoteItem(p,size).finalPrice))+'</b></div>';
   }
+  function heldNotice(bill){
+    if(!bill?.held?.length)return "";
+    return '<section class="held-items" role="status"><strong>'+tr("Unavailable for this destination","No disponibles para este destino")+'</strong><p>'+tr("These items are retained in your cart but excluded from checkout. Change destination or remove them.","Estos artículos siguen en tu carrito, pero no se incluyen en el pago. Cambia el destino o quítalos.")+'</p>'+bill.held.map(line=>bagRow(line,true)).join("")+'</section>';
+  }
   function renderSideCart(){
     const side=$("#sticky-cart"),mobile=$("#mobile-cart");
     if(!side||!mobile||!ext?.shopLink)return;
@@ -810,9 +822,9 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     const status='<div class="cart-shipping'+(!remaining&&count?' qualified':'')+'"><strong>'+shippingText+'</strong>'+(count?'<div class="cart-shipping-fee"><span>'+tr("Estimated shipping","Envío estimado")+'</span><b>'+(shipping?money(shipping/scale):tr("Free","Gratis"))+'</b></div>':"")+'<progress class="cart-progress" max="100" value="'+progress+'"></progress></div>';
     const parity=promoMode()&&!setup.shopifyPromoSynced?'<p class="cart-fine">'+tr("Preview totals only. Shopify checkout currently charges "+money(bill.payload.targetSub/scale)+" before shipping and tax.","Totales de prueba. Shopify cobra actualmente "+money(bill.payload.targetSub/scale)+" antes de envío e impuestos.")+'</p>':"";
     side.innerHTML='<div class="cart-head"><strong>'+tr("Your cart","Tu carrito")+' ('+count+')</strong><button data-open-bag>'+tr("View","Ver")+'</button></div>'+
-      status+(count?'<div class="side-lines">'+lines.map(line=>bagRow(line)).join("")+'</div>': '<p class="side-empty">'+tr("Your cart is empty.","Tu carrito está vacío.")+'</p>')+
-      (count?'<div class="side-bottom checkout">'+bill.totals+'<p class="cart-fine">'+tr("Taxes confirmed at checkout","Impuestos al pagar")+'</p>'+parity+ext.shopLink(bill)+'</div>':"");
-    mobile.innerHTML='<button data-open-bag class="mobile-cart-btn"><span><strong>'+tr("Cart","Carrito")+' ('+count+')</strong><small>'+shippingText+'</small></span><b>'+(count?money(total/scale):tr("View cart","Ver carrito"))+'</b></button>';
+      status+((count||bill.held.length)?'<div class="side-lines">'+lines.map(line=>bagRow(line)).join("")+heldNotice(bill)+'</div>': '<p class="side-empty">'+tr("Your cart is empty.","Tu carrito está vacío.")+'</p>')+
+      (count?'<div class="side-bottom checkout">'+bill.totals+'<p class="cart-fine">'+tr("Final currency, shipping, taxes and membership confirmed at checkout","Moneda, envío, impuestos y membresía confirmados al pagar")+'</p>'+parity+ext.shopLink(bill)+'</div>':"");
+    mobile.innerHTML='<button data-open-bag class="mobile-cart-btn"><span><strong>'+tr("Cart","Carrito")+' ('+count+')</strong><small>'+(bill.held.length?tr(bill.held.length+" unavailable · View cart",bill.held.length+" no disponibles · Ver carrito"):shippingText)+'</small></span><b>'+(count?money(total/scale):tr("View cart","Ver carrito"))+'</b></button>';
   }
   function review(){
     selected=null;resetLink("bag",true);
@@ -826,12 +838,11 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       '<p class="fine address-note">'+(canonical?tr("Final currency, shipping and taxes are confirmed by your shipping address at Shopify checkout.","La moneda final, el envío y los impuestos se confirman según tu dirección de envío en Shopify."):tr("Shipping to "+region(m)+"? Pay in "+m+". If Shop Pay uses a different address, update it at checkout to see the right currency.","¿Envío a "+region(m)+"? Paga en "+m+". Si Shop Pay usa otra dirección, cámbiala al pagar para ver la moneda correcta."))+'</p>':
       lines.length?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':
       !cart.size?'<p>'+tr("Your bag is empty.","Tu bolsa está vacía.")+'</p>':"";
-    const held=bill?.held.length?'<section class="held-items"><h3>'+tr("Unavailable","No disponibles")+'</h3><p>'+tr("These items are excluded from checkout.","Estos artículos quedan fuera del pago.")+'</p>'+
-      bill.held.map(line=>bagRow(line,true)).join("")+'</section>':"";
+    const held=heldNotice(bill);
     show('<div class="inner checkout"><small>'+(canonical?'MISIÓN13':'DROP 01 / MISIÓN13')+'</small><h2 id="panel-title">'+tr("Your bag","Tu bolsa")+'</h2>'+
-      destination+lines.map(line=>bagRow(line)).join("")+pay+
+      destination+lines.map(line=>bagRow(line)).join("")+held+pay+
       '<button class="'+(lines.length?"continue":"cta")+'" data-back>'+tr("Continue shopping","Seguir comprando")+'</button>'+
-      held+(bill&&lines.length?(ext.bagDebug?.(bill)||ext.bagCost(bill)):"")+'</div>');
+      (bill&&lines.length?(ext.bagDebug?.(bill)||ext.bagCost(bill)):"")+'</div>');
     if(bill)panel.dataset.total=String(bill.payload.total);
   }
   let historyClose=false,fromHistory=false,opener=null,restoreY=null;
@@ -980,7 +991,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     if(a.detail){opener=a.detail;detail(byId.get(a.detail))}
     if(a.wish){
       const yes=saved.has(a.wish);
-      if(yes)saved.delete(a.wish);else saved.add(a.wish);
+      if(yes)saved.delete(a.wish);else saved.add(a.wish);persistWish();
       $("#status").textContent=yes?tr("Removed","Eliminado"):tr("Saved","Guardado");
       list();if(selected){const y=dialog.scrollTop;detail(selected,false);dialog.scrollTop=y}
       (selected?panel:document).querySelector('[data-wish="'+a.wish+'"]')?.focus({preventScroll:true});
@@ -1036,7 +1047,7 @@ const cartLayoutStyles=`
 .ship-label.free{color:#52d78c;background:#113424;border-color:#276745}
 #sticky-cart,#mobile-cart{display:none}
 .cart-shipping{color:var(--muted);font-size:12px;line-height:1.4}
-.cart-shipping.qualified{color:#52d78c}.cart-progress{height:5px;margin-top:8px;background:var(--border-hi);overflow:hidden;border-radius:9px}
+.held-items{padding:10px;border:1px solid #715326;background:#241e16;border-radius:10px;margin:8px 0;color:#f4d9ad;font-size:12px;overflow-wrap:anywhere}.held-items p{line-height:1.4;margin:6px 0}.held-items .item{display:grid;grid-template-columns:42px minmax(0,1fr);gap:6px}.held-items .item b{grid-column:2;white-space:normal;color:#f4d9ad}.held-items .remove-line{color:#fff;text-decoration:underline}.cart-shipping.qualified{color:#52d78c}.cart-progress{height:5px;margin-top:8px;background:var(--border-hi);overflow:hidden;border-radius:9px}
 .cart-progress{display:block;width:100%;border:0;accent-color:#52d78c}.cart-progress::-webkit-progress-bar{background:var(--border-hi)}.cart-progress::-webkit-progress-value{background:#52d78c;border-radius:9px}
 @media(min-width:1050px){
  main.wrap{width:calc(100% - 310px);margin-left:max(0px, calc((100% - 310px - 1270px)/2));margin-right:310px;padding-left:24px;padding-right:24px}
