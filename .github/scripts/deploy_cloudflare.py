@@ -310,6 +310,11 @@ def add_preview_links(preview, raw):
             raise ValueError("Duplicate review entry")
         return result
     links=json.loads(raw, object_pairs_hook=unique)
+    # The previous encrypted source file also supports older review builds.
+    # Extract just the current sources. The Clone 8 listing includes all three finishes.
+    retired={"skeleton","peg-stands","black-bases","clear-bases","metal-bracket","yellow-tactical"}
+    if isinstance(links,dict) and set(links)==(expected-{"clone-8"})|retired and "clone-8" in expected:
+        links={key:links["yellow-tactical" if key=="clone-8" else key] for key in expected}
     if not isinstance(links,dict) or set(links)!=expected or len(expected)!=len(rows):
         raise ValueError("Every preview card must have its own listing reference")
     for item in rows:
@@ -480,6 +485,8 @@ def main():
     if links:
         preview = add_preview_links(preview,links)
         print("Checked review links on the preview Worker only.")
+    elif not options.check:
+        sys.exit("Missing preview source references")
     reject_review_links(brand)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
