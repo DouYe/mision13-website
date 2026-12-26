@@ -147,7 +147,7 @@ export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null){
   const maxOrder=canonicalOrderLimits[key]??9;
   const dsersCap=fb?.equivalentVerified&&fb?.variant?(fbStock===null?maxOrder:Math.min(maxOrder,Math.max(0,fbStock))):0;
   if(nssQty>=qty&&v.primary?.variant){
-    return {mode:"nss_primary",limit:Math.min(maxOrder,nssQty),nssQty,dsersQty:fbStock,
+    return {mode:"nss_primary",limit:Math.min(9,nssQty),nssQty,dsersQty:fbStock,
       variant:v.primary.variant,product:v.primary.product,provider:v.primary.provider||"NSS",
       reason:"Primary NextSmartShip owned stock ("+nssQty+" available)"};
   }
@@ -165,7 +165,7 @@ const canonicalPrices={
   bike:[44.99,829,43.49,43492,172.42],gear:[14.99,269,14.99,14992,56.92],stand:[9.97,179,9.74,9742,35.9],
   duo:[39.74,699,29.99,28492,112.42],trio:[49.49,899,37.49,35992,142.42],squad6:[79.99,1499,59.99,57742,224.92],
   duel:[56.24,939,41.24,39742,157.42],vault:[119.99,2199,97.49,93742,365.2],
-  cap1:[11.99,219,11.99,10990,44.99],cap4:[35.99,649,35.99,33990,134.99],ref5:[14.99,279,13.49,12742,48.67]
+  ref5:[14.99,279,13.49,12742,48.67]
 };
 export function canonicalCatalog(ops=debugOps){
   const text=(en,es)=>({en,es});
@@ -182,14 +182,13 @@ export function canonicalCatalog(ops=debugOps){
       prices,photos:pics,photo:list[0]?.photo||pics[0],choices:list,spec,limit,...extra};
   };
   const ref02Pic=photoURL(characterRecords[1][4]);
-  const capPics=["S72f396215b064fe798870033af54601bn","Scd6c2794cff8456b86214592eba2f433M","Se0cb982c47504fcaa6834d9d158633c2r","Safd76573387c48948964dca6ec882ed2G"].map(photoURL);
   return [
-    card("squad-base","figures","Base 13","Base 13","6 colors · Assembled","6 colores · Armada",
-      "Our signature articulated Base 13 action figure. Arrives assembled and ready to pose.",
-      "Nuestra figura articulada Base 13. Llega armada y lista para posar.",
+    card("squad-base","figures","Base 13","Base 13","Choose your format","Elige la presentación",
+      "Choose an assembled figure or build your own from a kit.",
+      "Elige una figura armada o arma la tuya con un kit.",
       canonicalPrices.single,
       ["assets/squad-red.jpg","assets/squad-blue.jpg","assets/real-squad-dark.jpg","assets/squad-white.jpg","assets/squad-yellow.jpg","assets/squad-green.jpg"],
-      ["1 assembled Base 13 figure","1 figura Base 13 armada","Approx. 14 cm · fully articulated","Aprox. 14 cm · totalmente articulada","Select your color finish. Stand sold separately.","Elige tu color. El soporte se vende por separado."],
+      ["1 assembled Base 13 figure","1 figura Base 13 armada","Approx. 14 cm · fully articulated","Aprox. 14 cm · totalmente articulada","Select your color. No stand included.","Elige tu color. No incluye soporte."],
       [opt("squad-base","red","Red","Rojo","assets/squad-red.jpg"),opt("squad-base","blue","Blue","Azul","assets/squad-blue.jpg"),
        opt("squad-base","black","Black","Negro","assets/real-squad-dark.jpg"),opt("squad-base","white","White","Blanco","assets/squad-white.jpg"),
        opt("squad-base","yellow","Yellow","Amarillo","assets/squad-yellow.jpg"),opt("squad-base","green","Green","Verde","assets/squad-green.jpg")]),
@@ -289,13 +288,6 @@ export function canonicalCatalog(ops=debugOps){
       "Brazo articulado de exhibición y stop-motion con base estable.",
       canonicalPrices.stand,["assets/prod-real-stand13-hero.jpg"],
       ["1 articulated action stand","1 soporte articulado","Compatible with 14 cm figures","Compatible con figuras de 14 cm","Holds aerial jumps, kicks and stop-motion frames.","Sostiene saltos aéreos, patadas y tomas stop-motion."]),
-    card("capsule-03","anime","Capsule minis · 03","Minifiguras · Serie 03","Anime · Fixed pose","Anime · Pose fija",
-      "Collectible fixed-pose anime display miniatures. Pick one random capsule or the full 4-piece set.",
-      "Minifiguras coleccionables de anime en pose fija. Elige 1 cápsula al azar o el set completo de 4.",
-      canonicalPrices.cap1,capPics,
-      ["1 random miniature or full 4-piece set","1 minifigura al azar o set completo de 4","Fixed-pose display miniature","Minifigura de exhibición con pose fija","Select Single (1 random) or Full set (4 pieces).","Elige 1 pieza al azar o el set completo de 4."],
-      [opt("capsule-03","single","Single · 1 random","Individual · 1 al azar",capPics[0],{prices:canonicalPrices.cap1,count:1,description:text("One random miniature from the 4-figure series.","Una minifigura al azar de la serie de 4.")}),
-       opt("capsule-03","four","Full set · 4 pieces","Set completo · 4 piezas",capPics[0],{prices:canonicalPrices.cap4,count:4,description:text("Complete 4-figure display set.","Set completo con las 4 figuras.")})],{formatChoice:true}),
     card("ref-01","anime","Figure 01","Figura 01","Anime · 14 cm","Anime · 14 cm",
       "Articulated white-hair anime action figure in 14 cm scale.",
       "Figura articulada de anime de cabello blanco en escala de 14 cm.",
@@ -326,6 +318,14 @@ export function canonicalCatalog(ops=debugOps){
       ["1 articulated figure","1 figura articulada","Compact articulated scale","Escala articulada compacta","Ready for desk display and posing.","Lista para exhibición y poses."])
   ];
 }
+// Keep the assembled figure, kits and pack presets on one product page.
+// These two selections use the existing, independently verified kit mappings.
+// They do not substitute an assembled figure for a kit, or draw on warehouse kits.
+function baseFormats(){
+  if(!supply)return [];
+  const group=dropCards(firstDropItems()).filter(p=>["new-figure-kit","new-multicolor"].includes(p.id));
+  return retailCatalog(group,pricingReview()).filter(p=>p.limit);
+}
 export function resolveCanonicalBag(lines,currency,ops=debugOps){
   if(!ops||!Array.isArray(lines)||!lines.length||lines.length>100||
      typeof currency!=="string"||!Object.hasOwn(deliveryRates,currency))return null;
@@ -341,11 +341,28 @@ export function resolveCanonicalBag(lines,currency,ops=debugOps){
     if(typeof key!=="string"||used.has(key)||!Number.isInteger(q)||q<1||q>9)return null;
     used.add(key);
     const [id,code]=key.split("~"),slug=id.slice(4);
-    const item=catalog.find(p=>p.id===id);
-    if(!item||key!==id+(code?"~"+code:""))return null;
+    if(key!==id+(code?"~"+code:""))return null;
+    if(slug==="capsule-03"&&(code==="single"||code==="four")){
+      blocked.push({key,reason:"unavailable"});continue;
+    }
+    if(slug==="figure-kit"||slug==="multicolor"){
+      const pack=retailBag([line],currency);
+      if(!pack)return null;
+      if(!pack.lines.length){blocked.push(...pack.blocked);continue}
+      const groups=pack[pairKey].split(",").map(entry=>entry.split(":"));
+      for(const [variant,count] of groups){
+        variants.set(variant,(variants.get(variant)||0)+Number(count));
+        routed.push({key,opKey:key.slice(4),qty:Number(count),mode:"dsers_direct",provider:"DSers",variant,reason:"Selected kit or preset"});
+      }
+      subtotal+=pack.subtotal;
+      eligible.push(line);continue;
+    }
+    const active=slug==="assembled"?"squad-base":slug;
+    const item=catalog.find(p=>p.id==="new-"+active);
+    if(!item)return null;
     const opt=item.choices.find(c=>c.code===code);
     if(item.choices.length?!opt:code!==undefined)return null;
-    const opKey=slug+(code?"~"+code:"");
+    const opKey=active+(code?"~"+code:"");
     const route=computeOptionRoute(opKey,q,ops,pool);
     if(route.mode==="unavailable"||!route.variant){blocked.push({key,reason:"unavailable"});continue}
     const vRec=ops.variants[opKey];
@@ -539,6 +556,7 @@ function marketReview(owner,ops=debugOps){
       canonical:true,
       heroImage:"/assets/hero-real-clash.jpg",
       catalog:canonicalCatalog(ops),
+      baseId:"new-squad-base",baseFormats:baseFormats(),
       rates:deliveryRates,
       debugAvailable:!!(debugHash||owner),
       owner:!!owner
@@ -583,7 +601,7 @@ function marketReview(owner,ops=debugOps){
 export function retailBag(lines,currency){
   if(!supply||!Array.isArray(lines)||!lines.length||lines.length>100||
      typeof currency!=="string"||!Object.hasOwn(deliveryRates,currency))return null;
-  const setup=marketReview(false);
+  const setup=marketReview(false,null);
   const catalog=retailCatalog(dropCards(firstDropItems()),setup).concat(setup.stock,setup.characters,setup.factory,setup.drafts);
   const [fee,threshold,dec]=deliveryRates[currency],scale=10**dec;
   const slot=Object.keys(deliveryRates).indexOf(currency);
@@ -1117,6 +1135,7 @@ const sampleStyles=`
 .retail-price strong{font:700 clamp(24px,2.2vw,30px)/1.1 Chakra,Inter,sans-serif;letter-spacing:-.04em}
 .retail-price span{font-size:12px;color:#b7bfce;font-weight:600;line-height:1.2}
 .formats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.formats.multi{grid-template-columns:repeat(3,minmax(0,1fr))}
 .formats button{display:flex;align-items:center;justify-content:center;min-height:45px;padding:7px 8px;border:1px solid #444956;color:#e9edf5;background:#20232d;border-radius:11px;font-size:14px;font-weight:650}
 .formats button[aria-pressed=true]{border-color:#ff5964;background:#431b26;color:white;box-shadow:inset 0 0 0 1px #ff5964}
 .formats+.selected-desc{margin:8px 0 13px;font-size:13px;color:#c3c7d3}

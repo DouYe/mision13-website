@@ -366,14 +366,16 @@ test("Canonical customer mode shows ONE Base 13, ONE Clone 8, licensed anime, an
   assert.equal(data.items.length,0);
   assert.equal(data.setup.canonical,true);
   assert.equal(data.setup.debugAvailable,true);
-  assert.equal(data.setup.catalog.length,23);
+  assert.equal(data.setup.catalog.length,22);
   const ids=data.setup.catalog.map(p=>p.id);
-  assert.ok(ids.includes("new-squad-base")&&ids.includes("new-clone-8")&&ids.includes("new-capsule-03")&&ids.includes("new-ref-02"));
+  assert.ok(ids.includes("new-squad-base")&&ids.includes("new-clone-8")&&!ids.includes("new-capsule-03")&&ids.includes("new-ref-02"));
   assert.ok(!ids.includes("new-figure-kit")&&!ids.includes("new-assembled")&&!ids.includes("new-multicolor")&&!ids.includes("new-joint-kit"));
   const base13=data.setup.catalog.find(p=>p.id==="new-squad-base");
   assert.deepEqual(base13.choices.filter(c=>c.limit>0).map(c=>c.code),["red","blue","black","white","yellow"]);
   assert.equal(base13.choices.find(c=>c.code==="white").limit,1);
   assert.equal(base13.choices.find(c=>c.code==="green").limit,0);
+  assert.deepEqual(data.setup.baseFormats.map(p=>p.id),["new-figure-kit","new-multicolor"]);
+  assert.doesNotMatch(doc,/Capsule minis|new-capsule-03|Ready to pose|Minifiguras · Serie 03/i);
   assert.equal(data.setup.catalog.find(p=>p.id==="new-ref-02").choices.find(c=>c.code==="grey").limit,9);
   assert.doesNotMatch(doc,/aliexpress\.us|3256810267362882|M13-688-51-RED|Hidden DIY backup|Load costs|Factory · NSS|Drafts \/ Hold|admin\.shopify\.com/i);
   assert.doesNotMatch(doc.replace(/\/cdn\/shop\/files\/S\w{32,34}\.webp/g,""),/\d{13,}/);
@@ -384,8 +386,8 @@ test("Dynamic routing enforces NSS primary -> vetted equivalent DSers fallback -
   // 1. NSS=0 -> vetted DSers fallback for Base 13 Red & Clone 8 Gray; direct DSers for licensed anime; 404 for OOS/no-fallback
   const fb=await get(canonicalWorker,nativeUrl("new-squad-base~red:1,new-clone-8~gray:1,new-ref-02~grey:1,new-capsule-03~single:1"));
   assert.equal(fb.status,303);
-  assert.equal(new URL(fb.headers.get("location")).pathname,"/buy/"+[fake(2101)+":1",fake(2201)+":1",fake(2601)+":1",fake(2501)+":1"].join(","));
-  for(const bad of ["new-squad-base~green:1","new-squad-base~white:2","new-clone-8~black:1","new-pack-trio-rgb:1","new-filo-oscuro~redblk:1","new-hoodie~black:1"]){
+  assert.equal(new URL(fb.headers.get("location")).pathname,"/buy/"+[fake(2101)+":1",fake(2201)+":1",fake(2601)+":1"].join(","));
+  for(const bad of ["new-capsule-03~single:1","new-capsule-03~four:1","new-squad-base~green:1","new-squad-base~white:2","new-clone-8~black:1","new-pack-trio-rgb:1","new-filo-oscuro~redblk:1","new-hoodie~black:1"]){
     assert.equal((await get(canonicalWorker,nativeUrl(bad))).status,404,bad);
   }
   // 2. NSS Primary when stock > 0 + Bundle + Mixed NSS/DSers basket with BOM pool deduction & zero double fulfillment
@@ -414,6 +416,26 @@ test("Dynamic routing enforces NSS primary -> vetted equivalent DSers fallback -
   assert.deepEqual(compete.blocked,[{key:"new-pack-duo-base-13",reason:"unavailable"}]);
 });
 
+test("Saved kits, preset packs and assembled colors stay distinct when the catalog changes",async()=>{
+  const cart=[["new-figure-kit~red",1],["new-multicolor~2",1],["new-assembled~red",1],
+    ["new-clone-8~gray",1],["new-capsule-03~single",1],["new-squad-base~green",1]];
+  const b=canonicalMod.resolveCanonicalBag(cart,"MXN");
+  assert.equal(b.subtotal,369+529+369+579);
+  assert.equal(b.shipping,0);
+  assert.equal(b.lines.length,4);
+  assert.equal(b.blocked.length,2);
+  const link=nativeUrl(cart.map(([key,n])=>key+":"+n).join(",")).replace("USD","MXN");
+  const res=await get(canonicalWorker,link);
+  assert.equal(res.status,303);
+  const to=new URL(res.headers.get("location"));
+  assert.equal(to.pathname,"/buy/"+[fake(500)+":1",fake(550)+":1",fake(2101)+":1",fake(2201)+":1"].join(","));
+  assert.equal(to.searchParams.get("context/address_country"),"MX");
+  const custom=await get(canonicalWorker,nativeUrl("new-figure-kit~pick.red.red.white:1,new-figure-kit~white:1,new-multicolor~mono:1"));
+  assert.equal(new URL(custom.headers.get("location")).pathname,"/buy/"+[fake(500)+":2",fake(501)+":2",fake(510)+":1"].join(","));
+  for(const bad of ["new-figure-kit~pick.green.gray:1","new-multicolor~fake:1","new-assembled~invalid:1"]){
+    assert.equal((await get(canonicalWorker,nativeUrl(bad))).status,404);
+  }
+});
 test("Owner Debug endpoints require server-side passcode auth and lock operational data when unauthenticated",async()=>{
   assert.equal((await get(canonicalWorker,root+"/try/debug-data")).status,401);
   assert.equal((await get(canonicalWorker,root+"/try/record?item=squad-base&option=red&layer=primary")).status,404);

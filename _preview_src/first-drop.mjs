@@ -306,14 +306,16 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const canonical=!!(extend&&setup?.canonical&&Array.isArray(setup.catalog));
   const items=canonical?[...setup.catalog]:[...rawItems];
   const retail=canonical||!!(extend&&setup?.pricing);
-  const built=!canonical&&retail?setup.stock:null;
+  const built=canonical?items.find(p=>p.id===setup.baseId):retail?setup.stock:null;
   if(extend&&setup&&!canonical){
     items.push(...setup.characters,...(setup.factory||[]),...(setup.drafts||[]));
     if(!retail&&setup.stock)items.push(setup.stock);
   }
   const byId=new Map(items.map(p=>[p.id,p]));
   if(built)byId.set(built.id,built);
-  let baseActive=built&&built.limit&&!byId.get("new-figure-kit")?.limit?built:null;
+  if(canonical)for(const p of setup.baseFormats||[])byId.set(p.id,p);
+  const normalizeId=id=>canonical&&built&&id==="new-assembled"?built.id:id;
+  let baseActive=built?.limit&&(canonical||!byId.get("new-figure-kit")?.limit)?built:null;
   const dialog=$("dialog"),panel=$("#panel");
   let l=lang,m=currency,filter="all",selected=null;
   const saved=new Set(), cart=new Map();
@@ -350,7 +352,10 @@ function start(quote,trioPicks,canonicalDrop,extend){
     if(selection)return selection.some(c=>c.limit===0)?0:9;
     return choice(p,code)?.limit??p.limit??(canonical?0:9);
   };
-  const activeProduct=p=>p===single&&baseActive?baseActive:p;
+  const family=p=>!!p&&!!built&&(p===single||p===built||canonical&&p===packs);
+  const baseAnchor=canonical?built:single;
+  const activeProduct=p=>p===baseAnchor?
+    (canonical&&filter==="packs"&&packs?packs:baseActive||single||p):p;
   const region=code=>({
     USD:tr("United States","Estados Unidos"),MXN:tr("Mexico","México"),EUR:tr("Spain","España"),
     CLP:"Chile",PEN:tr("Peru","Perú")
@@ -459,11 +464,13 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const swatch=c=>({yellow:"#f3cf24",red:"#ec273b",blue:"#1e69ed",green:"#22c55e",purple:"#8b5cf6",gray:"#797e8a",grey:"#797e8a",dark:"#1e293b",black1:"#2b2e38",split:"linear-gradient(115deg,#101218 50%,#f8fafc 50%)",redblk:"linear-gradient(115deg,#111216 50%,#dc2626 50%)",whtred:"linear-gradient(115deg,#f8fafc 50%,#dc2626 50%)",whtblu:"linear-gradient(115deg,#f8fafc 50%,#2563eb 50%)",duo:"linear-gradient(115deg,#125ace 50%,#ff9139 50%)",black:"#0e0f14",white:"#fcfcff",silver:"#b9c0c9",clear:"linear-gradient(135deg,#f7fafc,#8ca2b1)",mix:"linear-gradient(90deg,#17171e 50%,#fff 50%)"})[c];
   const dot=c=>swatch(c)?'<i aria-hidden="true" style="background:'+swatch(c)+'"></i>':"";
   function formatSwitch(p){
-    if(!built||!single||(p!==single&&p!==built))return "";
-    return '<div class="option-label">'+tr("Format","Presentación")+'</div><div class="formats">'+
-      [[single,tr("Kit + stand","Kit con soporte")],[built,tr("Assembled","Armada")]].map(([v,label])=>
+    if(!family(p)||!single)return "";
+    const variants=[[built,tr("Assembled","Armada")],[single,tr("Kit + stand","Kit con soporte")]];
+    if(canonical&&packs)variants.push([packs,tr("Packs","Packs")]);
+    return '<div class="option-label">'+tr("Format","Presentación")+'</div><div class="formats'+(variants.length===3?' multi':'')+'">'+
+      variants.map(([v,label])=>
         '<button type="button" data-format="'+v.id+'" aria-pressed="'+(v===p)+'">'+label+'</button>').join("")+'</div>'+
-      '<p class="selected-desc">'+(p===built?tr("Comes assembled. No stand included.","Viene armada. No incluye soporte."):tr("Assembly required. Includes a stand.","Requiere armado. Incluye soporte."))+'</p>';
+      (p===packs?"":'<p class="selected-desc">'+(p===built?tr("Comes assembled. No stand included.","Viene armada. No incluye soporte."):tr("Assembly required. Includes a stand.","Requiere armado. Incluye soporte."))+'</p>');
   }
   function chooser(p){
     if(!p.choices.length)return "";
@@ -491,7 +498,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
     return mode+(retail?'<p class="hint">'+tr("Each kit is priced separately. Choose a preset pack for a lower total.","Cada kit se cobra por separado. Elige un pack prediseñado para pagar menos.")+'</p>':"")+'<div class="slot-row line-'+active+'">'+slots+'</div><div class="choose-now" aria-live="polite">'+tr("Figure ","Figura ")+(slot+1)+' · '+custom[slot].label[l]+'</div><div class="palette">'+colors+'</div><p class="hint">'+tr("Tap a figure, then a color. Repeats are OK.","Toca una figura y luego un color. Puedes repetir.")+'</p>'+
       (packs?'<button class="alternative" data-sets="'+active+'">'+tr("See preset packs","Ver packs prediseñados")+' ↗</button>':"");
   }
-  const wish=target=>{const p=target===built?single:target;return '<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>'};
+  const wish=target=>{const p=family(target)?baseAnchor:target;return '<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>'};
   const ext=extend?.({$,tr,panel,dialog,currency:()=>m,lang:()=>l,setup,byId,show,render,refreshDetail:()=>selected&&detail(selected,false)});
   function bag(){
     let total=0,count=0;
@@ -520,7 +527,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       if(filter==="saved")return saved.has(p.id);
       if(filter==="drafts"||filter==="factory")return p.group===filter;
       if(p.group==="drafts"||p.conceptOnly||p.separateTab)return false;
-      return filter==="all"||p.type===filter;
+      return filter==="all"||p.type===filter||canonical&&p===built&&packs&&filter==="packs";
     }).map(activeProduct).sort((a,b)=>Number(!lineLimit(a))-Number(!lineLimit(b)));
     $("#filters").innerHTML=Object.entries(tabs).map(([id,t])=>'<button data-filter="'+id+'" aria-pressed="'+(id===filter)+'">'+(id==="saved"?icon(heart,saved.size>0)+'<span class="saved-label">'+t+'</span> '+saved.size:t)+'</button>').join("");
     $("#heading").innerHTML=canonical?
@@ -572,7 +579,10 @@ function start(quote,trioPicks,canonicalDrop,extend){
   function detail(p,reset=true){
     if(reset){activeImage=0;slot=0}
     selected=p;
-    if(built&&(p===single||p===built))baseActive=p===built?built:null;
+    if(family(p)){
+      const next=p===single?null:p;
+      if(baseActive!==next){baseActive=next;list()}
+    }
     const custom=selectedUnits(p);
     if(custom){custom.forEach((v,i)=>{picks[i]=v.code});slot=Math.min(slot,custom.length-1)}
     const option=choice(p);
@@ -603,11 +613,14 @@ function start(quote,trioPicks,canonicalDrop,extend){
     try{
       const state=JSON.parse(sessionStorage.getItem(storageKey));
       if(state&&Array.isArray(state.lines)){
-        for(const [k,q] of state.lines){
-          const [slug,size]=k.split("~"),p=byId.get(slug);
+        for(const entry of state.lines){
+          if(!Array.isArray(entry)||typeof entry[0]!=="string")continue;
+          const [oldKey,q]=entry,parts=oldKey.split("~");
+          if(parts.length>2)continue;
+          const slug=normalizeId(parts[0]),size=parts[1],p=byId.get(slug),k=slug+(size?"~"+size:"");
           if(!p||!Number.isInteger(q)||q<1||q>9)continue;
           if(p.choices.length?(!size||!choice(p,size)&&!trio(p,size)):!!size)continue;
-          if(key(p,size)===k)cart.set(k,Math.min(q,lineLimit(p,size)||q));
+          if(key(p,size)===k)cart.set(k,Math.min(q+(cart.get(k)||0),lineLimit(p,size)||9));
         }
         if(Object.hasOwn(clockOrigins,state.clock))clock=state.clock;
         if(["signed_out","qualifying","pending","redeemed"].includes(state.identity))identity=state.identity;
@@ -661,8 +674,8 @@ function start(quote,trioPicks,canonicalDrop,extend){
   }
   let historyClose=false,fromHistory=false,opener=null,restoreY=null;
   function locationChanged(){
-    const [id,size]=canonicalDrop(...location.hash.slice(1).split("/"));
-    const p=byId.get(id);
+    const [legacy,size]=canonicalDrop(...location.hash.slice(1).split("/"));
+    const id=normalizeId(legacy),p=byId.get(id);
     const u=new URL(location.href);
     if(u.searchParams.get("currency")!==m||u.searchParams.get("lang")!==l){
       u.searchParams.set("currency",m);u.searchParams.set("lang",l);history.replaceState(history.state,"",u.pathname+u.search+u.hash);
@@ -699,6 +712,8 @@ function start(quote,trioPicks,canonicalDrop,extend){
   $("#bag").onclick=review;
   $("#close").onclick=dismissDialog;
   dialog.onclose=()=>{
+    // A second selection may already have reopened the panel.
+    if(dialog.open){historyClose=false;return}
     if(panel.querySelector(".checkout"))panel.replaceChildren();
     selected=null;
     if(historyClose)historyClose=false;
@@ -713,12 +728,12 @@ function start(quote,trioPicks,canonicalDrop,extend){
     const a=el.dataset;
     if(ext?.click(el,!!panel.querySelector(".shop-panel"),id=>detail(byId.get(id)),f=>{filter=f;resetLink(f);list();$("#new").scrollIntoView()}))return;
     if(a.remove){cart.delete(a.remove);review();return}
-    if(a.format&&built&&(selected===single||selected===built)){
+    if(a.format&&family(selected)){
       const target=byId.get(a.format);
-      if(target===selected||![built,single].includes(target))return;
+      if(target===selected||!family(target))return;
       const y=dialog.scrollTop;
       const code=chosen(selected);
-      if(choice(target,code)?.limit)sizes.set(target.id,code);
+      if(selected!==packs&&target!==packs&&choice(target,code)?.limit)sizes.set(target.id,code);
       if(!lineLimit(target)&&target.limit)sizes.set(target.id,target.choices.find(c=>c.limit)?.code);
       detail(target);list();dialog.scrollTop=y;
       panel.querySelector('[data-format="'+target.id+'"]')?.focus({preventScroll:true});return;
