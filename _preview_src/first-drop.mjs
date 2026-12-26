@@ -35,6 +35,12 @@ export function promoRegular(target, dec) {
   return pick / factor;
 }
 
+export function guestCampaignRegular(target,dec) {
+  const f=10**dec,t=Math.round(target*f),base=Math.round(t/0.75);
+  const candidates=[0,1,-1,2,-2,3,-3,4,-4].map(d=>base+d).filter(u=>u-Math.round(u*15/100)-Math.round(u*10/100)===t);
+  return (candidates.find(u=>[15,10,5].every(p=>(u*p)%100!==50))??candidates[0]??base)/f;
+}
+
 export function quoteUnit(prod, currency, live, status, data) {
   const market = data.markets[currency];
   const factor = 10 ** market.dec;
@@ -421,7 +427,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const amounts=p===single&&trio(p,size)?p.sizes[packCount(p,size)]:choice(p,size)?.prices||p.prices;
     const target=amounts[markets.indexOf(m)];
     if(canonical&&events.length&&promoMode()){
-      const reg=promoRegular(target,precision[m]);
+      const reg=guestCampaignRegular(target,precision[m]);
       const q=quote({regular:{[m]:reg},promoMarkets:markets},m,pricingEvents(),pricingIdentity(),promoData);
       return {...q,target};
     }
@@ -467,12 +473,12 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       const q=quoteItem(p), planned=events.filter(e=>Date.now()<Date.parse(e.endUtc));
       const liveMemberEstimate=!!(setup.publicStore&&setup.previewMember&&ext?.isMember?.());
       const centScale=10**precision[m];
-      const memberEstimate=Math.round(q.finalPrice*centScale*0.95)/centScale;
+      const memberEstimate=quote({regular:{[m]:guestCampaignRegular(q.finalPrice,precision[m])},promoMarkets:markets},m,planned,"qualifying",promoData).finalPrice;
       const memberPriceDisplay=()=>'<small class="campaign-pending">'+tr("Proposed member price · not yet applied at checkout","Precio de miembro previsto · aún no se aplica al pagar")+'</small>'+priceHead(memberEstimate,q.finalPrice,tr("Proposed member price","Precio de miembro previsto"))+'<small class="campaign-pending">'+tr("Current Shopify price: ","Precio actual en Shopify: ")+money(q.finalPrice)+'</small>';
       if(planned.length){
-        const regular=promoRegular(q.finalPrice,precision[m]);
+        const regular=guestCampaignRegular(q.finalPrice,precision[m]);
         const memberPreview=setup.previewMember&&!setup.publicStore&&ext?.isMember?.();
-        const plannedQuote=quote({regular:{[m]:regular},promoMarkets:markets},m,planned,memberPreview?"qualifying":"signed_out",promoData);
+        const plannedQuote=quote({regular:{[m]:regular},promoMarkets:markets},m,planned,(memberPreview||liveMemberEstimate)?"qualifying":"signed_out",promoData);
         return '<div class="price-wrap"><div class="ct-table">'+
           planned.map(e=>'<div class="ct-row"><span class="ct-name">'+e.name[l]+'</span><time class="ct-timer" data-end="'+e.endUtc+'">'+timer(e.endUtc)+'</time><span class="ct-pct">−'+e.pct+'%</span></div>').join("")+
           '<div class="ct-row ct-email"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act">'+(ext?.isMember?.()?badge(setup.publicStore?tr("Signed in","Sesión iniciada"):tr("Member · preview","Miembro · prueba")):'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>')+'</span><span class="ct-pct'+((memberPreview||liveMemberEstimate)?'':' is-muted')+'">−5%</span></div>'+
@@ -756,12 +762,26 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const shipping=!lines.length||subtotal>=threshold*scale?0:Math.round(fee*scale);
     const total=subtotal+shipping;
     const row=(name,amount,cls="")=>'<div class="row bill '+cls+'"><span>'+name+'</span><strong>'+amount+'</strong></div>';
+    const plannedOnly=canonical&&setup.publicStore&&!setup.shopifyPromoSynced&&lines.length&&events.some(e=>Date.now()<Date.parse(e.endUtc));
+    const plannedRegular=plannedOnly?lines.reduce((v,[id,q])=>{const [slug,size]=id.split("~");return v+q*Math.round(guestCampaignRegular(quoteItem(byId.get(slug),size).target,dec)*scale)},0):0;
+    const plannedEvents=plannedOnly?events.filter(e=>Date.now()<Date.parse(e.endUtc)):[];
+    const plannedMember=plannedOnly&&ext?.isMember?.();
+    const plannedSeason=plannedEvents.reduce((v,e)=>v+Math.round(plannedRegular*e.pct/100),0);
+    const plannedMemberOff=plannedMember?Math.round(plannedRegular*5/100):0;
+    const plannedSubtotal=plannedRegular-plannedSeason-plannedMemberOff;
+    const plannedRows=plannedOnly?'<section class="parity-note"><strong>'+tr("Planned offers","Ofertas previstas")+'</strong>'+
+       row(tr("Regular subtotal","Subtotal regular"),money(plannedRegular/scale))+
+       plannedEvents.map(e=>row(e.name[l]+" (-"+e.pct+"%)","-"+money(Math.round(plannedRegular*e.pct/100)/scale),"positive")).join("")+
+       (plannedMember?row(tr("Member discount (-5%)","Descuento de miembro (-5%)"),"-"+money(plannedMemberOff/scale),"positive"):"")+
+       row(tr("Total discount","Descuento total"),"-"+(plannedEvents.reduce((a,e)=>a+e.pct,0)+(plannedMember?5:0))+"%","positive")+
+       row(tr("Planned subtotal","Subtotal previsto"),money(plannedSubtotal/scale))+
+       '<small>'+tr("Not yet applied at checkout. Current payable subtotal below.","Aún no se aplica al pagar. Subtotal actual a continuación.")+'</small></section>':"";
     const hasPromo=canonical&&regularSub>subtotal;
     const discRows=hasPromo?
       row(tr("Regular subtotal","Subtotal regular"),money(regularSub/scale))+
       events.filter(e=>eventOff.get(e.id)).map(e=>row(e.name[l]+" (−"+e.pct+"%)","−"+money(eventOff.get(e.id)/scale),"positive")).join("")+
       (emailOff?row(tr("Member discount (−5%)","Descuento de miembro (−5%)"),"−"+money(emailOff/scale),"positive"):""):"";
-    const totals='<div class="totals">'+discRows+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+
+    const totals='<div class="totals">'+plannedRows+discRows+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+
       row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"),"shipping-bill")+
       row(tr("Estimated total","Total estimado")+" · "+m,money(total/scale),"grand")+'</div>';
     return {held,totals,targetSub,payload:{lines,currency:m,subtotal,regularSub,targetSub,shipping,total}};
