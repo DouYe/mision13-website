@@ -291,7 +291,7 @@ def reject_review_links(site):
     """Fail before uploading if review metadata appears in any launch artifact."""
     if b"/* DROP01_BINDING */ null" not in site[4].get("_preview_src/first-drop.mjs",b""):
         raise ValueError("Launch must not contain private Shopify draft references")
-    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|listingURLs", re.I)
+    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|DROP01_CAPSULE_REVIEW|listingURLs", re.I)
     def inspect(raw):
         text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
         if forbidden.search(text):
@@ -337,6 +337,27 @@ def add_preview_links(preview, raw):
     if len(set(links.values()))!=sum(not item.get("sameProductAs") for item in rows):
         raise ValueError("Unexpected listing reuse")
     return (worker.replace(marker,json.dumps(links,separators=(",",":")).encode()),*preview[1:])
+
+
+def bind_capsule_review(preview, raw):
+    """Private mapping for the two existing options. Never infer the contents of a random pick."""
+    worker = preview[0]
+    marker = b"/* DROP01_CAPSULE_REVIEW */ null"
+    if worker.count(marker) != 1 or b"const PREVIEW = true;" not in worker:
+        raise ValueError("Expected the capsule review marker on the preview worker only")
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Repeated capsule option")
+        return result
+    item = json.loads(raw, object_pairs_hook=unique)
+    if not isinstance(item,dict) or set(item) != {"source", "handle", "single", "four"} or not all(isinstance(v,str) for v in item.values()):
+        raise ValueError("Expected one capsule source and two distinct variants")
+    if (not re.fullmatch(r"https://www\.aliexpress\.(?:us|com)/item/[0-9]{12,18}\.html", item["source"])
+            or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*",item["handle"]) or len(item["handle"]) > 128
+            or item["single"] == item["four"] or not all(re.fullmatch(r"[1-9]\d{12,16}",item[k]) for k in ("single","four"))):
+        raise ValueError("Invalid preview capsule mapping")
+    return (worker.replace(marker,json.dumps(item,separators=(",",":")).encode()),*preview[1:])
 
 
 def prepare_sites(root):
@@ -497,6 +518,10 @@ def main():
         print("Checked review links on the preview Worker only.")
     elif not options.check:
         sys.exit("Missing preview source references")
+    capsule = os.environ.get("DROP01_CAPSULE_REVIEW","").strip()
+    if capsule:
+        preview = bind_capsule_review(preview,capsule)
+        print("Checked two capsule choices on the preview Worker only.")
     reject_review_links(brand)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")

@@ -107,8 +107,36 @@ export function sampleLines(lines,session){
   }
   return count<=9 ? pairs.join(",") : null;
 }
+// Separate preview item. Its variant IDs and supplier reference stay out of customer bundles.
+const capsuleReview = /* DROP01_CAPSULE_REVIEW */ null;
+function capsuleCard(owner){
+  if(!capsuleReview)return null;
+  const text=(en,es)=>({en,es});
+  const photos=["S72f396215b064fe798870033af54601bn","Scd6c2794cff8456b86214592eba2f433M","Se0cb982c47504fcaa6834d9d158633c2r","Safd76573387c48948964dca6ec882ed2G"].map(photoURL);
+  const format=["Fixed-pose display miniature · 18+","Minifigura de exhibición con pose fija · 18+"];
+  const single={
+    code:"single",count:1,label:text("1 random figure","1 al azar"),photo:photos[0],
+    subtitle:text("One of the four designs shown. The design is a surprise.","Recibes una de las cuatro figuras de la foto. El diseño es sorpresa."),
+    spec:["1 miniature, chosen at random","1 minifigura al azar",...format,
+      "You can’t choose the design. Separate singles may repeat.","No se puede elegir el diseño. Si compras varias, pueden repetirse."],
+    prices:[15.99,292,15.99,14653,59.99]
+  };
+  const four={
+    code:"four",count:4,label:text("Full set of 4","Set de 4"),photo:photos[0],
+    subtitle:text("All four designs in one set, one of each.","Los cuatro diseños en un solo set, uno de cada uno."),
+    spec:["4 different miniatures","4 minifiguras diferentes",...format,
+      "A complete set with no duplicates.","El set completo incluye una de cada diseño."],
+    prices:[47.99,866,47.99,45320,179.99]
+  };
+  return {id:"new-capsule-03",type:"anime",tag:text("Anime · Fixed pose","Anime · Pose fija"),
+    title:text("Capsule minis · 03","Minifiguras · Serie 03"),subtitle:single.subtitle,prices:single.prices,
+    spec:single.spec,choices:[single,four],photos,photo:photos[0],linked:true,formatChoice:true,
+    note:listingNotes(new URL(reviewHost+"/"),{"capsule-03":capsuleReview.source})?.["new-capsule-03"],
+    ...(owner?{testCents:{single:433,four:1892},costCents:{single:425,four:1855},freightCents:199}:{})};
+}
 function marketReview(owner){
   return {
+    capsule:capsuleCard(owner),
     characters:characterRecords.map(([code,en,es,format,media])=>({
       id:"new-"+code,title:{en,es},format,type:"anime",reviewOnly:true,choices:[],
       photo:photoURL(media),photos:[photoURL(media)],...(owner?{comparison:compareOptions(code)}:{})
@@ -143,6 +171,15 @@ async function reviewRoute(req,url){
     if(!cart)return denyReview();
     return redirectReview(shopBase+"/cart/"+cart+"?locale="+qs.get("lang"));
   }
+  if(url.pathname==="/try/capsule"){
+    const option=qs.get("option"),view=qs.get("view"),lang=qs.get("lang");
+    if(!capsuleReview||qs.size!==3||!["single","four"].includes(option)||!["en","es"].includes(lang))return denyReview();
+    if(view==="maker")return redirectReview("https://gashapon.jp/products/detail.php?jan_code=4570118246608000");
+    const variant=capsuleReview[option];
+    if(view==="product")return redirectReview(shopBase+"/products/"+capsuleReview.handle+"?variant="+variant);
+    if(view==="checkout")return redirectReview(shopBase+"/cart/"+variant+":1?locale="+lang);
+    return denyReview();
+  }
   if(url.pathname==="/try/compare"){
     const item=qs.get("item"),source=qs.get("source");
     if(qs.size!==2||!Object.hasOwn(alternatives,item)||!Object.hasOwn(alternatives[item].links,source))return denyReview();
@@ -166,8 +203,20 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
   const USD=cents=>"US$"+(cents/100).toFixed(2);
   const pick=(n)=>colors[n]?.[lang()]||"";
   const open=(href,text,cls="sub-action")=>'<a class="'+cls+'" href="'+href+'" rel="noopener noreferrer" target="_blank">'+text+' ↗</a>';
+  function capsuleLinks(p,code){
+    if(!owner||p!==setup.capsule||!p.testCents||!["single","four"].includes(code))return "";
+    const option="/try/capsule?option="+code+"&amp;lang="+lang()+"&amp;view=";
+    const test=USD(p.testCents[code]);
+    const landed=USD(p.costCents[code]+p.freightCents);
+    return '<section class="cap-owner"><small>'+tr("Private · US cost check","Privado · Costos en EE. UU.")+'</small><p>'+
+      tr("Supplier ","Proveedor ")+USD(p.costCents[code])+" + "+USD(p.freightCents)+tr(" shipping = "," de envío = ")+landed+
+      tr(" before tax. Authenticity pending."," antes de impuestos. Autenticidad por verificar.")+'</p><div class="review-map">'+
+      open(option+"product",tr("Shopify item","Ver en Shopify"))+open(option+"maker",tr("Maker’s catalog","Catálogo oficial"))+'</div>'+
+      open(option+"checkout",tr("Private checkout · ","Compra privada · ")+test,"sample-cross")+
+      '<p>'+tr("One selected option at the Shopify test price. Shipping and tax are separate. This does not purchase the preview bag.","Solo la opción elegida al precio de prueba de Shopify. Envío e impuestos aparte. La bolsa de prueba no se incluye.")+'</p></section>';
+  }
   function records(p,choice){
-    if(!owner)return "";
+    if(!owner||p===setup.capsule)return "";
     const codes=choice?.startsWith("pick.")?[...new Set(choice.slice(5).split("."))]:[choice||"default"];
     const stage=p.reviewOnly?tr("On hold","En espera"):p.id==="new-clone-8"?tr("Out of stock","Sin existencias"):tr("Draft","Borrador");
     return '<div class="review-map"><span>'+stage+'</span>'+codes.map(c=>open("/try/record?item="+p.id.slice(4)+"&amp;option="+c,"Shopify"+(codes.length>1?" · "+(p.choices.find(a=>a.code===c)?.label[lang()]||""):""))).join("")+'</div>';
@@ -202,7 +251,7 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
   let counts=colors.map((_,i)=>i===0?1:0);
   const count=()=>counts.reduce((a,b)=>a+b,0);
   const subtotal=()=>colors.reduce((a,c,i)=>a+counts[i]*c.cents,0);
-  const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>04</b></button>'+
+  const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>'+String(characters.length+(setup.capsule?1:0)).padStart(2,'0')+'</b></button>'+
    (owner?'<button class="open-shop" data-shop>'+tr("Buy samples","Comprar muestras")+' <span>↗</span></button>':"")+'</div>';
   function sampleBag(reset=true){
     if(!owner)return;
@@ -225,7 +274,9 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
   function jump(lines){
     if(!owner)return "";
     const refs=[];
-    for(const [key,q] of lines){
+    const entries=[...lines];
+    if(entries.some(([key])=>key.startsWith("new-capsule-03~")))return entries.length===1&&entries[0][1]===1?capsuleLinks(setup.capsule,entries[0][0].split("~")[1]):'<p class="fine">'+tr("Private checkout is available on each eligible product page separately.","La compra privada se realiza por separado en la página de cada producto disponible.")+'</p>';
+    for(const [key,q] of entries){
       const [id,selection]=key.split("~");
       if(id!=="new-figure-kit"||!selection){refs.length=0;break}
       const codes=selection.startsWith("pick.")?selection.slice(5).split("."):[selection];
@@ -282,7 +333,7 @@ function sampleUI({$,tr,lang,setup,show,dialog,resetLink,showDetails,wish,photoT
     }
     return false;
   }
-  return {onShelf,sampleTile,showSample,records,route,click,jump,sampleBag};
+  return {onShelf,sampleTile,showSample,records,route,click,jump,sampleBag,capsuleLinks};
 }
 
 const sampleStyles=`.sample-tools,.review-map,.sample-presets,.sample-row,.related-ref{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -290,6 +341,7 @@ const sampleStyles=`.sample-tools,.review-map,.sample-presets,.sample-row,.relat
 .sample-tools button:hover,.sample-presets button:hover,.sample-cross:hover,.sub-action:hover{border-color:#f0747e}
 .sample-tools b{font-size:11px;color:#ff8890}.sample-tools .open-shop,.sample-cross{background:#102e25;color:#aff6d0;border-color:#30624a}
 .review-map{font:650 12px Inter,system-ui;margin:8px 0 10px;color:#b9c4d8}.sub-action{font-size:12px}
+.cap-owner{margin:14px 0 6px;padding:14px 15px;background:#101f1b;border:1px solid #254b3c;border-radius:14px}.cap-owner small{color:#9ce6c0}.cap-owner p{font:500 12px/1.45 Inter,system-ui;color:#d3dfd9;margin:7px 0}.cap-owner .sample-cross{width:100%;text-align:center;margin:0}.cap-owner .review-map{margin:8px 0}
 #grid .ref-card{background:linear-gradient(155deg,#1b1e27,#11141b);display:flex;flex-direction:column}
 #grid .ref-card .card .picture{aspect-ratio:1.03}#grid .ref-card .picture img{background:#fff;object-fit:contain}
 #grid .ref-card .tile{margin-top:auto}.review-label{color:#f9cc86;background:#2e241b;padding:12px;border-radius:10px;font:650 12px/1.4 Inter,system-ui;margin:8px 0 12px}

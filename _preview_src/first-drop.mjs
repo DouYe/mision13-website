@@ -261,6 +261,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
   if(extend&&setup){
     items.splice(1,0,...setup.characters.slice(0,2));
     items.splice(6,0,...setup.characters.slice(2));
+    if(setup.capsule)items.splice(1,0,setup.capsule);
   }
   const byId=new Map(items.map(p=>[p.id,p]));
   const dialog=$("dialog"),panel=$("#panel");
@@ -379,6 +380,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
         '<div class="set-name">'+c.label[l]+'</div>')+summary+
         (active!==9&&single?'<button class="alternative" data-configure="'+active+'">'+tr("Pick my own colors","Elegir mis colores")+' ↗</button>':"");
     }
+    if(p.formatChoice)return '<div class="option-label">'+tr("Choose a format","Elige una presentación")+'</div>'+buttons(p.choices,false);
     const color='<div class="option-label">'+tr("Color","Color")+'</div>';
     if(p!==single)return color+buttons(p.choices,true)+summary;
     const mode=countButtons([1,2,3,6],tr("How many figures?","¿Cuántas figuras?"));
@@ -403,8 +405,8 @@ function start(quote,trioPicks,canonicalDrop,extend){
     const subset=items.filter(p=>filter==="all" || p.type===filter || (filter==="saved" && saved.has(p.id)));
     $("#filters").innerHTML=Object.entries(tabs).map(([id,t])=>'<button data-filter="'+id+'" aria-pressed="'+(id===filter)+'">'+(id==="saved"?icon(heart,saved.size>0)+'<span class="saved-label">'+t+'</span> '+saved.size:t)+'</button>').join("");
     $("#heading").innerHTML=filter==="anime"?'<h2>'+tabs.anime+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview","Vista previa")+'</small>':'<h2>'+tr("New arrivals","Novedades")+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview prices","Precios estimados")+' · '+m+'</small>';
-    if(ext)$("#mode").hidden=filter==="anime";
-    $("#grid").innerHTML=subset.map((p,i)=>p.reviewOnly?ext.sampleTile(p):'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span></span></button>'+wish(p)+
+    if(ext)$("#mode").hidden=filter==="anime"&&!setup.capsule;
+    $("#grid").innerHTML=subset.map((p,i)=>p.reviewOnly?ext.sampleTile(p):'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span></span></button>'+wish(p)+
     '<div class="tile">'+offerBox(p)+'<button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>').join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
     bag();
   }
@@ -444,9 +446,9 @@ function start(quote,trioPicks,canonicalDrop,extend){
     resetLink(link,true);
     const pictures=photos(p);
     if(activeImage>=pictures.length)activeImage=0;
-    const showsGroup=(p===packs&&(option.code==="surprise"||option.code==="6"||!option.photos&&activeImage>0))||
+    const showsGroup=(p.formatChoice&&option.count===1)||(p===packs&&(option.code==="surprise"||option.code==="6"||!option.photos&&activeImage>0))||
       (p.id==="new-hoodie"&&activeImage>0)||(p===single&&chosen(p)==="rig"&&activeImage>0)||(p.id==="new-mech-stand"&&activeImage>0);
-    const caption=showsGroup?tr("For reference","Referencia"):tr("Product photo","Foto del producto");
+    const caption=p.formatChoice&&option.count===1?tr("1 of 4 · random","1 de 4 · al azar"):showsGroup?tr("For reference","Referencia"):tr("Product photo","Foto del producto");
     const g=custom?"":'<div class="strip">'+(pictures.length>1?pictures.map((file,i)=>'<button aria-label="'+tr("View ","Vista ")+(i+1)+'" data-slide="'+i+'" aria-pressed="'+(i===activeImage)+'">'+photoTag(file,"",true)+'</button>').join(""):"")+'<span>'+caption+'</span></div>';
     const stage=custom?'<div class="trio-stage line-'+custom.length+'">'+custom.map((c,i)=>'<button class="pose" data-slot="'+i+'" aria-pressed="'+(i===slot)+'" aria-label="'+tr("Select figure ","Elegir figura ")+(i+1)+'">'+cellPhoto(c)+'<b>'+(i+1)+'</b></button>').join("")+'<button class="zoom-pick expand" data-full aria-label="'+tr("Enlarge image","Ampliar imagen")+'">⤢</button></div>':
       '<button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>';
@@ -455,7 +457,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       ((option?.note||p.note)?.[l]||"")+(ext?.records(p,selection)||"")+(custom?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
       chooser(p)+
       offerBox(p)+details(p)+'<p class="fine">'+tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos.")+'</p>'+
-      '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to preview bag","Agregar a bolsa de prueba")+'"><span>'+tr("Add to test bag","Bolsa de prueba")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div>'+((p===single||p===packs)&&ext?ext.jump([[key(p),1]]):"")+'</div>');
+      '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to preview bag","Agregar a bolsa de prueba")+'"><span>'+tr("Add to test bag","Bolsa de prueba")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div>'+((p===single||p===packs||p.formatChoice)&&ext?ext.jump([[key(p),1]]):"")+'</div>');
   }
   function review(){
     selected=null;resetLink("bag",true);

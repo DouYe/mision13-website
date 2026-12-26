@@ -35,6 +35,18 @@ def verify():
         raise AssertionError("The main Worker accepted Shopify references")
     assert b"PREVIEW_LISTING_URLS" in preview[0]
     assert b"PREVIEW_LISTING_URLS" not in brand[0]
+    capsule={"source":fixture.decode(),"handle":"test-minis-03","single":"12000000000001","four":"12000000000002"}
+    combined=deploy.bind_capsule_review(preview, json.dumps(capsule))
+    assert fixture in combined[0] and b"DROP01_CAPSULE_REVIEW" not in combined[0]
+    for site,raw in [(brand,json.dumps(capsule)),(preview,"{}"),(preview,"[]"),(preview,json.dumps(capsule)[:-1]+',"single":"12000000000001"}')] + [
+        (preview,json.dumps({**capsule,**change})) for change in ({"source":"https://example.org/"},{"handle":"test?qty=1"},
+            {"single":capsule["four"]},{"single":None},{"four":"0"},{"four":"12345678912345:3"},{"other":True})]:
+        try:
+            deploy.bind_capsule_review(site,raw)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Expected the capsule validation to stop this deployment")
     try:
         deploy.add_preview_links(brand,"{}")
     except ValueError:

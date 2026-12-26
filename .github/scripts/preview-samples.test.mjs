@@ -85,6 +85,40 @@ test("Different retail models have owner-only comparisons and fixed, separate li
   for(const val of ["ref-04&source=mx","ref-01&source=constructor","ref-01&source=unknown","__proto__&source=us","ref-04&source=us&source=mx"])
     assert.equal((await get(worker,"/try/compare?item="+val,sessionCookie)).status,404);
 });
+test("Capsules keep seller links in review, and send only the selected SKU to private Shopify",async()=>{
+  const mapping={single:fake(501),four:fake(502),source:"https://www.aliexpress.us/item/1234567890123456.html",handle:"test-minis-03"};
+  const sample=(await import(code(module.replace("/* DROP01_CAPSULE_REVIEW */ null",JSON.stringify(mapping))))).default;
+  const base="/try/capsule?option=";
+  for(const preview of ["/?lang=en&currency=USD","/index.html?lang=es&currency=MXN"]){
+    for(const headers of [{},sessionCookie]){
+      const doc=await (await get(sample,preview,headers)).text(),{setup}=unpack(doc);
+      const cap=setup.capsule;
+      assert.ok(cap.linked&&!cap.reviewOnly&&cap.formatChoice);
+      assert.equal(cap.photos.length,4);
+      assert.deepEqual(cap.choices.map(x=>[x.code,x.count,x.prices[0],x.prices[1]]),[["single",1,15.99,292],["four",4,47.99,866]]);
+      assert.equal(!!cap.testCents,headers===sessionCookie);
+      assert.equal(!!cap.costCents,headers===sessionCookie);
+      assert.ok(!doc.includes(mapping.single)&&!doc.includes(mapping.four)&&!doc.includes(mapping.handle));
+      assert.ok(["en","es"].every(lang=>cap.note[lang].includes(mapping.source)&&cap.note[lang].includes("noreferrer")));
+    }
+  }
+  for(const option of ["single","four"])for(const lang of ["en","es"])for(const view of ["checkout","maker","product"]){
+    const path=base+option+"&lang="+lang+"&view="+view;
+    assert.equal((await get(sample,path)).status,404);
+    assert.equal((await sample.fetch(new Request("https://mision13.com"+path,{headers:sessionCookie}),{},{})).status,404);
+    assert.equal((await get(worker,path,sessionCookie)).status,404);
+    const result=await get(sample,path,sessionCookie);
+    assert.equal(result.status,303);
+    const shop="https://nmx7ht-xp.myshopify.com";
+    if(view==="checkout")assert.equal(result.headers.get("Location"),shop+"/cart/"+mapping[option]+":1?locale="+lang);
+    if(view==="product")assert.equal(result.headers.get("Location"),shop+"/products/"+mapping.handle+"?variant="+mapping[option]);
+    if(view==="maker")assert.equal(new URL(result.headers.get("Location")).hostname,"gashapon.jp");
+  }
+  for(const option of ["ref-01","__proto__","constructor","all","handle","source","four&option=single","four&qty=2","SINGLE","four.1"])
+    assert.equal((await get(sample,base+option+"&lang=es&view=checkout",sessionCookie)).status,404);
+  for(const alt of ["single&lang=en&view=checkout&next=example.org","four&lang=de&view=checkout","single&lang=en&view=buy"])
+    assert.equal((await get(sample,base+alt,sessionCookie)).status,404);
+});
 test("Real cart enforces exact supplier caps, quantities and locale",async()=>{
   const path="/try/bag?items=white.1,red.2&lang=es";
   assert.equal((await get(worker,path)).status,404);
