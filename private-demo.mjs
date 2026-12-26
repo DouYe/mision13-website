@@ -1,9 +1,9 @@
 /* MISIÓN13 · Sanitized, unlisted mobile storefront & campaign preview demo.
  * Unlisted capability route only (SHA-256 digest checked); no login required.
  * Customer-facing demonstration only: cleared first-party catalog & imagery,
- * fixed 7-day UTC preview campaign timers, uniform additive order discounts,
- * optional simulated first-time email toggle (no input/storage/transmission),
- * and zero-payment in-memory sandbox checkout.
+ * fixed 7-day UTC preview campaign timers, combined #3+#5 integrated coupon table,
+ * uniform additive order discounts (-15% + -10% = -25%, optional -5% signup = -30%),
+ * and zero-payment in-memory sandbox checkout (zero PII, zero forms/inputs).
  */
 
 const HOSTS = new Set(["mision13.com", "www.mision13.com"]);
@@ -19,7 +19,7 @@ const NOT_FOUND_HEADERS = {
 
 const DEMO_DATA = {
   launchTargetUtc: "2026-12-27T18:41:00Z",
-  emailSignupPct: 10,
+  emailSignupPct: 5,
   markets: {
     USD: {
       code: "USD", label: "USD · US", symbol: "$", dec: 2, fee: 5.99, threshold: 33,
@@ -64,7 +64,7 @@ const DEMO_DATA = {
       pct: 15,
       startUtc: "2026-12-27T18:41:00Z",
       endUtc: "2027-01-03T18:41:00Z",
-      name: { es: "Estreno", en: "Launch" },
+      name: { es: "Lanzamiento", en: "Launch" },
     },
     {
       id: "new_year_eve",
@@ -78,8 +78,8 @@ const DEMO_DATA = {
   presets: [
     { id: "sim_7d", utc: "2026-12-27T19:01:00Z", label: { es: "Simulado · 7d (−25%)", en: "Simulated · 7d (−25%)" } },
     { id: "live", utc: null, label: { es: "Reloj real (hoy)", en: "Live Clock (Today)" } },
-    { id: "sim_ny_only", utc: "2027-01-03T18:45:00Z", label: { es: "Simulado · Fin Estreno (−10%)", en: "Simulated · New Year Only (−10%)" } },
-    { id: "sim_ended", utc: "2027-01-04T00:00:00Z", label: { es: "Simulado · Post-evento (Regular)", en: "Simulated · After Sale (Regular)" } },
+    { id: "sim_ny_only", utc: "2027-01-03T18:45:00Z", label: { es: "Simulado · Fin Lanzam. (−10%)", en: "Simulated · New Year Only (−10%)" } },
+    { id: "sim_ended", utc: "2027-01-04T00:00:00Z", label: { es: "Simulado · Post-evento", en: "Simulated · After Sale" } },
   ],
   products: [
     {
@@ -93,7 +93,7 @@ const DEMO_DATA = {
         en: "Articulated figure (~13.5 cm) · hands & accessories included",
       },
       regular: { USD: 23.99, MXN: 479, EUR: 23.99, CLP: 22990, PEN: 84.9 },
-      promoMarkets: ["USD", "EUR", "PEN"],
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         { id: "red", swatch: "#e11d28", label: { es: "Rojo", en: "Red" }, images: ["/catalog/assets/squad-red.jpg"] },
         { id: "blue", swatch: "#2563eb", label: { es: "Azul", en: "Blue" }, images: ["/catalog/assets/squad-blue.jpg"] },
@@ -144,7 +144,7 @@ const DEMO_DATA = {
       },
       basis: { USD: 60.97, MXN: 1217, EUR: 60.97, CLP: 58970, PEN: 217.7 },
       regular: { USD: 39.99, MXN: 799, EUR: 39.99, CLP: 37990, PEN: 149.9 },
-      promoMarkets: ["USD", "EUR", "PEN"],
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "duo-rb",
@@ -369,7 +369,7 @@ const DEMO_DATA = {
         en: "Snap-fit articulated pose stand (figure not included)",
       },
       regular: { USD: 12.99, MXN: 259, EUR: 12.99, CLP: 12990, PEN: 47.9 },
-      promoMarkets: ["USD", "EUR", "PEN"],
+      promoMarkets: ["USD", "EUR", "PEN", "CLP"],
       variants: [
         {
           id: "stand-13",
@@ -481,6 +481,7 @@ function clientApp() {
     simAnchorUtc: initialPreset.utc ? Date.parse(initialPreset.utc) : null,
     simStartReal: Date.now(),
     simEmailSignup: false,
+    signupToastVisible: false,
     selectedVariant: new Map(),
     cart: new Map(),
     wishlist: new Set(),
@@ -497,21 +498,26 @@ function clientApp() {
       bannerLive: "VISTA PREVIA NO LISTADA · RELOJ REAL · SIN PEDIDOS REALES",
       heroTitle: "Figuras originales MISIÓN13",
       launchIn: "Lanzamiento en",
-      launchReached: "Vista previa · precio regular",
       simStatus: "Simulación 7 días (no vigente hoy)",
       liveStatus: "Reloj real (hoy)",
       toggleToLive: "Reloj real",
       toggleToSim: "Simular 7d",
-      emailCtaText: "Primera compra: −10% extra por correo en carrito (demo sin suscripción)",
-      emailCtaOff: "Simular −10%",
-      emailCtaOn: "−10% activo",
+      signupToastOn: "Registro simulado activo (−5% extra en memoria · sin correo ni envío de datos).",
+      signupToastOff: "Registro simulado desactivado.",
       tabs: { all: "Todo", bundles: "Packs", core: "Base 13", bosses: "Jefes", accessories: "Soporte", concepts: "Conceptos" },
-      freeShip: "Envío gratis",
-      stdShip: "+ envío",
+      regularPrice: "Precio regular",
+      emailRow: "Registro por email",
+      signUpBtn: "Suscribirme",
+      activeBtn: "Activado ✓",
       totalDiscount: "Descuento total",
-      regularNote: "Precio regular",
-      excludedNote: "Precio regular · excluido de la oferta",
-      addToCart: "Agregar al carrito demo",
+      discountedPrice: "Precio con descuentos",
+      regularOnlyPrice: "Precio regular",
+      excludedBadge: "Excluido de esta oferta",
+      shippingLbl: "Envío",
+      taxesLbl: "Impuestos",
+      taxesVal: "Se calculan al pagar",
+      freeShip: "Gratis",
+      addToCart: "Agregar al carrito",
       addedInCart: "En carrito",
       conceptsTitle: "Próximos conceptos originales (En desarrollo)",
       conceptsLead: "Diseños conceptuales en evaluación. Tu interés se guarda solo en esta pestaña.",
@@ -519,13 +525,14 @@ function clientApp() {
       saveInterest: "Me interesa",
       savedInterest: "Guardado en esta pestaña",
       cartTitle: "Carrito simulado",
-      cartEmpty: "Tu carrito de demostración está vacío. Agrega cualquier figura o pack para probar los descuentos.",
+      cartEmpty: "Tu carrito de demostración está vacío. Agrega cualquier figura o pack para probar la tabla de descuentos.",
       cartSub: "Subtotal regular",
-      cartEmailRow: "1.ª compra correo (demo −10%)",
-      cartEmailBoxTitle: "Descuento opcional 1.ª vez por correo (−10%)",
-      cartEmailBoxSub: "Simulación en memoria · sin campo de correo ni envío de datos.",
+      cartEmailRow: "Registro por email (demo −5%)",
+      cartEmailBoxTitle: "Registro por email opcional (−5%)",
+      cartEmailBoxSub: "Simulación en memoria · sin campo de correo, guardado ni suscripción.",
       cartEmailNoteExcluded: "Solo aplica a artículos elegibles en este mercado.",
-      cartShip: "Envío estándar estimado",
+      cartShip: "Envío",
+      cartTaxes: "Impuestos",
       cartFree: "Gratis",
       cartTotal: "Total simulado",
       cartShipUnlocked: "Envío estándar gratis desbloqueado",
@@ -551,7 +558,7 @@ function clientApp() {
       barEmpty: "Carrito demo vacío",
       barItems: "{n} en carrito",
       viewCart: "Ver carrito",
-      footerNote: "MISIÓN13 · Vista previa privada no indexada (noindex). Demostración visual de figuras originales y calendario simulado; sin pagos ni pedidos reales.",
+      footerNote: "MISIÓN13 · Vista previa privada no indexada (noindex). Descuentos simulados; registro opcional de 5 puntos adicionales sujeto a elegibilidad, sin pagos ni pedidos reales.",
       ageNote: "Coleccionables articulados · recomendados para mayores de 14 años.",
     },
     en: {
@@ -559,21 +566,26 @@ function clientApp() {
       bannerLive: "UNLISTED PREVIEW · LIVE CLOCK · NO REAL ORDERS",
       heroTitle: "Original MISIÓN13 figures",
       launchIn: "Launch in",
-      launchReached: "Preview · regular pricing",
       simStatus: "Simulated 7-day window (not live today)",
       liveStatus: "Live clock (today)",
       toggleToLive: "Live Clock",
       toggleToSim: "Simulate 7d",
-      emailCtaText: "First-time signup: extra −10% in cart (sandbox toggle, no email sent)",
-      emailCtaOff: "Simulate −10%",
-      emailCtaOn: "−10% active",
+      signupToastOn: "Simulated sign-up active (extra −5% in memory · no email or data sent).",
+      signupToastOff: "Simulated sign-up turned off.",
       tabs: { all: "All", bundles: "Packs", core: "Base 13", bosses: "Bosses", accessories: "Stand", concepts: "Concepts" },
-      freeShip: "Free shipping",
-      stdShip: "+ shipping",
+      regularPrice: "Regular price",
+      emailRow: "Email sign-up",
+      signUpBtn: "Sign up",
+      activeBtn: "Active ✓",
       totalDiscount: "Total discount",
-      regularNote: "Regular price",
-      excludedNote: "Regular price · excluded from promo",
-      addToCart: "Add to demo cart",
+      discountedPrice: "Discounted price",
+      regularOnlyPrice: "Regular price",
+      excludedBadge: "Excluded from promo",
+      shippingLbl: "Shipping",
+      taxesLbl: "Taxes",
+      taxesVal: "Calculated at checkout",
+      freeShip: "Free",
+      addToCart: "Add to cart",
       addedInCart: "In cart",
       conceptsTitle: "Upcoming original concepts (In development)",
       conceptsLead: "Concept previews in development. Tapping interest stays only in this tab.",
@@ -581,13 +593,14 @@ function clientApp() {
       saveInterest: "Save interest",
       savedInterest: "Saved in this tab",
       cartTitle: "Simulated cart",
-      cartEmpty: "Your demo cart is empty. Add any figure or pack to test additive discounts and shipping.",
+      cartEmpty: "Your demo cart is empty. Add any figure or pack to test the coupon table and shipping.",
       cartSub: "Regular subtotal",
-      cartEmailRow: "First-time email (demo −10%)",
-      cartEmailBoxTitle: "Optional first-time email signup (−10%)",
-      cartEmailBoxSub: "In-memory toggle only · no email input, storage, or subscription.",
+      cartEmailRow: "Email sign-up (demo −5%)",
+      cartEmailBoxTitle: "Optional email sign-up (−5%)",
+      cartEmailBoxSub: "In-memory simulation · no email input, storage, or subscription.",
       cartEmailNoteExcluded: "Applies only to promo-eligible items in this market.",
-      cartShip: "Estimated standard shipping",
+      cartShip: "Shipping",
+      cartTaxes: "Taxes",
       cartFree: "Free",
       cartTotal: "Simulated total",
       cartShipUnlocked: "Free standard shipping unlocked",
@@ -613,7 +626,7 @@ function clientApp() {
       barEmpty: "Demo cart empty",
       barItems: "{n} in cart",
       viewCart: "Open cart",
-      footerNote: "MISIÓN13 · Unlisted noindex preview. Visual demonstration of original figures and simulated 7-day calendar; real checkout and payments are disabled.",
+      footerNote: "MISIÓN13 · Unlisted noindex preview. Simulated discounts; optional extra 5-point sign-up bonus subject to eligibility, with zero real orders or payments.",
       ageNote: "Articulated collectibles · recommended for ages 14+.",
     },
   };
@@ -641,25 +654,15 @@ function clientApp() {
     return (neg ? "−" : "") + m.symbol + parts.join(".");
   }
 
-  function fmtCompactTimer(ms) {
+  // Exact mockup format: "6d 23:40:10" ticking every second
+  function fmtTableTimer(ms) {
     const sec = Math.max(0, Math.floor(ms / 1000));
     const pad = n => String(n).padStart(2, "0");
-    if (sec >= 86400) {
-      const d = Math.floor(sec / 86400);
-      const h = Math.floor((sec % 86400) / 3600);
-      const m = Math.floor((sec % 3600) / 60);
-      const s = sec % 60;
-      return d + "d " + h + "h " + pad(m) + ":" + pad(s);
-    }
-    if (sec >= 3600) {
-      const h = Math.floor(sec / 3600);
-      const m = Math.floor((sec % 3600) / 60);
-      const s = sec % 60;
-      return h + "h " + pad(m) + ":" + pad(s);
-    }
-    const m = Math.floor(sec / 60);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
-    return pad(m) + "m " + pad(s) + "s";
+    return d + "d " + pad(h) + ":" + pad(m) + ":" + pad(s);
   }
 
   function fmtLaunchClock(ms) {
@@ -685,18 +688,25 @@ function clientApp() {
     const regular = prod.regular[cur];
     const eligible = isEligible(prod, cur);
     const live = eligible ? activeEvents(ms) : [];
-    const tags = [];
+    const promoActive = live.length > 0;
+    const emailApplied = eligible && promoActive && state.simEmailSignup;
+    const rows = [];
     let totalOff = 0;
     let totalPct = 0;
     for (const ev of live) {
       const off = roundMarket(regular * (ev.pct / 100), m.dec);
       totalOff = roundMarket(totalOff + off, m.dec);
       totalPct += ev.pct;
-      tags.push({ ev, pct: ev.pct, off, remainingMs: Math.max(0, Date.parse(ev.endUtc) - ms) });
+      rows.push({ ev, pct: ev.pct, off, remainingMs: Math.max(0, Date.parse(ev.endUtc) - ms) });
+    }
+    if (emailApplied) {
+      const off = roundMarket(regular * (DATA.emailSignupPct / 100), m.dec);
+      totalOff = roundMarket(totalOff + off, m.dec);
+      totalPct += DATA.emailSignupPct;
     }
     const finalPrice = roundMarket(Math.max(0, regular - totalOff), m.dec);
     const shipsFree = prod.isPack || finalPrice >= m.threshold;
-    return { regular, finalPrice, eligible, tags, totalOff, totalPct, shipsFree };
+    return { regular, finalPrice, eligible, promoActive, emailApplied, rows, totalOff, totalPct, shipsFree };
   }
 
   function computeCart(ms) {
@@ -707,6 +717,7 @@ function clientApp() {
     let qtyTotal = 0;
     let hasPack = false;
     const live = activeEvents(ms);
+    const anyCampaign = live.length > 0;
 
     for (const [key, qty] of state.cart) {
       if (qty <= 0) continue;
@@ -719,10 +730,10 @@ function clientApp() {
       const lineReg = roundMarket(unitReg * qty, m.dec);
       if (prod.isPack) hasPack = true;
       regularSub = roundMarket(regularSub + lineReg, m.dec);
-      if (eligible) eligibleSub = roundMarket(eligibleSub + lineReg, m.dec);
+      if (eligible && anyCampaign) eligibleSub = roundMarket(eligibleSub + lineReg, m.dec);
 
       let unitOff = 0;
-      if (eligible) {
+      if (eligible && anyCampaign) {
         for (const ev of live) unitOff = roundMarket(unitOff + roundMarket(unitReg * (ev.pct / 100), m.dec), m.dec);
         if (state.simEmailSignup) unitOff = roundMarket(unitOff + roundMarket(unitReg * (DATA.emailSignupPct / 100), m.dec), m.dec);
       }
@@ -736,7 +747,7 @@ function clientApp() {
     const discLines = [];
     let totalSaved = 0;
     let totalPct = 0;
-    if (eligibleSub > 0) {
+    if (eligibleSub > 0 && anyCampaign) {
       for (const ev of live) {
         const amt = roundMarket(eligibleSub * (ev.pct / 100), m.dec);
         if (amt > 0) {
@@ -763,7 +774,7 @@ function clientApp() {
     const toFree = freeShip ? 0 : roundMarket(Math.max(0, m.threshold - netSub), m.dec);
     const grandTotal = roundMarket(netSub + shipping, m.dec);
     return {
-      lines, qtyTotal, regularSub, eligibleSub, allEligible, discLines,
+      lines, qtyTotal, regularSub, eligibleSub, allEligible, anyCampaign, discLines,
       totalSaved, totalPct, effPct, netSub, freeShip, shipping, toFree, grandTotal,
     };
   }
@@ -811,10 +822,14 @@ function clientApp() {
       '<button type="button" class="preset-btn' + (state.presetId === p.id ? " is-active" : "") + '" data-preset="' + esc(p.id) + '">' + esc(p.label[state.lang]) + "</button>"
     ).join("");
 
-    document.getElementById("email-cta-text").textContent = copy.emailCtaText;
-    const emailBtn = document.getElementById("email-cta-btn");
-    emailBtn.textContent = state.simEmailSignup ? copy.emailCtaOn : copy.emailCtaOff;
-    emailBtn.className = "email-toggle" + (state.simEmailSignup ? " is-on" : "");
+    const toast = document.getElementById("signup-toast");
+    if (state.signupToastVisible) {
+      toast.hidden = false;
+      toast.className = "signup-toast" + (state.simEmailSignup ? " is-on" : "");
+      toast.textContent = state.simEmailSignup ? copy.signupToastOn : copy.signupToastOff;
+    } else {
+      toast.hidden = true;
+    }
   }
 
   function renderTabs() {
@@ -844,14 +859,6 @@ function clientApp() {
         const key = prod.id + "::" + variant.id;
         const inCart = state.cart.get(key) || 0;
 
-        const shipChip = priced.shipsFree
-          ? '<span class="ship-chip is-free">' + esc(copy.freeShip) + "</span>"
-          : '<span class="ship-chip">' + esc(copy.stdShip + " " + fmtMoney(m.fee)) + "</span>";
-
-        const basisHtml = prod.basis
-          ? '<div class="basis-line">' + esc(prod.basisLabel[state.lang]) + ": <strong>" + esc(fmtMoney(prod.basis[state.currency])) + "</strong></div>"
-          : "";
-
         const variantsHtml = prod.variants.length > 1
           ? '<div class="variant-row">' + prod.variants.map(v => {
               const sw = v.swatch ? '<span class="swatch" style="background:' + esc(v.swatch) + '"></span>' : "";
@@ -859,31 +866,70 @@ function clientApp() {
             }).join("") + "</div>"
           : "";
 
-        let promoCompactHtml = "";
-        if (priced.tags.length > 0) {
-          const tagsHtml = priced.tags.map(tag =>
-            '<span class="promo-tag">' +
-              esc(tag.ev.name[state.lang] + " −" + tag.pct + "% · ") +
-              '<b data-timer-end="' + esc(tag.ev.endUtc) + '">' + esc(fmtCompactTimer(tag.remainingMs)) + "</b>" +
-            "</span>"
+        let priceBlockHtml = "";
+        if (priced.promoActive) {
+          const eventRowsHtml = priced.rows.map(r =>
+            '<div class="ct-row">' +
+              '<span class="ct-name">' + esc(r.ev.name[state.lang]) + "</span>" +
+              '<span class="ct-timer" data-timer-end="' + esc(r.ev.endUtc) + '">' + esc(fmtTableTimer(r.remainingMs)) + "</span>" +
+              '<span class="ct-pct">−' + r.pct + "%</span>" +
+            "</div>"
           ).join("");
-          promoCompactHtml =
-            '<div class="promo-tags">' + tagsHtml + "</div>" +
-            '<div class="total-line">' + esc(copy.totalDiscount + " −" + priced.totalPct + "%") + "</div>";
-        } else if (anyActive && !priced.eligible) {
-          promoCompactHtml = '<div class="reg-note">' + esc(copy.excludedNote) + "</div>";
+
+          const emailRowHtml =
+            '<div class="ct-row ct-email' + (priced.emailApplied ? " is-active" : "") + '">' +
+              '<span class="ct-name">' + esc(copy.emailRow) + "</span>" +
+              '<span class="ct-act"><button type="button" class="' + (priced.emailApplied ? "signup-active-btn" : "signup-cta-btn") + '" data-toggle-signup="1">' +
+                esc(priced.emailApplied ? copy.activeBtn : copy.signUpBtn) +
+              "</button></span>" +
+              '<span class="ct-pct' + (priced.emailApplied ? "" : " is-muted") + '">−' + DATA.emailSignupPct + "%</span>" +
+            "</div>";
+
+          priceBlockHtml =
+            '<div class="ct-table">' +
+              '<div class="ct-row ct-reg">' +
+                '<span class="ct-name">' + esc(copy.regularPrice) + "</span>" +
+                '<span class="ct-reg-val">' + esc(fmtMoney(priced.regular)) + "</span>" +
+              "</div>" +
+              eventRowsHtml +
+              emailRowHtml +
+              '<div class="ct-row ct-total">' +
+                '<span class="ct-name">' + esc(copy.totalDiscount) + "</span>" +
+                '<span class="ct-pct is-total">−' + priced.totalPct + "%</span>" +
+              "</div>" +
+            "</div>" +
+            '<div class="final-frame">' +
+              '<strong class="final-num">' + esc(fmtMoney(priced.finalPrice)) + "</strong>" +
+              '<span class="final-lbl">' + esc(copy.discountedPrice) + "</span>" +
+            "</div>";
         } else {
-          promoCompactHtml = '<div class="reg-note">' + esc(copy.regularNote) + "</div>";
+          const statusLbl = anyActive && !priced.eligible ? copy.excludedBadge : copy.regularOnlyPrice;
+          priceBlockHtml =
+            '<div class="final-frame is-regular">' +
+              '<strong class="final-num">' + esc(fmtMoney(priced.regular)) + "</strong>" +
+              '<span class="final-lbl">' + esc(statusLbl) + "</span>" +
+            "</div>";
         }
 
-        const totalBadge = priced.totalPct > 0
-          ? '<span class="save-badge">−' + priced.totalPct + "%</span>"
+        const basisHtml = prod.basis
+          ? '<div class="meta-row"><span>' + esc(prod.basisLabel[state.lang]) + '</span><strong>' + esc(fmtMoney(prod.basis[state.currency])) + "</strong></div>"
           : "";
+
+        const shipVal = priced.shipsFree
+          ? '<strong class="is-free">' + esc(copy.freeShip) + "</strong>"
+          : '<strong>+' + esc(fmtMoney(m.fee)) + "</strong>";
+
+        const metaRowsHtml =
+          '<div class="meta-rows">' +
+            basisHtml +
+            '<div class="meta-row"><span>' + esc(copy.shippingLbl) + "</span>" + shipVal + "</div>" +
+            '<div class="meta-row"><span>' + esc(copy.taxesLbl) + '</span><strong>' + esc(copy.taxesVal) + "</strong></div>" +
+          "</div>";
 
         const btnLabel = inCart > 0 ? copy.addedInCart + " (" + inCart + ") · +1" : copy.addToCart;
 
         return (
-          '<article class="card">' +
+          '<article class="card" data-prod-id="' + esc(prod.id) + '">' +
             '<div class="card-media">' +
               renderMedia(variant.images, prod.title[state.lang]) +
               '<span class="card-badge">' + esc(prod.badge[state.lang]) + "</span>" +
@@ -892,18 +938,7 @@ function clientApp() {
               '<h3>' + esc(prod.title[state.lang]) + "</h3>" +
               '<p class="card-sub">' + esc(prod.subtitle[state.lang]) + "</p>" +
               variantsHtml +
-              '<div class="price-panel' + (priced.totalPct > 0 ? " has-promo" : "") + '">' +
-                '<div class="price-top">' +
-                  '<div class="price-nums">' +
-                    '<strong class="price-now">' + esc(fmtMoney(priced.finalPrice)) + "</strong>" +
-                    (priced.totalOff > 0 ? '<span class="price-was">' + esc(fmtMoney(priced.regular)) + "</span>" : "") +
-                    totalBadge +
-                  "</div>" +
-                  shipChip +
-                "</div>" +
-                promoCompactHtml +
-                basisHtml +
-              "</div>" +
+              '<div class="price-wrap">' + priceBlockHtml + metaRowsHtml + "</div>" +
               '<button type="button" class="add-btn' + (inCart > 0 ? " is-added" : "") + '" data-add="' + esc(key) + '">' + esc(btnLabel) + "</button>" +
             "</div>" +
           "</article>"
@@ -952,7 +987,9 @@ function clientApp() {
           '<div class="sum-row"><span>' + esc(copy.sbDestLbl) + '</span><strong>' + esc(ord.country) + "</strong></div>" +
           '<div class="sum-row"><span>' + esc(copy.sbShipLbl) + '</span><strong>' + esc(ord.eta) + "</strong></div>" +
           (ord.discSummary ? '<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>' + esc(ord.discSummary) + "</strong></div>" : "") +
-          '<div class="sum-row"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(ord.totalFmt) + "</strong></div>" +
+          '<div class="sum-row"><span>' + esc(copy.cartShip) + '</span><strong>' + esc(ord.shipFmt) + "</strong></div>" +
+          '<div class="sum-row"><span>' + esc(copy.cartTaxes) + '</span><strong>' + esc(copy.taxesVal) + "</strong></div>" +
+          '<div class="sum-row is-grand"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(ord.totalFmt) + "</strong></div>" +
           '<div class="sum-row is-disc"><span>' + esc(copy.sbCharged) + '</span><strong>' + esc(fmtMoney(0, ord.currency)) + "</strong></div>" +
         "</div>" +
         '<div class="cart-lines">' + ord.items.map(it =>
@@ -979,14 +1016,16 @@ function clientApp() {
       const pctLabel = cart.allEligible ? "−" + cart.totalPct + "%" : "−" + cart.effPct + "%";
       summaryRows.push('<div class="sum-row is-total-disc"><span>' + esc(copy.totalDiscount) + '</span><strong>' + esc(pctLabel + " (" + fmtMoney(-cart.totalSaved) + ")") + "</strong></div>");
     }
-    summaryRows.push('<div class="sum-row"><span>' + esc(copy.cartShip) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : fmtMoney(cart.shipping)) + "</strong></div>");
+    summaryRows.push('<div class="sum-row"><span>' + esc(copy.cartShip) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : "+" + fmtMoney(cart.shipping)) + "</strong></div>");
+    summaryRows.push('<div class="sum-row"><span>' + esc(copy.cartTaxes) + '</span><strong>' + esc(copy.taxesVal) + "</strong></div>");
     summaryRows.push('<div class="sum-row is-grand"><span>' + esc(copy.cartTotal) + '</span><strong>' + esc(fmtMoney(cart.grandTotal)) + "</strong></div>");
 
-    const emailBoxHtml =
-      '<div class="email-box">' +
-        '<div><strong>' + esc(copy.cartEmailBoxTitle) + '</strong><span>' + esc(copy.cartEmailBoxSub) + (cart.eligibleSub < cart.regularSub ? " " + esc(copy.cartEmailNoteExcluded) : "") + "</span></div>" +
-        '<button type="button" id="cart-email-toggle" class="email-toggle' + (state.simEmailSignup ? " is-on" : "") + '">' + esc(state.simEmailSignup ? copy.emailCtaOn : copy.emailCtaOff) + "</button>" +
-      "</div>";
+    const emailBoxHtml = cart.anyCampaign && cart.eligibleSub > 0
+      ? '<div class="email-box">' +
+          '<div><strong>' + esc(copy.cartEmailBoxTitle) + '</strong><span>' + esc(copy.cartEmailBoxSub) + (cart.eligibleSub < cart.regularSub ? " " + esc(copy.cartEmailNoteExcluded) : "") + "</span></div>" +
+          '<button type="button" id="cart-email-toggle" class="' + (state.simEmailSignup ? "signup-active-btn" : "signup-cta-btn") + '" data-toggle-signup="1">' + esc(state.simEmailSignup ? copy.activeBtn : copy.signUpBtn) + "</button>" +
+        "</div>"
+      : "";
 
     if (state.checkoutStep === "review") {
       const m = mkt();
@@ -1011,7 +1050,7 @@ function clientApp() {
         "</div>" +
         '<div class="sb-card">' +
           '<span class="sb-k">' + esc(copy.sbShipLbl) + "</span>" +
-          '<div class="sum-row"><span>' + esc(copy.sbShipName + " · " + m.eta[state.lang]) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : fmtMoney(cart.shipping)) + "</strong></div>" +
+          '<div class="sum-row"><span>' + esc(copy.sbShipName + " · " + m.eta[state.lang]) + '</span><strong>' + esc(cart.shipping === 0 ? copy.cartFree : "+" + fmtMoney(cart.shipping)) + "</strong></div>" +
         "</div>" +
         digesaWarn +
         '<div class="sb-card">' +
@@ -1089,7 +1128,7 @@ function clientApp() {
     }
     document.querySelectorAll("[data-timer-end]").forEach(el => {
       const endMs = Date.parse(el.dataset.timerEnd);
-      el.textContent = fmtCompactTimer(Math.max(0, endMs - ms));
+      el.textContent = fmtTableTimer(Math.max(0, endMs - ms));
     });
   }
 
@@ -1098,10 +1137,10 @@ function clientApp() {
     if (!btn) return;
     if (btn.id === "lang-btn") { state.lang = state.lang === "es" ? "en" : "es"; renderAll(); return; }
     if (btn.id === "theme-btn") { state.theme = state.theme === "dark" ? "light" : "dark"; renderAll(); return; }
-    if (btn.id === "email-cta-btn" || btn.id === "cart-email-toggle") {
+    if (btn.dataset.toggleSignup) {
       state.simEmailSignup = !state.simEmailSignup;
-      renderTopStrip(nowMs());
-      renderCart(nowMs());
+      state.signupToastVisible = true;
+      renderAll();
       return;
     }
     if (btn.id === "cal-reset") {
@@ -1134,6 +1173,7 @@ function clientApp() {
         country: m.country[state.lang],
         eta: m.eta[state.lang],
         discSummary: snap.totalSaved > 0 ? pctLabel + " (" + fmtMoney(-snap.totalSaved) + ")" : "",
+        shipFmt: snap.shipping === 0 ? t().cartFree : "+" + fmtMoney(snap.shipping),
         totalFmt: fmtMoney(snap.grandTotal),
         items: snap.lines.map(l => ({
           img: l.variant.images[0],
@@ -1208,34 +1248,36 @@ const STYLES = `
 @font-face{font-family:'Inter';src:url('/catalog/assets/inter-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:'Chakra Petch';src:url('/catalog/assets/chakra-petch-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:swap}
 :root{
-  --bg:#0b0d12;--surface:#13161f;--surface-2:#1a1e2a;--border:rgba(255,255,255,.09);--border-hi:rgba(255,255,255,.18);
-  --text:#f5f6fa;--muted:#9aa3b5;--red:#e11d28;--red-hi:#ff424e;--red-bg:rgba(225,29,40,.14);--red-bd:rgba(225,29,40,.42);
-  --green:#22c55e;--green-bg:rgba(34,197,94,.14);--green-bd:rgba(34,197,94,.36);--shadow:0 10px 28px rgba(0,0,0,.42);
+  --bg:#0b0d12;--surface:#13161f;--surface-2:#1a1e2a;--border:rgba(255,255,255,.10);--border-hi:rgba(255,255,255,.18);
+  --text:#f5f6fa;--muted:#9aa3b5;--dim:#768096;--red:#dc1f2c;--red-hi:#ff5a65;--red-bg:rgba(220,31,44,.14);--red-bd:rgba(220,31,44,.46);
+  --col-red:#451720;--col-total:#c91d2b;--col-muted:#1e2330;--frame-bg:#241319;
+  --green:#4ade80;--green-bg:rgba(34,197,94,.16);--green-bd:rgba(34,197,94,.42);--shadow:0 10px 28px rgba(0,0,0,.42);
 }
 [data-theme="light"]{
-  --bg:#f6f7f9;--surface:#ffffff;--surface-2:#f0f2f6;--border:rgba(15,23,42,.10);--border-hi:rgba(15,23,42,.20);
-  --text:#111318;--muted:#556070;--red:#c81420;--red-hi:#d91b27;--red-bg:rgba(200,20,32,.08);--red-bd:rgba(200,20,32,.30);
-  --green:#15803d;--green-bg:rgba(21,128,61,.10);--green-bd:rgba(21,128,61,.30);--shadow:0 8px 22px rgba(15,23,42,.08);
+  --bg:#f6f7f9;--surface:#ffffff;--surface-2:#f1f3f7;--border:rgba(15,23,42,.12);--border-hi:rgba(15,23,42,.20);
+  --text:#111318;--muted:#556070;--dim:#6b7688;--red:#c81420;--red-hi:#b91c1c;--red-bg:rgba(200,20,32,.08);--red-bd:rgba(200,20,32,.36);
+  --col-red:#fde8ea;--col-total:#c81420;--col-muted:#eef2f7;--frame-bg:#fff3f4;
+  --green:#15803d;--green-bg:#dcfce7;--green-bd:rgba(21,128,61,.35);--shadow:0 8px 22px rgba(15,23,42,.08);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 body{padding-bottom:80px}
 body.sheet-open{overflow:hidden}
-.top-banner{background:var(--red);color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-align:center;padding:6px 10px;line-height:1.3}
+.top-banner{background:var(--red);color:#fff;font-size:10px;font-weight:700;letter-spacing:.05em;text-align:center;padding:6px 10px;line-height:1.3}
 .hdr{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
-.hdr-in{max-width:1040px;margin:auto;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.brand{display:flex;align-items:center;gap:7px;min-width:0}
-.brand img{height:22px;width:auto;display:block;background:#0b0d12;padding:3px 6px;border-radius:6px}
-.brand span{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:14.5px;letter-spacing:.04em;white-space:nowrap}
-.hdr-ctl{display:flex;align-items:center;gap:6px}
-.ctl-btn,.cur-sel{min-height:36px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 12px 'Inter',sans-serif;padding:0 9px;cursor:pointer}
-.cur-sel{padding-right:5px}
-.cart-pill{display:inline-flex;align-items:center;gap:5px;background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
-.cart-pill strong{background:rgba(0,0,0,.28);padding:1px 6px;border-radius:999px;font-size:11.5px}
-.wrap{max-width:1040px;margin:auto;padding:10px 14px 24px}
-.top-bar-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow)}
-.top-bar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.top-bar-head h1{margin:0;font-family:'Chakra Petch',sans-serif;font-size:clamp(18px,4.8vw,24px);line-height:1.1}
+.hdr-in{max-width:1040px;margin:auto;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.brand{display:flex;align-items:center;gap:6px;min-width:0}
+.brand img{height:22px;width:auto;display:block;background:#0b0d12;padding:3px 5px;border-radius:6px;flex-shrink:0}
+.brand span{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:14px;letter-spacing:.03em;white-space:nowrap}
+.hdr-ctl{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.ctl-btn,.cur-sel{min-height:34px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 11.5px 'Inter',sans-serif;padding:0 8px;cursor:pointer}
+.cur-sel{padding-right:4px}
+.cart-pill{display:inline-flex;align-items:center;gap:4px;background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.cart-pill strong{background:rgba(0,0,0,.28);padding:1px 6px;border-radius:999px;font-size:11px}
+.wrap{max-width:1040px;margin:auto;padding:10px 12px 24px}
+.top-bar-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow)}
+.top-bar-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.top-bar-head h1{margin:0;font-family:'Chakra Petch',sans-serif;font-size:clamp(17px,4.8vw,24px);line-height:1.1}
 .clock-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cal-pill{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid var(--border)}
 .cal-pill.is-live{color:var(--green);background:var(--green-bg);border-color:var(--green-bd)}
@@ -1249,9 +1291,9 @@ body.sheet-open{overflow:hidden}
 .presets::-webkit-scrollbar{display:none}
 .preset-btn,.tab-btn{flex:0 0 auto;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--muted);font:600 11px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
 .preset-btn.is-active,.tab-btn.is-active{background:var(--red);border-color:var(--red);color:#fff}
-.email-strip{margin-top:8px;padding:8px 11px;border-radius:12px;background:var(--surface);border:1px dashed var(--border-hi);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--muted)}
-.email-toggle{flex-shrink:0;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--red-bd);background:var(--red-bg);color:var(--red-hi);font:700 11px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
-.email-toggle.is-on{background:var(--green);border-color:var(--green);color:#04120a}
+.signup-toast{margin-top:8px;padding:7px 11px;border-radius:10px;font-size:11.5px;font-weight:600;background:var(--surface);border:1px solid var(--border-hi);color:var(--muted)}
+.signup-toast.is-on{background:var(--green-bg);border-color:var(--green-bd);color:var(--green)}
+.signup-toast[hidden]{display:none}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin:10px 0;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
@@ -1270,23 +1312,35 @@ body.sheet-open{overflow:hidden}
 .var-chip{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:3px 9px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font:600 11.5px 'Inter',sans-serif;cursor:pointer}
 .var-chip.is-active{border-color:var(--red);background:var(--red-bg)}
 .swatch{width:10px;height:10px;border-radius:50%;border:1px solid rgba(255,255,255,.35);display:inline-block}
-.price-panel{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 11px;display:flex;flex-direction:column;gap:6px;margin-top:auto}
-.price-panel.has-promo{border-color:var(--red-bd);background:linear-gradient(180deg,color-mix(in srgb,var(--red) 8%,var(--surface-2)) 0%,var(--surface-2) 100%)}
-.price-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.price-nums{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
-.price-now{font-family:'Chakra Petch',sans-serif;font-size:27px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--text)}
-.price-was{font-size:13.5px;font-weight:600;color:var(--muted);text-decoration:line-through;text-decoration-thickness:1.8px;font-variant-numeric:tabular-nums}
-.save-badge{font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--red);color:#fff;align-self:center}
-.ship-chip{font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:999px;border:1px solid var(--border-hi);color:var(--muted);white-space:nowrap}
-.ship-chip.is-free{color:var(--green);background:var(--green-bg);border-color:var(--green-bd)}
-.promo-tags{display:flex;flex-wrap:wrap;gap:5px}
-.promo-tag{display:inline-flex;align-items:center;padding:4px 8px;border-radius:7px;background:var(--surface);border:1px solid var(--border-hi);font-size:11px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.2}
-.promo-tag b{color:var(--red-hi);font-weight:700;margin-left:2px}
-.total-line{font-size:11.5px;font-weight:700;color:var(--red-hi);line-height:1.2}
-.reg-note{font-size:11px;color:var(--muted)}
-.basis-line{font-size:11px;color:var(--muted);padding-top:3px;border-top:1px dashed var(--border)}
-.basis-line strong{color:var(--text)}
-.add-btn{width:100%;min-height:42px;border-radius:11px;border:none;background:var(--red);color:#fff;font:700 13.5px 'Inter',sans-serif;cursor:pointer}
+.price-wrap{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+/* Combined #3 Integrated Coupon Table + #5 Red Signup Button & Highlighted Final Frame */
+.ct-table{border:1px solid var(--border-hi);border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.ct-row{display:grid;grid-template-columns:minmax(0,1fr) auto 70px;align-items:stretch;border-top:1px solid var(--border);min-height:36px}
+.ct-row:first-child{border-top:none}
+.ct-row.ct-reg{grid-template-columns:minmax(0,1fr) auto}
+.ct-row.ct-total{grid-template-columns:minmax(0,1fr) 70px;border-top:1px solid var(--border-hi)}
+.ct-name{padding:8px 8px 8px 11px;font-size:12.5px;font-weight:500;color:var(--text);display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct-reg .ct-name{color:var(--muted);font-size:12px}
+.ct-reg-val{padding:8px 11px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:line-through;text-decoration-thickness:1.6px;display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums}
+.ct-timer{padding:8px 9px 8px 4px;font-family:'Inter',ui-monospace,SFMono-Regular,monospace;font-size:11.5px;color:var(--muted);display:flex;align-items:center;justify-content:flex-end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ct-act{padding:5px 8px 5px 4px;display:flex;align-items:center;justify-content:flex-end}
+.ct-pct{background:var(--col-red);color:var(--red-hi);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;border-left:1px solid var(--border)}
+.ct-pct.is-muted{background:var(--col-muted);color:var(--dim);text-decoration:line-through;text-decoration-thickness:1.6px;font-weight:700}
+.ct-pct.is-total{background:var(--col-total);color:#fff;font-size:13.5px;font-weight:800;border-left-color:transparent}
+.ct-email .ct-name{color:var(--dim)}
+.ct-email.is-active .ct-name{color:var(--text)}
+.ct-total .ct-name{font-weight:700;color:var(--text)}
+.signup-cta-btn{min-height:28px;padding:0 10px;border-radius:7px;border:none;background:var(--red);color:#fff;font:700 11.5px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
+.signup-active-btn{min-height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--green-bd);background:var(--green-bg);color:var(--green);font:700 11.5px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
+.final-frame{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-radius:12px;background:var(--frame-bg);border:1px solid var(--red-bd)}
+.final-frame.is-regular{background:var(--surface-2);border-color:var(--border-hi)}
+.final-num{font-family:'Chakra Petch',sans-serif;font-size:31px;font-weight:700;line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--text)}
+.final-lbl{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.25}
+.meta-rows{display:flex;flex-direction:column;gap:4px;padding:2px 2px 0}
+.meta-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);line-height:1.35}
+.meta-row strong{color:var(--text);font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.meta-row strong.is-free{color:var(--green)}
+.add-btn{width:100%;min-height:43px;border-radius:11px;border:none;background:var(--red);color:#fff;font:700 14px 'Inter',sans-serif;cursor:pointer}
 .add-btn.is-added{background:var(--surface-2);color:var(--text);border:1px solid var(--red-bd)}
 .concepts{margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}
 .concepts h2{margin:0 0 5px;font-family:'Chakra Petch',sans-serif;font-size:19px}
@@ -1303,7 +1357,7 @@ body.sheet-open{overflow:hidden}
 .wish-btn{margin-top:5px;min-height:36px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);font:600 11.5px 'Inter',sans-serif;cursor:pointer}
 .wish-btn.is-saved{border-color:var(--red-bd);background:var(--red-bg);color:var(--red-hi)}
 .foot{margin-top:22px;padding-top:14px;border-top:1px solid var(--border);color:var(--muted);font-size:11.5px;line-height:1.45;display:flex;flex-direction:column;gap:4px}
-.bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:35;background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--border-hi);padding:9px 14px}
+.bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:35;background:color-mix(in srgb,var(--surface) 95%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--border-hi);padding:9px 12px}
 .bottom-bar-in{max-width:1040px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .bottom-bar strong{font-size:13.5px;font-variant-numeric:tabular-nums}
 .bottom-open{min-height:40px;padding:0 15px;border-radius:10px;border:none;background:var(--red);color:#fff;font:700 13px 'Inter',sans-serif;cursor:pointer}
@@ -1351,6 +1405,23 @@ body.sheet-open{overflow:hidden}
 .pay-chip{min-height:36px;padding:6px 10px;border-radius:9px;border:1px solid var(--border-hi);background:var(--surface);color:var(--text);font:600 12px 'Inter',sans-serif;text-align:left;cursor:pointer}
 .pay-chip.is-active{border-color:var(--red);background:var(--red-bg)}
 .clear-btn{width:100%;min-height:36px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--muted);font:600 12px 'Inter',sans-serif;cursor:pointer}
+@media(max-width:360px){
+  .hdr-in{padding:7px 8px;gap:4px}
+  .brand span{font-size:12.5px}
+  .ctl-btn,.cur-sel{padding:0 6px;font-size:11px;min-height:32px}
+  .wrap{padding:8px 8px 24px}
+  .card-body{padding:10px}
+  .ct-row{grid-template-columns:minmax(0,1fr) auto 58px;min-height:34px}
+  .ct-row.ct-total{grid-template-columns:minmax(0,1fr) 58px}
+  .ct-name{padding:7px 4px 7px 8px;font-size:11.5px}
+  .ct-timer{padding:7px 6px 7px 3px;font-size:10.5px}
+  .ct-act{padding:4px 6px 4px 3px}
+  .signup-cta-btn,.signup-active-btn{padding:0 7px;font-size:10.5px;min-height:26px}
+  .ct-pct{font-size:12px}
+  .ct-pct.is-total{font-size:12.5px}
+  .final-num{font-size:27px}
+  .final-lbl{font-size:10.5px}
+}
 @media(min-width:760px){.sheet{align-items:center}.sheet-panel{border-radius:20px}}
 `;
 
@@ -1388,7 +1459,7 @@ export function renderDemoHtml(nonce) {
         '<div class="live-clock-row" id="live-clock-row" hidden><span id="live-clock-lbl"></span><strong id="live-clock-digits">--:--:--</strong></div>' +
         '<div class="presets" id="cal-presets"></div>' +
       "</section>" +
-      '<div class="email-strip"><span id="email-cta-text"></span><button type="button" id="email-cta-btn" class="email-toggle"></button></div>' +
+      '<div class="signup-toast" id="signup-toast" role="status" aria-live="polite" hidden></div>' +
       '<nav class="tabs" id="cat-tabs" aria-label="Categories"></nav>' +
       '<section class="grid" id="product-grid" aria-label="Catalog"></section>' +
       '<section class="concepts" id="concepts-section" aria-label="Concepts">' +

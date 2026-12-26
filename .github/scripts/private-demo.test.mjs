@@ -98,27 +98,31 @@ test("every media reference in private-demo resolves to a cleared first-party ca
   }
 });
 
-test("uniform 7-day additive order discounts (-15% + -10% = -25%, optional email -10% = -35%) and exact expiry boundaries", () => {
+test("combined #3+#5 uniform 7-day additive order discounts (-15% + -10% = -25%, optional -5% signup = -30%) and exact expiry/mixed-basket math", () => {
   const html = renderDemoHtml("testnonce123");
   const match = html.match(/id="demo-data">([\s\S]+?)<\/script>/);
   assert.ok(match, "Missing demo-data JSON");
   const data = JSON.parse(match[1]);
 
-  // Fixed 7-day duration (604,800,000 ms) for both events
+  // Fixed exact 7-day duration (604,800,000 ms) for both events
   const SEVEN_DAYS = 7 * 24 * 3600 * 1000;
   assert.equal(data.events.length, 2);
   for (const ev of data.events) {
     assert.equal(Date.parse(ev.endUtc) - Date.parse(ev.startUtc), SEVEN_DAYS, ev.id + " must be exact 7d");
   }
   assert.deepEqual(data.events.map(e => [e.id, e.pct]), [["launch_drop", 15], ["new_year_eve", 10]]);
-  assert.equal(data.emailSignupPct, 10);
+  assert.equal(data.emailSignupPct, 5);
   assert.equal(data.defaultPresetId, "sim_7d");
   assert.equal(data.presets[0].id, "sim_7d");
   assert.equal(data.presets[1].id, "live");
   assert.equal(data.presets[1].utc, null);
 
-  // Compact horizontal tags only: no PRODUCT/ORDER labels in UI copy
-  assert.doesNotMatch(html, /"PRODUCT"|"ORDER"|"PRODUCTO"|"PEDIDO"/);
+  // Combined #3+#5 markup classes & zero old -10% email copy
+  assert.match(html, /class="ct-table"/);
+  assert.match(html, /class="final-frame"/);
+  assert.match(html, /signup-cta-btn/);
+  assert.match(html, /signup-active-btn/);
+  assert.doesNotMatch(html, /−35%|-35%/);
 
   const roundM = (v, d) => {
     const f = 10 ** d;
@@ -131,35 +135,40 @@ test("uniform 7-day additive order discounts (-15% + -10% = -25%, optional email
     const reg = prod.regular[cur];
     if (!prod.promoMarkets.includes(cur)) return reg;
     const active = data.events.filter(e => ms >= Date.parse(e.startUtc) && ms < Date.parse(e.endUtc));
+    if (!active.length) return reg;
     let off = 0;
     for (const ev of active) off = roundM(off + roundM(reg * (ev.pct / 100), dec), dec);
     if (emailOn) off = roundM(off + roundM(reg * (data.emailSignupPct / 100), dec), dec);
     return roundM(reg - off, dec);
   };
 
-  // Pre-launch = regular price
-  assert.equal(evalAt("squad-base", "USD", "2026-12-27T18:40:59Z"), 23.99);
-  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T18:40:59Z"), 49.99);
-  // Launch started (before New Year) = -15% only
-  assert.equal(evalAt("squad-base", "USD", "2026-12-27T18:41:00Z"), 20.39);
+  // Pre-launch (live clock before Dec 27 18:41Z) = exact regular price even if email toggled
+  assert.equal(evalAt("squad-base", "USD", "2026-12-27T18:40:59Z", true), 23.99);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T18:40:59Z", true), 49.99);
   // Both 7-day additive windows active (default sim_7d 2026-12-27T19:01:00Z) = exact -25%
-  assert.equal(evalAt("squad-base", "USD", "2026-12-27T19:01:00Z"), 17.99);
-  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T19:01:00Z"), 37.49);
-  assert.equal(evalAt("pack-duo-base-13", "USD", "2026-12-27T19:01:00Z"), 29.99);
-  // Optional first-time email signup (+10% additive) = exact -35% ONLY when enabled
-  assert.equal(evalAt("squad-base", "USD", "2026-12-27T19:01:00Z", true), 15.59);
-  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T19:01:00Z", true), 32.49);
-  // Excluded SKUs / markets held at genuine regular even with email toggle ON
+  assert.equal(evalAt("squad-base", "USD", "2026-12-27T19:01:00Z", false), 17.99);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T19:01:00Z", false), 37.49);
+  assert.equal(evalAt("pack-duo-base-13", "USD", "2026-12-27T19:01:00Z", false), 29.99);
+  // Optional -5% email signup = exact -30% ONLY when active
+  assert.equal(evalAt("squad-base", "USD", "2026-12-27T19:01:00Z", true), 16.79);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2026-12-27T19:01:00Z", true), 34.99);
+  assert.equal(evalAt("pack-duo-base-13", "USD", "2026-12-27T19:01:00Z", true), 27.99);
+  // Zero Base 13 x2 shipping cliff at -30%: 2 * 16.79 = 33.58 >= 33 free shipping!
+  assert.ok(roundM(16.79 * 2, 2) >= data.markets.USD.threshold);
+  // Excluded SKU (Squad 6 US) & excluded market (MXN) remain exact regular even with signup ON
   assert.equal(evalAt("pack-squad-6", "USD", "2026-12-27T19:01:00Z", true), 94.99);
   assert.equal(evalAt("squad-base", "MXN", "2026-12-27T19:01:00Z", true), 479);
-  assert.equal(evalAt("squad-base", "CLP", "2026-12-27T19:01:00Z", true), 22990);
-  // Exact expiry boundaries: Launch ends 2027-01-03T18:41:00Z -> New Year -10% only
-  assert.equal(evalAt("squad-base", "USD", "2027-01-03T18:40:59Z"), 17.99);
-  assert.equal(evalAt("squad-base", "USD", "2027-01-03T18:41:00Z"), 21.59);
-  // New Year ends 2027-01-03T19:00:00Z -> automatic reversion to exact Regular price
-  assert.equal(evalAt("squad-base", "USD", "2027-01-03T18:59:59Z"), 21.59);
-  assert.equal(evalAt("squad-base", "USD", "2027-01-03T19:00:00Z"), 23.99);
-  assert.equal(evalAt("pack-trio-rgb", "USD", "2027-01-03T19:00:00Z"), 49.99);
+  // CLP now eligible across all 11 SKUs at -25% and -30% (>= 20% margin)
+  assert.equal(evalAt("squad-base", "CLP", "2026-12-27T19:01:00Z", false), 17242);
+  assert.equal(evalAt("squad-base", "CLP", "2026-12-27T19:01:00Z", true), 16092);
+  // Exact expiry boundaries (+/- 1s): Launch ends 2027-01-03T18:41:00Z -> New Year -10% (-15% w/ signup)
+  assert.equal(evalAt("squad-base", "USD", "2027-01-03T18:40:59Z", false), 17.99);
+  assert.equal(evalAt("squad-base", "USD", "2027-01-03T18:41:00Z", false), 21.59);
+  assert.equal(evalAt("squad-base", "USD", "2027-01-03T18:41:00Z", true), 20.39);
+  // New Year ends 2027-01-03T19:00:00Z -> clean reversion to exact Regular price
+  assert.equal(evalAt("squad-base", "USD", "2027-01-03T18:59:59Z", false), 21.59);
+  assert.equal(evalAt("squad-base", "USD", "2027-01-03T19:00:00Z", true), 23.99);
+  assert.equal(evalAt("pack-trio-rgb", "USD", "2027-01-03T19:00:00Z", true), 49.99);
 });
 
 test("functional sandbox checkout supports all 5 markets without forms, PII fields, network calls or real charges", () => {
