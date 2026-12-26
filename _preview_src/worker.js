@@ -191,19 +191,19 @@ const brandContent={
   ],
   faq:{
     en:[
-      {q:"How do seasonal promotions and first-order discounts work?",a:"When scheduled seasonal events are active in Shopify, eligible discounts apply automatically at checkout and prices revert to regular rates once each fixed deadline passes."},
+      {q:"How do seasonal promotions and member discounts work?",a:"When scheduled seasonal events are active in Shopify, eligible discounts apply automatically at checkout and prices revert to regular rates once each fixed deadline passes."},
       {q:"Assembled Base 13 vs. Kit + stand — what is the difference?",a:"Inside the Base 13 product page you can choose an Assembled figure (pre-assembled out of the box, no stand included), a DIY Kit + stand (ships unassembled with a posing stand and extra hands), or curated multi-figure Packs."},
       {q:"How do shipping, currency and taxes work?",a:"The header currency switcher shows local pricing across USD, MXN, EUR, CLP and PEN. Shopify confirms your final currency, shipping fee and taxes based on your shipping address at checkout."},
       {q:"Where do I see my orders and account profile?",a:"Use the Account button in the top menu to sign in to your Shopify customer account for order history, tracking and profile settings. Your heart-saved wishlist stays local in this browser."},
-      {q:"Are the anime and hero figures authorized editions?",a:"Yes. Collector Series figures are authorized partner editions checked for exact option parity. Original MISIÓN13 articulated figures are built on Dummy 13 by soozafone (CC BY 4.0)."},
+      {q:"What is Base 13 based on?",a:"Base 13 uses the Dummy 13 design by soozafone (CC BY 4.0)."},
       {q:"Need help with an order?",a:"Email mision13store@outlook.com with your order number and our team will help."}
     ],
     es:[
-      {q:"¿Cómo funcionan las promociones de temporada y descuentos de primera compra?",a:"Cuando hay eventos de temporada activos en Shopify, los descuentos elegibles se aplican automáticamente al pagar y los precios regresan a su valor regular al vencer cada fecha límite."},
+      {q:"¿Cómo funcionan las promociones de temporada y descuentos de miembros?",a:"Cuando hay eventos de temporada activos en Shopify, los descuentos elegibles se aplican automáticamente al pagar y los precios regresan a su valor regular al vencer cada fecha límite."},
       {q:"Base 13 armada vs. Kit con soporte: ¿cuál es la diferencia?",a:"Dentro de la página de Base 13 puedes elegir una figura Armada (lista para posar, sin soporte), un Kit para armar con soporte y manos intercambiables, o Packs con varios colores."},
       {q:"¿Cómo funcionan el envío, la moneda y los impuestos?",a:"El selector superior muestra precios locales en USD, MXN, EUR, CLP y PEN. Shopify confirma la moneda final, el envío y los impuestos según tu dirección de entrega al pagar."},
       {q:"¿Dónde veo mis pedidos y mi perfil?",a:"Usa el botón Cuenta en el menú superior para entrar a tu cuenta de cliente en Shopify y revisar historial de pedidos, envíos y perfil. Los corazones guardados se mantienen solo en este navegador."},
-      {q:"¿Las figuras de colección anime y héroes son ediciones autorizadas?",a:"Sí. Las figuras de la Serie Coleccionista son ediciones autorizadas con paridad exacta por opción. Las figuras articuladas originales de MISIÓN13 se basan en Dummy 13 de soozafone (CC BY 4.0)."},
+      {q:"¿En qué se basa Base 13?",a:"Base 13 usa el diseño Dummy 13 de soozafone (CC BY 4.0)."},
       {q:"¿Necesitas ayuda con un pedido?",a:"Escríbenos a mision13store@outlook.com con tu número de pedido y te ayudaremos."}
     ]
   }
@@ -345,35 +345,35 @@ export function canonicalCatalog(ops=debugOps){
       canonicalPrices.stand,["assets/prod-real-stand13-hero.jpg"],
       ["1 articulated action stand","1 soporte articulado","Compatible with 14 cm figures","Compatible con figuras de 14 cm","Holds aerial jumps, kicks and stop-motion frames.","Sostiene saltos aéreos, patadas y tomas stop-motion."]),
     card("ref-01","anime","Infinity Sorcerer · 14 cm","Hechicero Infinito · 14 cm","Collector Series · 14 cm","Serie Coleccionista · 14 cm",
-      "Licensed white-hair sorcerer collector figure in articulated 14 cm scale.",
-      "Figura coleccionable con licencia de hechicero de cabello blanco en escala articulada de 14 cm.",
+      "White-hair sorcerer collector figure in articulated 14 cm scale.",
+      "Figura coleccionable de hechicero de cabello blanco en escala articulada de 14 cm.",
       canonicalPrices.boss,[photoURL(characterRecords[0][4])],
-      ["1 articulated collector figure","1 figura articulada de colección","14 cm scale · authorized licensed edition","Escala 14 cm · edición con licencia autorizada","Poseable limbs and display accessories included.","Incluye extremidades articuladas y accesorios."]),
+      ["1 articulated collector figure","1 figura articulada de colección","14 cm scale","Escala 14 cm","Poseable limbs and display accessories included.","Incluye extremidades articuladas y accesorios."]),
     card("ref-02","anime","Cursed Duelists · 5 Editions","Duelistas Malditos · 5 Ediciones","Collector Series · 5 Editions","Serie Coleccionista · 5 Ediciones",
-      "Authorized articulated sorcerer collector lineup with five distinct outfit editions.",
-      "Línea coleccionable articulada autorizada con cinco ediciones de atuendo distintas.",
+      "Articulated sorcerer collector lineup with five distinct outfit editions.",
+      "Línea coleccionable articulada con cinco ediciones de atuendo distintas.",
       canonicalPrices.boss,[ref02Photos.dark,ref02Photos.grey,ref02Photos.black,ref02Photos.black1,ref02Photos.split],
-      ["1 articulated figure in selected edition","1 figura articulada en la edición elegida","Approx. 14 cm · authorized 9L3D partner edition","Aprox. 14 cm · edición de socio autorizada 9L3D","Select your preferred edition before adding to bag.","Elige tu edición preferida antes de agregar a la bolsa."],
+      ["1 articulated figure in selected edition","1 figura articulada en la edición elegida","Approx. 14 cm","Aprox. 14 cm","Select your preferred edition before adding to bag.","Elige tu edición preferida antes de agregar a la bolsa."],
       [opt("ref-02","dark","Shadow Summoner · Dark Uniform","Invocador Sombra · Uniforme Oscuro",ref02Photos.dark),
        opt("ref-02","grey","Infinity Sorcerer · Grey Pants","Hechicero Infinito · Pantalón Gris",ref02Photos.grey),
        opt("ref-02","black","Infinity Sorcerer · Black Uniform","Hechicero Infinito · Uniforme Negro",ref02Photos.black),
        opt("ref-02","black1","Infinity Sorcerer · Black Alt","Hechicero Infinito · Negro Alt",ref02Photos.black1),
        opt("ref-02","split","Infinity Sorcerer · Split Edition","Hechicero Infinito · Edición Dividida",ref02Photos.split)],{formatChoice:true}),
     card("ref-03","anime","Solar Striker · Martial Edition","Guerrero Solar · Edición Marcial","Collector Series · Martial","Serie Coleccionista · Marcial",
-      "Authorized golden-hair martial arts collector figure in orange and blue gi.",
-      "Figura coleccionable autorizada de artes marciales en uniforme naranja y azul.",
+      "Golden-hair martial arts collector figure in orange and blue gi.",
+      "Figura coleccionable de artes marciales en uniforme naranja y azul.",
       canonicalPrices.boss,["assets/drop-collector-ref03.webp"],
-      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm · authorized 9L3D partner edition","Aprox. 14 cm · edición de socio autorizada 9L3D","Fully articulated for dynamic martial arts battle stances.","Totalmente articulada para poses dinámicas de combate."]),
+      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm","Aprox. 14 cm","Fully articulated for dynamic martial arts battle stances.","Totalmente articulada para poses dinámicas de combate."]),
     card("ref-04","anime","Apex Vanguard · Cape Edition","Vanguardia Apex · Edición Capa","Collector Series · Hero","Serie Coleccionista · Héroe",
-      "Authorized red-cape hero collector figure engineered for aerial display poses.",
-      "Figura coleccionable autorizada de héroe con capa roja diseñada para poses aéreas.",
+      "Red-cape hero collector figure engineered for aerial display poses.",
+      "Figura coleccionable de héroe con capa roja diseñada para poses aéreas.",
       canonicalPrices.boss,["assets/drop-collector-ref04.webp"],
-      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm · authorized 9L3D partner edition","Aprox. 14 cm · edición de socio autorizada 9L3D","Articulated superhero figure with signature red cape.","Figura articulada de superhéroe con capa roja."]),
+      ["1 articulated collector figure","1 figura articulada de colección","Approx. 14 cm","Aprox. 14 cm","Articulated superhero figure with signature red cape.","Figura articulada de superhéroe con capa roja."]),
     card("ref-05","anime","Pocket Striker · Compact Edition","Striker Compacto · Edición Mini","Collector Series · Compact","Serie Coleccionista · Compacta",
-      "Authorized compact articulated collector figure for desk display and posing.",
-      "Figura coleccionable articulada compacta autorizada para escritorio y poses.",
+      "Compact articulated collector figure for desk display and posing.",
+      "Figura coleccionable articulada compacta para escritorio y poses.",
       canonicalPrices.ref5,[photoURL(characterRecords[4][4])],
-      ["1 articulated collector figure","1 figura articulada de colección","Compact scale · authorized licensed edition","Escala compacta · edición con licencia autorizada","Ready for tabletop display and action posing.","Lista para exhibición de escritorio y poses."])
+      ["1 articulated collector figure","1 figura articulada de colección","Compact scale","Escala compacta","Ready for tabletop display and action posing.","Lista para exhibición de escritorio y poses."])
   ];
 }
 // Keep the assembled figure, kits and pack presets on one product page.
@@ -792,7 +792,7 @@ async function reviewRoute(req,url){
     }
     return new Response(JSON.stringify({
       updatedAt:"2026-12-26T11:10:00-08:00",nssFreshness,rightsNotice:debugOps.rightsNotice,
-      promoSyncStatus:"Shopify automatic order discounts saved (Launch 15% + New Year 10% + Email subscriber 5% segment) for Dec 27 10:51am PST – Jan 3 10:51am PST; awaiting 68-variant 5-market regular price sync before flipping shopifyPromoSynced=true.",
+      promoSyncStatus:"Shopify automatic order discounts saved (Launch 15% + New Year 10% + Member 5% customer account segment) for Dec 27 10:51am PST – Jan 3 10:51am PST; awaiting 68-variant 5-market regular price sync before flipping shopifyPromoSynced=true.",
       dsersPortal:debugOps.dsersPortal,nssComponents:debugOps.nssComponents,variants:outVariants,
       debugOnlyCatalog:debugOps.debugOnlyCatalog||[]
     }),{status:200,headers:{...reviewHeaders,"Content-Type":"application/json"}});
@@ -910,10 +910,10 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     const acc=accountUrl();
     const simButtons=debugOn&&promoPreview&&!setup.shopifyPromoSynced?
       '<div class="dbg-qa-row" style="margin:12px 0"><span>'+tr("Preview eligibility state:","Simular estado de elegibilidad:")+'</span>'+
-      [["qualifying",tr("Verified first signup (−30%)","Primer registro verificado (−30%)")],["pending",tr("Unverified email","Correo sin verificar")],["redeemed",tr("Already redeemed","Ya canjeado")],["signed_out",tr("Signed out (−25%)","Sin sesión (−25%)")]]
+      [["qualifying",tr("Signed-in member (−30%)","Miembro con sesión iniciada (−30%)")],["pending",tr("Unverified email","Correo sin verificar")],["redeemed",tr("Returning member","Miembro recurrente")],["signed_out",tr("Signed out (−25%)","Sin sesión (−25%)")]]
         .filter(([k])=>k!==idn).map(([k,lbl])=>'<button type="button" data-identity="'+k+'" class="profile'+(k==="qualifying"?" cta":"")+'">'+lbl+'</button>').join("")+'</div>':"";
-    show('<div class="inner"><small>'+tr("WELCOME OFFER · EXTRA −5%","OFERTA DE BIENVENIDA · −5% EXTRA")+'</small><h2 id="panel-title">'+tr("First-email welcome discount","Descuento de primer registro")+'</h2>'+
-      '<p>'+(setup.publicStore&&!setup.shopifyPromoSynced?tr("The email subscriber offer is planned and is not active yet. Shopify will confirm eligible discounts at checkout when available.","La oferta para suscriptores está prevista y aún no está activa. Shopify confirmará los descuentos disponibles al pagar."):tr("Eligible email subscribers can receive an extra 5% during the seasonal event. Shopify confirms eligibility at checkout.","Los suscriptores elegibles pueden recibir un 5% adicional durante el evento. Shopify confirma la elegibilidad al pagar."))+'</p>'+
+    show('<div class="inner"><small>'+tr("MEMBER OFFER · EXTRA −5%","OFERTA PARA MIEMBROS · −5% EXTRA")+'</small><h2 id="panel-title">'+tr("Member discount","Descuento para miembros")+'</h2>'+
+      '<p>'+(setup.publicStore&&!setup.shopifyPromoSynced?tr("Sign in to your Shopify account now, then return here to shop. The member offer is scheduled, not active yet.","Inicia sesión en Shopify y vuelve a la tienda. La oferta para miembros está programada y aún no está activa."):tr("Sign in to your Shopify customer account for an extra 5% on every eligible order during the event. No first-order restriction or email subscription is required. If prompted, sign in again at checkout.","Inicia sesión en tu cuenta de Shopify para recibir un 5% adicional en cada pedido elegible durante el evento. No es necesario que sea tu primera compra ni suscribirte al correo. Si se solicita, inicia sesión al pagar."))+'</p>'+
       simButtons+
       '<p class="fine">'+tr("Note: Your Shopify customer account (order history & eligibility) is separate from your local heart-saved wishlist.","Nota: Tu cuenta de cliente en Shopify (pedidos y elegibilidad) es independiente de tu lista local de favoritos.")+'</p>'+
       (setup.accountBase?'<a class="cta wide" href="'+esc(acc)+'" target="_blank" rel="noopener noreferrer">'+tr("Sign in / Create Shopify Account","Entrar / Crear cuenta en Shopify")+' ↗</a>':"")+
@@ -1230,7 +1230,7 @@ function sampleUI({tr,currency,lang,setup,byId,render}){
     const breakdown=parts(p,choice).length>1?[...counts].map(([c,n])=>{const row=lookup(p,c),item=mx?row.mxUnit:row.unit;return (p.choices.find(a=>a.code===c)?.label[lang()]||"")+" × "+n+(item?" · "+usd(n*item):"")}).join(" / "):"";
     const stockNote=us&&!p.testOnly&&stock>0&&stock<10?tr("Last check · "+stock+" available","Última consulta · "+stock+" disponibles"):"";
     const caution=basis==="mxList"?tr("Mexico listing in USD. Excludes one-time deals and additional taxes. Confirm the DSers price when ordering.","Precio de lista en México en USD. Sin ofertas de primera compra ni impuestos adicionales. Confirma el precio en DSers al pedir."):
-      basis==="regular"?tr("Before tax. No first-order offers.","Antes de impuestos. Sin ofertas de primera compra."):
+      basis==="regular"?tr("Before tax. No member offers.","Antes de impuestos. Sin ofertas para miembros."):
       basis==="list"?tr("Welcome deal excluded. Confirm this option’s repeat rate.","Sin oferta de bienvenida. Falta confirmar el precio habitual de esta opción."):
       basis==="owned"?tr("Our warehouse variant. No supplier substitution.","Variante de nuestro almacén. Sin sustituciones."):
       basis==="import"?tr("Estimate from the imported cost. Regular price unconfirmed.","Estimación del costo importado. Precio habitual sin confirmar."):

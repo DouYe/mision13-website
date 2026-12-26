@@ -464,7 +464,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
         const plannedQuote=quote({regular:{[m]:regular},promoMarkets:markets},m,planned,"signed_out",promoData);
         return '<div class="price-wrap"><div class="ct-table">'+
           planned.map(e=>'<div class="ct-row"><span class="ct-name">'+e.name[l]+'</span><time class="ct-timer" data-end="'+e.endUtc+'">'+timer(e.endUtc)+'</time><span class="ct-pct">−'+e.pct+'%</span></div>').join("")+
-          '<div class="ct-row ct-email"><span class="ct-name">'+tr("Email subscriber","Suscripción por correo")+'</span><span class="ct-act"><button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign up","Suscribirme")+'</button></span><span class="ct-pct is-muted">−5%</span></div>'+
+          '<div class="ct-row ct-email"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act"><button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button></span><span class="ct-pct is-muted">−5%</span></div>'+
           '<div class="ct-row ct-total"><span class="ct-name">'+tr("Planned total discount","Descuento total previsto")+'</span><strong class="ct-pct is-total">−'+plannedQuote.totalPct+'%</strong></div></div>'+
            '<small class="campaign-pending">'+tr("Upcoming offers · current checkout price below.","Próximas ofertas · precio actual abajo.")+'</small>'+priceHead(q.finalPrice,regular,tr("Current price","Precio actual"),true)+'</div>';
       }
@@ -478,7 +478,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     if(canonical&&!lineLimit(p)&&!ext?.isDebug?.())return "";
     const q=quoteItem(p);
     const active=q.promoActive;
-    const auth=identity==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign up","Suscribirme")+'</button>':
+    const auth=identity==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>':
       badge(q.emailApplied?tr("Applied","Aplicado"):identity==="redeemed"?tr("Used","Canjeado"):tr("Pending","Pendiente"),q.emailApplied?"":"muted");
     const synced=!!setup.shopifyPromoSynced;
     const regLabel=canonical&&synced?tr("Regular price","Precio regular"):tr("Regular · preview","Regular · simulación");
@@ -486,7 +486,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     return '<div class="price-wrap">'+(active?
       '<div class="ct-table">'+(canonical?"":'<div class="ct-row ct-reg"><span class="ct-name">'+regLabel+'</span><s class="ct-reg-val">'+money(q.regular)+'</s></div>')+
       q.rows.map(({ev,pct})=>'<div class="ct-row"><span class="ct-name">'+ev.name[l]+'</span><time class="ct-timer" data-end="'+ev.endUtc+'">'+timer(ev.endUtc)+'</time><span class="ct-pct">−'+pct+'%</span></div>').join("")+
-      '<div class="ct-row ct-email'+(q.emailApplied?" is-active":"")+'"><span class="ct-name">'+tr("First email","Primer registro")+'</span><span class="ct-act">'+auth+'</span><span class="ct-pct'+(q.emailApplied?'':' is-muted')+'">−5%</span></div>'+
+      '<div class="ct-row ct-email'+(q.emailApplied?" is-active":"")+'"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act">'+auth+'</span><span class="ct-pct'+(q.emailApplied?'':' is-muted')+'">−5%</span></div>'+
       '<div class="ct-row ct-total"><span class="ct-name">'+tr("Total discount","Descuento total")+'</span><strong class="ct-pct is-total">−'+q.totalPct+'%</strong></div></div>':"")+
       (canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel):'<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+finalLabel+'</span></div>')+'</div>';
   }
@@ -495,7 +495,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       if(ext?.openWelcomeOffer){ext.openWelcomeOffer(identity,clock);return;}
     }
     show('<div class="inner"><small>'+tr("Simulation only","Solo simulación")+'</small><h2 id="panel-title">'+tr("Try the welcome offer","Prueba el descuento")+'</h2><p>'+tr("Test a verified first signup for another 5% during the event. No real address is collected.","Prueba el 5% extra con un primer registro verificado durante el evento. No se recopila ningún correo real.")+'</p>'+
-      [["qualifying",tr("Verified first signup","Primer registro verificado")],["pending",tr("Unverified email","Correo sin verificar")],["redeemed",tr("Already redeemed","Ya canjeado")],["signed_out",tr("Sign out of demo","Salir de la prueba")]].filter(([id])=>id!==identity).map(([id,name])=>'<button data-identity="'+id+'" class="profile '+(id==="qualifying"?"cta":"")+'">'+name+'</button>').join("")+'</div>');
+      [["qualifying",tr("Verified first signup","Descuento de miembro verificado")],["pending",tr("Unverified email","Correo sin verificar")],["redeemed",tr("Already redeemed","Ya canjeado")],["signed_out",tr("Sign out of demo","Salir de la prueba")]].filter(([id])=>id!==identity).map(([id,name])=>'<button data-identity="'+id+'" class="profile '+(id==="qualifying"?"cta":"")+'">'+name+'</button>').join("")+'</div>');
   }
   function details(p){
     const opt=choice(p),custom=selectedUnits(p);
@@ -748,7 +748,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const discRows=hasPromo?
       row(tr("Regular subtotal","Subtotal regular"),money(regularSub/scale))+
       events.filter(e=>eventOff.get(e.id)).map(e=>row(e.name[l]+" (−"+e.pct+"%)","−"+money(eventOff.get(e.id)/scale),"positive")).join("")+
-      (emailOff?row(tr("First email (−5%)","Primer registro (−5%)"),"−"+money(emailOff/scale),"positive"):""):"";
+      (emailOff?row(tr("Member discount (−5%)","Descuento de miembro (−5%)"),"−"+money(emailOff/scale),"positive"):""):"";
     const totals='<div class="totals">'+discRows+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+
       row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"),"shipping-bill")+
       row(tr("Estimated total","Total estimado")+" · "+m,money(total/scale),"grand")+'</div>';
