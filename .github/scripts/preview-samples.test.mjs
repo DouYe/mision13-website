@@ -127,6 +127,24 @@ test("Capsules keep seller links in review, and send only the selected SKU to pr
   for(const alt of ["single&lang=en&view=checkout&next=example.org","four&lang=de&view=checkout","single&lang=en&view=buy"])
     assert.equal((await get(sample,base+alt,sessionCookie)).status,404);
 });
+test("A shared checkout shows the exact three Shopify lines to a guest without exposing an invoice URL",async()=>{
+  const mapping={single:fake(501),four:fake(502),source:"https://www.aliexpress.us/item/1234567890123456.html",handle:"test-minis-03"};
+  const sample=(await import(code(module.replace("/* DROP01_CAPSULE_REVIEW */ null",JSON.stringify(mapping))))).default;
+  for(const lang of ["en","es"]){
+    const response=await get(sample,"/?lang="+lang);
+    const page=await response.text();
+    const {setup}=unpack(page);
+    assert.equal(setup.owner,false);
+    assert.equal(response.headers.get("Referrer-Policy"),"no-referrer");
+    assert.equal(response.headers.get("Set-Cookie"),null);
+    assert.deepEqual(setup.testOrder.lines.map(v=>v.cents),[484,1892,433]);
+    assert.equal(setup.testOrder.lines.reduce((a,v)=>a+v.cents,0),2809);
+    assert.ok(setup.testOrder.lines.every(row=>row.en&&row.es&&row.detail&&row.detalle&&row.photo.startsWith("https://nmx7ht-xp.myshopify.com/cdn/")));
+    assert.doesNotMatch(page,/Shop_checkout\.html|invoices\/[a-f0-9]{32}|admin\.shopify\.com/);
+    assert.match(page,/Go to checkout/);
+    for(const script of page.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
+  }
+});
 test("Real cart enforces exact supplier caps, quantities and locale",async()=>{
   const path="/try/bag?items=white.1,red.2&lang=es";
   assert.equal((await get(worker,path)).status,404);

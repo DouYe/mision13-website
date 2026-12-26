@@ -392,12 +392,14 @@ function start(quote,trioPicks,canonicalDrop,extend){
       (packs?'<button class="alternative" data-sets="'+active+'">'+tr("See preset packs","Ver packs prediseñados")+' ↗</button>':"");
   }
   const wish=p=>'<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>';
-  const ext=extend?.({$,tr,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag});
+  const ext=extend?.({$,tr,lang:()=>l,setup,show,dialog,resetLink,showDetails:p=>{selected=p},wish,photoTag,refreshBag:bag});
   function bag(){
     let total=0,count=0;
     for(const [id,q] of cart){const [slug,size]=id.split("~");count+=q;total+=q*Math.round(100*quoteItem(byId.get(slug),size).finalPrice)}
+    const order=!count&&ext?.orderCount?.();
+    if(order)count=order;
     $("#bag").innerHTML=icon("M4 8H20L21 21H3ZM8 9V7a4 4 0 0 1 8 0v2")+' '+count;
-    $("#bag").ariaLabel=tr("Preview bag","Bolsa de prueba")+" ("+count+")";
+    $("#bag").ariaLabel=(order?tr("Your bag","Tu bolsa"):tr("Preview bag","Bolsa de prueba"))+" ("+count+")";
     return total;
   }
   function list(){
@@ -497,13 +499,13 @@ function start(quote,trioPicks,canonicalDrop,extend){
   }
   $("#language").onclick=()=>{l=tr("es","en");resetLink(location.hash);render()};
   $("#market").onchange=e=>{m=e.target.value;resetLink(location.hash);render()};
-  $("#bag").onclick=review;
+  $("#bag").onclick=()=>!cart.size&&ext?.orderCount?.()?ext.route("samples"):review();
   $("#close").onclick=()=>dialog.close();
   dialog.onclose=()=>{
     selected=null;
     if(historyClose)historyClose=false;
     else if(history.state?.dropPanel)history.back();
-    else if(location.hash==="#bag"||location.hash==="#samples"||location.hash.startsWith("#new-")){resetLink(filter==="anime"?"anime":"new");$("#new").scrollIntoView()}
+    else if(location.hash==="#bag"||location.hash.startsWith("#checkout/")||location.hash==="#samples"||location.hash.startsWith("#new-")){resetLink(filter==="anime"?"anime":"new");$("#new").scrollIntoView()}
     if(opener)document.querySelector('button.card[data-detail="'+opener+'"]')?.focus({preventScroll:true});
     opener=null;
   };
