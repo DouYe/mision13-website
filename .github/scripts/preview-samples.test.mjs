@@ -416,6 +416,37 @@ test("Dynamic routing enforces NSS primary -> vetted equivalent DSers fallback -
   assert.deepEqual(compete.blocked,[{key:"new-pack-duo-base-13",reason:"unavailable"}]);
 });
 
+test("The last unit stays buyable, but the bag cannot reserve a second unit or block other items", async()=>{
+  const ops=structuredClone(dbgOpsFixture);
+  assert.equal(canonicalMod.computeOptionRoute("ref-05",1,ops).limit,1);
+  ops.variants["ref-05"].fallback.stock=1;
+  const single=canonicalMod.resolveCanonicalBag([["new-ref-05",1]],"MXN",ops);
+  assert.equal(single.subtotal,279);
+  const held=canonicalMod.resolveCanonicalBag([["new-ref-05",2],["new-squad-base~red",1]],"MXN",ops);
+  assert.equal(held.items,"new-squad-base~red:1");
+  assert.equal(held.subtotal,369);
+  assert.equal(held.blocked.length,1);
+  ops.variants["squad-base~green"].fallback.stock=3;
+  assert.equal(canonicalMod.computeOptionRoute("squad-base~green",1,ops).limit,3);
+  const shown=canonicalMod.canonicalCatalog(ops).find(p=>p.id==="new-squad-base");
+  assert.equal(shown.choices.find(c=>c.code==="green").limit,3);
+});
+
+test("A stale kit or a repeated custom color cannot override an available assembled figure",()=>{
+  const ops=structuredClone(dbgOpsFixture);
+  const kit=ops.variants["figure-kit~red"]={fallback:{
+    equivalentVerified:true,variant:fake(500),stock:1,provider:"DSers"}};
+  const order=(...extras)=>canonicalMod.resolveCanonicalBag([...extras,["new-assembled~red",1]],"USD",ops);
+  assert.equal(order(["new-figure-kit~red",1]).matched,2);
+  assert.equal(order(["new-figure-kit~pick.red.red",1]).items,"new-assembled~red:1");
+  assert.equal(order(["new-figure-kit~red",1],["new-figure-kit~pick.red.white",1]).matched,2);
+  kit.fallback.stock=0;
+  assert.equal(order(["new-figure-kit~red",1]).subtotal,1987);
+  kit.fallback.stock=9;
+  kit.fallback.variant=fake(502);
+  assert.equal(order(["new-figure-kit~red",1]).subtotal,1987);
+});
+
 test("Saved kits, preset packs and assembled colors stay distinct when the catalog changes",async()=>{
   const cart=[["new-figure-kit~red",1],["new-multicolor~2",1],["new-assembled~red",1],
     ["new-clone-8~gray",1],["new-capsule-03~single",1],["new-squad-base~green",1]];

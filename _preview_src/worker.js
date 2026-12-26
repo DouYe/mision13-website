@@ -130,7 +130,7 @@ async function hasDebugAuth(req){
 }
 const setDebugCookie=(tok,age)=>({"Set-Cookie":debugCookieName+"="+tok+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+age});
 const canonicalOrderLimits={
-  "trail-bike":1,cloak:2,"mech-stand":2,"squad-base~white":1,"squad-base~green":0,"hoodie~black":0,"clone-8~black":0,"clone-8~white":0
+  "ref-05":1,"trail-bike":1,cloak:2,"mech-stand":2,"squad-base~white":1,"squad-base~green":0,"hoodie~black":0,"clone-8~black":0,"clone-8~white":0
 };
 export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null){
   const v=ops?.variants?.[key];
@@ -144,7 +144,8 @@ export function computeOptionRoute(key,qty=1,ops=debugOps,pool=null){
   }
   const fb=v.fallback;
   const fbStock=fb?.equivalentVerified&&fb?.variant?(fb.stock===null||fb.stock===undefined?null:Number(fb.stock)):0;
-  const maxOrder=canonicalOrderLimits[key]??9;
+  // Keep conservative limits for missing stock. A positive restock re-enables a color.
+  const maxOrder=fbStock==null?(canonicalOrderLimits[key]??9):9;
   const dsersCap=fb?.equivalentVerified&&fb?.variant?(fbStock===null?maxOrder:Math.min(maxOrder,Math.max(0,fbStock))):0;
   if(nssQty>=qty&&v.primary?.variant){
     return {mode:"nss_primary",limit:Math.min(9,nssQty),nssQty,dsersQty:fbStock,
@@ -321,10 +322,10 @@ export function canonicalCatalog(ops=debugOps){
 // Keep the assembled figure, kits and pack presets on one product page.
 // These two selections use the existing, independently verified kit mappings.
 // They do not substitute an assembled figure for a kit, or draw on warehouse kits.
-function baseFormats(){
+function baseFormats(ops){
   if(!supply)return [];
   const group=dropCards(firstDropItems()).filter(p=>["new-figure-kit","new-multicolor"].includes(p.id));
-  return retailCatalog(group,pricingReview()).filter(p=>p.limit);
+  return retailCatalog(group,pricingReview(ops)).filter(p=>p.limit);
 }
 export function resolveCanonicalBag(lines,currency,ops=debugOps){
   if(!ops||!Array.isArray(lines)||!lines.length||lines.length>100||
@@ -334,6 +335,7 @@ export function resolveCanonicalBag(lines,currency,ops=debugOps){
   const slot=Object.keys(deliveryRates).indexOf(currency);
   const pool={...(ops.nssComponents||{})};
   const used=new Set(),variants=new Map(),eligible=[],blocked=[],routed=[];
+  let formats=null;
   let subtotal=0;
   for(const line of lines){
     if(!Array.isArray(line)||line.length!==2)return null;
@@ -346,10 +348,18 @@ export function resolveCanonicalBag(lines,currency,ops=debugOps){
       blocked.push({key,reason:"unavailable"});continue;
     }
     if(slug==="figure-kit"||slug==="multicolor"){
-      const pack=retailBag([line],currency);
+      // Resolve the same edition, quantity and stock snapshot the buyer saw.
+      formats??=retailCatalog(dropCards(firstDropItems()),pricingReview(ops));
+      const pack=retailBag([line],currency,formats);
       if(!pack)return null;
       if(!pack.lines.length){blocked.push(...pack.blocked);continue}
       const groups=pack[pairKey].split(",").map(entry=>entry.split(":"));
+      const components=code?.startsWith("pick.")?code.split(".").slice(1):[code];
+      const refs=components.map(c=>ops.variants?.[slug+"~"+c]?.fallback).filter(Boolean);
+      if(groups.some(([variant,n])=>refs.some(f=>f.variant===variant&&f.stock!=null&&
+          Number(n)+(variants.get(variant)||0)>f.stock))){
+        blocked.push({key,reason:"quantity"});continue;
+      }
       for(const [variant,count] of groups){
         variants.set(variant,(variants.get(variant)||0)+Number(count));
         routed.push({key,opKey:key.slice(4),qty:Number(count),mode:"dsers_direct",provider:"DSers",variant,reason:"Selected kit or preset"});
@@ -382,10 +392,18 @@ export function resolveCanonicalBag(lines,currency,ops=debugOps){
     items:eligible.map(([key,q])=>key+":"+q).join(","),
     [pairKey]:Array.from(variants,([variant,q])=>variant+":"+q).join(",")};
 }
-function pricingReview(){
+function pricingReview(ops=null){
   if(!supply)return {};
   const entries=Object.entries(supply.rows).filter(([key])=>!key.startsWith("capsule-03~")).map(([id,{unit,mxUnit,freight,mxFreight,basis,stock,sample,quote}])=>[id,{unit,mxUnit,freight,mxFreight,basis,stock,sample,quote}]);
-  return {pricing:{date:supply.date,rows:Object.fromEntries(entries)}};
+  const rows=Object.fromEntries(entries);
+  if(ops)for(const [id,row] of Object.entries(rows)){
+    if(!/^(figure-kit|multicolor)~/.test(id))continue;
+    const fb=ops.variants?.[id]?.fallback;
+    if(!fb)continue;
+    const verified=fb.equivalentVerified&&fb.variant===supply.rows[id].variant;
+    row.stock=verified?(fb.stock??row.stock):0;
+  }
+  return {pricing:{date:supply.date,rows}};
 }
 function storeRecord(slug,option){
   if(slug==="capsule-03")return null;
@@ -556,7 +574,7 @@ function marketReview(owner,ops=debugOps){
       canonical:true,
       heroImage:"/assets/hero-real-clash.jpg",
       catalog:canonicalCatalog(ops),
-      baseId:"new-squad-base",baseFormats:baseFormats(),
+      baseId:"new-squad-base",baseFormats:baseFormats(ops),
       rates:deliveryRates,
       debugAvailable:!!(debugHash||owner),
       owner:!!owner
@@ -598,11 +616,11 @@ function marketReview(owner,ops=debugOps){
 }
 // The browser sends only offer keys and quantities. Retail amounts and Shopify
 // variants are derived independently. Unavailable lines stay out of the payment.
-export function retailBag(lines,currency){
+export function retailBag(lines,currency,formats=null){
   if(!supply||!Array.isArray(lines)||!lines.length||lines.length>100||
      typeof currency!=="string"||!Object.hasOwn(deliveryRates,currency))return null;
-  const setup=marketReview(false,null);
-  const catalog=retailCatalog(dropCards(firstDropItems()),setup).concat(setup.stock,setup.characters,setup.factory,setup.drafts);
+  const setup=formats?null:marketReview(false,null);
+  const catalog=formats||retailCatalog(dropCards(firstDropItems()),setup).concat(setup.stock,setup.characters,setup.factory,setup.drafts);
   const [fee,threshold,dec]=deliveryRates[currency],scale=10**dec;
   const slot=Object.keys(deliveryRates).indexOf(currency);
   const used=new Set(),variants=new Map(),eligible=[],blocked=[];
@@ -832,8 +850,8 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
     const k=opKey(p,code),v=debugData.variants?.[k];
     if(!v)return "";
     const r=v.route||{},meta=modeMeta(r.mode);
-    const land=currency()==="MXN"?(v.fallback?.mxLanded||v.fallback?.usLanded||"—"):(v.fallback?.usLanded||"—");
-    const dq=r.dsersQty===null?"live":r.dsersQty;
+    const land=currency()==="MXN"?(v.fallback?.mxLanded||"MX rate pending"):currency()==="USD"?(v.fallback?.usLanded||"US rate pending"):"See US and MX reference costs";
+    const dq=r.dsersQty==null?"unconfirmed":r.dsersQty;
     const pName=r.provider||meta.txt;
     return '<div class="dbg-chip-row"><span class="dbg-pill '+meta.cls+'">'+esc(pName)+' · '+meta.txt+'</span>'+
       '<span class="dbg-mini">Owned:'+esc(r.nssQty??0)+' · Backup:'+esc(dq)+'</span>'+
@@ -842,6 +860,11 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
   function records(p,code){
     if(!debugOn||!debugData)return "";
     const slug=p.id.slice(4),opt=code||"default",k=opKey(p,code),v=debugData.variants?.[k];
+    if(p.id==="new-figure-kit"&&code?.startsWith("pick.")){
+      const counts=new Map();
+      for(const part of code.split(".").slice(1))counts.set(part,(counts.get(part)||0)+1);
+      return [...counts].map(([part,n])=>'<div class="dbg-subhead">'+esc(part)+' × '+n+'</div>'+records(p,part)).join("");
+    }
     if(!v)return '<section class="dbg-box"><div class="dbg-head"><b>DEBUG · UNMAPPED</b></div><p>No operational row for '+esc(k)+'</p></section>';
     const r=v.route||{},meta=modeMeta(r.mode),pri=v.primary,fb=v.fallback;
     const bomTxt=v.bom&&Object.keys(v.bom).length?Object.entries(v.bom).map(([s,n])=>s+"×"+n+" (qty="+(debugData.nssComponents?.[s]??0)+")").join(", "):"None";
@@ -882,7 +905,13 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
   function bagDebug(bill){
     if(!debugOn||!debugData||!bill?.payload?.lines?.length)return "";
     const pool={...(debugData.nssComponents||{})};
-    const rows=bill.payload.lines.map(([key,q])=>{
+    const detailLines=bill.payload.lines.flatMap(([key,q])=>{
+      if(!key.startsWith("new-figure-kit~pick."))return [[key,q]];
+      const counts=new Map();
+      for(const part of key.split(".").slice(1))counts.set(part,(counts.get(part)||0)+q);
+      return [...counts].map(([part,n])=>["new-figure-kit~"+part,n]);
+    });
+    const rows=detailLines.map(([key,q])=>{
       const op=key.slice(4),v=debugData.variants?.[op],bom=v?.bom&&Object.keys(v.bom).length?v.bom:null;
       let mode=v?.route?.mode||"unavailable",variant=v?.route?.variant||"—",reason=v?.route?.reason||"";
       if(v?.primary?.variant&&bom&&Object.entries(bom).every(([s,n])=>(pool[s]||0)>=n*q)){
@@ -894,7 +923,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,show,render,refreshDet
       const meta=modeMeta(mode);
       return '<div class="dbg-bag-row"><span><b>'+esc(op)+' ×'+q+'</b><small>'+esc(reason)+'</small></span><span class="dbg-pill '+meta.cls+'">'+meta.txt+' · '+esc(variant)+'</span></div>';
     }).join("");
-    return '<section class="dbg-box"><div class="dbg-head"><b>DEBUG · BAG FULFILLMENT ROUTING</b><span>1 Variant ID / line · No double fulfillment</span></div>'+rows+'</section>';
+    return '<section class="dbg-box"><div class="dbg-head"><b>DEBUG · BAG FULFILLMENT ROUTING</b><span>Repeated colors combine at checkout</span></div>'+rows+'</section>';
   }
   function shopLink(bill){
     if(!bill?.payload?.lines?.length)return "";
@@ -1145,6 +1174,7 @@ const sampleStyles=`
 .checkout .item>div:not(.thumb){min-width:0;overflow-wrap:anywhere}.checkout .item b{flex-shrink:0}
 .checkout .shop-checkout{display:flex;gap:12px;justify-content:center;align-items:center;min-height:52px;margin:18px 0 10px;text-decoration:none;text-align:center;font-weight:700}
 .checkout .address-note{margin:12px 0 4px;line-height:1.45}
+.line-limit{font-size:12px;line-height:1.4;color:#d9dce3;margin-top:4px}
 .held-items{margin-top:18px;padding:16px;border:1px solid #46454b;border-radius:14px}
 .held-items h3{font-size:16px;margin:0}.held-items p{font-size:13px;margin:6px 0 0}.held-items .item{border:none;padding-bottom:0}
 .held-items .thumb{opacity:.56}.held-items b{font-size:12px;color:#ffc688}.remove-line{font-size:13px;color:#f1f3f9;background:transparent;padding:0;min-height:36px;border:0;text-decoration:underline}

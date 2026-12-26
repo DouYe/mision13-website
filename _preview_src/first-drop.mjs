@@ -349,13 +349,19 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const lineLimit=(p,code=chosen(p))=>{
     if(!p?.prices||p.unresolved||p.factoryOwned||p.draftOnly||p.testOnly||p.rightsPending)return 0;
     const selection=selectedUnits(p,code);
-    if(selection)return selection.some(c=>c.limit===0)?0:9;
+    if(selection){
+      if(selection.some(c=>c.limit===0))return 0;
+      // Count repeated picks against the stock for their color.
+      return Math.min(9,...selection.map(c=>c.limit==null||c.limit>=9?9:Math.floor(c.limit/selection.filter(x=>x===c).length)));
+    }
     return choice(p,code)?.limit??p.limit??(canonical?0:9);
   };
   const family=p=>!!p&&!!built&&(p===single||p===built||canonical&&p===packs);
   const baseAnchor=canonical?built:single;
   const activeProduct=p=>p===baseAnchor?
-    (canonical&&filter==="packs"&&packs?packs:baseActive||single||p):p;
+    (canonical&&filter==="packs"&&packs?packs:
+      canonical&&filter==="figures"&&baseActive===packs?(built.limit?built:single||built):
+      baseActive||single||p):p;
   const region=code=>({
     USD:tr("United States","Estados Unidos"),MXN:tr("Mexico","México"),EUR:tr("Spain","España"),
     CLP:"Chile",PEN:tr("Peru","Perú")
@@ -617,7 +623,8 @@ function start(quote,trioPicks,canonicalDrop,extend){
           if(!Array.isArray(entry)||typeof entry[0]!=="string")continue;
           const [oldKey,q]=entry,parts=oldKey.split("~");
           if(parts.length>2)continue;
-          const slug=normalizeId(parts[0]),size=parts[1],p=byId.get(slug),k=slug+(size?"~"+size:"");
+          const [legacy,size]=canonicalDrop(parts[0],parts[1]);
+          const slug=normalizeId(legacy),p=byId.get(slug),k=slug+(size?"~"+size:"");
           if(!p||!Number.isInteger(q)||q<1||q>9)continue;
           if(p.choices.length?(!size||!choice(p,size)&&!trio(p,size)):!!size)continue;
           if(key(p,size)===k)cart.set(k,Math.min(q+(cart.get(k)||0),lineLimit(p,size)||9));
@@ -648,11 +655,12 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const testNote=()=>retail?tr("Shopify confirms shipping, taxes and availability before payment.","Shopify confirma el envío, los impuestos y la disponibilidad antes del pago."):tr("Preview only. Ordering is closed.","Solo vista previa. Pedidos cerrados.");
   function bagRow([id,q],held=false){
     const [slug,size]=id.split("~"),p=byId.get(slug),limit=lineLimit(p,size);
+    const cap=!held&&limit<9?'<div class="line-limit">'+tr("Limit of "+limit+" per order","Máximo "+limit+" por pedido")+'</div>':"";
     const edit=held?'<button class="remove-line" data-remove="'+id+'">'+tr("Remove","Quitar")+'</button>':
       '<div class="qty"><button data-less="'+id+'" aria-label="'+tr("Remove one ","Quitar una unidad de ")+p.title[l]+'">−</button>'+q+
       '<button data-add="'+id+'" aria-label="'+tr("Add one ","Agregar una unidad de ")+p.title[l]+'" '+(q>=limit?"disabled":"")+'>+</button></div>';
     return '<div class="item'+(held?' held':'')+'"><div class="thumb">'+image(p,true,size)+'</div><div><strong>'+p.title[l]+'</strong><div class="variant">'+
-      chosenText(p,size)+'</div>'+edit+'</div><b>'+(held?unavailableLabel(p):money(q*quoteItem(p,size).finalPrice))+'</b></div>';
+      chosenText(p,size)+'</div>'+edit+cap+'</div><b>'+(held?unavailableLabel(p):money(q*quoteItem(p,size).finalPrice))+'</b></div>';
   }
   function review(){
     selected=null;resetLink("bag",true);
@@ -661,7 +669,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
     const destination=!retail?"":'<label class="destination" for="bag-market">'+tr("Ship to","Enviar a")+
       '<select id="bag-market">'+markets.map(code=>'<option value="'+code+'" '+(m===code?'selected':'')+'>'+region(code)+' · '+code+'</option>').join("")+'</select></label>';
     const pay=bill&&lines.length?bill.totals+ext.shopLink(bill)+
-      '<p class="fine address-note">'+tr("To pay in "+m+", select "+region(m)+" as the shipping country. Check any address saved in Shop Pay.","Para pagar en "+m+", selecciona "+region(m)+" como país de envío. Revisa la dirección guardada en Shop Pay.")+'</p>':
+      '<p class="fine address-note">'+tr("Shipping to "+region(m)+"? Pay in "+m+". If Shop Pay uses a different address, update it at checkout to see the right currency.","¿Envío a "+region(m)+"? Paga en "+m+". Si Shop Pay usa otra dirección, cámbiala al pagar para ver la moneda correcta.")+'</p>':
       lines.length?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':
       !cart.size?'<p>'+tr("Your bag is empty.","Tu bolsa está vacía.")+'</p>':"";
     const held=bill?.held.length?'<section class="held-items"><h3>'+tr("Unavailable","No disponibles")+'</h3><p>'+tr("These items are excluded from checkout.","Estos artículos quedan fuera del pago.")+'</p>'+
