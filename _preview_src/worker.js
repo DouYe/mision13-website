@@ -878,7 +878,7 @@ async function reviewRoute(req,url){
 }
 
 // Owner-authenticated canonical storefront overlay. Operational details load ONLY after server auth.
-function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,detailById,refreshDetail,getClock,setClock,getIdentity,setIdentity,quoteItem,promoRegular,money,lineLimit}){
+function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup,items,show,render,detailById,refreshDetail,getClock,setClock,getIdentity,setIdentity,quoteItem,promoRegular,money,lineLimit}){
   const route=setup.publicStore?"":location.pathname.replace(/\/$/,"");
   let debugOn=false,promoPreview=false,debugData=null,debugErr="",busy=false,squadIdx=0;
   const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -927,6 +927,11 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     render();
     if(reopen){if(member){if(dialog.open)dialog.close();location.hash="account";renderAccountPage();}else if(location.hash==="#account"){location.hash="new";}else openMember();}
   }
+  function accountSettings(){
+    const options=(values,current)=>values.map(([v,label])=>'<option value="'+esc(v)+'"'+(v===current?' selected':'')+'>'+esc(label)+'</option>').join("");
+    return '<section class="member-account-card member-settings"><small>'+tr("PREFERENCES","PREFERENCIAS")+'</small><h2>'+tr("Account settings","Configuración de cuenta")+'</h2><div class="member-setting-row"><label for="member-language">'+tr("Language","Idioma")+'</label><select id="member-language">'+options([["en","English"],["es","Español"]],lang())+'</select></div><div class="member-setting-row"><label for="member-currency">'+tr("Currency","Moneda")+'</label><select id="member-currency">'+options(markets.map(v=>[v,v]),currency())+'</select></div><p>'+tr("Initially based on your location. Your choices are remembered on this device.","Inicialmente según tu ubicación. Tus preferencias se guardan en este dispositivo.")+'</p></section>';
+  }
+  document.addEventListener("change",e=>{if(setup.previewMember&&["member-language","member-currency"].includes(e.target.id))setPreferences(e.target.id==="member-language"?e.target.value:lang(),e.target.id==="member-currency"?e.target.value:currency());});
   function renderAccountPage(){
     if(!setup.previewMember)return false;
     const main=document.querySelector("main#top");
@@ -941,11 +946,11 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     if(!memberChecked){
       pg.innerHTML='<p class="fine">'+tr("Checking your account…","Comprobando tu cuenta…")+'</p>';
     }else if(!member){
-      pg.innerHTML='<div class="member-account-card"><small>MISIÓN13</small><h1>'+tr("Your account","Tu cuenta")+'</h1><p>'+tr("Create an account or sign in to see your member benefits.","Crea una cuenta o inicia sesión para ver tus beneficios.")+'</p><button class="cta" data-member-mode="register">'+tr("Create account","Crear cuenta")+'</button> <a href="#new">'+tr("Back to shop","Volver a la tienda")+'</a></div>';
+      pg.innerHTML='<div class="member-account-card"><small>MISIÓN13</small><h1>'+tr("Your account","Tu cuenta")+'</h1><p>'+tr("Create an account or sign in to see your member benefits.","Crea una cuenta o inicia sesión para ver tus beneficios.")+'</p><button class="cta" data-member-mode="register">'+tr("Create account","Crear cuenta")+'</button> <a href="#new">'+tr("Back to shop","Volver a la tienda")+'</a></div>'+accountSettings();
     }else{
-      pg.innerHTML='<div class="member-account-head"><div><small>MISIÓN13 · '+tr("MEMBER ACCOUNT","CUENTA DE MIEMBRO")+'</small><h1>'+esc(memberLabel())+'</h1><p>'+esc(member.email)+'</p></div><button class="continue" data-member-logout>'+tr("Sign out","Cerrar sesión")+'</button></div>'+
+      pg.innerHTML='<div class="member-account-head"><div><small>MISIÓN13 · '+tr("MEMBER ACCOUNT","CUENTA DE MIEMBRO")+'</small><h1>'+esc(memberLabel())+'</h1><p>'+esc(member.email)+'</p></div><button type="button" class="member-signout" data-member-logout>'+tr("Sign out","Cerrar sesión")+'</button></div>'+
         '<div class="member-account-grid"><section class="member-account-card"><small>'+tr("MEMBER BENEFIT","BENEFICIO DE MIEMBRO")+'</small><h2>'+tr("Extra 5%","5% adicional")+'</h2><p>'+tr("Your member discount applies automatically in this preview.","Tu descuento de miembro se aplica automáticamente en esta vista previa.")+'</p><span class="signup-confirmed-pill">'+tr("Active · preview","Activo · prueba")+'</span></section>'+
-        '<section class="member-account-card"><small>'+tr("ORDERS","PEDIDOS")+'</small><h2>'+tr("Order history","Historial de pedidos")+'</h2><p>'+tr("Your Shopify orders aren't synced to this preview account yet. View actual orders, tracking and returns in Shopify.","Tus pedidos de Shopify aún no se sincronizan con esta cuenta de prueba. Consulta tus pedidos, seguimiento y devoluciones en Shopify.")+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("View orders in Shopify","Ver pedidos en Shopify")+' →</a></section></div>'+
+        '<section class="member-account-card"><small>'+tr("ORDERS","PEDIDOS")+'</small><h2>'+tr("Order history","Historial de pedidos")+'</h2><p>'+tr("Your Shopify orders aren't synced to this preview account yet. View actual orders, tracking and returns in Shopify.","Tus pedidos de Shopify aún no se sincronizan con esta cuenta de prueba. Consulta tus pedidos, seguimiento y devoluciones en Shopify.")+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("View orders in Shopify","Ver pedidos en Shopify")+' →</a></section></div>'+accountSettings()+
         '<a class="member-back" href="#new">← '+tr("Back to shop","Volver a la tienda")+'</a>';
     }
     document.title="MISIÓN13 · "+tr("My account","Mi cuenta");
@@ -1030,6 +1035,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
       nav.innerHTML='<a href="#new">'+tr("Shop","Tienda")+'</a><a href="#videos">'+tr("Videos","Videos")+'</a><a href="#squad">'+tr("Squad","Escuadrón")+'</a><a href="#faq">'+tr("FAQ","Preguntas")+'</a>';
     }
     if(!tools)return;
+    if(setup.previewMember){tools.querySelector("#market").style.display="none";tools.querySelector("#language").style.display="none";}
     if(setup.accountBase){
       let acc=tools.querySelector("#account-link");
       if(!acc){
@@ -1039,7 +1045,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
         tools.insertBefore(acc,bagBtn||null);
       }
       acc.href=setup.previewMember?"#account":accountUrl();
-      if(setup.previewMember){acc.removeAttribute("target");acc.onclick=e=>{e.preventDefault();openMember("register")};}
+      if(setup.previewMember){acc.removeAttribute("target");acc.onclick=e=>{e.preventDefault();if(dialog.open)dialog.close();location.hash="account";renderAccountPage();window.scrollTo(0,0);};}
       acc.setAttribute("aria-label",setup.previewMember?tr("MISIÓN13 Account","Cuenta MISIÓN13"):tr("Shopify Account & Orders","Cuenta y pedidos en Shopify"));
       acc.title=setup.previewMember&&member?memberLabel():tr("Account & Orders","Cuenta y pedidos");
       acc.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="acc-txt">'+(setup.previewMember&&member?esc(memberLabel()):tr("Account","Cuenta"))+'</span>';
@@ -1208,7 +1214,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
     if(setup.previewMember){
       if("memberMode" in el.dataset){openMember(el.dataset.memberMode);return true;}
       if("memberSubmit" in el.dataset){submitMember(el.dataset.memberSubmit);return true;}
-      if("memberLogout" in el.dataset){memberApi("logout").then(()=>{refreshMember(true);});return true;}
+      if("memberLogout" in el.dataset){el.disabled=true;memberApi("logout").then(r=>{if(!r.ok)throw Error();return refreshMember(true);}).catch(()=>{el.disabled=false;el.textContent=tr("Retry sign out","Reintentar cerrar sesión");});return true;}
     }
     if("squad" in el.dataset){
       squadIdx=Number(el.dataset.squad)||0;
@@ -1490,7 +1496,7 @@ const sampleStyles=`
 .dbg-qa-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dbg-qa-row>span{font-size:11px;font-weight:700;color:#9cc9bc;margin-right:2px}
 .dbg-btn.active{background:#1b5e46;border-color:#6ee7b7;color:#fff}
-.on-member-page main#top> [hidden],.member-account-page[hidden]{display:none!important}.member-account-page{max-width:960px;margin:36px auto 60px;padding:0 16px}.member-account-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}.member-account-head h1{font-size:clamp(26px,4vw,44px);overflow-wrap:anywhere;margin:8px 0}.member-account-head p{color:var(--muted);overflow-wrap:anywhere}.member-account-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:16px}.member-account-card{border:1px solid var(--border);border-radius:18px;background:var(--surface-2);padding:24px;min-width:0}.member-account-card h2{margin:10px 0}.member-account-card p{line-height:1.55;color:var(--muted)}.member-back{display:inline-block;margin:22px 0;color:var(--text)}.on-member-page #sticky-cart,.on-member-page #mobile-cart{display:none!important}.on-member-page main#top{width:100%;max-width:1100px;margin:auto}.tools .acc-txt{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:640px){.member-account-grid{grid-template-columns:1fr}.member-account-head{flex-wrap:wrap}.member-account-card{padding:18px}.member-account-page{padding:0 8px}}@media(max-width:860px){.top-nav{display:none}.bio-grid,.ep-grid,.sq-shell{grid-template-columns:1fr}.acc-txt{display:none}}
+.on-member-page main#top> [hidden],.member-account-page[hidden]{display:none!important}.member-account-page{max-width:960px;margin:36px auto 60px;padding:0 16px}.member-account-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}.member-signout{flex:none;min-height:44px;padding:10px 18px;border:1px solid #ff5865;border-radius:10px;color:#ff6672;background:#3a1820;font-weight:750;white-space:nowrap}.member-settings{margin-top:16px}.member-setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border);padding:12px 0}.member-setting-row select{border:1px solid var(--border-hi);background:var(--surface-2);color:var(--text);padding:10px 14px;border-radius:9px;min-width:120px}.member-account-head h1{font-size:clamp(26px,4vw,44px);overflow-wrap:anywhere;margin:8px 0}.member-account-head p{color:var(--muted);overflow-wrap:anywhere}.member-account-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:16px}.member-account-card{border:1px solid var(--border);border-radius:18px;background:var(--surface-2);padding:24px;min-width:0}.member-account-card h2{margin:10px 0}.member-account-card p{line-height:1.55;color:var(--muted)}.member-back{display:inline-block;margin:22px 0;color:var(--text)}.on-member-page #sticky-cart,.on-member-page #mobile-cart{display:none!important}.on-member-page main#top{width:100%;max-width:1100px;margin:auto}.tools .acc-txt{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:640px){.member-account-grid{grid-template-columns:1fr}.member-account-head{flex-wrap:wrap}.member-account-card{padding:18px}.member-account-page{padding:0 8px}}@media(max-width:860px){.top-nav{display:none}.bio-grid,.ep-grid,.sq-shell{grid-template-columns:1fr}.acc-txt{display:none}}
 @media(max-width:662px){.brand-hero{height:auto!important;min-height:240px;padding:24px 0}.brand-hero img{width:85%!important;right:-10%!important;opacity:.7}.brand-hero .hero-lead{font-size:13px;margin-bottom:14px}.hero-ctas .cta{font-size:12.5px;padding:9px 12px;min-height:40px}.sq-photo{max-height:290px}}
 .dbg-toggle{background:#181b23!important;border:1px solid #303645!important;color:#9aa3b5!important;font-size:11px!important;padding:0 9px!important;min-width:auto!important}
 .dbg-toggle.is-on{background:#102e25!important;border-color:#34d399!important;color:#86efac!important}
