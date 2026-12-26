@@ -73,23 +73,20 @@ const markets=["USD","MXN","EUR","CLP","PEN"];
 // Each row names the selected specification, the format, and a material limitation.
 // These are presentation labels only. Nothing in a browser can enable ordering.
 const spec={
-  "motion-trio":["3 unassembled figures","3 figuras sin armar","DIY · parts on sprues","Para armar · piezas en bastidor","You get three random colors. The poses and colors in the photos are examples.","Recibes tres colores al azar. Las fotos muestran ejemplos de poses y colores."],
-  "red-figure":["1 red figure","1 figura roja","Assembled · no stand","Armada · sin soporte","The bagged option has no stand. Included accessories still need confirmation.","La opción en bolsa viene sin soporte. Accesorios por confirmar."],
-  "random-6pack":["6 practice figures","6 figuras de práctica","Random colors · duplicates possible","Colores al azar · pueden repetirse","Assembly varies by batch. A stand is not guaranteed.","El armado varía por lote. No se garantiza un soporte."],
-  "mono-3pack":["3 articulated figures","3 figuras articuladas","Black, white and gray","Negra, blanca y gris","One of each color. Stands and accessories in the scene may vary.","Una de cada color. Los soportes y accesorios de la escena pueden variar."],
-  "yellow-tactical":["1 yellow figure","1 figura amarilla","Jointed tactical model","Modelo táctico articulado","Stand, assembly and optional equipment are unconfirmed.","Soporte, armado y equipo opcional por confirmar."],
-
-  "multicolor":["Choose a pack size","Elige el tamaño","Sets of 2, 3 or 9","Packs de 2, 3 o 9","The selection sets the colors. Photos of larger scenes are examples.","El pack determina los colores. Las escenas de grupo son ejemplos."],
-
+  "mono-3pack":["3 figure kits","3 kits de figuras","Approx. 14 cm each · assembly required","Aprox. 14 cm cada una · para armar","Each preset has fixed colors. Pick 3 combines three individual kits.","Las combinaciones fijas traen los colores indicados. Un trío personalizado reúne tres kits individuales."],
+  "figure-kit":["1 figure kit with stand","1 kit de figura con soporte","Approx. 14 cm · assembly required","Aprox. 14 cm · requiere armado","The seller lists 3 hand styles and 7 accessories. Fit the joints before posing.","El vendedor indica 3 tipos de manos y 7 accesorios. La figura llega desarmada."],
+  "trail-bike":["1 motorcycle + 1 articulated rider","1 moto y 1 piloto articulado","Plastic · seller recommends ages 14+","Plástico · el vendedor recomienda 14 años en adelante","The scenery is for display. The seller gives no exact dimensions.","El paisaje es decorativo. El vendedor no indica las medidas exactas."],
+  "motion-trio":["3 unassembled figures","3 figuras sin armar","ABS · approx. 13.7 cm · assembly required","ABS · aprox. 13.7 cm · para armar","You get three random colors. The poses and colors in the photos are examples.","Recibes tres colores al azar. Las fotos muestran ejemplos de poses y colores."],
+  "multicolor":["Choose a pack size","Elige el tamaño","ABS · approx. 14 cm · assembly required","ABS · aprox. 14 cm · requiere armado","The selection sets the colors. Photos of larger scenes are examples.","El pack determina los colores. Las escenas de grupo son ejemplos."],
+  "random-6pack":["6 practice figures","6 figuras de práctica","Random colors · duplicates possible","Colores al azar · pueden repetirse","Models and packaging vary. Assembly may be required. Stands are not guaranteed.","Los modelos y el empaque varían. Puede requerir armado. No se garantizan soportes."],
+  "motion-stand":["1 black figure + stand","1 figura negra y soporte","Figure 14 cm · base 9 × 8 cm","Figura de 14 cm · base de 9 × 8 cm","Assembly required. The seller lists a 12 cm stand. Other figures in the pose examples are separate.","Requiere armado. El vendedor indica un soporte de 12 cm. Las demás figuras de ejemplo se venden por separado."],
+  "yellow-tactical":["1 yellow figure","1 figura amarilla","Jointed tactical model","Modelo táctico articulado","The group photo shows other colors. Only the yellow figure is selected.","La foto de grupo muestra otros colores. La selección incluye solo la figura amarilla."],
+  "mech-stand":["1 red kit with stand","1 kit rojo con soporte","Approx. 14 × 4.5 × 2 cm · DIY","Aprox. 14 × 4.5 × 2 cm · para armar","One red model with wings and a round stand. Blue figure shown for comparison.","Un modelo rojo con alas y base redonda. La figura azul solo aparece como referencia."],
+  "hoodie":["1 miniature hoodie","1 sudadera en miniatura","Fabric · about 10.2 × 7.2 cm","Tela · aprox. 10.2 × 7.2 cm","The width is measured sleeve to sleeve. Figures are shown for fit only.","El ancho se mide de manga a manga. Las figuras solo muestran el ajuste."],
   "robot-dog":["1 blue robot dog","1 perro robot azul","Jointed body and tail","Cuerpo y cola articulados","A separate humanoid figure is not included.","La figura humanoide se vende por separado."],
   "silver-knight":["Skeleton knight kit","Kit de caballero esqueleto","Removable silver armor","Armadura plateada desmontable","Shield and sword shown for reference. Final contents may vary.","Escudo y espada de referencia. El contenido final puede variar."],
-  "trail-bike":["1 miniature dirt bike","1 moto de campo en miniatura","1:12 scale · rolling wheels","Escala 1:12 · ruedas móviles","Rider excluded. Fit with other figures still needs testing.","No incluye piloto. Falta comprobar el ajuste con otras figuras."],
-  "hoodie":["1 miniature hoodie","1 sudadera en miniatura","1:12 scale · about 10.2 × 7.2 cm","Escala 1:12 · aprox. 10.2 × 7.2 cm","The width is measured sleeve to sleeve. Figures are shown for fit only.","El ancho se mide de manga a manga. Las figuras solo muestran el ajuste."],
-  "mech-stand":["1 red kit with stand","1 kit rojo con soporte","Winged armor · assembly required","Armadura con alas · para armar","The parts photo shows the red version and the circular stand.","La foto de las piezas muestra la versión roja y el soporte circular."],
-  "bastion-knights":["1 gold knight","1 caballero dorado","Medieval armor · 18+","Armadura medieval · 18+","Collector model. Promotional illustration. Only the gold option is selected.","Modelo de colección. Ilustración promocional. Solo se selecciona el dorado."],
   "skeleton":["1 skeleton kit","1 kit de esqueleto","Articulated · DIY","Articulado · para armar","Final height and joint range are unconfirmed.","Altura y rango de movimiento por confirmar."],
-  "cloak":["1 black and red reaper","1 segador negro y rojo","Cloak and scythe","Capa y guadaña","The photos show the selected black and red version from two angles.","Las fotos muestran la opción negra y roja desde dos ángulos."],
-  "motion-stand":["1 black figure + stand","1 figura negra y soporte","Figure 14 cm · base 9 × 8 cm","Figura de 14 cm · base de 9 × 8 cm","Listed stand height is 12 cm. The set includes one figure.","La altura indicada del soporte es de 12 cm. El kit incluye una sola figura."],
+  "cloak":["1 black and red reaper","1 segador negro y rojo","Approx. 14 cm · assembly required","Aprox. 14 cm · para armar","The photos show the selected black and red version from two angles.","Las fotos muestran la opción negra y roja desde dos ángulos."],
   "peg-stands":["10 display bases","10 bases de exhibición","3 mm peg","Espiga de 3 mm","Check the figure’s foot socket. Fit varies by model.","Revisa el orificio del pie. El ajuste varía según el modelo."],
   "black-bases":["10 black rectangular bases","10 bases rectangulares negras","Plastic · two pegs per base","Plástico · dos espigas por base","Figures are not included. Check spacing between the foot sockets.","No incluye figuras. Revisa la distancia entre los orificios de los pies."],
   "clear-bases":["10 transparent rectangular bases","10 bases rectangulares transparentes","Plastic · dual peg · 18+","Plástico · dos espigas · 18+","Figures are not included. Confirm peg spacing and size.","No incluye figuras. Revisa la distancia y el diámetro de las espigas."],
@@ -104,31 +101,49 @@ const offers={
   kit:[22.49,412,22.49,22650,86.5]
 };
 const selection=[
-  {"slug":"mono-3pack","tier":"trio","tag":{"en":"3 fixed colors","es":"3 colores fijos"},"photos":["assets/drop-photo-mono.webp","assets/drop-photo-mono-poses.webp"],"subtitle":{"en":"One black, one white and one gray figure. The colors are fixed.","es":"Una negra, una blanca y una gris. Estos tres colores vienen juntos."}},
+  {"slug":"mono-3pack","tier":"trio","tag":{"en":"Pick 3 colors","es":"Elige 3 colores"},"photos":["assets/drop-photo-mono.webp","assets/drop-photo-mono-poses.webp"],"subtitle":{"en":"Choose a ready-made color set or pick all three yourself. Each figure needs assembly.","es":"Elige una combinación o personaliza las tres figuras. Cada figura viene para armar."},"title":{"en":"Build your trio","es":"Arma tu trío"},"choices":[{"code":"mono","label":{"en":"Monochrome","es":"Monocromo"},"file":"assets/drop-photo-mono.webp","tier":"trio","description":{"en":"Black, white and gray","es":"Negra, blanca y gris"}},{"code":"mix","label":{"en":"Mixed","es":"Mixto"},"file":"assets/drop-photo-trio-mix.webp","tier":"trio","description":{"en":"Blue-orange, red and white","es":"Azul con naranja, roja y blanca"}}]},
+  {"slug":"figure-kit","tier":"single","tag":{"en":"6 colors · DIY","es":"6 colores · para armar"},"photos":["assets/drop-photo-pose-red.webp","assets/drop-photo-unit-red.webp"],"subtitle":{"en":"Pick a color for your figure. The kit comes in pieces, with a stand and interchangeable hands.","es":"Elige un color para tu figura. El kit viene para armar e incluye un soporte y manos intercambiables."},"sameProductAs":"mono-3pack","type":"figures","title":{"en":"Poseable figure kit","es":"Figura articulada"},"choices":[{"code":"red","label":{"en":"Red","es":"Roja"},"file":"assets/drop-photo-unit-red.webp","tier":"single"},{"code":"blue","label":{"en":"Blue","es":"Azul"},"file":"assets/drop-photo-unit-blue.webp","tier":"single"},{"code":"black","label":{"en":"Black","es":"Negra"},"file":"assets/drop-photo-unit-black.webp","tier":"single"},{"code":"white","label":{"en":"White","es":"Blanca"},"file":"assets/drop-photo-unit-white.webp","tier":"single"},{"code":"gray","label":{"en":"Gray","es":"Gris"},"file":"assets/drop-photo-unit-gray.webp","tier":"single"},{"code":"duo","label":{"en":"Blue + orange","es":"Azul y naranja"},"file":"assets/drop-photo-unit-duo.webp","tier":"single"}]},
+  {"slug":"trail-bike","tier":"boss","tag":{"en":"Rider included · 14+","es":"Incluye piloto · 14+"},"photos":["assets/drop-photo-rider.webp","assets/drop-photo-trail.webp","assets/drop-photo-bike.webp","assets/drop-photo-bike-spec.webp"],"subtitle":{"en":"The red and black dirt bike comes with an articulated rider. Turn the handlebars, roll the wheels or fold out the kickstand.","es":"La moto roja y negra incluye un piloto articulado. Gira el manubrio, mueve las ruedas y despliega la pata de apoyo."},"title":{"en":"Trail bike & rider","es":"Moto con piloto"}},
   {"slug":"motion-trio","tier":"trio","tag":{"en":"3 × DIY","es":"3 para armar"},"photos":["assets/drop-photo-trio.webp","assets/drop-photo-trio-options.webp","assets/drop-photo-trio-pose.webp"],"subtitle":{"en":"Three unassembled figures in random colors. Build the joints first, then pose the team.","es":"Tres figuras para armar en colores al azar. Ensambla las articulaciones y crea tu escena."}},
+  {"slug":"multicolor","tier":"pair","tag":{"en":"2 / 3 / 9","es":"2 / 3 / 9"},"photos":["assets/drop-photo-team.webp","assets/drop-photo-team-pose.webp"],"subtitle":{"en":"Each pack has its own colors. The group shots are pose examples. These figures arrive unassembled.","es":"Cada pack tiene su combinación de colores. Las fotos de grupo muestran ejemplos de poses. Las figuras vienen para armar."},"choices":[{"code":"2","label":{"en":"2 figures","es":"2 figuras"},"file":"assets/drop-photo-team-two.webp","tier":"pair","description":{"en":"Clear + translucent blue","es":"Transparente y azul translúcido"}},{"code":"3","label":{"en":"3 figures","es":"3 figuras"},"file":"assets/drop-photo-team-red.webp","tier":"trio","description":{"en":"Red, black and glow blue","es":"Rojo, negro y azul luminiscente"}},{"code":"9","label":{"en":"9 figures","es":"9 figuras"},"file":"assets/drop-photo-team-nine.webp","tier":"nine","description":{"en":"9-color assortment","es":"Surtido de 9 colores"}}]},
   {"slug":"random-6pack","tier":"six","tag":{"en":"6 random colors","es":"6 al azar"},"photos":["assets/drop-photo-six.webp","assets/drop-photo-six-detail.webp","assets/drop-photo-six-motion.webp"],"subtitle":{"en":"Six figures for group scenes. Colors are a surprise and may repeat.","es":"Seis figuras para escenas en grupo. Los colores son sorpresa y pueden repetirse."}},
-  {"slug":"red-figure","tier":"single","tag":{"en":"Red · no stand","es":"Roja · sin soporte"},"photos":["assets/drop-photo-red.webp"],"subtitle":{"en":"The red option comes in a bag without a display stand.","es":"La opción roja viene en bolsa, sin soporte de exhibición."}},
-  {"slug":"multicolor","tier":"pair","tag":{"en":"2 / 3 / 9","es":"2 / 3 / 9"},"photos":["assets/drop-photo-team.webp","assets/drop-photo-team-pose.webp"],"subtitle":{"en":"Choose the pack size. Each size has its own set of colors. Group scenes show other options as well.","es":"Elige el tamaño del pack. Cada opción tiene sus propios colores. Las escenas también muestran otras combinaciones."},"choices":[{"code":"2","label":{"en":"2 figures","es":"2 figuras"},"file":"assets/drop-photo-team-two.webp","tier":"pair","description":{"en":"Clear + translucent blue","es":"Transparente y azul translúcido"}},{"code":"3","label":{"en":"3 figures","es":"3 figuras"},"file":"assets/drop-photo-team.webp","tier":"trio","description":{"en":"Red, black and glow blue","es":"Rojo, negro y azul luminiscente"}},{"code":"9","label":{"en":"9 figures","es":"9 figuras"},"file":"assets/drop-photo-team-nine.webp","tier":"nine","description":{"en":"9-color assortment","es":"Surtido de 9 colores"}}]},
-  {"slug":"robot-dog","tier":"single","tag":{"en":"Companion","es":"Compañero"},"photos":["assets/drop-photo-dog.webp"],"title":{"en":"Blue robot dog","es":"Perro robot azul"},"subtitle":{"en":"A small quadruped with a jointed tail. The blue option includes the dog alone.","es":"Un compañero de cuatro patas con cola articulada. La opción azul incluye solo el perro."}},
-  {"slug":"yellow-tactical","tier":"boss","tag":{"en":"Tactical","es":"Táctica"},"photos":["assets/drop-photo-yellow.webp"],"subtitle":{"en":"A yellow tactical figure with a smooth faceplate and dark joints.","es":"Figura táctica amarilla con visor liso y articulaciones oscuras."}},
-  {"slug":"trail-bike","tier":"boss","tag":{"en":"Bike only","es":"Solo la moto"},"photos":["assets/drop-photo-bike.webp"],"subtitle":{"en":"Miniature dirt bike with rolling wheels. The rider shows scale and is sold separately.","es":"Moto de campo en miniatura con ruedas móviles. El piloto se muestra como referencia y se vende por separado."}},
-  {"slug":"hoodie","tier":"gear","tag":{"en":"Clothing","es":"Ropa"},"photos":["assets/drop-photo-hoodie.webp","assets/drop-photo-hoodie-size.webp"],"subtitle":{"en":"A miniature hoodie in two colors. Choose the garment to see its exact photo.","es":"Sudadera en miniatura en dos colores. Elige la prenda para ver su foto."},"choices":[{"code":"black","label":{"en":"Black","es":"Negra"},"file":"assets/drop-photo-hoodie-black.webp","tier":"gear"},{"code":"red","label":{"en":"Red","es":"Roja"},"file":"assets/drop-photo-hoodie-red.webp","tier":"gear"}]},
-  {"slug":"silver-knight","tier":"boss","tag":{"en":"Silver","es":"Plateado"},"photos":["assets/drop-photo-silver.webp"],"subtitle":{"en":"An articulated skeleton with removable silver armor and a dark cape.","es":"Esqueleto articulado con armadura plateada desmontable y capa oscura."}},
-  {"slug":"mech-stand","tier":"boss","tag":{"en":"Red · with stand","es":"Rojo · con soporte"},"photos":["assets/drop-photo-mech.webp"],"subtitle":{"en":"Build a red winged mech and mount it on the included display stand.","es":"Arma el mecha rojo con alas y colócalo en el soporte incluido."}},
   {"slug":"motion-stand","tier":"kit","tag":{"en":"Figure + stand","es":"Figura + soporte"},"photos":["assets/drop-photo-stand.webp","assets/drop-photo-stand-demo.webp"],"title":{"en":"Black figure & stand","es":"Figura negra con soporte"},"subtitle":{"en":"A black jointed figure with a matching support arm. The second photo shows posing examples.","es":"Una figura negra articulada con brazo de soporte. La segunda foto muestra ejemplos de poses."}},
+  {"slug":"yellow-tactical","tier":"boss","tag":{"en":"Tactical","es":"Táctica"},"photos":["assets/drop-photo-yellow.webp","assets/drop-photo-yellow-scene.webp"],"subtitle":{"en":"A yellow tactical figure with a smooth faceplate and dark joints.","es":"Figura táctica amarilla con visor liso y articulaciones oscuras."}},
+  {"slug":"mech-stand","tier":"boss","tag":{"en":"Red · with stand","es":"Rojo · con soporte"},"photos":["assets/drop-photo-mech.webp","assets/drop-photo-mech-size.webp","assets/drop-photo-mech-pose.webp"],"subtitle":{"en":"Build a red winged mech and mount it on the included display stand.","es":"Arma el mecha rojo con alas y colócalo en el soporte incluido."}},
+  {"slug":"hoodie","tier":"gear","tag":{"en":"Clothing","es":"Ropa"},"photos":["assets/drop-photo-hoodie.webp","assets/drop-photo-hoodie-size.webp"],"subtitle":{"en":"A miniature hoodie in two colors. Choose the garment to see its exact photo.","es":"Sudadera en miniatura en dos colores. Elige la prenda para ver su foto."},"choices":[{"code":"black","label":{"en":"Black","es":"Negra"},"file":"assets/drop-photo-hoodie-black.webp","tier":"gear"},{"code":"red","label":{"en":"Red","es":"Roja"},"file":"assets/drop-photo-hoodie-red.webp","tier":"gear"}]},
+  {"slug":"robot-dog","tier":"single","tag":{"en":"Companion","es":"Compañero"},"photos":["assets/drop-photo-dog.webp"],"title":{"en":"Blue robot dog","es":"Perro robot azul"},"subtitle":{"en":"A small quadruped with a jointed tail. The blue option includes the dog alone.","es":"Un compañero de cuatro patas con cola articulada. La opción azul incluye solo el perro."}},
+  {"slug":"silver-knight","tier":"boss","tag":{"en":"Silver","es":"Plateado"},"photos":["assets/drop-photo-silver.webp","assets/drop-photo-silver-kit.webp"],"subtitle":{"en":"An articulated skeleton with removable silver armor and a dark cape.","es":"Esqueleto articulado con armadura plateada desmontable y capa oscura."}},
   {"slug":"skeleton","tier":"single","tag":{"en":"Assembly kit","es":"Para armar"},"photos":["assets/drop-photo-bones.webp"],"subtitle":{"en":"Build an articulated skeleton in white or metallic silver.","es":"Arma un esqueleto articulado en blanco o plateado."},"choices":[{"code":"white","label":{"en":"White","es":"Blanco"},"file":"assets/drop-photo-bones.webp","tier":"single"},{"code":"silver","label":{"en":"Silver","es":"Plateado"},"file":"assets/drop-photo-bones-silver.webp","tier":"single"}]},
   {"slug":"cloak","tier":"boss","tag":{"en":"Black / red","es":"Negro / rojo"},"photos":["assets/drop-photo-cloak.webp","assets/drop-photo-cloak-kit.webp"],"title":{"en":"Cloaked reaper","es":"Segador con capa"},"subtitle":{"en":"A hooded figure with black armor, red details and a scythe.","es":"Figura con capucha, armadura negra, detalles rojos y guadaña."}},
-  {"slug":"bastion-knights","tier":"boss","tag":{"en":"Collector · 18+","es":"Colección · 18+"},"photos":["assets/drop-photo-armor.webp"],"subtitle":{"en":"One horned knight in gold armor. The catalog illustration shows two colorways.","es":"Un caballero con casco de cuernos y armadura dorada. La ilustración del catálogo muestra dos colores."}},
   {"slug":"peg-stands","tier":"gear","tag":{"en":"10 bases","es":"10 bases"},"photos":["assets/drop-photo-discs.webp"],"subtitle":{"en":"Ten round bases in clear, black or a mix of both. Check the foot socket before matching a figure.","es":"Diez bases redondas transparentes, negras o mixtas. Revisa el encaje en el pie de tu figura."},"choices":[{"code":"clear","label":{"en":"Clear","es":"Transparentes"},"file":"assets/drop-photo-discs.webp","tier":"gear"},{"code":"black","label":{"en":"Black","es":"Negras"},"file":"assets/drop-photo-discs-black.webp","tier":"gear"},{"code":"mix","label":{"en":"5 + 5","es":"5 + 5"},"file":"assets/drop-photo-discs-mix.webp","tier":"gear","description":{"en":"5 clear + 5 black","es":"5 transparentes y 5 negras"}}]},
   {"slug":"black-bases","tier":"gear","tag":{"en":"10 bases","es":"10 bases"},"photos":["assets/drop-photo-black-bases.webp"],"subtitle":{"en":"Ten rectangular black display bases with two pegs each.","es":"Diez bases rectangulares negras con dos espigas cada una."}},
   {"slug":"clear-bases","tier":"gear","tag":{"en":"10 bases · 18+","es":"10 bases · 18+"},"photos":["assets/drop-photo-clear-bases.webp"],"subtitle":{"en":"Ten clear rectangular bases for a lineup of figures.","es":"Diez bases rectangulares transparentes para exhibir una fila de figuras."}},
-  {"slug":"metal-bracket","tier":"single","tag":{"en":"Display","es":"Exhibición"},"photos":["assets/drop-photo-arm.webp"],"title":{"en":"Round display stand","es":"Soporte de base redonda"},"subtitle":{"en":"A height-adjustable metal display stand with a round base. Designed for 1:8 scale.","es":"Soporte metálico de altura ajustable con base redonda. Diseñado para escala 1:8."}}
+  {"slug":"metal-bracket","tier":"single","tag":{"en":"Display","es":"Exhibición"},"photos":["assets/drop-photo-arm.webp","assets/drop-photo-bracket-detail.webp"],"title":{"en":"Round display stand","es":"Soporte de base redonda"},"subtitle":{"en":"A height-adjustable metal display stand with a round base. Designed for 1:8 scale.","es":"Soporte metálico de altura ajustable con base redonda. Diseñado para escala 1:8."}}
 ];
 // The deployment supplies a server-only snapshot of Shopify drafts. No tokens, shop
 // domains, inventory or wholesale prices belong here. Offline review uses fixture data.
 const storeIndex=/* DROP01_BINDING */ null;
 
+// Three single kits form one preview line. The same resolver is used for repeat colors.
+export function trioPicks(code, colors) {
+  if(typeof code!=="string" || !code.startsWith("pick."))return null;
+  const parts=code.split(".").slice(1);
+  return parts.length===3 && parts.every(k=>colors.some(c=>c.code===k))?parts:null;
+}
 export function resolveDropOption(slug, option="default", index=storeIndex) {
+  if(slug==="mono-3pack"&&typeof option==="string"&&option.startsWith("pick.")){
+    const parts=trioPicks(option,selection.find(x=>x.slug==="figure-kit").choices);
+    if(!index||!Object.hasOwn(index,slug)||!parts)return null;
+    const selected=parts.map(c=>resolveDropOption("figure-kit",c,index));
+    if(selected.some(row=>!row||row.product!==index[slug]?.product))return null;
+    const components=[];
+    for (const {product,variant} of selected){
+      const prior=components.find(c=>c.variant===variant);
+      if(prior)prior.quantity++;
+      else components.push({product,variant,quantity:1});
+    }
+    return {components,checkout:false};
+  }
   if (!index || !Object.hasOwn(index,slug)) return null;
   const row=selection.find(p=>p.slug===slug);
   if(!row || !(row.choices?row.choices.some(c=>c.code===option):option==="default"))return null;
@@ -145,11 +160,12 @@ export function firstDropItems(mobile=false,index=storeIndex) {
   return selection.flatMap(row=>{
     const {slug,tier,tag}=row,id="new-"+slug,prev=byId.get(id);
     const opts=row.choices||[{code:"default"}];
-    if (index && opts.some(o=>!resolveDropOption(slug,o.code,index)))return [];
+    if(index && (opts.some(o=>!resolveDropOption(slug,o.code,index)) ||
+        (row.sameProductAs&&index[slug]?.product!==index[row.sameProductAs]?.product)))return [];
     const photos=row.photos.map(s=>prefix+s);
     const choices=row.choices?.map(o=>({code:o.code,label:o.label,description:o.description,
       photo:prefix+o.file,prices:offers[o.tier]}))||[];
-    return [{id,type:slug==="motion-stand"?"figures":prev.type,title:row.title||prev.title,
+    return [{id,type:row.type||(slug==="motion-stand"?"figures":prev.type),title:row.title||prev.title,
       subtitle:row.subtitle,tag,prices:offers[tier],spec:spec[slug],choices,
       photos,photo:photos[0],linked:!!index}];
   });
@@ -177,11 +193,11 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false) {
     '<dialog id="viewer" aria-label="Zoom"></dialog>'+
     '<div role="status" id="status" aria-live="polite"></div><noscript>Activa JavaScript para ver la colección. Enable JavaScript to preview the collection.</noscript>'+
     '<script type="application/json" nonce="'+nonce+'" id="drop-data">'+data+'</script>'+
-    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+')</script></body></html>';
+    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+','+trioPicks.toString()+')</script></body></html>';
 }
 
 
-function start(quote){
+function start(quote,trioPicks){
   const $=s=>document.querySelector(s);
   const {items,markets,lang,currency,events}=JSON.parse($("#drop-data").textContent);
   const byId=new Map(items.map(p=>[p.id,p]));
@@ -206,8 +222,19 @@ function start(quote){
   const money=v=>({USD:"$",MXN:"MX$",EUR:"€",CLP:"CLP $",PEN:"S/ "})[m]+v.toLocaleString(l==="es"?"es-MX":"en-US",{minimumFractionDigits:precision[m],maximumFractionDigits:precision[m]});
   const chosen=p=>p.choices.length?(sizes.get(p.id)||p.choices[0].code):"";
   const choice=(p,code=chosen(p))=>p.choices.find(c=>c.code===code);
-  const chosenText=(p,code=chosen(p))=>choice(p,code)?.label[l]||"";
-  const heroPhoto=(p,size=chosen(p))=>sizes.has(p.id)||size!==chosen(p)?choice(p,size)?.photo||p.photo:p.photo;
+  const single=byId.get("new-figure-kit"),palette=single?.choices||[];
+  const isTrio=p=>p.id==="new-mono-3pack";
+  const trio=(p,code=chosen(p))=>isTrio(p)?trioPicks(code,palette):null;
+  const unit=c=>palette.find(o=>o.code===c);
+  const selectedUnits=(p,s=chosen(p))=>trio(p,s)?.map(unit);
+  let picks=["red","blue","white"],slot=0;
+  const chosenText=(p,code=chosen(p))=>selectedUnits(p,code)?.map(c=>c.label[l]).join(" / ")||choice(p,code)?.label[l]||"";
+  const heroPhoto=(p,size=chosen(p))=>{
+    const custom=selectedUnits(p,size);
+    if(custom)return custom[0].photo;
+    if(p===single&&size==="red")return p.photo;
+    return sizes.has(p.id)||size!==chosen(p)?choice(p,size)?.photo||p.photo:p.photo;
+  };
   const key=(p,s=chosen(p))=>p.id+(s?"~"+s:"");
   function quoteItem(p,size=chosen(p)){
     const amounts=choice(p,size)?.prices||p.prices;
@@ -241,15 +268,40 @@ function start(quote){
     const selectedOption=choice(p),info=selectedOption?.description?.[l];
     const titles=[tr("Contents","Contenido"),tr("Format","Formato"),tr("Before choosing","Antes de elegir")];
     return '<section class="spec"><h3>'+tr("Specifications","Especificaciones")+'</h3><dl>'+
-      (selectedOption?'<div><dt>'+tr("Selection","Selección")+'</dt><dd>'+chosenText(p)+(info?" · "+info:"")+'</dd></div>':"")+
+      (selectedOption||trio(p)?'<div><dt>'+tr("Selection","Selección")+'</dt><dd>'+chosenText(p)+(info?" · "+info:"")+'</dd></div>':"")+
       titles.map((label,i)=>'<div><dt>'+label+'</dt><dd>'+(p.id==="new-multicolor"&&i===0?chosenText(p):p.spec[2*i+(l==="es"?1:0)])+'</dd></div>').join("")+
       '<div><dt>'+tr("Delivery","Envío")+'</dt><dd>'+tr("Rates and delivery dates pending for this destination.","Costo y fecha de entrega por confirmar para este destino.")+'</dd></div></dl></section>';
   }
   const photoTag=(file,name="",eager=false)=>'<img src="'+file+'" decoding="async" loading="'+(eager?"eager":"lazy")+'" alt="'+name+'">';
-  const image=(p,eager=false,size=chosen(p))=>photoTag(heroPhoto(p,size),"",eager);
-  const photos=p=>[...new Set([heroPhoto(p),...p.photos,choice(p)?.photo].filter(Boolean))];
-  const swatch=c=>({red:"#df2532",black:"#17171e",white:"#fcfcff",silver:"#b9c0c9",clear:"linear-gradient(135deg,#f7fafc,#8ca2b1)",mix:"linear-gradient(90deg,#1a1c21 50%,#fff 50%)"})[c];
-  const chooser=p=>!p.choices.length?"":'<div class="option-label">'+(p.id==="new-multicolor"?tr("Pack size","Tamaño del pack"):tr("Color","Color"))+'</div><div class="sizes">'+p.choices.map(c=>'<button data-size="'+c.code+'" aria-pressed="'+(chosen(p)===c.code)+'">'+(swatch(c.code)?'<i style="background:'+swatch(c.code)+'"></i>':"")+c.label[l]+'</button>').join("")+'</div>'+(choice(p)?.description?'<p class="selected-desc">'+choice(p).description[l]+'</p>':"");
+  const cellPhoto=c=>'<span class="unit-cut">'+photoTag(c.photo,c.label[l],true)+'</span>';
+  const stripOfThree=colors=>'<span class="trio-pics">'+colors.map(cellPhoto).join("")+'</span>';
+  const image=(p,eager=false,size=chosen(p))=>{
+    const custom=selectedUnits(p,size);
+    return custom?stripOfThree(custom):photoTag(heroPhoto(p,size),"",eager);
+  };
+  function photos(p){
+    const custom=selectedUnits(p);
+    if(custom)return custom.map(c=>c.photo);
+    const value=choice(p);
+    if((isTrio(p)&&chosen(p)==="mix")||(p===single&&chosen(p)!=="red"))return [value.photo];
+    if(p.id==="new-multicolor"||p.id==="new-hoodie")return sizes.has(p.id)?[...new Set([value.photo,...p.photos])]:[...new Set([...p.photos,value.photo])];
+    return [...new Set([heroPhoto(p),...p.photos,value?.photo].filter(Boolean))];
+  }
+  const swatch=c=>({red:"#ec273b",blue:"#1e69ed",gray:"#797e8a",duo:"linear-gradient(115deg,#125ace 50%,#ff9139 50%)",black:"#0e0f14",white:"#fcfcff",silver:"#b9c0c9",clear:"linear-gradient(135deg,#f7fafc,#8ca2b1)",mix:"linear-gradient(90deg,#17171e 50%,#fff 50%)"})[c];
+  const dot=c=>swatch(c)?'<i aria-hidden="true" style="background:'+swatch(c)+'"></i>':"";
+  function chooser(p){
+    if(!p.choices.length)return "";
+    const custom=selectedUnits(p);
+    const pack=p.id==="new-multicolor";
+    const label=isTrio(p)?tr("Choose your trio","Elige tu trío"):pack?tr("Pack size","Tamaño del pack"):tr("Color","Color");
+    const presets=p.choices.map(c=>'<button data-size="'+c.code+'" aria-pressed="'+(chosen(p)===c.code)+'">'+(!isTrio(p)?dot(c.code):"")+c.label[l]+'</button>').join("");
+    const build=isTrio(p)&&palette.length?'<button data-custom aria-pressed="'+!!custom+'">'+tr("Pick 3","Elige 3")+'</button>':"";
+    const mode='<div class="option-label">'+label+'</div><div class="sizes'+(isTrio(p)?' trio-tabs':'')+'">'+presets+build+'</div>';
+    if(!custom)return mode+(choice(p)?.description?'<p class="selected-desc">'+choice(p).description[l]+'</p>':"");
+    const slots=custom.map((c,i)=>'<button data-slot="'+i+'" aria-label="'+tr("Figure ","Figura ")+(i+1)+' · '+c.label[l]+'" aria-pressed="'+(i===slot)+'"><b>'+(i+1)+'</b>'+dot(c.code)+'<span>'+c.label[l]+'</span></button>').join("");
+    const colors=palette.map(c=>'<button data-pick="'+c.code+'" title="'+c.label[l]+'" aria-label="'+c.label[l]+'" aria-pressed="'+(c.code===picks[slot])+'">'+dot(c.code)+'</button>').join("");
+    return mode+'<div class="slot-row">'+slots+'</div><div class="choose-now" aria-live="polite">'+tr("Figure ","Figura ")+(slot+1)+' · '+custom[slot].label[l]+'</div><div class="palette">'+colors+'</div><p class="hint">'+tr("Tap a figure, then a color. Repeats are OK.","Toca una figura y luego un color. Puedes repetir.")+'</p>';
+  }
   const wish=p=>'<button class="wish" data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))+'</button>';
   function bag(){
     let total=0,count=0;
@@ -263,7 +315,7 @@ function start(quote){
     const subset=items.filter(p=>filter==="all" || p.type===filter || (filter==="saved" && saved.has(p.id)));
     $("#filters").innerHTML=Object.entries(tabs).map(([id,t])=>'<button data-filter="'+id+'" aria-pressed="'+(id===filter)+'">'+(id==="saved"?icon(heart,saved.size>0)+'<span class="saved-label">'+t+'</span> '+saved.size:t)+'</button>').join("");
     $("#heading").innerHTML='<h2>'+tr("New arrivals","Novedades")+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview prices","Precios estimados")+' · '+m+'</small>';
-    $("#grid").innerHTML=subset.map((p,i)=>'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture" style="--scene:url('+heroPhoto(p)+')">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span></span></button>'+wish(p)+
+    $("#grid").innerHTML=subset.map((p,i)=>'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(isTrio(p)?(trio(p)?chosenText(p):tr("3 figures · Custom colors available","3 figuras · Personaliza los colores")):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span></span></button>'+wish(p)+
     '<div class="tile">'+offerBox(p)+'<button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>').join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
     bag();
   }
@@ -276,9 +328,12 @@ function start(quote){
     $("#credit").textContent=tr("Design credit for the articulated model.","Crédito del diseño de la figura articulada.");
     list();
   }
-  function resetLink(hash=""){
+  function resetLink(hash="",open=false){
     const u=new URL(location.href);u.hash=hash;u.searchParams.set("lang",l);u.searchParams.set("currency",m);
-    history.replaceState(null,"",u.pathname+u.search+u.hash);
+    const push=open&&!dialog.open&&!fromHistory;
+    const where=u.pathname+u.search+u.hash;
+    if(push){restoreY=window.scrollY;history.pushState({dropPanel:true},"",where)}
+    else history.replaceState(open?history.state:null,"",where);
   }
   function show(html){
     panel.innerHTML=html;
@@ -286,37 +341,69 @@ function start(quote){
     dialog.scrollTop=0;
   }
   function detail(p,reset=true){
-    if(reset)activeImage=0;
-    selected=p;resetLink(p.id);
+    if(reset){activeImage=0;slot=0}
+    selected=p;
+    const custom=selectedUnits(p);
+    if(custom)picks=custom.map(c=>c.code);
+    const selection=chosen(p),link=p.id+(selection?"/"+selection:"");
+    resetLink(link,true);
     const pictures=photos(p);
     if(activeImage>=pictures.length)activeImage=0;
-    const g='<div class="strip">'+(pictures.length>1?pictures.map((file,i)=>'<button aria-label="'+tr("View ","Vista ")+(i+1)+'" data-slide="'+i+'" aria-pressed="'+(i===activeImage)+'">'+photoTag(file,"",true)+'</button>').join(""):"")+'<span>'+(p.id==="new-bastion-knights"?tr("Catalog illustration","Ilustración del catálogo"):tr("Original listing","Imagen del catálogo"))+'</span></div>';
-    show('<div class="gallery"><button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>'+g+'</div>'+
-      '<div class="inner product"><small>DROP 01 / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2><p class="intro-copy">'+p.subtitle[l]+'</p>'+
+    const showsGroup=(p.id==="new-multicolor"||p.id==="new-hoodie"||p.id==="new-motion-stand"||p.id==="new-yellow-tactical"||p.id==="new-mech-stand")&&activeImage>0;
+    const caption=showsGroup?tr("For reference","Referencia"):tr("Original listing","Imagen del catálogo");
+    const g=custom?"":'<div class="strip">'+(pictures.length>1?pictures.map((file,i)=>'<button aria-label="'+tr("View ","Vista ")+(i+1)+'" data-slide="'+i+'" aria-pressed="'+(i===activeImage)+'">'+photoTag(file,"",true)+'</button>').join(""):"")+'<span>'+caption+'</span></div>';
+    const stage=custom?'<div class="trio-stage">'+custom.map((c,i)=>'<button class="pose" data-slot="'+i+'" aria-pressed="'+(i===slot)+'" aria-label="'+tr("Select figure ","Elegir figura ")+(i+1)+'">'+cellPhoto(c)+'<b>'+(i+1)+'</b></button>').join("")+'<button class="zoom-pick expand" data-full aria-label="'+tr("Enlarge image","Ampliar imagen")+'">⤢</button></div>':
+      '<button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>';
+    show('<div class="gallery">'+stage+g+'</div>'+
+      '<div class="inner product"><small>DROP 01 / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
+      (custom?'':'<p class="intro-copy">'+p.subtitle[l]+'</p>')+
       chooser(p)+
       offerBox(p)+details(p)+'<p class="fine">'+tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos.")+'</p>'+
-      '<div class="actions"><button class="cta" data-add="'+key(p)+'">'+tr("Add to preview bag","Agregar a bolsa de prueba")+'</button>'+wish(p)+'</div></div>');
+      '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to preview bag","Agregar a bolsa de prueba")+'"><span>'+tr("Add to test bag","Bolsa de prueba")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div></div>');
   }
   function review(){
-    selected=null;resetLink("bag");
+    selected=null;resetLink("bag",true);
     const total=bag();
     show('<div class="inner"><small>DROP 01 / '+tr("PREVIEW","VISTA PREVIA")+'</small><h2 id="panel-title">'+tr("Your bag","Tu bolsa")+'</h2>'+
-      [...cart].map(([id,q])=>{const [slug,size]=id.split("~"),p=byId.get(slug);return '<div class="item"><div class="thumb">'+image(p,true,size)+'</div><div><strong>'+p.title[l]+(size?" · "+chosenText(p,size):"")+'</strong><div class="qty"><button data-less="'+id+'" aria-label="'+tr("Remove one ","Quitar una unidad de ")+p.title[l]+'">−</button>'+q+'<button data-add="'+id+'" aria-label="'+tr("Add one ","Agregar una unidad de ")+p.title[l]+'" '+(q>=9?"disabled":"")+'>+</button></div></div><b>'+money(q*quoteItem(p,size).finalPrice)+'</b></div>'}).join("")+
+      [...cart].map(([id,q])=>{const [slug,size]=id.split("~"),p=byId.get(slug);return '<div class="item"><div class="thumb">'+(trio(p,size)?stripOfThree(selectedUnits(p,size)):photoTag(choice(p,size)?.photo||p.photo,"",true))+'</div><div><strong>'+p.title[l]+(size?" · "+chosenText(p,size):"")+'</strong><div class="qty"><button data-less="'+id+'" aria-label="'+tr("Remove one ","Quitar una unidad de ")+p.title[l]+'">−</button>'+q+'<button data-add="'+id+'" aria-label="'+tr("Add one ","Agregar una unidad de ")+p.title[l]+'" '+(q>=9?"disabled":"")+'>+</button></div></div><b>'+money(q*quoteItem(p,size).finalPrice)+'</b></div>'}).join("")+
       (cart.size?'<p class="row"><span>'+tr("Est. subtotal","Subtotal estimado")+'</span><strong>'+money(total/100)+'</strong></p>':'<p>'+tr("Your preview bag is empty.","Tu bolsa de prueba está vacía.")+'</p>')+
       '<p class="fine">'+tr("Shipping and taxes are unconfirmed. Checkout is closed. Nothing will be charged.","Envíos e impuestos por confirmar. Tienda cerrada. No se hará ningún cobro.")+'</p><button class="cta" data-back>'+tr("Keep browsing","Seguir explorando")+'</button></div>');
   }
+  let historyClose=false,fromHistory=false,opener=null,restoreY=null;
   function locationChanged(){
-    const id=location.hash.slice(1);
-    if(byId.has(id))detail(byId.get(id));
-    else if(id==="bag")review();
-    else if(id==="pack-builder"){filter="packs";list();$("#new").scrollIntoView()}
-    else if(id==="new")$("#new").scrollIntoView();
+    const [id,size]=location.hash.slice(1).split("/");
+    const p=byId.get(id);
+    fromHistory=true;
+    try{
+      if(p){
+        if(size&&(choice(p,size)||trio(p,size)))sizes.set(id,size);
+        if(size==="pick"&&isTrio(p)&&palette.length)sizes.set(id,"pick."+picks.join("."));
+        if(size)list();
+        detail(p);
+      }else if(id==="bag")review();
+      else{
+        if($("#viewer").open)$("#viewer").close();
+        if(dialog.open){historyClose=true;dialog.close()}
+        if(restoreY!==null){
+          const y=restoreY;restoreY=null;
+          requestAnimationFrame(()=>window.scrollTo(0,y));
+        }else if(id==="pack-builder"){filter="packs";list();$("#new").scrollIntoView()}
+        else if(id==="new")$("#new").scrollIntoView();
+      }
+    }finally{fromHistory=false}
   }
   $("#language").onclick=()=>{l=tr("es","en");resetLink(location.hash);render()};
   $("#market").onchange=e=>{m=e.target.value;resetLink(location.hash);render()};
   $("#bag").onclick=review;
   $("#close").onclick=()=>dialog.close();
-  dialog.onclose=()=>{selected=null;resetLink()};
+  dialog.onclose=()=>{
+    selected=null;
+    if(historyClose)historyClose=false;
+    else if(history.state?.dropPanel)history.back();
+    else if(location.hash==="#bag"||location.hash.startsWith("#new-")){resetLink("new");$("#new").scrollIntoView()}
+    if(opener)document.querySelector('button.card[data-detail="'+opener+'"]')?.focus({preventScroll:true});
+    opener=null;
+  };
   document.addEventListener("click",e=>{
     if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();return}
     const el=e.target.closest("button");if(!el)return;
@@ -327,11 +414,42 @@ function start(quote){
     }
     if("full" in a&&selected){
       const big=$("#viewer");
-      big.innerHTML='<button type="button" aria-label="'+tr("Close enlarged image","Cerrar imagen ampliada")+'">×</button>'+photoTag(photos(selected)[activeImage],selected.title[l],true);
-      big.onclick=()=>big.close();big.showModal();return;
+      const gallery=photos(selected);
+      let pos=activeImage;
+      const closeViewer=()=>{big.close();big.onkeydown=null};
+      const viewerShow=()=>{
+        big.innerHTML='<button type="button" aria-label="'+tr("Close enlarged image","Cerrar imagen ampliada")+'">×</button>'+photoTag(gallery[pos],selected.title[l],true)+
+          (gallery.length>1?'<div class="pagination"><button data-turn="-1" aria-label="'+tr("Previous photo","Foto anterior")+'">‹</button><span>'+ (pos+1)+' / '+gallery.length+'</span><button data-turn="1" aria-label="'+tr("Next photo","Foto siguiente")+'">›</button></div>':"");
+      };
+      const turn=d=>{pos=(pos+d+gallery.length)%gallery.length;viewerShow();big.querySelector('[data-turn="'+d+'"]')?.focus({preventScroll:true})};
+      big.onclick=ev=>{const btn=ev.target.closest("[data-turn]");if(btn)turn(Number(btn.dataset.turn));else if(!ev.target.closest(".pagination"))closeViewer()};
+      big.onkeydown=ev=>{if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){ev.preventDefault();turn(ev.key==="ArrowLeft"?-1:1)}};
+      let origin;
+      big.ontouchstart=ev=>{origin=ev.touches.length===1?[ev.touches[0].clientX,ev.touches[0].clientY]:null};
+      big.ontouchend=ev=>{
+        if(!origin||!ev.changedTouches.length)return;
+        const point=ev.changedTouches[0],dx=point.clientX-origin[0],dy=point.clientY-origin[1];origin=null;
+        if(Math.abs(dx)>46&&Math.abs(dx)>Math.abs(dy)*1.4&&gallery.length>1)turn(dx>0?-1:1);
+      };
+      viewerShow();big.showModal();return;
     }
     if(a.slide!==undefined&&selected){
       activeImage=Number(a.slide);detail(selected,false);return;
+    }
+    if("custom" in a&&selected&&isTrio(selected)&&palette.length){
+      slot=0;activeImage=0;sizes.set(selected.id,"pick."+picks.join("."));
+      list();detail(selected,false);return;
+    }
+    if(selected&&trio(selected)&&(a.slot!==undefined||a.pick)){
+      const y=dialog.scrollTop;
+      if(a.pick&&unit(a.pick)){
+        picks[slot]=a.pick;sizes.set(selected.id,"pick."+picks.join("."));
+        list();
+      }else if(/^[0-2]$/.test(a.slot))slot=Number(a.slot);
+      else return;
+      activeImage=slot;detail(selected,false);dialog.scrollTop=y;
+      panel.querySelector(a.pick?'[data-pick="'+a.pick+'"]':'[data-slot="'+slot+'"]')?.focus({preventScroll:true});
+      return;
     }
     if(a.size&&selected&&choice(selected,a.size)){
       activeImage=0;
@@ -339,12 +457,12 @@ function start(quote){
       panel.querySelector('[data-size="'+a.size+'"]')?.focus({preventScroll:true});return;
     }
     if(a.filter){filter=a.filter;list();$('[data-filter="'+filter+'"]').focus({preventScroll:true})}
-    if(a.detail)detail(byId.get(a.detail));
+    if(a.detail){opener=a.detail;detail(byId.get(a.detail))}
     if(a.wish){
       const yes=saved.has(a.wish);
       if(yes)saved.delete(a.wish);else saved.add(a.wish);
       $("#status").textContent=yes?tr("Removed","Eliminado"):tr("Saved","Guardado");
-      list();if(selected)detail(selected);
+      list();if(selected){const y=dialog.scrollTop;detail(selected,false);dialog.scrollTop=y}
       (selected?panel:document).querySelector('[data-wish="'+a.wish+'"]')?.focus({preventScroll:true});
     }
     if(a.add||a.less){
@@ -479,7 +597,7 @@ dialog{max-height:94dvh}#close{position:sticky;top:10px;margin:0 10px -42px auto
 @media(max-width:460px){#filters{flex-wrap:nowrap;gap:4px}#filters button{padding:0 clamp(4px,1.6vw,8px);gap:2px}#filters [data-filter=saved]{min-width:39px}#filters .saved-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}
 .hero:before{background:linear-gradient(90deg,#09090b 29%,#09090bca 38%,#09090b22 65%,transparent)}
 .card .picture{position:relative;isolation:isolate;aspect-ratio:1.24}
-.card .picture:before{content:"";position:absolute;inset:-15px;z-index:-1;background:var(--scene) center/cover;filter:blur(17px) brightness(.66)}
+
 .card .picture img{background:transparent;object-fit:contain;height:100%;width:100%;min-height:0;min-width:0}
 .card .picture:has(img){background:#141416}
 #enlarge{cursor:zoom-in;position:relative;touch-action:pan-y pinch-zoom}
@@ -493,5 +611,63 @@ dialog{max-height:94dvh}#close{position:sticky;top:10px;margin:0 10px -42px auto
 .sizes [aria-pressed=true]{background:#321d25}.inner .selected-desc{font-size:13px;color:white;margin:-3px 0 12px}.item>div:nth-child(2){min-width:0}.item b{white-space:nowrap}
 @media(min-width:860px){.gallery{margin-top:1px}.inner.product{padding-right:24px}.gallery .picture{aspect-ratio:1}}
 @media(max-width:662px){.card .picture{height:clamp(188px,60vw,298px)}.desc small{top:calc(clamp(188px,60vw,298px) * -1 + 11px);text-shadow:0 1px 2px #770810}.hero:before{background:linear-gradient(90deg,#08090c 26%,#08090c9a 46%,transparent 74%)}.hero img{right:-3%;width:74%}#panel .gallery .picture{height:clamp(201px,32dvh,320px)}.sizes button{min-height:43px}.strip{overflow-x:auto}.inner.product{padding-top:11px}}
+
+/* Store photography and configurable kits */
+#grid .card .picture{aspect-ratio:1;isolation:isolate;background:#111318}
+#grid .card .picture img{object-fit:contain}
+#grid .card .picture:has(.trio-pics){background:#fff}
+#grid #new-trail-bike .card .picture img{object-fit:cover;object-position:center}
+#grid #new-yellow-tactical .card .picture img{object-fit:contain}
+#grid #new-robot-dog .card .picture img{object-fit:cover}
+#grid .card .picture:hover img{transform:none}
+#grid .card .desc small{position:static;background:none;letter-spacing:.08em;padding:0;color:#ff7c86;text-shadow:none;line-height:1.3}
+#grid .card .desc{padding:13px 15px 12px}
+#grid .card .desc strong{line-height:1.16}
+#grid .card .desc>span{line-height:1.3}
+#panel .product>.option-label{margin:12px 0 9px}
+#panel .trio-tabs{display:grid;grid-template-columns:1.22fr .9fr 1fr;gap:6px}
+#panel .trio-tabs button{min-width:0;justify-content:center;padding:5px;font-size:12px}
+#panel .trio-tabs [data-custom]:not([aria-pressed=true]){background:#fff;color:#191a1f}
+.trio-stage,.trio-pics,.slot-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;position:relative}
+.trio-stage,.trio-pics{width:100%;height:100%;background:white}
+.unit-cut{display:block;position:relative;width:100%;aspect-ratio:1/1.96;overflow:hidden}
+.unit-cut img,#grid .unit-cut img,.thumb .unit-cut img{display:block;position:absolute;inset:0 auto 0 0;width:200%;height:100%;object-fit:contain}
+.trio-stage{padding:48px 12px 28px;height:clamp(216px,44dvh,440px);gap:3px}
+.trio-stage .pose{position:relative;display:grid;justify-items:center;align-items:center;min-width:0;min-height:0;height:100%;border-radius:11px;padding:2px 0 9px;background:white}
+.trio-stage .pose[aria-pressed=true]{box-shadow:0 0 0 2px #de3442}
+.trio-stage .pose b{position:absolute;bottom:-12px;font:700 13px Inter,system-ui;background:#242531;color:white;border-radius:50%;padding:5px;width:25px;height:25px;display:grid;place-items:center}
+.trio-stage .pose[aria-pressed=true] b,.slot-row [aria-pressed=true] b{background:#d81d31;color:white}
+.trio-stage .unit-cut{max-width:min(16dvh,166px);align-self:center}
+.zoom-pick.expand{top:10px;right:auto;left:12px;width:38px;height:38px}
+.slot-row{gap:6px}.slot-row button{position:relative;display:flex;align-items:center;gap:5px;border:1px solid var(--line);min-width:0;padding:7px 6px;min-height:47px;font:600 12px/1.1 Inter,system-ui;border-radius:10px;background:#242630;text-align:left}
+.slot-row b{background:#383948;display:grid;place-items:center;border-radius:50%;width:20px;height:20px;flex-shrink:0}
+.slot-row button[aria-pressed=true]{border-color:#fa5260;background:#30191e}
+.slot-row i{display:none}
+.choose-now{margin:13px 0 7px;font-weight:680;font-size:13px}
+.palette{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.palette button{flex:1;display:grid;place-items:center;min-width:34px;height:43px;border-radius:10px;background:#20222c;border:1px solid #ffffff22}
+.palette button[aria-pressed=true]{box-shadow:0 0 0 1.5px #ff5361;background:#331c23}
+.palette i{display:block;border:1px solid #ffffff59;width:27px;height:27px;border-radius:50%}
+.inner .hint{font-size:12px;margin:7px 0 13px;color:#d3d4de}
+#viewer .pagination{position:absolute;inset:auto 0 max(20px,env(safe-area-inset-bottom));margin:auto;display:flex;align-items:center;justify-content:center;gap:12px;width:fit-content;border-radius:30px;background:#111116eb;font-size:14px;font-weight:600}
+#viewer .pagination button{position:static;background:none;font-size:34px;line-height:1;padding:0 0 4px}
+#viewer .pagination button:hover{background:#ffffff28}
+#viewer img{height:100%;min-height:0}#viewer[open]{grid-template-rows:minmax(0,1fr)}
+@media(max-width:859px){.trio-stage{height:clamp(200px,31dvh,325px);padding:21px 22px 28px;gap:8px}.trio-stage .pose{padding-bottom:0}.trio-stage .unit-cut{max-width:min(11.4dvh,140px)}}
+@media(max-width:662px){
+ #grid .card .picture{aspect-ratio:1/1;height:auto;max-height:min(96vw,57dvh);background:#0a0b0d}
+ #grid .card .picture img{min-height:0}
+ #grid .card .desc strong{font-size:21px}
+ #grid .card .desc small{font-size:11px}
+ #panel .gallery .picture{height:clamp(222px,37dvh,385px)}
+ .sizes button{min-height:44px}
+ .strip{padding-inline:12px;gap:6px}.strip span{font-size:10px}
+ #panel .inner.product{padding-bottom:0}
+}
+@media(min-width:861px){.trio-stage{padding-top:24px;height:clamp(246px,51dvh,441px)}.trio-stage .unit-cut{max-width:min(19dvh,154px)}}
+@media(max-width:374px){#panel .trio-tabs button{font-size:11px;padding:4px 1px}.slot-row button{font-size:11px}.strip button{width:43px}.palette{gap:4px}}
+.actions .cta{gap:8px;justify-content:space-between;font-size:13px;padding:12px 14px;line-height:1.2}.actions .cta strong{font-weight:770;font-size:16px;white-space:nowrap}
+.actions .cta span:before{content:"+";margin-right:5px;font-size:15px}
+@media(max-width:374px){.actions .cta{padding:11px 10px;font-size:12px;gap:4px}.actions .cta strong{font-size:14px}.actions .cta span:before{margin-right:3px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 `;

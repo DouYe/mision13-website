@@ -258,10 +258,16 @@ def bind_catalog(modules, preview, source):
     if len(wanted)!=len(rows) or set(wanted)!=set(catalog):
         raise ValueError("Incomplete catalog binding")
     products, variants=set(), set()
+    # The DIY trio and individual kits share one Shopify product, but never a variant.
+    related = {r["slug"]:r["sameProductAs"] for r in rows if r.get("sameProductAs")}
+    if any(parent not in catalog or parent in related for parent in related.values()):
+        raise ValueError("Invalid related product")
     for slug, entry in catalog.items():
         if set(entry)!={"product","variants"} or set(entry["variants"])!=wanted[slug]:
             raise ValueError("Unrecognized product or choice")
-        for value,group in [(entry["product"],products),*((v,variants) for v in entry["variants"].values())]:
+        if slug in related and entry["product"] != catalog[related[slug]]["product"]:
+            raise ValueError("Expected variants of the same product")
+        for value,group in [(entry["product"],set() if slug in related else products),*((v,variants) for v in entry["variants"].values())]:
             if not isinstance(value,str) or not re.fullmatch(r"[0-9]{10,18}",value) or value in group:
                 raise ValueError("Invalid or duplicate Shopify reference")
             group.add(value)

@@ -4,9 +4,9 @@ import preview from "../../_preview_src/worker.js";
 import {firstDropItems,resolveDropOption,combinedPreview,renderFirstDrop,offerEvents,quoteUnit} from "../../_preview_src/first-drop.mjs";
 
 const base="https://preview.mision13.com/";
-test("Both previews default to the 19 linked listings only and retain the same deep links",()=>{
+test("Both previews default to the 18 photo listings only and retain the same deep links",()=>{
   const ids=firstDropItems().map(p=>p.id);
-  assert.equal(new Set(ids).size,19);
+  assert.equal(new Set(ids).size,18);
   for(const mobile of [false,true]){
     const doc=renderFirstDrop("example",new URL(base+"?lang=es&currency=MXN"),"US","en",mobile);
     const data=JSON.parse(doc.match(/id="drop-data">([^<]+)<\/script>/)[1]);
@@ -41,7 +41,7 @@ test("Shared promotions round once per discount and respect simulated signup eli
   const markets={USD:{dec:2},MXN:{dec:0}};
   const data={markets,emailSignupPct:5};
   for(const [slug,usd,usdFirst,mxn,mxnFirst] of [
-    ["red-figure",19.87,18.55,369,344],["motion-trio",39.74,37.09,729,680],
+    ["figure-kit",19.87,18.55,369,344],["motion-trio",39.74,37.09,729,680],
     ["random-6pack",78.74,73.49,1449,1352],["motion-stand",16.87,15.75,309,288],
   ]){
     const [USD,MXN]=list.find(p=>p.id==="new-"+slug).prices;
@@ -56,7 +56,7 @@ test("Shared promotions round once per discount and respect simulated signup eli
     }
   }
 });
-test("All 19 product sheets carry bilingual specifications, consistent prices and language-safe media",()=>{
+test("All 18 product sheets carry bilingual specifications, consistent prices and language-safe media",()=>{
   for(const p of firstDropItems()){
     assert.equal(p.spec.length,6);
     assert.ok(p.spec.every(v=>typeof v==="string"&&v.trim()));
@@ -74,7 +74,8 @@ test("The worker binds each selectable option exactly once, without exposing ref
     const opts=p.choices.length?p.choices:[{code:"default"}];
     index[slug]={product:String(++seq),variants:Object.fromEntries(opts.map(c=>[c.code,String(++seq)]))};
   }
-  assert.equal(Object.values(index).flatMap(p=>Object.values(p.variants)).length,25);
+  index["figure-kit"].product=index["mono-3pack"].product;
+  assert.equal(Object.values(index).flatMap(p=>Object.values(p.variants)).length,30);
   for(const [slug,v] of Object.entries(index))for(const [op,id] of Object.entries(v.variants)){
     assert.deepEqual(resolveDropOption(slug,op,index),{product:v.product,variant:id,checkout:false});
     assert.equal(resolveDropOption(slug,"__proto__",index),null);
@@ -82,12 +83,15 @@ test("The worker binds each selectable option exactly once, without exposing ref
   assert.equal(resolveDropOption("diy","default",index),null);
   assert.ok(!items.some(p=>["new-diy","new-joint-kit"].includes(p.id)));
   const shopper=firstDropItems(false,index);
-  assert.equal(shopper.length,19);
+  assert.equal(shopper.length,18);
   assert.ok(shopper.every(p=>p.linked));
   assert.doesNotMatch(JSON.stringify(shopper),/\d{13}|admin\.shopify|myshopify\.com|\.aliexpress/);
   delete index.multicolor.variants["3"];
   assert.ok(!firstDropItems(false,index).some(p=>p.id==="new-multicolor"));
   assert.equal(firstDropItems(false,{}).length,0);
+  assert.ok(!items.some(p=>["new-red-figure","new-bastion-knights"].includes(p.id)));
+  assert.equal(resolveDropOption("red-figure","default",index),null);
+  assert.equal(resolveDropOption("bastion-knights","default",index),null);
 });
 test("Source images and pack size labels follow the supplier options",()=>{
   const rows=firstDropItems(true);
@@ -102,4 +106,40 @@ test("Source images and pack size labels follow the supplier options",()=>{
   assert.match(find("robot-dog").subtitle.es,/solo el perro/);
   assert.match(find("black-bases").title.en,/Black/);
   assert.match(find("black-bases").spec[1],/rectangulares/);
+});
+
+test("All 216 custom trios resolve to exactly three correct individual kits without enabling orders",()=>{
+  const colors=firstDropItems().find(p=>p.id==="new-figure-kit").choices.map(c=>c.code);
+  assert.equal(colors.length,6);
+  const product="10000000000000";
+  const kits=Object.fromEntries(colors.map((c,i)=>[c,String(10000000000100+i)]));
+  const idx={"mono-3pack":{product,variants:{mono:"10000000000200",mix:"10000000000201"}},"figure-kit":{product,variants:kits}};
+  for(const a of colors)for(const b of colors)for(const c of colors){
+    const chosen=[a,b,c],code="pick."+chosen.join(".");
+    const r=resolveDropOption("mono-3pack",code,idx);
+    assert.equal(r.checkout,false);
+    assert.deepEqual(r.components.flatMap(x=>Array(x.quantity).fill(x.variant)).sort(),chosen.map(k=>kits[k]).sort());
+    assert.equal(r.components.length,new Set(chosen).size);
+  }
+  for(const bad of ["pick.red.blue","pick.red.blue.gold","pick.red.blue.white.black","pick.red.blue.__proto__","pick.red..white","default"]){
+    assert.equal(resolveDropOption("mono-3pack",bad,idx),null);
+  }
+  delete kits.red;
+  assert.equal(resolveDropOption("mono-3pack","pick.red.white.blue",idx),null);
+  idx["figure-kit"].product="10000000000115";
+  assert.equal(resolveDropOption("mono-3pack","pick.blue.white.gray",idx),null);
+});
+
+test("The seller's set includes the rider, and build and color constraints stay visible",()=>{
+  const items=firstDropItems();
+  const item=s=>items.find(p=>p.id==="new-"+s);
+  assert.match(item("trail-bike").spec[0],/rider/);
+  assert.match(item("trail-bike").spec[1],/piloto/);
+  assert.doesNotMatch(JSON.stringify(item("trail-bike")),/bike only|sold separately|1:12|solo la moto|por separado/i);
+  assert.match(item("mono-3pack").spec[2],/assembly required/);
+  assert.match(item("multicolor").spec[3],/armado/);
+  assert.deepEqual(item("mono-3pack").choices.map(x=>x.code),["mono","mix"]);
+  assert.equal(new Set(item("figure-kit").choices.map(c=>c.photo)).size,6);
+  const html=renderFirstDrop("example",new URL(base));
+  new Function(html.split('<script nonce="example">').at(-1).split('</script>')[0]);
 });
