@@ -712,6 +712,7 @@ function clientApp() {
       addedInCart: "En carrito",
       newSecTitle: "Nuevos · Candidatos en evaluación (12)",
       newSecLead: "Nuevas figuras, llavero, kit y packs de catálogo integrados en vista previa provisional. No disponibles para compra todavía.",
+      newRefPill: "Imagen de referencia · muestra pendiente",
       newBtnLocked: "Solo vista previa · no disponible aún",
       rightsPendingBanner: "Revisión interna de derechos: {n} muestras personales adicionales permanecen fuera de esta vista previa hasta verificación legal (no publicadas ni a la venta).",
       conceptsTitle: "Próximos conceptos (En desarrollo)",
@@ -800,6 +801,7 @@ function clientApp() {
       addedInCart: "In cart",
       newSecTitle: "New arrivals · Preview candidates (12)",
       newSecLead: "Newly researched figures, keychain add-on, transformation kit, and bundles shown directly in preview. Provisional pricing — not yet available for sale.",
+      newRefPill: "Reference photo · sample pending",
       newBtnLocked: "Preview only · not yet available",
       rightsPendingBanner: "Internal rights review: {n} additional personal review samples remain excluded from this preview pending legal verification (not published or for sale).",
       conceptsTitle: "Upcoming concepts (In development)",
@@ -1258,6 +1260,7 @@ function clientApp() {
             '<div class="card-media">' +
               renderMedia(item.images, item.title[state.lang]) +
               '<span class="card-badge is-new">' + esc(item.badge[state.lang]) + "</span>" +
+              '<span class="ref-photo-pill">' + esc(copy.newRefPill) + "</span>" +
             "</div>" +
             '<div class="card-body">' +
               '<h3>' + esc(item.title[state.lang]) + "</h3>" +
@@ -1702,7 +1705,7 @@ body.sheet-open{overflow:hidden}
 .preset-btn,.tab-btn{flex:0 0 auto;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--border-hi);background:var(--surface-2);color:var(--muted);font:600 11px 'Inter',sans-serif;cursor:pointer;white-space:nowrap}
 .preset-btn.is-active,.tab-btn.is-active{background:var(--red);border-color:var(--red);color:#fff}
 /* Sandbox synthetic email identity bar */
-.auth-box{margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--border-hi);display:flex;flex-direction:column;gap:8px}
+.auth-box{margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--border-hi);display:flex;flex-direction:column;gap:8px;scroll-margin-top:66px}
 .auth-head strong{display:block;font-size:12.5px;color:var(--text)}
 .auth-head p{margin:3px 0 0;font-size:11px;color:var(--muted);line-height:1.38}
 .auth-input-row{display:flex;gap:6px;align-items:stretch}
@@ -1735,6 +1738,7 @@ body.sheet-open{overflow:hidden}
 .media-mosaic img{width:100%;height:100%;object-fit:cover;display:block}
 .card-badge{position:absolute;top:9px;left:9px;background:rgba(11,13,18,.86);color:#fff;border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:999px}
 .card-badge.is-new{background:rgba(220,31,44,.92);border-color:rgba(255,255,255,.25)}
+.ref-photo-pill{position:absolute;right:8px;bottom:8px;background:rgba(11,13,18,.86);color:#fcd34d;border:1px solid rgba(251,191,36,.38);backdrop-filter:blur(6px);font-size:9.5px;font-weight:700;padding:3px 7px;border-radius:999px}
 .card-body{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1}
 .card-body h3{margin:0;font-family:'Chakra Petch',sans-serif;font-size:17px;line-height:1.18}
 .card-sub{margin:0;font-size:12px;color:var(--muted);line-height:1.35}
@@ -1775,7 +1779,7 @@ body.sheet-open{overflow:hidden}
 .add-btn{width:100%;min-height:43px;border-radius:11px;border:none;background:var(--red);color:#fff;font:700 14px 'Inter',sans-serif;cursor:pointer}
 .add-btn.is-added{background:var(--surface-2);color:var(--text);border:1px solid var(--red-bd)}
 /* New Arrivals Section (Directly Visible in Default Collection!) */
-.new-sec{margin-top:24px;padding-top:18px;border-top:2px solid var(--red-bd)}
+.new-sec{margin-top:24px;padding-top:18px;border-top:2px solid var(--red-bd);scroll-margin-top:66px}
 .new-sec h2{margin:0 0 5px;font-family:'Chakra Petch',sans-serif;font-size:20px}
 .new-sec > p{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.4}
 .new-price-box{margin-top:auto;padding:9px 11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--border-hi);display:flex;flex-direction:column;gap:3px}
