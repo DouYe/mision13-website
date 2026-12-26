@@ -1,5 +1,6 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
 import { combinedPreview, renderFirstDrop, resolveDropOption, quoteUnit, offerEvents, firstDropItems, dropCards, trioPicks } from "./first-drop.mjs";
+import { newCollection, collectionArt } from "./discover.js";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -39,7 +40,8 @@ const characterRecords=[
   ["ref-01","Figure 01","Figura 01","14 cm","S68a7318fcb534580a49ce3c617a8e8edo"],
   ["ref-02","Figure 02","Figura 02","9L3D","Sbb0f3203eb044411a30361b8f8ae5fb6O"],
   ["ref-03","Figure 03","Figura 03","9L3D","S32e9695b303f4092a4473f330e80689bq"],
-  ["ref-04","Figure 04","Figura 04","9L3D","Sdc77d057333b4453b7845c6e874b700fg"]
+  ["ref-04","Figure 04","Figura 04","9L3D","Sdc77d057333b4453b7845c6e874b700fg"],
+  ["ref-05","Figure 05","Figura 05","Budget sample · Option 1","Sbef3c87b36c54eb4b83551d00d32473bj"]
 ];
 // Public manufacturer and retail sources for separate products. Only the private review panel can open them.
 // Each row is [shop, observed price, EN availability, ES availability, external public source].
@@ -65,6 +67,7 @@ const alternatives={
 };
 function compareOptions(code){
   const a=alternatives[code];
+  if(!a)return null;
   return {model:a.model,links:Object.entries(a.links).map(([kind,[store,price,en,es]])=>({kind,store,price,en,es}))};
 }
 // Exact Shopify sample photos, without the display stand. They are distinct from the DIY kits.
@@ -132,7 +135,7 @@ function capsuleCard(owner){
       "A complete set with no duplicates.","El set completo incluye una de cada diseño."],
     prices:[47.99,866,47.99,45320,179.99]
   };
-  return {id:"new-capsule-03",type:"anime",tag:text("Anime · Fixed pose","Anime · Pose fija"),
+  return {id:"new-capsule-03",type:"anime",routing:"dsers",rightsPending:true,tag:text("Anime · Fixed pose · Rights pending","Anime · Pose fija · Derechos pendientes"),
     title:text("Capsule minis · 03","Minifiguras · Serie 03"),subtitle:single.subtitle,prices:single.prices,
     spec:single.spec,choices:[single,four],photos,photo:photos[0],linked:true,formatChoice:true,
     note:listingNotes(new URL(reviewHost+"/"),{"capsule-03":capsuleReview.source})?.["new-capsule-03"],
@@ -141,6 +144,7 @@ function capsuleCard(owner){
 const previewVariants=/* DROP01_CART_VARIANTS */ null;
 // Deployment injects this on the review host alone. Never serialize the path or record IDs.
 const supply=/* DROP01_PREVIEW_SUPPLY */ null;
+const extraMappings=/* DROP01_EXTRA_MAPPINGS */ null;
 const reviewPath=supply?.path||"";
 const pairKey=Symbol("server-only cart");
 const stockByVariant=new Map(Object.values(supply?.rows||{}).map(r=>[r.variant,r]));
@@ -151,6 +155,8 @@ function pricingReview(){
 }
 function storeRecord(slug,option){
   const key=slug+(option==="default"?"":"~"+option);
+  const extra=extraMappings?.[key]||(slug==="ref-02"&&option==="default"?extraMappings?.["ref-02~dark"]:null);
+  if(extra)return extra.product&&extra.variant?{product:extra.product,variant:extra.variant}:null;
   const record=supply?.rows[key];
   if(!record)return null;
   const id=slug.startsWith("ref-")?previewVariants?.[slug]:slug==="assembled"?previewVariants?.[option]:
@@ -162,22 +168,183 @@ function assembledCard(){
   const text=(en,es)=>({en,es});
   const choices=sampleColors.filter(([key])=>sampleLimit[key]).map(([code,en,es,,photo])=>({
     code,label:text(en,es),photo:photoURL(photo),photos:[photoURL(photo)],limit:sampleLimit[code]}));
-  return {id:"new-assembled",type:"figures",title:text("Base 13 · Ready to pose","Base 13 · Lista para posar"),
+  return {id:"new-assembled",type:"figures",routing:"dsers",title:text("Base 13 · Ready to pose","Base 13 · Lista para posar"),
     tag:text("Assembled","Armada"),subtitle:text("Choose a color. The figure comes assembled, without a stand.","Elige un color. La figura viene armada, sin soporte."),
     choices,prices:[26.49,492,23.99,22990,84.9],photo:choices[0].photo,photos:[choices[0].photo],
-    spec:["1 figure","1 figura","Assembled · articulated","Armada · articulada","Stand sold separately.","No incluye soporte."]};
+    spec:["1 figure","1 figura","Assembled · articulated","Armada · articulada","Stand sold separately. Green is currently out of stock.","No incluye soporte. El color verde está agotado."]};
+}
+function factoryCards(){
+  const text=(en,es)=>({en,es});
+  const note=["Owned factory stock · NextSmartShip fulfillment · 0 units received yet (awaiting warehouse receipt).","Inventario propio de fábrica · Envío NextSmartShip · 0 unidades recibidas aún (en tránsito al almacén)."];
+  const choice=(code,en,es,photo,prices)=>({code,label:text(en,es),photo:"/"+photo,photos:["/"+photo],...(prices?{prices}:{})});
+  const card=(slug,type,en,es,tagEn,tagEs,subEn,subEs,prices,photos,specStart,choices=[],packCount=1)=>({
+    id:"new-"+slug,type,group:"factory",routing:"nss",factoryOwned:true,packCount,
+    title:text(en,es),tag:text(tagEn,tagEs),subtitle:text(subEn,subEs),prices,
+    photos:photos.map(f=>"/"+f),photo:"/"+photos[0],choices,
+    spec:[...specStart,...note]
+  });
+  return [
+    card("squad-base","figures","Base 13 · Factory Edition","Base 13 · Edición Fábrica","Factory · NextSmartShip","Fábrica · NextSmartShip",
+      "Owned factory Base 13 in six colors. Routed to NextSmartShip (0 stock until warehouse receipt).",
+      "Base 13 propia de fábrica en seis colores. Enrutada a NextSmartShip (0 existencias hasta recepción).",
+      [26.49,369,23.99,22990,84.9],
+      ["assets/squad-red.jpg","assets/squad-blue.jpg","assets/squad-green.jpg","assets/squad-white.jpg","assets/real-squad-dark.jpg","assets/squad-yellow.jpg"],
+      ["1 owned factory figure","1 figura propia de fábrica","Assembled · NextSmartShip SKU","Armada · SKU NextSmartShip"],
+      [choice("red","Red","Rojo","assets/squad-red.jpg"),choice("blue","Blue","Azul","assets/squad-blue.jpg"),choice("green","Green","Verde","assets/squad-green.jpg"),
+       choice("white","White","Blanco","assets/squad-white.jpg"),choice("black","Black","Negro","assets/real-squad-dark.jpg"),choice("yellow","Yellow","Amarillo","assets/squad-yellow.jpg")]),
+    card("pack-duo-base-13","packs","Base 13 Duo + Stand","Dúo Base 13 + Soporte","Factory Pack · NSS","Pack Fábrica · NSS",
+      "Red + Blue Base 13 figures with one action stand. NextSmartShip warehouse SKU.",
+      "Figuras Base 13 Roja y Azul con un soporte. SKU de almacén NextSmartShip.",
+      [52.99,699,39.99,37990,149.9],["assets/squad-red.jpg","assets/squad-blue.jpg","assets/prod-real-stand13-hero.jpg"],
+      ["2 figures + 1 stand","2 figuras + 1 soporte","Factory bundle · NextSmartShip","Pack de fábrica · NextSmartShip"],[],2),
+    card("pack-trio-rgb","packs","RGB Trio + Stand","Trío RGB + Soporte","Factory Pack · NSS","Pack Fábrica · NSS",
+      "Red, Blue and Green Base 13 figures with one action stand. NextSmartShip warehouse SKU.",
+      "Figuras Base 13 Roja, Azul y Verde con un soporte. SKU de almacén NextSmartShip.",
+      [65.99,899,49.99,47990,189.9],["assets/prod-real-trio-rgb.jpg"],
+      ["3 figures + 1 stand","3 figuras + 1 soporte","Factory bundle · NextSmartShip","Pack de fábrica · NextSmartShip"],[],3),
+    card("filo-oscuro","figures","Filo Oscuro","Filo Oscuro","Factory Boss · NSS","Jefe Fábrica · NSS",
+      "Armored boss figure in three factory colorways. NextSmartShip warehouse SKU.",
+      "Figura jefe con armadura en tres colores de fábrica. SKU de almacén NextSmartShip.",
+      [40.99,569,35.99,36490,142.9],["assets/prod-real-filo-oscuro-hero.jpg"],
+      ["1 boss figure","1 figura jefe","Factory boss · NextSmartShip","Jefe de fábrica · NextSmartShip"],
+      [choice("redblk","Black / Red","Negro / Rojo","assets/prod-real-filo-oscuro-hero.jpg"),choice("whtred","White / Red","Blanco / Rojo","assets/prod-real-filo-oscuro-hero.jpg"),choice("whtblu","White / Blue","Blanco / Azul","assets/prod-real-filo-oscuro-hero.jpg")]),
+    card("spider-mech","figures","Aracno Spider-Mech","Aracno Spider-Mech","Factory Boss · NSS","Jefe Fábrica · NSS",
+      "Articulated spider-mech boss in three factory colors. NextSmartShip warehouse SKU.",
+      "Jefe araña mecha articulado en tres colores de fábrica. SKU de almacén NextSmartShip.",
+      [40.99,569,35.99,36490,142.9],["assets/prod-real-spidermech-hero.jpg"],
+      ["1 spider-mech figure","1 figura araña mecha","Factory boss · NextSmartShip","Jefe de fábrica · NextSmartShip"],
+      [choice("black","Matte Black","Negro Mate","assets/prod-real-spidermech-hero.jpg"),choice("red","Crimson Red","Rojo Carmesí","assets/prod-real-spidermech-hero.jpg"),choice("blue","Cobalt Blue","Azul Cobalto","assets/prod-real-spidermech-hero.jpg")]),
+    card("dummy-9","figures","Unidad 9","Unidad 9","Factory Boss · NSS","Jefe Fábrica · NSS",
+      "Translucent cyber-mecha figure in three factory finishes. NextSmartShip warehouse SKU.",
+      "Figura mecha translúcida en tres acabados de fábrica. SKU de almacén NextSmartShip.",
+      [40.99,569,35.99,36490,142.9],["assets/prod-real-dummy9-hero.jpg","assets/prod-real-dummy9-clear-hero.jpg"],
+      ["1 cyber-mecha figure","1 figura cyber-mecha","Factory boss · NextSmartShip","Jefe de fábrica · NextSmartShip"],
+      [choice("purple","Translucent Purple","Morado Translúcido","assets/prod-real-dummy9-hero.jpg"),choice("clear","Translucent Crystal","Cristal Translúcido","assets/prod-real-dummy9-clear-hero.jpg"),choice("red","Translucent Red","Rojo Translúcido","assets/prod-real-dummy9-hero.jpg")]),
+    card("pack-boss-duel","packs","Boss Duel","Duelo Boss","Factory Pack · NSS","Pack Fábrica · NSS",
+      "Red Base 13 + one boss rival + one stand. NextSmartShip warehouse SKU.",
+      "Base 13 Rojo + un jefe rival + un soporte. SKU de almacén NextSmartShip.",
+      [74.99,939,54.99,52990,209.9],["assets/prod-real-boss-duel-hero.jpg"],
+      ["2 figures + 1 stand","2 figuras + 1 soporte","Factory bundle · NextSmartShip","Pack de fábrica · NextSmartShip"],
+      [choice("y1","Red + Filo Oscuro","Rojo + Filo Oscuro","assets/prod-real-boss-duel-hero.jpg"),choice("65","Red + Aracno","Rojo + Aracno","assets/prod-real-boss-duel-hero.jpg"),choice("95","Red + Unidad 9","Rojo + Unidad 9","assets/prod-real-boss-duel-hero.jpg")],2),
+    card("pack-squad-6","packs","Six-Figure Squad","Escuadrón de seis","Factory Pack · NSS","Pack Fábrica · NSS",
+      "All six fixed Base 13 colors plus two action stands. NextSmartShip warehouse SKU.",
+      "Los seis colores fijos de Base 13 más dos soportes. SKU de almacén NextSmartShip.",
+      [129.99,1789,79.99,76990,299.9],["assets/prod-real-6pack-hero.jpg"],
+      ["6 figures + 2 stands","6 figuras + 2 soportes","Factory bundle · NextSmartShip","Pack de fábrica · NextSmartShip"],[],6),
+    card("pack-boss-vault","packs","Boss Vault 3 + 3","Bóveda Boss 3 + 3","Factory Pack · NSS","Pack Fábrica · NSS",
+      "RGB Trio + three boss figures + two action stands. NextSmartShip warehouse SKU.",
+      "Trío RGB + tres jefes + dos soportes. SKU de almacén NextSmartShip.",
+      [159.99,2199,129.99,124990,486.9],["assets/prod-real-boss-vault-hero.jpg"],
+      ["6 figures + 2 stands","6 figuras + 2 soportes","Factory bundle · NextSmartShip","Pack de fábrica · NextSmartShip"],[],6),
+    card("action-stand-13","gear","Stop-Motion Stand 13","Soporte Stop-Motion 13","Factory Gear · NSS","Accesorio Fábrica · NSS",
+      "Articulated stop-motion display stand. NextSmartShip warehouse SKU.",
+      "Soporte articulado para stop-motion. SKU de almacén NextSmartShip.",
+      [13.29,179,12.99,12990,47.9],["assets/prod-real-stand13-hero.jpg"],
+      ["1 action stand","1 soporte articulado","Factory accessory · NextSmartShip","Accesorio de fábrica · NextSmartShip"],[],1)
+  ];
+}
+function draftCards(){
+  const text=(en,es)=>({en,es});
+  const artSvg=k=>collectionArt(k).replace(/(\d+\.\d{2})\d+/g,"$1");
+  const note=["Shopify Draft/Unlisted (DSers) · Stock & repeat shipping unverified · Private test route only.","Borrador/No listado en Shopify (DSers) · Existencias y envío habitual sin verificar · Solo ruta de prueba."];
+  const choice=(code,en,es,photo)=>({code,label:text(en,es),photo:"/"+photo,photos:["/"+photo]});
+  const draft=(slug,type,en,es,tagEn,tagEs,subEn,subEs,prices,photos,specStart,choices=[],extra={})=>({
+    id:"new-"+slug,type,group:"drafts",routing:"dsers",draftOnly:true,
+    title:text(en,es),tag:text(tagEn,tagEs),subtitle:text(subEn,subEs),prices,
+    photos:photos.map(f=>"/"+f),photo:photos[0]?"/"+photos[0]:null,choices,
+    spec:[...specStart,...note],...extra
+  });
+  const mapped=[
+    draft("yellow-tactical","figures","Yellow tactical figure","Figura táctica amarilla","DSers Unlisted · Hold","DSers No listada · Espera",
+      "Yellow armored tactical figure in Shopify (Unlisted). Repeat shipping & stock unverified.",
+      "Figura táctica amarilla en Shopify (No listada). Envío habitual y stock sin verificar.",
+      [41.49,772,37.99,37490,146.9],["assets/drop-photo-yellow.webp","assets/drop-photo-yellow-scene.webp"],
+      ["1 yellow tactical figure","1 figura táctica amarilla","DSers supplier listing","Publicación de proveedor DSers"]),
+    draft("bastion-knights","figures","Bastion knight · Gold","Caballero Bastión · Oro","DSers Draft · Hold","DSers Borrador · Espera",
+      "Heavy medieval gold-armor knight in Shopify Draft. Stock & repeat shipping unverified.",
+      "Caballero medieval dorado en borrador de Shopify. Stock y envío habitual sin verificar.",
+      [40.99,759,35.99,36490,142.9],["assets/prod-knight.jpg"],
+      ["1 gold knight kit","1 kit de caballero dorado","Shopify Draft · DSers","Borrador de Shopify · DSers"]),
+    draft("skeleton","figures","Skeleton kit","Esqueleto para armar","DSers Draft · Hold","DSers Borrador · Espera",
+      "Articulated skeleton kit in white or silver (Shopify Draft). Stock & repeat shipping unverified.",
+      "Esqueleto articulado en blanco o plata (borrador de Shopify). Stock y envío sin verificar.",
+      [32.99,599,29.99,28990,109.9],["assets/drop-photo-bones.webp","assets/drop-photo-bones-silver.webp"],
+      ["1 skeleton kit","1 kit de esqueleto","Shopify Draft · DSers","Borrador de Shopify · DSers"],
+      [choice("white","White","Blanco","assets/drop-photo-bones.webp"),choice("silver","Silver","Plata","assets/drop-photo-bones-silver.webp")]),
+    draft("peg-stands","gear","Peg stand set (10 pcs)","Bases con espiga (10 pzs)","DSers Draft · Hold","DSers Borrador · Espera",
+      "Ten 3 mm peg display stands in clear, black or mix (Shopify Draft). Fit & repeat shipping unverified.",
+      "Diez bases con espiga de 3 mm en transparente, negro o mixto (borrador). Ajuste y envío sin verificar.",
+      [14.99,279,13.99,13990,49.9],["assets/drop-photo-discs.webp","assets/drop-photo-discs-black.webp","assets/drop-photo-discs-mix.webp"],
+      ["10 peg stands","10 bases con espiga","Shopify Draft · DSers","Borrador de Shopify · DSers"],
+      [choice("clear","Clear (10 pcs)","Transparente (10 pzs)","assets/drop-photo-discs.webp"),choice("black","Black (10 pcs)","Negro (10 pzs)","assets/drop-photo-discs-black.webp"),choice("mix","Mix (10 pcs)","Mixto (10 pzs)","assets/drop-photo-discs-mix.webp")]),
+    draft("black-bases","gear","Black display bases (10 pcs)","Bases negras (10 pzs)","DSers Draft · Hold","DSers Borrador · Espera",
+      "Ten black round display bases (Shopify Draft). Fit & repeat shipping unverified.",
+      "Diez bases redondas negras (borrador de Shopify). Ajuste y envío sin verificar.",
+      [14.99,279,13.99,13990,49.9],["assets/drop-photo-black-bases.webp"],
+      ["10 black bases","10 bases negras","Shopify Draft · DSers","Borrador de Shopify · DSers"]),
+    draft("clear-bases","gear","Clear display bases (10 pcs)","Bases transparentes (10 pzs)","DSers Draft · Hold","DSers Borrador · Espera",
+      "Ten clear peg display bases (Shopify Draft). Fit & repeat shipping unverified.",
+      "Diez bases transparentes con espiga (borrador de Shopify). Ajuste y envío sin verificar.",
+      [14.99,279,13.99,13990,49.9],["assets/drop-photo-clear-bases.webp"],
+      ["10 clear bases","10 bases transparentes","Shopify Draft · DSers","Borrador de Shopify · DSers"]),
+    draft("metal-bracket","gear","Metal posing arm","Brazo metálico","DSers Draft · Hold","DSers Borrador · Espera",
+      "Adjustable metal posing arm bracket (Shopify Draft). Fit & repeat shipping unverified.",
+      "Brazo metálico ajustable para exhibición (borrador de Shopify). Ajuste y envío sin verificar.",
+      [16.99,319,15.99,15990,59.9],["assets/drop-photo-arm.webp","assets/drop-photo-bracket-detail.webp"],
+      ["1 metal posing arm","1 brazo metálico","Shopify Draft · DSers","Borrador de Shopify · DSers"]),
+    draft("t13-trio-sample","packs","T13 three-pack · RGB (no stand)","Trío T13 · RGB (sin soporte)","DSers Sample · Product ID pending","Muestra DSers · ID producto pendiente",
+      "Red, green and black no-stand T13 three-pack. Variant mapped to private cart; Shopify Product ID pending Admin readback.",
+      "Trío T13 rojo, verde y negro sin soporte. Variante mapeada a carrito privado; ID de producto pendiente.",
+      [52.99,972,39.99,38990,149.9],[],
+      ["3 figures · red, green, black","3 figuras · roja, verde y negra","DSers sample variant mapped","Variante de muestra DSers mapeada"],[],
+      {packCount:3,productPending:true,diagram:artSvg("team")}),
+    {id:"new-joint-kit",type:"figures",group:"drafts",routing:"dsers",unresolved:true,productOnly:true,
+      title:text("Jointed model kit","Kit de articulaciones"),tag:text("Unresolved · Variant pending","Sin resolver · Variante pendiente"),
+      subtitle:text("Shopify Draft product exists, but its Variant ID is unresolved. Cannot link to Shopify cart yet.","Existe producto borrador en Shopify, pero falta el ID de variante. Aún no enlaza al carrito."),
+      prices:null,photos:[],photo:null,choices:[],diagram:artSvg("joint"),
+      spec:["1 jointed model kit","1 kit de articulaciones","Shopify Draft (variant unresolved)","Borrador de Shopify (variante sin resolver)",
+        "Unresolved: Variant ID and DSers mapping missing — cannot link to cart.","Sin resolver: falta ID de variante y mapeo DSers — no enlaza al carrito."]}
+  ];
+  const conceptSlugs=new Set(["diy","robot-keychain","transform-kit","arcane-sorcerer","crimson-pyromancer","fantasy-5pack","abyssal-reaper","gilded-claw","trident-seraph","alloy-sentinel"]);
+  const concepts=newCollection().filter(c=>conceptSlugs.has(c.id.slice(4))).map(c=>({
+    id:c.id,type:c.type,group:"drafts",conceptOnly:true,unresolved:true,routing:"unresolved",
+    title:c.title,tag:text("Unresolved · No Shopify product","Sin resolver · Sin producto Shopify"),
+    subtitle:c.subtitle,prices:null,photos:[],photo:null,choices:[],diagram:artSvg(c.art),
+    spec:[c.title.en,c.title.es,"Research concept · not in Shopify","Concepto en estudio · sin ficha en Shopify",
+      "No Shopify product or variant exists yet. Research backlog only.","Aún no existe producto ni variante en Shopify. Solo estudio."]
+  }));
+  return [...mapped,...concepts];
 }
 function marketReview(owner){
+  const text=(en,es)=>({en,es});
+  const ref02Photo=photoURL(characterRecords[1][4]);
+  const ref02Choices=[
+    ["dark","Dark uniform","Uniforme oscuro"],
+    ["grey","Grey pants","Pantalón gris"],
+    ["black","Black outfit","Traje negro"],
+    ["black1","Black outfit · alt","Traje negro · alt"],
+    ["split","Split edition","Edición dividida"]
+  ].map(([code,en,es])=>({code,label:text(en,es),photo:ref02Photo,photos:[ref02Photo]}));
   return {
     capsule:capsuleCard(owner),stock:assembledCard(),rates:deliveryRates,
+    factory:factoryCards(),
+    drafts:draftCards(),
     characters:characterRecords.map(([code,en,es,format,media],i)=>{
-      const [look,aspect]=[["White hair","Cabello blanco"],["Dark uniform","Uniforme oscuro"],["Orange and blue","Naranja y azul"],["Red cape","Capa roja"]][i];
+      const [look,aspect]=[["White hair","Cabello blanco"],["9L3D · 5 mapped options","9L3D · 5 opciones mapeadas"],["Orange and blue","Naranja y azul"],["Red cape","Capa roja"],["Budget sample · Option 1","Muestra económica · Opción 1"]][i];
+      const cmp=owner?compareOptions(code):null;
+      const isRef02=code==="ref-02";
       return {
-        id:"new-"+code,title:{en,es},format,type:"anime",testOnly:true,choices:[],
-        tag:{en:i===3?"Comics":"Anime",es:i===3?"Cómics":"Anime"},prices:[40.99,759,35.99,36490,142.9],
+        id:"new-"+code,title:{en,es},format,type:"anime",routing:"dsers",testOnly:true,rightsPending:true,
+        productPending:code==="ref-05",
+        formatChoice:isRef02,
+        choices:isRef02?ref02Choices:[],
+        tag:{en:i===3?"Comics · Rights pending":i===4?"Sample · Rights pending":"Anime · Rights pending",es:i===3?"Cómics · Derechos pendientes":i===4?"Muestra · Derechos pendientes":"Anime · Derechos pendientes"},
+        prices:code==="ref-05"?[19.99,369,17.99,16990,64.9]:[40.99,759,35.99,36490,142.9],
         subtitle:{en:look+" · "+format,es:aspect+" · "+format},
-        spec:[look,aspect,format,format,"One figure. Accessories unconfirmed.","Una figura. Accesorios por confirmar."],
-        photo:photoURL(media),photos:[photoURL(media)],...(owner?{comparison:compareOptions(code)}:{})
+        spec:[look,aspect,format,format,
+          code==="ref-05"?"Personal sample only · authenticity/resale rights, stock & repeat shipping unverified. Variant mapped; Shopify Product ID pending Admin readback.":"Personal sample only · authenticity/resale rights, stock & repeat shipping unverified. Private test cart only.",
+          code==="ref-05"?"Solo muestra personal · derechos, stock y envío habitual sin verificar. Variante mapeada; ID de producto pendiente.":"Solo muestra personal · derechos, stock y envío habitual sin verificar. Solo carrito de prueba privado."],
+        photo:photoURL(media),photos:[photoURL(media)],...(cmp?{comparison:cmp}:{})
       };
     }),
     ...pricingReview(),owner:!!owner,
@@ -186,7 +353,7 @@ function marketReview(owner){
 }
 // Resolve the entire bag against the deployed Shopify catalog. This route has no
 // customer fields, order-writing credentials, stock mutations or payment side effects.
-export function testQuote({lines,currency,events,member},refs=previewVariants,index=undefined){
+export function testQuote({lines,currency,events,member},refs=previewVariants,index=undefined,extras=extraMappings){
   if(!Array.isArray(lines)||!lines.length||lines.length>100||!Object.hasOwn(deliveryRates,currency)||
      !Array.isArray(events)||events.length>offerEvents.length||typeof member!=="boolean")return null;
   const active=offerEvents.filter(ev=>events.includes(ev.id));
@@ -194,8 +361,8 @@ export function testQuote({lines,currency,events,member},refs=previewVariants,in
   const [fee,threshold,dec]=deliveryRates[currency],scale=10**dec;
   const slot=Object.keys(deliveryRates).indexOf(currency);
   const setup=marketReview(false);
-  const catalog=[...dropCards(firstDropItems(false,index)),...setup.characters,setup.capsule,setup.stock].filter(Boolean);
-  const used=new Set(),variants=new Map(),shop=[],labels=new Map();
+  const catalog=[...dropCards(firstDropItems(false,index)),...setup.characters,setup.capsule,setup.stock,...setup.factory,...setup.drafts].filter(Boolean);
+  const used=new Set(),variants=new Map(),shop=[],labels=new Map(),itemsByVariant=new Map(),extraVariants=new Set(),routes=new Set();
   let subtotal=0,pack=false,shopCents=0;
   for(const line of lines){
     if(!Array.isArray(line)||line.length!==2)return null;
@@ -204,13 +371,23 @@ export function testQuote({lines,currency,events,member},refs=previewVariants,in
     used.add(key);
     const [id,code]=key.split("~"),slug=id.slice(4);
     const item=catalog.find(p=>p.id===id);
-    if(!item||key!==id+(code?"~"+code:""))return null;
+    if(!item||item.unresolved||!item.prices||key!==id+(code?"~"+code:""))return null;
     const opt=item.choices.find(c=>c.code===code);
     const picks=slug==="figure-kit"&&trioPicks(code,item.choices.filter(c=>!c.count),[2,3,6]);
-    if(item.choices.length?!opt&&!picks:code!==undefined)return null;
-    let resolution;
-    if(item.testOnly)resolution={variant:refs?.[slug]};
-    else if(item===setup.stock){
+    const ref02Default=slug==="ref-02"&&code===undefined;
+    if(item.choices.length&&!ref02Default?!opt&&!picks:!item.choices.length&&code!==undefined)return null;
+    const extraKey=slug==="ref-02"?"ref-02~"+(code||"dark"):slug+(code?"~"+code:"");
+    let resolution,fromExtra=false;
+    if(item.factoryOwned||item.draftOnly){
+      const row=extras?.[extraKey];
+      resolution=row?.variant?{variant:row.variant}:null;
+      fromExtra=true;
+    }else if(item.testOnly){
+      const row=extras?.[extraKey];
+      if(row?.variant){resolution={variant:row.variant};fromExtra=true;}
+      else if(slug==="ref-02"&&(!code||code==="dark"))resolution={variant:refs?.["ref-02"]};
+      else if(slug!=="ref-02")resolution={variant:refs?.[slug]};
+    }else if(item===setup.stock){
       if(q>opt.limit)return null;
       resolution={variant:refs?.[code]};
       shop.push(code+"."+q);shopCents+=q*sampleColors.find(c=>c[0]===code)[3];
@@ -219,44 +396,47 @@ export function testQuote({lines,currency,events,member},refs=previewVariants,in
       shop.push(code+"."+q);shopCents+=q*(code==="four"?1892:433);
     }else resolution=resolveDropOption(slug,code||"default",index);
     if(!resolution)return null;
+    routes.add(item.factoryOwned||id==="new-clone-8"?"nss":"dsers");
     for(const row of resolution.components||[resolution]){
       if(!/^[1-9]\d{12,16}$/.test(row.variant))return null;
       variants.set(row.variant,(variants.get(row.variant)||0)+q*(row.quantity||1));
       labels.set(row.variant,key);
+      itemsByVariant.set(row.variant,item);
+      if(fromExtra)extraVariants.add(row.variant);
     }
     const prices=picks?item.sizes[picks.length]:opt?.prices||item.prices;
     const prod={regular:{[currency]:prices[slot]},promoMarkets:[currency]};
     const quote=quoteUnit(prod,currency,active,member?"qualifying":"signed_out",{emailSignupPct:5,markets:{[currency]:{dec,threshold}}});
     subtotal+=Math.round(quote.finalPrice*scale)*q;
-    pack ||= !!picks||opt?.count>1;
+    pack ||= !!picks||opt?.count>1||item.packCount>1;
   }
   const shipping=pack||subtotal>=threshold*scale?0:Math.round(fee*scale);
+  const routeList=[...routes].sort(),mixedRouting=routeList.length>1;
   if(supply){
     const blocked=[],pairs=[];
-    let cents=0,priced=true;
     for(const [variant,qty] of variants){
-      const r=stockByVariant.get(variant),key=labels.get(variant);
-      if(!r)return null;
-      const notForSale=key.startsWith("new-clone-8~")||key==="new-hoodie~black";
-      const reason=key.startsWith("new-ref-")?"test":notForSale||r.stock===0?"stock":r.stock!=null&&qty>r.stock?"quantity":null;
-      if(reason)blocked.push({key,reason,available:r.stock});
-      const imported=sampleColors.find(([name])=>key==="new-assembled~"+name)?.[3]||
-        (key==="new-capsule-03~single"?433:key==="new-capsule-03~four"?1892:null);
-      const price=r.sample||imported;
-      if(!price)priced=false;
-      else cents+=price*qty;
+      const r=stockByVariant.get(variant),key=labels.get(variant),item=itemsByVariant.get(variant);
+      if(!r&&!extraVariants.has(variant))return null;
+      const isFactory=item?.factoryOwned||key.startsWith("new-clone-8~");
+      const reason=item?.testOnly||key.startsWith("new-ref-")?"test":
+        isFactory?"factory_oos":
+        item?.draftOnly?"draft":
+        key==="new-hoodie~black"||r?.stock===0?"stock":
+        r?.stock!=null&&qty>r.stock?"quantity":null;
+      if(reason)blocked.push({key,reason,available:isFactory||item?.testOnly||item?.draftOnly?0:r?.stock??0,routing:isFactory?"nss":"dsers"});
       pairs.push(variant+":"+qty);
     }
-    const result={currency,lines,subtotal,shipping,total:subtotal+shipping,matched:variants.size,blocked};
-    if(!blocked.length){
-      result.items=lines.map(([key,q])=>key+":"+q).join(",");
-      if(priced)result.shopCents=cents;
+    const serialized=lines.map(([key,q])=>key+":"+q).join(",");
+    const result={currency,lines,subtotal,shipping,total:subtotal+shipping,matched:variants.size,blocked,routes:routeList,mixedRouting};
+    if(!blocked.length&&!mixedRouting)result.items=serialized;
+    if(pairs.length){
+      result.sampleItems=serialized;
       result[pairKey]=pairs.join(",");
     }
     return result;
   }
   const native=shop.length===lines.length&&sampleLines(shop.join(","),{colors:sampleColors.map(([c])=>refs?.[c])});
-  return {currency,lines,subtotal,shipping,total:subtotal+shipping,matched:variants.size,
+  return {currency,lines,subtotal,shipping,total:subtotal+shipping,matched:variants.size,routes:routeList,mixedRouting,
     ...(native?{shopCents,items:shop.join(",")}:{})};
 }
 async function orderPreview(req){
@@ -283,11 +463,20 @@ async function reviewRoute(req,url){
       if(!items||items.length>6000||!/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
       const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
       const quote=testQuote({lines,currency:"USD",events:[],member:false});
-      if(!quote||quote.items!==items||quote.blocked.length)return denyReview();
+      if(!quote||quote.items!==items||quote.blocked.length||quote.mixedRouting)return denyReview();
       pairs=quote[pairKey];
     }else pairs=sampleLines(items,{colors:sampleColors.map(([c])=>previewVariants[c])});
     if(!pairs||!["es","en"].includes(locale))return denyReview();
     return redirectReview(shopBase+"/cart/"+pairs+"?locale="+locale);
+  }
+  if(url.pathname==="/try/sample-cart"&&req.method==="GET"&&supply&&url.searchParams.size===2){
+    const locale=url.searchParams.get("lang");
+    const items=url.searchParams.get("items");
+    if(!items||items.length>6000||!/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items)||!["es","en"].includes(locale))return denyReview();
+    const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
+    const quote=testQuote({lines,currency:"USD",events:[],member:false});
+    if(!quote||quote.sampleItems!==items||!quote[pairKey])return denyReview();
+    return redirectReview(shopBase+"/cart/"+quote[pairKey]+"?locale="+locale);
   }
   if(url.pathname==="/try/enter"&&req.method==="POST"&&!url.search){
     const origin=req.headers.get("Origin");
@@ -342,8 +531,11 @@ async function reviewRoute(req,url){
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
 function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup,show,dialog,resetLink,showDetails,wish,photoTag,refreshBag,byId,chosenText,render}){
   const {owner,characters,pricing}=setup;
+  const cloneCard=byId.get("new-clone-8");
+  if(cloneCard){cloneCard.group="factory";cloneCard.factoryOwned=true;cloneCard.routing="nss";}
   const route=pricing?location.pathname.replace(/\/$/,""):"";
   const open=(href,text,cls="sub-action")=>'<a class="'+cls+'" href="'+route+href+'" rel="noopener noreferrer" target="_blank">'+text+' ↗</a>';
+  const extraTabs=()=>({factory:tr("Factory · NSS","Fábrica · NSS"),drafts:tr("Drafts / Hold","Borradores / Espera")});
   const usd=c=>"US$"+(c/100).toFixed(2);
   const parts=(p,code)=>code?.startsWith("pick.")?code.slice(5).split("."):[code||"default"];
   const lookup=(p,code)=>pricing?.rows[p.id.slice(4)+(code==="default"?"":"~"+code)];
@@ -369,18 +561,23 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     owned:tr("Our inventory","Inventario propio"),
     pending:tr("Repeat price pending","Precio habitual pendiente")
   })[b];
-  const unavailable=(p,code)=>p.id==="new-clone-8"||p.id==="new-hoodie"&&code==="black"||lookup(p,code)?.stock===0;
+  const isFactory=p=>!!p.factoryOwned||p.id==="new-clone-8";
+  const unavailable=(p,code)=>isFactory(p)||!!p.draftOnly||!!p.unresolved||(p.id==="new-hoodie"&&code==="black")||lookup(p,code)?.stock===0;
   const testBagOnly=(p,code)=>!!pricing&&(p.testOnly||unavailable(p,code));
   function cartStatus(p,code){
     if(!pricing)return "";
-    const state=p.testOnly?"test":unavailable(p,code)?"unavailable":"linked";
-    const title=state==="test"?tr("Preview test only","Solo simulación"):
-      state==="unavailable"?tr("Out of stock","Sin existencias"):tr("Shopify checkout","Pago en Shopify");
-    return '<div class="cart-status '+state+'" data-review-only>'+title+'</div>';
+    if(p.unresolved)return '<div class="cart-status unresolved" data-review-only>'+tr("Unresolved · No Shopify variant yet","Sin resolver · Sin variante en Shopify")+'</div>';
+    if(p.testOnly)return '<div class="cart-status test" data-review-only>'+tr("DSers · Personal sample · Rights pending","DSers · Muestra personal · Derechos pendientes")+'</div>';
+    if(isFactory(p))return '<div class="cart-status unavailable" data-review-only>'+tr("NextSmartShip (Factory) · 0 stock","NextSmartShip (Fábrica) · 0 existencias")+'</div>';
+    if(p.draftOnly)return '<div class="cart-status unavailable" data-review-only>'+tr("DSers Draft · Stock & repeat unverified","Borrador DSers · Stock y envío sin verificar")+'</div>';
+    if(p.rightsPending)return '<div class="cart-status test" data-review-only>'+tr("DSers · Rights & MX repeat unverified","DSers · Derechos y envío MX sin verificar")+'</div>';
+    if(unavailable(p,code))return '<div class="cart-status unavailable" data-review-only>'+tr("DSers · Out of stock","DSers · Sin existencias")+'</div>';
+    if((p.id==="new-hoodie"&&code==="red")||(p.id==="new-multicolor"&&code==="surprise"))return '<div class="cart-status linked" data-review-only>'+tr("DSers · Shopify test · Repeat rate unverified","DSers · Prueba Shopify · Tarifa sin verificar")+'</div>';
+    return '<div class="cart-status linked" data-review-only>'+tr("DSers · Shopify checkout","DSers · Pago en Shopify")+'</div>';
   }
   function costTag(p,code){
     const price=selectedCost(p,code);
-    if(!price||p.testOnly||(!price.unit&&unavailable(p,code)))return "";
+    if(!price||p.testOnly||p.unresolved||(!price.unit&&unavailable(p,code)))return "";
     const landed=price.unit&&price.freight!=null;
     const label=landed?(price.basis==="regular"?tr("Regular + shipping","Habitual + envío"):
       price.basis==="feed"?tr("DSers + shipping","DSers + envío"):
@@ -391,14 +588,26 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
   }
   function records(p,choice){
     if(!pricing&&(!owner||p===setup.capsule||p===setup.stock))return "";
+    if(p.unresolved){
+      const msg=p.productOnly?tr("Shopify Draft product exists · Variant ID unresolved (cart link disabled).","Producto borrador en Shopify · ID de variante sin resolver (carrito desactivado)."):
+        tr("No Shopify product or variant exists yet. Research backlog only.","Aún no existe producto ni variante en Shopify. Solo estudio.");
+      return '<section class="supply-box" data-review-only><div class="supply-head"><b>'+tr("Unresolved catalog record","Ficha sin resolver")+'</b><span>'+tr("Hold","Espera")+'</span></div><p>'+msg+'</p></section>';
+    }
     const price=selectedCost(p,choice),codes=[...new Set(parts(p,choice))];
-    const stage=p.testOnly?tr("Shopify · Test only","Shopify · Solo prueba"):
-      unavailable(p,choice)?tr("Shopify · Out of stock","Shopify · Sin existencias"):
-      pricing?tr("Shopify · Unlisted","Shopify · Solo con enlace"):tr("Draft","Borrador");
-    const links=codes.map(c=>open("/try/record?item="+p.id.slice(4)+"&amp;option="+c,tr("Shopify record","Ficha de Shopify")+
+    const routeTag=isFactory(p)?tr("NextSmartShip · Owned factory (0 stock)","NextSmartShip · Fábrica propia (0 stock)"):
+      p.testOnly?tr("DSers · Personal sample · Rights pending","DSers · Muestra personal · Derechos pendientes"):
+      p.draftOnly?tr("DSers · Shopify Draft / Hold","DSers · Borrador / Espera"):
+      p.rightsPending?tr("DSers · Unlisted · Rights & MX repeat pending","DSers · No listado · Derechos y envío MX pendientes"):
+      unavailable(p,choice)?tr("DSers · Out of stock","DSers · Sin existencias"):
+      pricing?tr("DSers · Shopify Unlisted","DSers · Shopify solo con enlace"):tr("Draft","Borrador");
+    const links=p.productPending?'<span>'+tr("Variant mapped to cart · Product ID pending Admin readback","Variante mapeada al carrito · ID de producto pendiente")+'</span>':
+      codes.map(c=>open("/try/record?item="+p.id.slice(4)+"&amp;option="+c,tr("Shopify record","Ficha de Shopify")+
       (codes.length>1?" · "+(p.choices.find(a=>a.code===c)?.label[lang()]||""):""))).join("");
-    const state='<div class="review-map"><span>'+stage+'</span>'+links+'</div>';
-    if(!price)return state;
+    const lineKey=p.id+(choice?"~"+choice:"")+":1";
+    const directCart=pricing?open((testBagOnly(p,choice)?"/try/sample-cart":"/try/shopify")+"?lang="+lang()+"&amp;items="+encodeURIComponent(lineKey),
+      testBagOnly(p,choice)?tr("Private Shopify sample cart (1×)","Carrito de prueba Shopify (1×)"):tr("Open Shopify cart (1×)","Abrir carrito Shopify (1×)")):"";
+    const state='<div class="review-map"><span>'+routeTag+'</span>'+links+directCart+'</div>';
+    if(!price)return '<section class="supply-box" data-review-only><div class="supply-head"><b>'+(isFactory(p)?tr("NextSmartShip · Factory SKU","NextSmartShip · SKU Fábrica"):tr("DSers · Shopify Linkage","DSers · Enlace Shopify"))+'</b><span>'+tr("Private test","Prueba privada")+'</span></div>'+state+'</section>';
     const {unit,freight,basis,counts,stock,quote}=price;
     const us=currency()==="USD",mx=currency()==="MXN",listed=basis==="list"||basis==="import"||basis==="mxList";
     const costLine=(label,num)=>'<div class="supply-row"><span>'+label+'</span><b>'+num+'</b></div>';
@@ -440,7 +649,9 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
   const inputBox=()=>!acceptsLocal?"":pricing.date?
     '<button class="open-shop" data-hide-costs>'+tr("Hide costs","Ocultar costos")+' ×</button>':
     '<label class="load-costs">'+tr("Load costs","Cargar costos")+'<input type="file" accept=".json,application/json" data-local-costs></label>';
-  const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>'+String(characters.length+(setup.capsule?1:0)).padStart(2,'0')+'</b></button>'+inputBox()+'</div>'+
+  const onShelf=()=>'<div class="sample-tools"><button data-ref-tab>'+tr("Anime + comics","Anime y cómics")+' <b>'+String(characters.length+(setup.capsule?1:0)).padStart(2,'0')+'</b></button>'+
+    '<button data-factory-tab>'+tr("Factory · NSS","Fábrica · NSS")+' <b>'+String((setup.factory?.length||0)+1).padStart(2,'0')+'</b></button>'+
+    '<button data-drafts-tab>'+tr("Drafts / Hold","Borradores")+' <b>'+String(setup.drafts?.length||0).padStart(2,'0')+'</b></button>'+inputBox()+'</div>'+
     (localMessage?'<p role="status" class="file-help">'+localMessage+'</p>':"");
   const keys=Object.keys(pricing?.rows||{});
   if(acceptsLocal)document.addEventListener("change",async e=>{
@@ -475,8 +686,10 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
     if(acceptsLocal&&"hideCosts" in el.dataset){
       pricing.date=null;pricing.rows=Object.fromEntries(keys.map(k=>[k,{}]));localMessage="";render();return true;
     }
-    if(!("refTab" in el.dataset))return false;
-    openFilter("anime");return true;
+    if("refTab" in el.dataset){openFilter("anime");return true;}
+    if("factoryTab" in el.dataset){openFilter("factory");return true;}
+    if("draftsTab" in el.dataset){openFilter("drafts");return true;}
+    return false;
   }
   async function checkBag(bill,step){
     const response=await fetch(route+"/try/preview-order",{method:"POST",credentials:"omit",headers:{"Content-Type":"application/json"},body:JSON.stringify({...bill.payload,step}),signal:AbortSignal.timeout(12000)});
@@ -524,31 +737,35 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
   }
   async function showShopify(bill,button){
     if(!pricing&&!bill.payload.lines.every(([key])=>key.startsWith("new-assembled~")||key.startsWith("new-capsule-03~")))return;
-    button.textContent=tr("Test checkout","Compra de prueba")+" · "+bill.amount;
+    button.textContent=tr("Simulated test checkout","Simulación local")+" · "+bill.amount;
     const area=panel.querySelector(".totals");
     const insert=(html,cls="")=>area.insertAdjacentHTML("afterend",'<section class="direct-shop '+cls+'">'+html+'</section>');
     try{
       const result=await checkBag(bill,"quote");
       if(!button.isConnected)return;
+      const routeLabel=result.mixedRouting?tr("Fulfillment: Mixed (NextSmartShip + DSers — separate locations!)","Envío: Mixto (NextSmartShip + DSers — almacenes distintos)"):
+        result.routes?.[0]==="nss"?tr("Fulfillment: NextSmartShip (Owned factory · 0 stock)","Envío: NextSmartShip (Fábrica propia · 0 stock)"):
+        tr("Fulfillment: DSers (AliExpress)","Envío: DSers (AliExpress)");
       if(!result.items){
-        if(result.blocked?.length){
-          const issues=result.blocked.map(({key,reason,available})=>{
-            const [id,code]=key.split("~"),p=byId.get(id),option=chosenText(p,code);
-            const message=reason==="test"?tr("test only","solo prueba"):reason==="stock"?tr("out of stock","sin existencias"):
-              tr("only "+available+" available","disponibles "+available);
-            return '<p><b>'+p.title[lang()]+(option?" · "+option:"")+'</b> — '+message+'</p>';
-          }).join("");
-          insert('<b>'+tr("Shopify checkout unavailable","Pago en Shopify no disponible")+'</b>'+issues+
-            '<p>'+tr("Edit these items to continue to Shopify or test the whole bag below.","Edita estos artículos para ir a Shopify o prueba toda la bolsa abajo.")+'</p>',"hold");
-        }
+        const issues=(result.blocked||[]).map(({key,reason,available})=>{
+          const [id,code]=key.split("~"),p=byId.get(id),option=chosenText(p,code);
+          const message=reason==="test"?tr("personal sample · rights & repeat shipping pending","muestra personal · derechos y envío sin verificar"):
+            reason==="factory_oos"?tr("NextSmartShip factory · 0 stock received","fábrica NextSmartShip · 0 existencias recibidas"):
+            reason==="draft"?tr("DSers Draft · stock & repeat shipping unverified","borrador DSers · stock y envío sin verificar"):
+            reason==="stock"?tr("out of stock","sin existencias"):
+            tr("only "+available+" available","disponibles "+available);
+          return '<p><b>'+p.title[lang()]+(option?" · "+option:"")+'</b> — '+message+'</p>';
+        }).join("");
+        const mixNote=result.mixedRouting?'<p><b>'+tr("Mixed fulfillment basket","Bolsa con envío mixto")+'</b> — '+tr("Contains both NextSmartShip factory and DSers items (splits shipment / shipping rules).","Combina artículos de fábrica NextSmartShip y de DSers (divide envío).")+'</p>':"";
+        const sampleLink=result.sampleItems?'<a class="cta wide sample-cart-btn" target="_blank" rel="noopener noreferrer" href="'+route+'/try/sample-cart?lang='+lang()+'&amp;items='+encodeURIComponent(result.sampleItems)+'">'+tr("Open private Shopify test/sample cart","Abrir carrito privado de prueba en Shopify")+' ↗</a>'+
+          '<p>'+tr("Authorized testing / personal-sample route only · Store password required · Live Shopify prices & shipping apply · Stop before payment.","Solo ruta autorizada de prueba / muestra personal · Requiere contraseña de tienda · Aplican precios y envíos reales de Shopify · Detenerse antes del pago.")+'</p>':"";
+        insert('<b>'+tr("Not publicly sellable — private test cart only","No disponible para venta pública — solo prueba privada")+'</b><p class="route-pill">'+routeLabel+'</p>'+mixNote+issues+sampleLink,"hold");
         return;
       }
       const target=route+"/try/shopify?lang="+lang()+"&amp;items="+encodeURIComponent(result.items);
-      const testCents=result.shopCents||sampleSubtotal(bill);
-      const sum=testCents&&currency()==="USD"?'<div class="row bill"><b>'+tr("Shopify sample subtotal","Subtotal de muestras en Shopify")+'</b><strong>'+usd(testCents)+'</strong></div>':"";
-      insert(sum+'<p>'+tr("Your selections at Shopify test prices. Shopify calculates shipping and tax. Preview discounts don’t apply.","Tu selección a precios de prueba de Shopify. Shopify calcula envío e impuestos. No aplican los descuentos de la vista previa.")+'</p>'+
+      insert('<p class="route-pill">'+routeLabel+'</p><p>'+tr("Live Shopify line-item prices, shipping, and tax apply on the Shopify checkout page. Preview timers/discounts are simulated unless configured in Shopify Admin.","En la página de pago de Shopify aplican precios, envío e impuestos reales de Shopify. Los descuentos de la vista previa son simulados salvo configuración en Shopify.")+'</p>'+
         '<a class="cta wide" target="_blank" rel="noopener noreferrer" href="'+target+'">'+tr("Checkout with Shopify","Pagar con Shopify")+' ↗</a>'+
-        '<p>'+tr("Store access required. Paying there places a real order.","Requiere acceso a la tienda. Pagar ahí genera un pedido real.")+'</p>');
+        '<p>'+tr("Store access required. Paying there places a real order — stop before payment during testing.","Requiere acceso a la tienda. Pagar ahí genera un pedido real — detente antes del pago al probar.")+'</p>');
     }catch{
       if(button.isConnected)insert('<p>'+tr("Couldn’t check Shopify. Reopen your bag to retry.","No se pudo consultar Shopify. Abre tu bolsa para reintentar.")+'</p>',"hold");
     }
@@ -593,7 +810,7 @@ function sampleUI({$,tr,panel,cart,bag,summary,review,footer,currency,lang,setup
       if(btn.isConnected&&$("#cart-error"))$("#cart-error").textContent=tr("Couldn’t verify this bag. Your items are saved. Please retry.","No se pudo verificar la bolsa. Conservamos tus artículos. Vuelve a intentarlo.");
     }finally{btn.disabled=false;btn.textContent=label}
   }
-  return {onShelf,costTag,cartStatus,testBagOnly,bagCost,showShopify,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
+  return {onShelf,extraTabs,costTag,cartStatus,testBagOnly,bagCost,showShopify,runCart,cancel:()=>{cartRun++},records:(p,c)=>records(p,c)+compare(p),click};
 }
 
 const sampleStyles=`
@@ -601,7 +818,9 @@ const sampleStyles=`
 .load-costs input{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}.load-costs:focus-within{outline:2px solid #81d8b4;outline-offset:3px}.file-help{color:#a4d5c3;font-size:13px;overflow-wrap:anywhere;margin:4px 0 10px}
 .cart-status{display:flex;align-items:center;gap:6px;margin:6px 0 9px;color:#b7e6d0;font:600 12px/1.35 system-ui;overflow-wrap:anywhere}
 .cart-status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
-.cart-status.unavailable{color:#ffc688}.cart-status.test{color:#c9c7e7}
+.cart-status.unavailable{color:#ffc688}.cart-status.test{color:#c9c7e7}.cart-status.unresolved{color:#fca5a5}
+.route-pill{display:inline-block;padding:4px 9px;border-radius:8px;background:#19202b;border:1px solid #354155;color:#dbe4f3!important;font:650 12px/1.35 system-ui!important;margin:6px 0 8px!important}
+.direct-shop.hold a.sample-cart-btn{background:#f5c16c;color:#1b1408;margin-top:10px}
 .cost-tag{margin:6px 0 10px;color:#a6d6c1;font:600 11px/1.4 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .supply-box{margin:10px 0 13px;padding:12px 14px 6px;background:#101c1c;border:1px solid #264b43;border-radius:14px;color:#dbede8;font:500 13px/1.45 system-ui;font-variant-numeric:tabular-nums}
 .supply-row,.supply-head{display:flex;gap:5px 12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between;margin:4px 0}
@@ -837,7 +1056,7 @@ export default {
         else if(local.startsWith("/try/"))url.pathname=local;
         else return denyReview();
       }else if(!(path==="/try/enter"&&req.method==="POST")&&
-        !/^\/assets\/[\w.-]+\.(?:webp|png|jpe?g|svg|woff2|avif)$/i.test(path)&&
+        !/^\/assets\/(?:upcoming\/)?[\w.-]+\.(?:webp|png|jpe?g|svg|woff2|avif)$/i.test(path)&&
         !["/robots.txt","/app.js","/styles.css","/discover.js","/catalog-data.js","/api/wishlist"].includes(path)){
         return denyReview();
       }

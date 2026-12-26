@@ -35,6 +35,16 @@ def verify():
         raise AssertionError("The main Worker accepted Shopify references")
     assert b"PREVIEW_LISTING_URLS" in preview[0]
     assert b"PREVIEW_LISTING_URLS" not in brand[0]
+    assert b"DROP01_EXTRA_MAPPINGS" in preview[0]
+    assert b"DROP01_EXTRA_MAPPINGS" not in brand[0]
+    try:
+        deploy.bind_extra_mappings(brand, '{"squad-base~red":{"product":"12000000000001","variant":"12000000000002","routing":"nss","status":"factory_oos"}}')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("The main Worker accepted extra Shopify mappings")
+    extra_ok = deploy.bind_extra_mappings(preview, '{"squad-base~red":{"product":"12000000000001","variant":"12000000000002","routing":"nss","status":"factory_oos"}}')
+    assert b"12000000000002" in extra_ok[0] and b"DROP01_EXTRA_MAPPINGS" not in extra_ok[0]
     capsule={"source":fixture.decode(),"handle":"test-minis-03","single":"12000000000001","four":"12000000000002"}
     combined=deploy.bind_capsule_review(preview, json.dumps(capsule))
     assert fixture in combined[0] and b"DROP01_CAPSULE_REVIEW" not in combined[0]

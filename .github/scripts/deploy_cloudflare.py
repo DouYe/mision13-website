@@ -198,6 +198,11 @@ def collect_assets(root: Path, skip_dirs):
         if not asset.startswith("assets/"):
             raise ValueError("Unexpected preview media location")
         referenced.add(asset if root.name == "_preview_src" else "catalog/" + asset)
+    if root.name == "_preview_src":
+        for asset in MEDIA_REF.findall(check_copy(checked_file(root, root / "worker.js"), review_worker=True)):
+            if not asset.startswith("assets/"):
+                raise ValueError("Unexpected preview media location")
+            referenced.add(asset)
     legacy = json.loads(LEGACY_MEDIA.read_text(encoding="utf-8"))
     prefix = "_preview_src/" if root.name == "_preview_src" else ""
     for path in sorted(root.rglob("*")):
@@ -295,7 +300,7 @@ def reject_review_links(site):
     """Fail before uploading if review metadata appears in any launch artifact."""
     if b"/* DROP01_BINDING */ null" not in site[4].get("_preview_src/first-drop.mjs",b""):
         raise ValueError("Launch must not contain private Shopify draft references")
-    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|DROP01_CAPSULE_REVIEW|DROP01_PREVIEW_SUPPLY|listingURLs", re.I)
+    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|DROP01_CAPSULE_REVIEW|DROP01_PREVIEW_SUPPLY|DROP01_EXTRA_MAPPINGS|listingURLs", re.I)
     def inspect(raw):
         text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
         if forbidden.search(text):
@@ -362,6 +367,40 @@ def bind_capsule_review(preview, raw):
             or item["single"] == item["four"] or not all(re.fullmatch(r"[1-9]\d{12,16}",item[k]) for k in ("single","four"))):
         raise ValueError("Invalid preview capsule mapping")
     return (worker.replace(marker,json.dumps(item,separators=(",",":")).encode()),*preview[1:])
+
+
+def bind_extra_mappings(preview, raw):
+    """Server-only Shopify variant bindings for factory NSS, Gojo/sample variants, and generic drafts."""
+    worker = preview[0]
+    marker = b"/* DROP01_EXTRA_MAPPINGS */ null"
+    if worker.count(marker) != 1 or b"const PREVIEW = true;" not in worker:
+        raise ValueError("Expected the extra mappings marker on the preview worker only")
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Duplicate extra mapping key")
+        return result
+    table = json.loads(raw, object_pairs_hook=unique)
+    if not isinstance(table, dict) or not table:
+        raise ValueError("Invalid extra Shopify mappings table")
+    seen_variants = set()
+    for key, row in table.items():
+        if (not isinstance(key, str) or not re.fullmatch(r"[a-z0-9-]+(?:~[a-z0-9-]+)?", key)
+                or not isinstance(row, dict) or set(row) != {"product", "variant", "routing", "status"}
+                or row["routing"] not in ("dsers", "nss")
+                or row["status"] not in ("sample", "factory_oos", "draft", "unresolved")):
+            raise ValueError(f"Invalid extra mapping entry for {key}")
+        for field in ("product", "variant"):
+            val = row[field]
+            if val is not None and (not isinstance(val, str) or not re.fullmatch(r"[1-9]\d{12,16}", val)):
+                raise ValueError(f"Invalid Shopify {field} ID for {key}")
+        if row["status"] != "unresolved" and not row["variant"]:
+            raise ValueError(f"Mapped extra entry {key} requires a variant ID")
+        if row["variant"]:
+            if row["variant"] in seen_variants:
+                raise ValueError(f"Duplicate variant ID in extra mappings: {row['variant']}")
+            seen_variants.add(row["variant"])
+    return (worker.replace(marker, json.dumps(table, separators=(",", ":")).encode()), *preview[1:])
 
 
 def prepare_sites(root):
@@ -606,6 +645,10 @@ def main():
         print("Checked all review variants and the route." if not supply else "Checked review route, prices and stock against every variant.")
     elif not options.check:
         sys.exit("Missing private preview access and supply settings")
+    extra_map = os.environ.get("DROP01_EXTRA_MAPPINGS", "").strip()
+    if extra_map:
+        preview = bind_extra_mappings(preview, extra_map)
+        print(f"Checked {len(json.loads(extra_map))} extra Shopify preview mappings on the preview Worker only.")
     reject_review_links(brand)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")

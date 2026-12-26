@@ -16,7 +16,7 @@ const read=n=>readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
 const digest=createHash("sha256").update(ticket).digest("hex");
 const drop=code(read("first-drop.mjs").replace("./discover.js",code(read("discover.js"))));
-const module=read("worker.js").replace("./first-drop.mjs",drop).replace(/const digestExpected="[a-f0-9]{64}";/,'const digestExpected="'+digest+'";');
+const module=read("worker.js").replace("./first-drop.mjs",drop).replace("./discover.js",code(read("discover.js"))).replace(/const digestExpected="[a-f0-9]{64}";/,'const digestExpected="'+digest+'";');
 const worker=(await import(code(module))).default;
 const sessionCookie={Cookie:"__Host-m13-review="+ticket};
 const unlock=(pass=ticket,origin="null",urlBase=url,view="shop")=>{
@@ -35,14 +35,18 @@ test("The four figure cards support a test bag without paid checkout",async()=>{
     assert.equal(items.length,9);assert.equal(setup.owner,false);
     assert.deepEqual(setup.colors,[]);
     assert.doesNotMatch(doc,/Gojo|Megumi|Goku|Mark Grayson|Jujutsu Kaisen|Dragon Ball|Invincible|Super Saiyan|new-mark/i);
-    assert.deepEqual(setup.characters.map(c=>c.id),["new-ref-01","new-ref-02","new-ref-03","new-ref-04"]);
+    assert.deepEqual(setup.characters.map(c=>c.id),["new-ref-01","new-ref-02","new-ref-03","new-ref-04","new-ref-05"]);
     for(const p of setup.characters){
-      assert.ok(p.testOnly && p.prices.length===5 && !p.variant && !p.product && !p.note && !p.choices.length);
+      assert.ok(p.testOnly && p.prices.length===5 && !p.variant && !p.product && !p.note);
+      if(p.id==="new-ref-02")assert.deepEqual(p.choices.map(c=>c.code),["dark","grey","black","black1","split"]);
+      else assert.equal(p.choices.length,0);
       assert.match(p.photo,/^https:\/\/nmx7ht-xp\.myshopify\.com\/cdn\/shop\/files\/S\w+\.webp\?width=832$/);
     }
+    assert.equal(setup.factory.length,10);
+    assert.ok(setup.drafts.some(d=>d.id==="new-yellow-tactical"&&d.draftOnly)&&setup.drafts.some(d=>d.id==="new-joint-kit"&&d.unresolved));
     assert.doesNotMatch(doc.replace(/\/cdn\/shop\/files\/S\w{32,34}\.webp/g,""),/\d{13,}|admin\.shopify\.com|\/cart\/\d/);
     for(const script of doc.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
-    assert.doesNotMatch(renderFirstDrop("test",new URL("https://mision13.com/"),"US","en",true,null,{setup}),/new-ref-0[1234]|shopify\.com|\/try\/bag/i);
+    assert.doesNotMatch(renderFirstDrop("test",new URL("https://mision13.com/"),"US","en",true,null,{setup}),/new-ref-0[12345]|shopify\.com|\/try\/bag/i);
   }
 });
 test("Owner controls require the signed local entry file. A link or a forged cookie alone cannot enable them",async()=>{
@@ -64,11 +68,11 @@ test("Different retail models have owner-only comparisons and fixed, separate li
   const doc=await (await get(worker,"/?lang=es&currency=MXN",sessionCookie)).text();
   const guest=await (await get(worker,"/?lang=en&currency=USD")).text();
   const {setup}=unpack(doc);
-  assert.deepEqual(setup.characters.map(p=>p.comparison.model),["Bandai 36982","Bandai 36984","Bandai 36192","Jada Toys 36844"]);
+  assert.deepEqual(setup.characters.filter(p=>p.comparison).map(p=>p.comparison.model),["Bandai 36982","Bandai 36984","Bandai 36192","Jada Toys 36844"]);
   assert.ok(unpack(guest).setup.characters.every(p=>!("comparison" in p)));
   assert.doesNotMatch(doc+guest,/walmart\.com|bandai\.com|gamestop\.com|juguetibici\.com|entertainmentearth\.com|Gojo|Megumi|Goku|Mark Grayson|Invincible/i);
   let n=0;
-  for(const p of setup.characters)for(const entry of p.comparison.links){
+  for(const p of setup.characters.filter(c=>c.comparison))for(const entry of p.comparison.links){
     const path="/try/compare?item="+p.id.slice(4)+"&source="+entry.kind;
     const link=await get(worker,path,sessionCookie);
     assert.equal(link.status,303);
@@ -134,12 +138,12 @@ test("Customer checkout resolves the active bag including all four figures and n
   const page=await (await get(sample,"/")).text();
   assert.doesNotMatch(page,/Shop_checkout\.html|invoices\/|admin\.shopify\.com|guestRef|testOrder|openGuestBag/);
   assert.match(page,/data-checkout/);
-  const body={currency:"USD",member:false,events:[],step:"finish",lines:unpack(page).setup.characters.map(p=>[p.id,1]),total:16396};
+  const body={currency:"USD",member:false,events:[],step:"finish",lines:unpack(page).setup.characters.slice(0,4).map(p=>[p.id==="new-ref-02"?"new-ref-02~dark":p.id,1]),total:16396};
   const post=(obj,origin=url)=>sample.fetch(new Request(url+"/try/preview-order",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify(obj)}),{},{});
   const result=await (await post(body)).json();
   assert.deepEqual(result.lines,body.lines);assert.equal(result.matched,4);assert.equal(result.items,undefined);
   assert.match(result.receipt,/^TEST-/);
-  for(const patch of [{total:1},{lines:[]},{lines:[["new-ref-05",1]]},{lines:[["new-assembled~green",1]]},{lines:[["new-assembled~white",2]]},{lines:[["new-ref-01",4],["new-ref-01",1]]}]){
+  for(const patch of [{total:1},{lines:[]},{lines:[["new-ref-05",1]]},{lines:[["new-joint-kit",1]]},{lines:[["new-assembled~green",1]]},{lines:[["new-assembled~white",2]]},{lines:[["new-ref-01",4],["new-ref-01",1]]}]){
     assert.equal((await post({...body,...patch})).status,422);
   }
   assert.equal((await post(body,"https://example.org")).status,404);
@@ -187,11 +191,12 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   const load=async(row,date="2026-02-07")=>handlers.change({target:{matches:()=>true,files:[{size:332,text:async()=>JSON.stringify({date,rows:{"figure-kit~red":row}})}]}});
   assert.ok(ext.onShelf().includes("Load costs"));
   assert.match(ext.cartStatus(p,"red"),/Shopify checkout/);
-  assert.match(ext.cartStatus({id:"new-clone-8"},"gray"),/Out of stock/);
+  assert.match(ext.cartStatus({id:"new-clone-8"},"gray"),/NextSmartShip.*0 stock/);
   assert.match(ext.cartStatus({id:"new-hoodie"},"black"),/Out of stock/);
   assert.equal(ext.testBagOnly({id:"new-hoodie"},"red"),false);
-  assert.match(ext.cartStatus({id:"new-ref-01",testOnly:true},""),/Preview test only/);
+  assert.match(ext.cartStatus({id:"new-ref-01",testOnly:true},""),/Personal sample.*Rights pending/);
   assert.equal(ext.testBagOnly({id:"new-ref-01",testOnly:true},""),true);
+  assert.match(ext.cartStatus({id:"new-joint-kit",unresolved:true},""),/Unresolved/);
   assert.equal(ext.costTag(p,"red"),"");
   await load({...raw,unit:"<img>"});
   await load(raw,"<invalid>");
@@ -233,7 +238,8 @@ test("A local cost file adjusts visible quotes only and clears without storage o
   const payload={lines:[["new-figure-kit~red",1]],currency:"USD",total:1245,events:[],member:false};
   await ext.showShopify({payload,amount:"$12.45"},{isConnected:true});
   assert.deepEqual(http,[["/TrialAccess/try/preview-order",{...payload,step:"quote"}]]);
-  assert.match(out,/4\.52/);
+  assert.match(out,/Checkout with Shopify/);
+  assert.doesNotMatch(out,/4\.52/);
   ext.click({dataset:{hideCosts:""}});
   assert.equal(ext.costTag(p,"red"),"");
   assert.equal(renders,6);
@@ -262,11 +268,24 @@ for(const [key,id] of Object.entries(supplyRefs)){
   const ref=key.startsWith("ref-");
   stockData.rows[ref?key:"assembled~"+key]={product:ref?session.records[Number(key.slice(-1))-1][0]:fake(890),variant:id,unit:432,stock:ref?0:4,basis:"feed",sample:null,freight:null};
 }
+const extraFixture={
+  "ref-02~dark":{product:session.records[1][0],variant:session.records[1][1],routing:"dsers",status:"sample"},
+  "ref-02~grey":{product:session.records[1][0],variant:fake(901),routing:"dsers",status:"sample"},
+  "ref-02~black":{product:session.records[1][0],variant:fake(902),routing:"dsers",status:"sample"},
+  "ref-02~black1":{product:session.records[1][0],variant:fake(903),routing:"dsers",status:"sample"},
+  "ref-02~split":{product:session.records[1][0],variant:fake(904),routing:"dsers",status:"sample"},
+  "ref-05":{product:null,variant:fake(905),routing:"dsers",status:"sample"},
+  "squad-base~red":{product:fake(910),variant:fake(911),routing:"nss",status:"factory_oos"},
+  "yellow-tactical":{product:fake(920),variant:fake(921),routing:"dsers",status:"draft"},
+  "joint-kit":{product:fake(930),variant:null,routing:"dsers",status:"unresolved"}
+};
 const routedDrop=code(read("first-drop.mjs").replace("./discover.js",code(read("discover.js"))).replace("/* DROP01_BINDING */ null",JSON.stringify(catalog)));
-const {default:routed,testQuote:priceCheck}=await import(code(read("worker.js").replace("./first-drop.mjs",routedDrop)
-  .replace("/* DROP01_PREVIEW_SUPPLY */ null",JSON.stringify(stockData)).replace("/* DROP01_CART_VARIANTS */ null",JSON.stringify(supplyRefs))));
+const {default:routed,testQuote:priceCheck}=await import(code(read("worker.js").replace("./first-drop.mjs",routedDrop).replace("./discover.js",code(read("discover.js")))
+  .replace("/* DROP01_PREVIEW_SUPPLY */ null",JSON.stringify(stockData)).replace("/* DROP01_CART_VARIANTS */ null",JSON.stringify(supplyRefs))
+  .replace("/* DROP01_EXTRA_MAPPINGS */ null",JSON.stringify(extraFixture))));
 const root=stockData.path,quote=(...lines)=>priceCheck({lines,currency:"USD",events:[],member:false});
 const nativeUrl=items=>root+"/try/shopify?lang=en&items="+encodeURIComponent(items);
+const sampleCartUrl=items=>root+"/try/sample-cart?lang=en&items="+encodeURIComponent(items);
 test("Only the new review route can display prices or process its cart",async()=>{
   for(const path of ["/","/index.html","/?version=combined","/try/record?item=ref-01&option=default","/try/shopify?items=red.1&lang=en",root+"2",root+"/unknown"]){
     const r=await get(routed,path);assert.equal(r.status,404);assert.equal(r.headers.get("location"),null);
@@ -291,15 +310,31 @@ test("Real handoff sums repeated colors and maps pack aliases without substituti
   const post=await routed.fetch(new Request(url+root+"/try/preview-order",{method:"POST",headers:{Origin:url,"Content-Type":"application/json"},body:JSON.stringify({...result,events:[],member:false,step:"quote"})}),{},{});
   assert.equal(post.status,200);assert.equal((await post.json()).items,result.items);
 });
-test("No-charge figures and unavailable choices keep exact Shopify records, with no paid handoff",async()=>{
-  for(const [key,reason] of [["new-clone-8~gray","stock"],["new-hoodie~black","stock"],["new-figure-kit~pick.red.red.red.red.red.red","quantity"],...[1,2,3,4].map(i=>["new-ref-0"+i,"test"])]){
+test("No-charge figures, factory NSS, drafts and mixed baskets keep /try/shopify closed while allowing authorized /try/sample-cart",async()=>{
+  for(const [key,reason] of [["new-clone-8~gray","factory_oos"],["new-squad-base~red","factory_oos"],["new-yellow-tactical","draft"],["new-hoodie~black","stock"],["new-figure-kit~pick.red.red.red.red.red.red","quantity"],["new-ref-01","test"],["new-ref-02~grey","test"],["new-ref-05","test"]]){
     const q=quote([key,1],["new-trail-bike",1]);
     assert.equal(q.items,undefined);assert.equal(q.blocked[0].reason,reason);
     assert.equal((await get(routed,nativeUrl(key+":1,new-trail-bike:1"))).status,404);
   }
+  const mixed=quote(["new-squad-base~red",1],["new-trail-bike",1]);
+  assert.equal(mixed.mixedRouting,true);assert.deepEqual(mixed.routes,["dsers","nss"]);
+  assert.equal((await get(routed,nativeUrl("new-squad-base~red:1,new-trail-bike:1"))).status,404);
+  const mixedCart=await get(routed,sampleCartUrl("new-squad-base~red:1,new-trail-bike:1"));
+  assert.equal(mixedCart.status,303);
+  assert.equal(mixedCart.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(911)+":1,"+fake(520)+":1?locale=en");
+  const gojoCart=await get(routed,sampleCartUrl("new-ref-02~grey:1,new-ref-05:1"));
+  assert.equal(gojoCart.status,303);
+  assert.equal(gojoCart.headers.get("location"),"https://nmx7ht-xp.myshopify.com/cart/"+fake(901)+":1,"+fake(905)+":1?locale=en");
   const rec=await get(routed,root+"/try/record?item=ref-01&option=default");
   assert.equal(rec.status,303);assert.ok(rec.headers.get("location").endsWith("/variants/"+session.records[0][1]));
-  for(const unsafe of ["new-assembled~green:1","new-no-such-item:1","new-trail-bike:2,new-trail-bike:1",fake(230)+":1","new-trail-bike:0","new-multicolor~notvalid:1"]){
+  const recGojo=await get(routed,root+"/try/record?item=ref-02&option=grey");
+  assert.equal(recGojo.status,303);assert.ok(recGojo.headers.get("location").endsWith("/variants/"+fake(901)));
+  const recFactory=await get(routed,root+"/try/record?item=squad-base&option=red");
+  assert.equal(recFactory.status,303);assert.ok(recFactory.headers.get("location").endsWith("/products/"+fake(910)+"/variants/"+fake(911)));
+  assert.equal((await get(routed,root+"/try/record?item=ref-05&option=default")).status,404);
+  assert.equal((await get(routed,root+"/try/record?item=joint-kit&option=default")).status,404);
+  assert.equal((await get(routed,sampleCartUrl("new-joint-kit:1"))).status,404);
+  for(const unsafe of ["new-assembled~green:1","new-no-such-item:1","new-joint-kit:1","new-trail-bike:2,new-trail-bike:1",fake(230)+":1","new-trail-bike:0","new-multicolor~notvalid:1"]){
     assert.equal((await get(routed,nativeUrl(unsafe))).status,404);
   }
 });

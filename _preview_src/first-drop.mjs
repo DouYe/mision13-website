@@ -263,6 +263,8 @@ function start(quote,trioPicks,canonicalDrop,extend){
     items.splice(6,0,...setup.characters.slice(2));
     if(setup.stock)items.splice(1,0,setup.stock);
     if(setup.capsule)items.splice(1,0,setup.capsule);
+    if(setup.factory?.length)items.push(...setup.factory);
+    if(setup.drafts?.length)items.push(...setup.drafts);
   }
   const byId=new Map(items.map(p=>[p.id,p]));
   const dialog=$("dialog"),panel=$("#panel");
@@ -293,7 +295,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const unit=c=>palette.find(o=>o.code===c);
   const selectedUnits=(p,s=chosen(p))=>trio(p,s)?.map(unit);
   let picks=["red","blue","white","gray","black","duo"],slot=0,lastThree="3",lastSingle="red";
-  const packCount=(p,size=chosen(p))=>trio(p,size)?.length||choice(p,size)?.count||1;
+  const packCount=(p,size=chosen(p))=>trio(p,size)?.length||choice(p,size)?.count||p.packCount||1;
   const quantityLabel=n=>n+tr(n===1?" figure":" figures",n===1?" figura":" figuras");
   const chosenText=(p,code=chosen(p))=>{
     const custom=selectedUnits(p,code);
@@ -321,6 +323,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       '<button data-auth>'+({signed_out:tr("Try signup","Probar registro"),qualifying:tr("Signed in","Sesión activa"),pending:tr("Pending","Pendiente"),redeemed:tr("Redeemed","Canjeado")})[identity]+'</button>';
   }
   function offerBox(p){
+    if(!p.prices)return '<div class="price-wrap"><div class="final-frame is-regular"><strong class="final-num">—</strong><span class="final-lbl">'+tr("Price pending","Precio pendiente")+'</span></div></div>';
     const q=quoteItem(p);
     const active=q.promoActive;
     const auth=identity==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign up","Regístrate")+'</button>':
@@ -354,10 +357,12 @@ function start(quote,trioPicks,canonicalDrop,extend){
   const cellPhoto=c=>'<span class="unit-cut">'+photoTag(c.photo,c.label[l],true)+'</span>';
   const stripOfThree=colors=>'<span class="trio-pics line-'+colors.length+'">'+colors.map(cellPhoto).join("")+'</span>';
   const image=(p,eager=false,size=chosen(p))=>{
+    if(p.diagram)return p.diagram;
     const custom=selectedUnits(p,size);
     return custom?stripOfThree(custom):photoTag(heroPhoto(p,size),"",eager);
   };
   function photos(p){
+    if(p.diagram)return [];
     const custom=selectedUnits(p);
     if(custom)return custom.map(c=>c.photo);
     const c=choice(p);
@@ -365,7 +370,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
     if(p===single&&chosen(p)!=="red"||p.id==="new-clone-8"&&chosen(p)!=="black")return [c.photo];
     return [...new Set([heroPhoto(p),...p.photos,c?.photo].filter(Boolean))];
   }
-  const swatch=c=>({yellow:"#f3cf24",red:"#ec273b",blue:"#1e69ed",gray:"#797e8a",duo:"linear-gradient(115deg,#125ace 50%,#ff9139 50%)",black:"#0e0f14",white:"#fcfcff",silver:"#b9c0c9",clear:"linear-gradient(135deg,#f7fafc,#8ca2b1)",mix:"linear-gradient(90deg,#17171e 50%,#fff 50%)"})[c];
+  const swatch=c=>({yellow:"#f3cf24",red:"#ec273b",blue:"#1e69ed",green:"#22c55e",purple:"#8b5cf6",gray:"#797e8a",grey:"#797e8a",dark:"#1e293b",black1:"#2b2e38",split:"linear-gradient(115deg,#101218 50%,#f8fafc 50%)",redblk:"linear-gradient(115deg,#111216 50%,#dc2626 50%)",whtred:"linear-gradient(115deg,#f8fafc 50%,#dc2626 50%)",whtblu:"linear-gradient(115deg,#f8fafc 50%,#2563eb 50%)",duo:"linear-gradient(115deg,#125ace 50%,#ff9139 50%)",black:"#0e0f14",white:"#fcfcff",silver:"#b9c0c9",clear:"linear-gradient(135deg,#f7fafc,#8ca2b1)",mix:"linear-gradient(90deg,#17171e 50%,#fff 50%)"})[c];
   const dot=c=>swatch(c)?'<i aria-hidden="true" style="background:'+swatch(c)+'"></i>':"";
   function chooser(p){
     if(!p.choices.length)return "";
@@ -404,16 +409,21 @@ function start(quote,trioPicks,canonicalDrop,extend){
     return total;
   }
   function list(){
-    const tabs={all:tr("All","Todo"),...(ext?{anime:tr("Anime + comics","Anime y cómics")}:{}),figures:tr("Figures","Figuras"),packs:"Packs",gear:tr("Gear","Accesorios"),saved:tr("Saved","Guardados")};
-    const subset=items.filter(p=>filter==="all" || p.type===filter || (filter==="saved" && saved.has(p.id)));
+    const extraTabs=ext?.extraTabs?.()||{};
+    const tabs={all:tr("All","Todo"),...(ext?{anime:tr("Anime + comics","Anime y cómics")}:{}),...extraTabs,figures:tr("Figures","Figuras"),packs:"Packs",gear:tr("Gear","Accesorios"),saved:tr("Saved","Guardados")};
+    const subset=items.filter(p=>filter==="all" ? !p.conceptOnly : p.group===filter || (!p.conceptOnly&&p.type===filter) || (filter==="saved" && saved.has(p.id)));
     $("#filters").innerHTML=Object.entries(tabs).map(([id,t])=>'<button data-filter="'+id+'" aria-pressed="'+(id===filter)+'">'+(id==="saved"?icon(heart,saved.size>0)+'<span class="saved-label">'+t+'</span> '+saved.size:t)+'</button>').join("");
-    $("#heading").innerHTML=filter==="anime"?'<h2>'+tabs.anime+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview","Vista previa")+'</small>':'<h2>'+tr("New arrivals","Novedades")+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview prices","Precios estimados")+' · '+m+'</small>';
+    $("#heading").innerHTML=(filter==="anime"||Object.hasOwn(extraTabs,filter))?'<h2>'+tabs[filter]+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview","Vista previa")+' · '+m+'</small>':'<h2>'+tr("New arrivals","Novedades")+' <sup>'+subset.length+'</sup></h2><small>'+tr("Preview prices","Precios estimados")+' · '+m+'</small>';
     if(ext){
       $("#mode").hidden=filter==="anime"&&!setup.capsule;
       $("#grid").dataset.anime=String(filter==="anime");
     }
-    $("#grid").innerHTML=subset.map((p,i)=>'<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span>'+(p.formatChoice&&filter==="anime"?'<span class="cap-copy">'+(choice(p)?.subtitle||p.subtitle)[l]+'</span>':"")+'</span></button>'+wish(p)+
-    '<div class="tile">'+offerBox(p)+(ext?.cartStatus?.(p,chosen(p))||"")+(ext?.costTag?.(p,chosen(p))||"")+'<button class="cta wide" data-detail="'+p.id+'">'+tr("See details","Ver detalles")+' <span>↗</span></button></div></article>').join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
+    $("#grid").innerHTML=subset.map((p,i)=>{
+      const quickAdd=ext&&!p.unresolved&&p.prices?'<div class="tile-actions"><button class="cta" data-add="'+key(p)+'">'+tr("+ Add to bag","+ Agregar")+'</button><button class="sub-add" data-detail="'+p.id+'">'+tr("Details","Detalles")+' ↗</button></div>':
+        '<button class="cta wide" data-detail="'+p.id+'">'+(p.unresolved?tr("View status","Ver estado"):tr("See details","Ver detalles"))+' <span>↗</span></button>';
+      return '<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture'+(p.diagram?' diagram-stage':'')+'">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):p.choices.length?chosenText(p)+' · '+p.choices.length+tr(" options"," opciones"):p.spec[l==="es"?1:0])+'</span>'+(p.formatChoice&&filter==="anime"?'<span class="cap-copy">'+(choice(p)?.subtitle||p.subtitle)[l]+'</span>':"")+'</span></button>'+wish(p)+
+      '<div class="tile">'+offerBox(p)+(ext?.cartStatus?.(p,chosen(p))||"")+(ext?.costTag?.(p,chosen(p))||"")+quickAdd+'</div></article>';
+    }).join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
     bag();
   }
   function render(){
@@ -454,16 +464,18 @@ function start(quote,trioPicks,canonicalDrop,extend){
     if(activeImage>=pictures.length)activeImage=0;
     const showsGroup=(p.formatChoice&&option.count===1)||(p===packs&&(option.code==="surprise"||option.code==="6"||!option.photos&&activeImage>0))||
       (p.id==="new-hoodie"&&activeImage>0)||(p===single&&chosen(p)==="rig"&&activeImage>0)||(p.id==="new-mech-stand"&&activeImage>0);
-    const caption=p.formatChoice&&option.count===1?tr("1 of 4 · random","1 de 4 · al azar"):showsGroup?tr("For reference","Referencia"):tr("Product photo","Foto del producto");
-    const g=custom?"":'<div class="strip">'+(pictures.length>1?pictures.map((file,i)=>'<button aria-label="'+tr("View ","Vista ")+(i+1)+'" data-slide="'+i+'" aria-pressed="'+(i===activeImage)+'">'+photoTag(file,"",true)+'</button>').join(""):"")+'<span>'+caption+'</span></div>';
-    const stage=custom?'<div class="trio-stage line-'+custom.length+'">'+custom.map((c,i)=>'<button class="pose" data-slot="'+i+'" aria-pressed="'+(i===slot)+'" aria-label="'+tr("Select figure ","Elegir figura ")+(i+1)+'">'+cellPhoto(c)+'<b>'+(i+1)+'</b></button>').join("")+'<button class="zoom-pick expand" data-full aria-label="'+tr("Enlarge image","Ampliar imagen")+'">⤢</button></div>':
+    const caption=p.diagram?tr("Reference diagram","Diagrama de referencia"):p.formatChoice&&option.count===1?tr("1 of 4 · random","1 de 4 · al azar"):showsGroup?tr("For reference","Referencia"):tr("Product photo","Foto del producto");
+    const g=custom||p.diagram?"":'<div class="strip">'+(pictures.length>1?pictures.map((file,i)=>'<button aria-label="'+tr("View ","Vista ")+(i+1)+'" data-slide="'+i+'" aria-pressed="'+(i===activeImage)+'">'+photoTag(file,"",true)+'</button>').join(""):"")+'<span>'+caption+'</span></div>';
+    const stage=p.diagram?'<div class="picture diagram-stage">'+p.diagram+'</div>':custom?'<div class="trio-stage line-'+custom.length+'">'+custom.map((c,i)=>'<button class="pose" data-slot="'+i+'" aria-pressed="'+(i===slot)+'" aria-label="'+tr("Select figure ","Elegir figura ")+(i+1)+'">'+cellPhoto(c)+'<b>'+(i+1)+'</b></button>').join("")+'<button class="zoom-pick expand" data-full aria-label="'+tr("Enlarge image","Ampliar imagen")+'">⤢</button></div>':
       '<button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>';
+    const actionBtn=p.unresolved||!p.prices?'<button class="cta" disabled>'+tr("Unresolved · No Shopify ID yet","Sin ID de Shopify aún")+'</button>':
+      '<button class="cta" data-add="'+key(p)+'" aria-label="'+addLabel+'"><span>'+addLabel+'</span><strong>'+amount(p)+'</strong></button>';
     show('<div class="gallery">'+stage+g+'</div>'+
       '<div class="inner product"><small>DROP 01 / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
       ((option?.note||p.note)?.[l]||"")+(custom?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
       chooser(p)+
       offerBox(p)+(ext?.records(p,selection)||"")+details(p)+'<p class="fine">'+(ext?testNote():tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos."))+'</p>'+
-      '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+addLabel+'"><span>'+addLabel+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div>'+'</div>');
+      '<div class="actions">'+actionBtn+wish(p)+'</div>'+'</div>');
   }
   const storageKey="m13-drop-bag-v3";
   if(extend){
@@ -540,9 +552,9 @@ function start(quote,trioPicks,canonicalDrop,extend){
         if(restoreY!==null){
           const y=restoreY;restoreY=null;
           requestAnimationFrame(()=>window.scrollTo(0,y));
-        }else if(ext&&id==="anime"){filter="anime";list();$("#new").scrollIntoView()}
+        }else if(ext&&["anime","factory","drafts"].includes(id)){filter=id;list();$("#new").scrollIntoView()}
         else if(id==="pack-builder"){filter="packs";list();$("#new").scrollIntoView()}
-        else if(id==="new"){if(filter==="anime"){filter="all";list()}$("#new").scrollIntoView()}
+        else if(id==="new"){if(["anime","factory","drafts"].includes(filter)){filter="all";list()}$("#new").scrollIntoView()}
       }
     }finally{fromHistory=false}
   }
@@ -556,7 +568,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
     selected=null;
     if(historyClose)historyClose=false;
     else if(history.state?.dropPanel)history.back();
-    else if(location.hash==="#bag"||location.hash.startsWith("#checkout")||location.hash==="#samples"||location.hash.startsWith("#new-")){resetLink(filter==="anime"?"anime":"new");$("#new").scrollIntoView()}
+    else if(location.hash==="#bag"||location.hash.startsWith("#checkout")||location.hash==="#samples"||location.hash.startsWith("#new-")){resetLink(["anime","factory","drafts"].includes(filter)?filter:"new");$("#new").scrollIntoView()}
     if(opener)document.querySelector('button.card[data-detail="'+opener+'"]')?.focus({preventScroll:true});
     opener=null;
   };
@@ -641,7 +653,7 @@ function start(quote,trioPicks,canonicalDrop,extend){
       const pos=dialog.scrollTop;sizes.set(selected.id,a.size);list();detail(selected,false);dialog.scrollTop=pos;
       panel.querySelector('[data-size="'+a.size+'"]')?.focus({preventScroll:true});return;
     }
-    if(a.filter){filter=a.filter;if(ext)resetLink(filter==="anime"?"anime":"new");list();$('[data-filter="'+filter+'"]').focus({preventScroll:true})}
+    if(a.filter){filter=a.filter;if(ext)resetLink(["anime","factory","drafts"].includes(filter)?filter:"new");list();$('[data-filter="'+filter+'"]').focus({preventScroll:true})}
     if(a.detail){opener=a.detail;detail(byId.get(a.detail))}
     if(a.wish){
       const yes=saved.has(a.wish);
@@ -754,6 +766,8 @@ article{border-radius:14px}article .wish{right:4px;top:4px;min-width:36px;min-he
 article{background:var(--surface);display:flex;flex-direction:column}.card{height:auto}.desc{padding:13px 15px 10px;gap:5px}
 .desc small{color:#ff747d;font-size:10px}.desc strong,.inner h2,.spec h3,.final-num{font-family:Chakra,Inter,sans-serif;font-weight:700;letter-spacing:-.025em}.desc strong{font-size:20px;line-height:1.1}.desc>span{color:var(--grey);font-size:13px}
 .tile{margin-top:auto;padding:0 14px 14px}.tile .wide{width:100%;margin-top:10px;display:flex;justify-content:space-between}
+.tile-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}.tile-actions .cta{margin-top:0;padding:10px 12px;font-size:13px}.tile-actions .sub-add{background:#1e232e;border:1px solid #3c4252;color:#f5f6fa;padding:10px 12px;border-radius:12px;font-weight:700;font-size:13px;min-height:46px;white-space:nowrap}.tile-actions .sub-add:hover{border-color:#ff5660}
+.diagram-stage{padding:16px;background:radial-gradient(ellipse at 50% 60%,#28374a, #0e1118 82%)!important}.diagram-stage svg{width:100%;height:100%;max-height:210px}
 .price-wrap{display:grid;gap:8px;min-width:0}.ct-row{min-height:31px;grid-template-columns:minmax(0,1fr) auto 58px}.ct-row.ct-total{grid-template-columns:minmax(0,1fr) 58px}
 .ct-name,.ct-reg-val,.ct-timer,.ct-act{padding-top:5px;padding-bottom:5px}.ct-act{padding-top:3px;padding-bottom:3px}
 .ct-timer{font-size:11px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.ct-reg-val{font-size:13px}
@@ -780,7 +794,7 @@ dialog{max-height:94dvh}#close{position:sticky;top:10px;margin:0 10px -42px auto
   dialog{width:min(100%,460px);margin:auto auto 0;border:0;border-radius:20px 20px 0 0}#panel .gallery .picture{height:clamp(175px,28dvh,268px);aspect-ratio:auto}
 }
 @media(max-width:379px){.ct-name{font-size:11px;padding:6px 4px 6px 7px}.ct-timer{font-size:10px;padding-left:2px;padding-right:5px}.ct-act{padding:3px 5px}.signup-cta-btn{padding:0 7px;font-size:10.5px}.ct-row{grid-template-columns:minmax(0,1fr) auto 54px}.ct-row.ct-total{grid-template-columns:minmax(0,1fr) 54px}.final-num{font-size:25px}.tile{padding:0 10px 10px}.hero img{right:-10%;width:78%}nav button{font-size:11px;padding:0 6px}nav button svg{display:block}.actions .cta{font-size:13px;padding:10px 9px}}
-@media(max-width:460px){#filters{flex-wrap:nowrap;gap:4px}#filters button{padding:0 clamp(4px,1.6vw,8px);gap:2px}#filters [data-filter=saved]{min-width:39px}#filters .saved-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}
+@media(max-width:460px){#filters{flex-wrap:wrap;gap:4px}#filters button{padding:0 clamp(6px,2vw,10px);gap:3px}#filters [data-filter=saved]{min-width:39px}#filters .saved-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}
 .hero:before{background:linear-gradient(90deg,#09090b 29%,#09090bca 38%,#09090b22 65%,transparent)}
 .card .picture{position:relative;isolation:isolate;aspect-ratio:1.24}
 
