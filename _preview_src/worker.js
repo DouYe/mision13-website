@@ -12,10 +12,27 @@ const reply = (status, value) => value === undefined ? new Response(null,{status
 const country = req => /^[A-Z]{2}$/.test(req.cf?.country || "") ? req.cf.country : "XX";
 // Never echo a country, visitor header or arbitrary query value into HTML.
 const MARKETS = new Map([["MX","MXN"],["US","USD"],["ES","EUR"],["CL","CLP"],["PE","PEN"]]);
+// Only this review Worker receives the public listing URLs at deployment.
+// The customer site and its private mobile shell never receive this table.
+const listingURLs = /* PREVIEW_LISTING_URLS */ null;
+export function listingNotes(url, urls=listingURLs) {
+  if (!PREVIEW || url.origin!=="https://preview.mision13.com" ||
+      !["/","/index.html"].includes(url.pathname) || combinedPreview(url) || !urls) return null;
+  const result=Object.create(null);
+  for(const [slug,href] of Object.entries(urls)){
+    if(!/^[a-z0-9-]{3,32}$/.test(slug) || typeof href!=="string" ||
+       !/^https:\/\/www\.aliexpress\.(?:us|com)\/item\/[0-9]{12,18}\.html$/.test(href))continue;
+    const copy=(label,review)=>'<div data-review-only style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px;font:600 11px Inter,system-ui;color:#aeb1be">'+
+      '<a href="'+href+'" target="_blank" rel="external noopener noreferrer nofollow" referrerpolicy="no-referrer" '+
+      'style="display:inline-flex;align-items:center;gap:6px;border-radius:9px;background:#30282b;color:#ffb4af;border:1px solid #784249;padding:0 11px;min-height:42px;text-decoration:none;font:700 13px Inter,system-ui">'+label+' <span aria-hidden="true">↗</span></a><span>'+review+'</span></div>';
+    result["new-"+slug]={en:copy("Original on AliExpress","Preview only"),es:copy("Original en AliExpress","Solo vista previa")};
+  }
+  return result;
+}
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"));
+    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,listingNotes(url));
     return new Response(html, {headers:{
       ...noStore, "Cache-Control":"no-store, no-transform", "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",

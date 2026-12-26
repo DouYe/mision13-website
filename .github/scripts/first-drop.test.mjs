@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import preview from "../../_preview_src/worker.js";
+import preview,{listingNotes} from "../../_preview_src/worker.js";
 import {firstDropItems,resolveDropOption,combinedPreview,renderFirstDrop,offerEvents,quoteUnit} from "../../_preview_src/first-drop.mjs";
 
 const base="https://preview.mision13.com/";
@@ -21,6 +21,32 @@ test("Both previews default to the 18 photo listings only and retain the same de
     }
   }
 });
+test("Marketplace product links exist only on the preview origin, exclusively inside product details",()=>{
+  const link="https://www.aliexpress.us/item/1234567890123456.html";
+  const cfg={"figure-kit":link,"mono-3pack":link,"trail-bike":link+"?extra=1","x":'https://example.org/','evil':link+'"><x>'};
+  const url=new URL(base+"?lang=es&currency=MXN");
+  const notes=listingNotes(url,cfg);
+  assert.deepEqual(Object.keys(notes),["new-figure-kit","new-mono-3pack"]);
+  for(const key of Object.keys(notes))for(const lang of ["en","es"]){
+    const s=notes[key][lang];
+    assert.ok(s.includes('href="'+link+'"') && s.includes('target="_blank"') && s.includes('noopener noreferrer nofollow') && s.includes('referrerpolicy="no-referrer"'));
+    assert.ok(s.includes(lang==="es"?"Original en AliExpress":"Original on AliExpress"));
+  }
+  const doc=renderFirstDrop("fixture",url,"US","en",false,notes);
+  const data=JSON.parse(doc.match(/id="drop-data">([^<]+)<\/script>/)[1]);
+  assert.equal(data.items.filter(p=>p.note).length,2);
+  assert.doesNotMatch(doc.split('id="drop-data">')[0],/aliexpress/i);
+  const forbid=/aliexpress|alibaba|data-review-only|1234567890123456/i;
+  for(const target of ["https://mision13.com/?version=first&preview=1","https://www.mision13.com/catalog/","https://mision13.com/private-testing/example","https://preview.mision13.com.example.org/",base+"?version=combined","http://preview.mision13.com/"]){
+    const other=new URL(target);
+    assert.equal(listingNotes(other,cfg),null);
+    assert.doesNotMatch(renderFirstDrop("fixture",other,"US","en",false,notes),forbid);
+  }
+  assert.doesNotMatch(renderFirstDrop("fixture",url,"US","en",true,notes),forbid);
+  assert.equal(listingNotes(url,null),null);
+  assert.equal(listingNotes(new URL(base+"other"),cfg),null);
+});
+
 test("Only an unambiguous combined selection loads the full catalog",async()=>{
   for(const q of ["","?version=first","?version=combined&version=first","?combined","?version=unknown"]){
     assert.equal(combinedPreview(new URL(base+q)),false);

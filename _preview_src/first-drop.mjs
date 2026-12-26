@@ -173,13 +173,18 @@ export function firstDropItems(mobile=false,index=storeIndex) {
       photos,photo:photos[0],linked}];
   });
 }
-export function renderFirstDrop(nonce,url,country="",accept="",mobile=false) {
+export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,notes=null) {
   const requested=url.searchParams.get("currency");
   const lang=url.searchParams.get("lang");
   const currency=markets.includes(requested)?requested:new Map([["US","USD"],["MX","MXN"],["ES","EUR"],["CL","CLP"],["PE","PEN"]]).get(country) || "USD";
   const initial=["en","es"].includes(lang)?lang:/^es\b/i.test(accept||"") || currency!=="USD"?"es":"en";
   const prefix=mobile?"/catalog/":"/";
-  const data=JSON.stringify({items:firstDropItems(mobile),markets,currency,lang:initial,events:offerEvents}).replaceAll("<","\\u003c");
+  const items=firstDropItems(mobile);
+  // Only the dedicated review host can furnish optional detail annotations.
+  if(!mobile && notes && url.origin==="https://preview.mision13.com" && !combinedPreview(url)){
+    for(const item of items)if(Object.hasOwn(notes,item.id))item.note=notes[item.id];
+  }
+  const data=JSON.stringify({items,markets,currency,lang:initial,events:offerEvents}).replaceAll("<","\\u003c");
   return '<!doctype html><html lang="'+initial+'" data-version="first" data-market="'+currency+'"><head>'+
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     '<meta name="robots" content="noindex,nofollow,noarchive,nosnippet"><meta name="theme-color" content="#0a0b0d">'+
@@ -275,7 +280,7 @@ function start(quote,trioPicks){
       titles.map((label,i)=>'<div><dt>'+label+'</dt><dd>'+(p.id==="new-multicolor"&&i===0?chosenText(p):p.spec[2*i+(l==="es"?1:0)])+'</dd></div>').join("")+
       '<div><dt>'+tr("Delivery","Envío")+'</dt><dd>'+tr("Rates and delivery dates pending for this destination.","Costo y fecha de entrega por confirmar para este destino.")+'</dd></div></dl></section>';
   }
-  const photoTag=(file,name="",eager=false)=>'<img src="'+file+'" decoding="async" loading="'+(eager?"eager":"lazy")+'" alt="'+name+'">';
+  const photoTag=(file,name="",eager=false)=>'<img src="'+file+'" decoding="async" fetchpriority="'+(eager&&selected&&name?"high":"auto")+'" loading="'+(eager?"eager":"lazy")+'" alt="'+name+'">';
   const cellPhoto=c=>'<span class="unit-cut">'+photoTag(c.photo,c.label[l],true)+'</span>';
   const stripOfThree=colors=>'<span class="trio-pics">'+colors.map(cellPhoto).join("")+'</span>';
   const image=(p,eager=false,size=chosen(p))=>{
@@ -286,7 +291,7 @@ function start(quote,trioPicks){
     const custom=selectedUnits(p);
     if(custom)return custom.map(c=>c.photo);
     const value=choice(p);
-    if((isTrio(p)&&chosen(p)==="mix")||(p===single&&chosen(p)!=="red"))return [value.photo];
+    if((isTrio(p)&&chosen(p)==="mix")||(p===single&&chosen(p)!=="red")||p.id==="new-skeleton"||p.id==="new-peg-stands")return [value.photo];
     if(p.id==="new-multicolor"||p.id==="new-hoodie")return sizes.has(p.id)?[...new Set([value.photo,...p.photos])]:[...new Set([...p.photos,value.photo])];
     return [...new Set([heroPhoto(p),...p.photos,value?.photo].filter(Boolean))];
   }
@@ -352,14 +357,16 @@ function start(quote,trioPicks){
     resetLink(link,true);
     const pictures=photos(p);
     if(activeImage>=pictures.length)activeImage=0;
-    const showsGroup=(p.id==="new-multicolor"||p.id==="new-hoodie"||p.id==="new-motion-stand"||p.id==="new-yellow-tactical"||p.id==="new-mech-stand")&&activeImage>0;
+    const showsGroup=(["new-multicolor","new-hoodie"].includes(p.id)&&pictures[activeImage]!==choice(p).photo)||
+      (["new-motion-stand","new-yellow-tactical","new-mech-stand"].includes(p.id)&&activeImage>0)||
+      (["new-motion-trio","new-random-6pack"].includes(p.id));
     const caption=showsGroup?tr("For reference","Referencia"):tr("Original listing","Imagen del catálogo");
     const g=custom?"":'<div class="strip">'+(pictures.length>1?pictures.map((file,i)=>'<button aria-label="'+tr("View ","Vista ")+(i+1)+'" data-slide="'+i+'" aria-pressed="'+(i===activeImage)+'">'+photoTag(file,"",true)+'</button>').join(""):"")+'<span>'+caption+'</span></div>';
     const stage=custom?'<div class="trio-stage">'+custom.map((c,i)=>'<button class="pose" data-slot="'+i+'" aria-pressed="'+(i===slot)+'" aria-label="'+tr("Select figure ","Elegir figura ")+(i+1)+'">'+cellPhoto(c)+'<b>'+(i+1)+'</b></button>').join("")+'<button class="zoom-pick expand" data-full aria-label="'+tr("Enlarge image","Ampliar imagen")+'">⤢</button></div>':
       '<button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>';
     show('<div class="gallery">'+stage+g+'</div>'+
       '<div class="inner product"><small>DROP 01 / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
-      (custom?'':'<p class="intro-copy">'+p.subtitle[l]+'</p>')+
+      (p.note?.[l]||"")+(custom?'':'<p class="intro-copy">'+p.subtitle[l]+'</p>')+
       chooser(p)+
       offerBox(p)+details(p)+'<p class="fine">'+tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos.")+'</p>'+
       '<div class="actions"><button class="cta" data-add="'+key(p)+'" aria-label="'+tr("Add to preview bag","Agregar a bolsa de prueba")+'"><span>'+tr("Add to test bag","Bolsa de prueba")+'</span><strong>'+amount(p)+'</strong></button>'+wish(p)+'</div></div>');
@@ -419,7 +426,16 @@ function start(quote,trioPicks){
       const big=$("#viewer");
       const gallery=photos(selected);
       let pos=activeImage;
-      const closeViewer=()=>{big.close();big.onkeydown=null};
+      const source=selected;
+      const closeViewer=()=>big.close();
+      big.onclose=()=>{
+        big.onclose=big.onkeydown=big.ontouchstart=big.ontouchend=big.onclick=null;
+        if(!dialog.open||source!==selected||activeImage===pos)return;
+        const y=dialog.scrollTop;
+        activeImage=pos;if(trio(selected))slot=pos;
+        detail(selected,false);dialog.scrollTop=y;
+        panel.querySelector("[data-full]")?.focus({preventScroll:true});
+      };
       const viewerShow=()=>{
         big.innerHTML='<button type="button" aria-label="'+tr("Close enlarged image","Cerrar imagen ampliada")+'">×</button>'+photoTag(gallery[pos],selected.title[l],true)+
           (gallery.length>1?'<div class="pagination"><button data-turn="-1" aria-label="'+tr("Previous photo","Foto anterior")+'">‹</button><span>'+ (pos+1)+' / '+gallery.length+'</span><button data-turn="1" aria-label="'+tr("Next photo","Foto siguiente")+'">›</button></div>':"");
@@ -646,6 +662,8 @@ dialog{max-height:94dvh}#close{position:sticky;top:10px;margin:0 10px -42px auto
 .slot-row b{background:#383948;display:grid;place-items:center;border-radius:50%;width:20px;height:20px;flex-shrink:0}
 .slot-row button[aria-pressed=true]{border-color:#fa5260;background:#30191e}
 .slot-row i{display:none}
+@media(max-width:370px){#mode{display:grid;grid-template-columns:1fr}#mode select,#mode button{width:100%;min-height:40px}#mode button{margin-left:0}}
+@media(max-width:400px){#panel .trio-tabs button{font-size:11.5px;padding-inline:2px}.slot-row button{padding-inline:4px;gap:4px;font-size:11.5px}.palette{gap:4px}}
 .choose-now{margin:13px 0 7px;font-weight:680;font-size:13px}
 .palette{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .palette button{flex:1;display:grid;place-items:center;min-width:34px;height:43px;border-radius:10px;background:#20222c;border:1px solid #ffffff22}

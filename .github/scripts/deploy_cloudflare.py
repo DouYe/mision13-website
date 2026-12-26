@@ -290,6 +290,51 @@ def bind_catalog(modules, preview, source):
     return len(products),len(variants)
 
 
+def reject_review_links(site):
+    """Fail before uploading if review metadata appears in any launch artifact."""
+    forbidden = re.compile(r"aliexpress|alibaba\.com|data-review-only|PREVIEW_LISTING_URLS|listingURLs", re.I)
+    def inspect(raw):
+        text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
+        if forbidden.search(text):
+            raise ValueError("A review-only marketplace link entered the brand build")
+    inspect(site[0])
+    for module in site[4].values():
+        inspect(module)
+    for name, kind, contents in site[2].values():
+        if name.lower().endswith((".js",".mjs",".css",".json",".html",".txt",".xml",".svg")):
+            inspect(base64.b64decode(contents))
+
+
+def add_preview_links(preview, raw):
+    """Fill only the preview Worker's private marker with public product pages."""
+    worker = preview[0]
+    marker = b"/* PREVIEW_LISTING_URLS */ null"
+    if worker.count(marker)!=1 or b"const PREVIEW = true;" not in worker:
+        raise ValueError("Expected the standalone review worker")
+    module=preview[4]["first-drop.mjs"]
+    start = module.index(b"const selection=[") + len(b"const selection=")
+    rows, _ = json.JSONDecoder().raw_decode(module[start:].decode("utf-8"))
+    expected = {item["slug"] for item in rows}
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result)!=len(pairs):
+            raise ValueError("Duplicate review entry")
+        return result
+    links=json.loads(raw, object_pairs_hook=unique)
+    if not isinstance(links,dict) or set(links)!=expected or len(expected)!=len(rows):
+        raise ValueError("Every preview card must have its own listing reference")
+    for item in rows:
+        slug=item["slug"]
+        href=links[slug]
+        if not isinstance(href,str) or not re.fullmatch(r"https://www\.aliexpress\.(?:us|com)/item/[0-9]{12,18}\.html",href):
+            raise ValueError("A review URL must be a canonical product page")
+        if item.get("sameProductAs") and links.get(item["sameProductAs"])!=href:
+            raise ValueError("Related options must use the same listing")
+    if len(set(links.values()))!=sum(not item.get("sameProductAs") for item in rows):
+        raise ValueError("Unexpected listing reuse")
+    return (worker.replace(marker,json.dumps(links,separators=(",",":")).encode()),*preview[1:])
+
+
 def prepare_sites(root):
     # Validate both bundles before sending either one. Keep exactly the checked
     # bytes in memory so the upload cannot pick up newly copied files.
@@ -335,10 +380,13 @@ def prepare_sites(root):
     for name, info in prepared[0][1].items():
         if name.startswith("/catalog/assets/") and prepared[1][1].get(name[len("/catalog"):]) != info:
             raise ValueError("Catalog media must already be in the reviewed preview")
+    reject_review_links(prepared[0])
     return prepared
 
 
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
+    if worker_name==MAIN_WORKER:
+        reject_review_links(prepared)
     worker_bytes, manifest, hash_to_file, headers, modules = prepared
     print(f"[{worker_name}] Collected {len(manifest)} static assets")
 
@@ -439,6 +487,11 @@ def main():
         print(f"Verified draft catalog for {counts[0]} products and {counts[1]} choices.")
     elif not options.check:
         sys.exit("Missing private preview catalog")
+    links = os.environ.get("DROP01_PREVIEW_URLS","").strip()
+    if links:
+        preview = add_preview_links(preview,links)
+        print("Checked review links on the preview Worker only.")
+    reject_review_links(brand)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
         return

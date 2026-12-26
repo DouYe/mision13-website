@@ -1,4 +1,5 @@
 """Exercise production and preview upload metadata locally, with no network or real credentials."""
+import base64
 import contextlib
 from fnmatch import fnmatchcase
 import io
@@ -12,6 +13,28 @@ import deploy_cloudflare as deploy
 def verify():
     root = Path(__file__).resolve().parents[2]
     configs = deploy.prepare_sites(root)
+    # Static, module and worker-level leaks must all stop a release before upload.
+    brand, preview = configs
+    fixture=b"https://www.aliexpress.us/item/1234567890123456.html"
+    for contaminated in [
+        (brand[0]+fixture,*brand[1:]),
+        (*brand[:4],{**brand[4],"x.mjs":b"data-review-only"}),
+        (*brand[:2],{"x":("/catalog/test.html","text/html",base64.b64encode(fixture))},*brand[3:]),
+    ]:
+        try:
+            deploy.reject_review_links(contaminated)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Review-link isolation failed")
+    assert b"PREVIEW_LISTING_URLS" in preview[0]
+    assert b"PREVIEW_LISTING_URLS" not in brand[0]
+    try:
+        deploy.add_preview_links(brand,"{}")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("The main Worker accepted a listing map")
     actions = (root / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
     if "FACEBOOK_APP_SECRET" in actions:
         raise ValueError("The Facebook credential must stay in the production dashboard")

@@ -39,4 +39,5 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           LAUNCH_SHEETS_AUTH: ${{ secrets.LAUNCH_SHEETS_AUTH }}
           DROP01_PRODUCT_INDEX: ${{ secrets.DROP01_PRODUCT_INDEX }}
+          DROP01_PREVIEW_URLS: ${{ secrets.DROP01_PREVIEW_URLS }}
         run: python3 .github/scripts/deploy_cloudflare.py
