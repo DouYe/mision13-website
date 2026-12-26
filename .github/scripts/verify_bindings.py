@@ -99,12 +99,12 @@ def verify():
             def matches(path):
                 return (any(fnmatchcase(path, pat) for pat in first if not pat.startswith("!"))
                         and not any(fnmatchcase(path, pat[1:]) for pat in first if pat.startswith("!")))
-            for path in ["/api/account/session", "/api/launch/join", "/catalog/", "/previous-wishlist", "/qr", "/qr/5",
+            for path in ["/", "/index.html", "/shop-assets/squad-red.jpg", "/try/shopify", "/api/account/session", "/api/launch/join", "/catalog/", "/previous-wishlist", "/qr", "/qr/5",
                          "/private-testing/example", "/products/mision13-escuadron-clasico", "/collections/iconos",
                          "/es-mx/collections/iconos", "/en", "/1234/orders/example", "/cart"]:
                 if not matches(path):
                     raise ValueError(f"Missing Worker route for {path}")
-            for path in ["/", "/privacy/", "/terms/", "/assets/logo.png", "/catalog/assets/pic.jpg",
+            for path in ["/privacy/", "/terms/", "/assets/logo.png", "/catalog/assets/pic.jpg",
                          "/account.js", "/app.js", "/catalog/styles.css", "/sitemap.xml"]:
                 if matches(path):
                     raise ValueError(f"Unexpected Worker invocation for {path}")
@@ -113,7 +113,7 @@ def verify():
         if metadata.get("keep_bindings", []) != (["secret_text"] if is_main else []):
             raise ValueError("Only production must preserve its dashboard secrets")
         supplied = {binding["name"] for binding in metadata["bindings"]}
-        expected = {"DB", "ASSETS"} | ({"LAUNCH_SHEETS_AUTH"} if is_main else set())
+        expected = {"DB", "ASSETS"} | ({"LAUNCH_SHEETS_AUTH","STOREFRONT"} if is_main else set())
         if supplied != expected:
             raise ValueError("Unexpected deployment binding")
         if is_main and (metadata["observability"]["enabled"] or metadata["observability"]["traces"]["enabled"]):

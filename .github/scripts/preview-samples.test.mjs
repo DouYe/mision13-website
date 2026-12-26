@@ -569,3 +569,27 @@ test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guar
   assert.doesNotMatch(dbgJson.nssFreshness,/12:00 PT|in transit/i);
   assert.match(dbgJson.promoSyncStatus,/Dec 27 10:51am PST/);
 });
+
+test("Public storefront service renders clean catalog, denies Debug and rejects incomplete carts",async()=>{
+  const pub="https://m13-storefront.internal";
+  const page=await canonicalWorker.fetch(new Request(pub+"/?lang=es&currency=MXN",{headers:{"X-M13-Country":"MX"}}),{},{});
+  assert.equal(page.status,200);
+  const doc=await page.text(), data=unpack(doc);
+  assert.equal(data.setup.publicStore,true);
+  assert.equal(data.setup.debugAvailable,false);
+  assert.equal(data.setup.owner,false);
+  assert.equal(data.currency,"MXN");
+  assert.ok(data.setup.catalog.some(p=>p.id==="new-squad-base"));
+  assert.ok(data.setup.catalog.every(p=>p.limit>0));
+  assert.doesNotMatch(JSON.stringify(data),/aliexpress|admin.shopify|dsersPortal|nssComponents|supplierOption/i);
+  assert.doesNotMatch(doc,/<meta name="robots" content="noindex/);
+  for(const path of ["/try/debug-data","/try/debug-auth","/try/record","/try/sample-cart","/api/wishlist"]){
+    const r=await canonicalWorker.fetch(new Request(pub+path),{},{});
+    assert.equal(r.status,404,path);
+  }
+  const good=await canonicalWorker.fetch(new Request(pub+"/try/shopify?lang=en&currency=USD&items=new-squad-base~red:1"),{},{});
+  assert.equal(good.status,303);
+  assert.match(good.headers.get("Location"),/^https:\/\/nmx7ht-xp\.myshopify\.com\/buy\//);
+  const bad=await canonicalWorker.fetch(new Request(pub+"/try/shopify?lang=en&currency=USD&items=new-squad-base~red:1,new-squad-base~green:1"),{},{});
+  assert.equal(bad.status,409);
+});

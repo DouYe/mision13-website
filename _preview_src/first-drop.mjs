@@ -287,14 +287,15 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
   if(!mobile && notes && url.origin==="https://preview.mision13.com" && !combinedPreview(url)){
     for(const item of items)if(Object.hasOwn(notes,item.id))item.note=notes[item.id];
   }
-  const addon=!mobile && url.origin==="https://preview.mision13.com" && ["/","/index.html"].includes(url.pathname) && !combinedPreview(url) ? extra : null;
+  const publicStore=!!extra?.setup?.publicStore&&url.origin==="https://m13-storefront.internal";
+  const addon=!mobile && (url.origin==="https://preview.mision13.com"||publicStore) && ["/","/index.html"].includes(url.pathname) && !combinedPreview(url) ? extra : null;
   const isCanonical=!!addon?.setup?.canonical;
   const activeEvents=isCanonical?(addon?.setup?.promoEvents||[]):addon?.setup?.pricing?[]:offerEvents;
   const data=JSON.stringify({items:isCanonical?[]:retailCatalog(dropCards(items),addon?.setup),markets,currency,lang:initial,events:activeEvents,setup:addon?.setup}).replaceAll("<","\\u003c");
   const heroSrc=isCanonical&&addon?.setup?.heroImage?addon.setup.heroImage:prefix+'assets/drop-photo-team.webp';
   return '<!doctype html><html lang="'+initial+'" data-version="first" data-market="'+currency+'"><head>'+
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-    '<meta name="robots" content="noindex,nofollow,noarchive,nosnippet"><meta name="theme-color" content="#0a0b0d">'+
+    (publicStore?'':'<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">')+'<meta name="theme-color" content="#0a0b0d">'+
     '<title>'+(isCanonical?'MISIÓN13':'MISIÓN13 · Drop 01')+'</title><link rel="icon" href="'+prefix+'assets/favicon.png">'+
     '<style>'+styles.replaceAll("ROOT/",prefix)+(addon?.styles||'')+(isCanonical?'.brand-hero{height:auto!important;min-height:clamp(330px,38vw,520px);padding:36px 0!important}.brand-hero #intro{min-width:0;max-width:min(53%,620px);margin-right:20px}.brand-hero h1{font-size:clamp(32px,4.9vw,73px);line-height:1.02;overflow-wrap:normal}.brand-hero .hero-ctas{flex-wrap:wrap}.brand-hero .hero-ctas a{flex:none;white-space:nowrap}.campaign-pending{display:block;margin:6px 2px 0;text-transform:none;letter-spacing:0;font-size:11px;line-height:1.3;color:var(--grey)}@media(max-width:740px){.brand-hero{min-height:270px;padding:22px 0!important}.brand-hero #intro{max-width:90%;margin-right:12px}.brand-hero h1{font-size:clamp(30px,7vw,48px)}.brand-hero .hero-ctas a{font-size:12px;padding:9px 11px}}':'')+(isCanonical?cartLayoutStyles:'')+'</style></head><body>'+
     '<div id="preview-label"'+(isCanonical?' hidden':'')+'></div><header><div class="wrap row"><a class="mark" href="#top"><img src="'+prefix+'assets/logo-13-white.png" alt="">MISIÓN13</a>'+
@@ -305,7 +306,7 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
     '<section id="new">'+(addon?'<div id="extras"></div>':'')+'<div id="mode"></div><div id="heading" class="row"></div><nav id="filters"></nav><div id="grid"></div></section>'+
     (isCanonical?'<div id="brand-sections"></div>':'')+
     '<footer><p id="note"></p><a target="_blank" rel="noopener noreferrer" href="https://www.lucky13toys.com/13-series">Dummy 13 by soozafone</a> · '+
-    '<a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <span id="credit"></span></footer></main>'+
+    '<a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · <span id="credit"></span>'+(publicStore?' · <a href="/privacy/">Privacy / Privacidad</a> · <a href="/terms/">Terms / Términos</a>':'')+'</footer></main>'+
     (isCanonical?'<aside id="sticky-cart" aria-label="Shopping cart"></aside><div id="mobile-cart"></div>':"")+
     '<dialog aria-labelledby="panel-title"><button id="close">×</button><div id="panel"></div></dialog>'+
     '<dialog id="viewer" aria-label="Zoom"></dialog>'+
@@ -431,9 +432,11 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
       const live=current();
       const dbgBanner=ext?.banner?.();
       const promoBanner=!dbgBanner&&promoMode()&&live.length?tr("Launch −15% + New Year −10% · Ends in ","Lanzamiento −15% + Año Nuevo −10% · Termina en ")+'<time data-end="'+live[0].endUtc+'">'+timer(live[0].endUtc)+'</time>':"";
-      const html=dbgBanner||promoBanner;
+      const early=setup.publicStore&&events[0]&&now()<Date.parse(events[0].startUtc)?
+        tr("Early access · We are still preparing the store. Shop before the official opening in ","Acceso anticipado · Seguimos preparando la tienda. Compra antes de la apertura oficial en ")+'<time data-end="'+events[0].startUtc+'">'+timer(events[0].startUtc)+'</time>':"";
+      const html=dbgBanner||promoBanner||early;
       $("#preview-label").hidden=!html;
-      $("#preview-label").className=dbgBanner?(ext?.isPromoPreview?.()?"is-debug is-promo-preview":"is-debug"):"";
+      $("#preview-label").className=dbgBanner?(ext?.isPromoPreview?.()?"is-debug is-promo-preview":"is-debug"):early?"early-access":"";
       $("#preview-label").innerHTML=html;
       $("#mode").hidden=true;
       return;
@@ -823,7 +826,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
           requestAnimationFrame(()=>window.scrollTo(0,y));
         }else if(ext&&["anime","factory","drafts"].includes(id)){filter=id;list();$("#new").scrollIntoView()}
         else if(id==="pack-builder"){filter="packs";list();$("#new").scrollIntoView()}
-        else if(id==="shop"||id==="new"){if(["anime","factory","drafts","debug_hidden"].includes(filter)){filter="all";list()}$("#new").scrollIntoView()}
+        else if(id==="shop"||id==="new"||id==="collection"){if(["anime","factory","drafts","debug_hidden"].includes(filter)){filter="all";list()}$("#new").scrollIntoView()}
       }
     }finally{fromHistory=false}
   }
@@ -975,7 +978,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
     const total=photos(selected).length;
     if(total>1){activeImage=(activeImage+total+(dx>0?-1:1))%total;if(trio(selected))slot=activeImage;detail(selected,false)}
   },{passive:true});
-  let visibleEvents=()=>promoMode()+":"+current().map(e=>e.id).join(",");
+  let visibleEvents=()=>promoMode()+":"+current().map(e=>e.id).join(",")+":"+(setup?.publicStore&&events[0]?now()<Date.parse(events[0].startUtc):false);
   let previous=visibleEvents();
   setInterval(()=>{
     const live=visibleEvents();
@@ -989,6 +992,7 @@ function start(quote,promoRegular,trioPicks,canonicalDrop,extend){
 }
 
 const cartLayoutStyles=`
+#preview-label.early-access{background:#151820;color:#b9c2d2;font-size:11px;font-weight:500;padding:7px 12px}#preview-label.early-access time{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 .price-pair{display:flex;align-items:baseline;gap:9px;flex-wrap:nowrap;min-width:0;width:100%}
 .price-reference{display:inline-flex;align-items:baseline;gap:4px;color:var(--muted);font-size:13px;font-weight:650;line-height:1.1;white-space:nowrap}
 .price-reference small{text-transform:none;letter-spacing:0;font-size:9px;font-weight:500;color:var(--muted);margin:0}

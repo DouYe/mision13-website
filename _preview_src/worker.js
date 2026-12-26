@@ -33,6 +33,7 @@ export function listingNotes(url, urls=listingURLs) {
 // The storefront remains closed. Only this review host can issue private sample links.
 // Neither a raw owner entry pass nor a Shopify Admin access token belongs in the repo.
 const reviewHost="https://preview.mision13.com";
+const publicShopOrigin="https://m13-storefront.internal";
 const digestExpected="d46feb16b8b91162efd83e8d4ffbe993fbdfed53a8de9ac281757a9bdad9cf8f";
 const cookieName="__Host-m13-review";
 const shopBase="https://nmx7ht-xp.myshopify.com";
@@ -719,6 +720,36 @@ export function retailBag(lines,currency,formats=null){
     items:eligible.map(([key,q])=>key+":"+q).join(","),
     [pairKey]:Array.from(variants,([variant,q])=>variant+":"+q).join(",")};
 }
+async function publicShop(req,env,url){
+  if(!debugOps)return new Response("Shop temporarily unavailable",{status:503});
+  if(!["GET","HEAD"].includes(req.method))return new Response(null,{status:405});
+  if(url.pathname==="/try/shopify"){
+    const qs=url.searchParams,locale=qs.get("lang"),currency=qs.get("currency"),items=qs.get("items");
+    const cc=Array.from(MARKETS).find(([,code])=>code===currency)?.[0];
+    if(req.method!=="GET"||qs.size!==3||!["es","en"].includes(locale)||!cc||!items||items.length>6000||
+       !/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
+    const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
+    const bill=resolveCanonicalBag(lines,currency,debugOps);
+    if(!bill?.[pairKey]||bill.blocked.length||bill.lines.length!==lines.length)
+      return new Response("Some items are no longer available. Return to the shop and review your cart.",{status:409,headers:{"Cache-Control":"no-store"}});
+    return redirectReview(shopBase+"/buy/"+bill[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
+  }
+  if(/^\/assets\/(?:upcoming\/)?[\w.-]+\.(?:webp|png|jpe?g|svg|woff2|avif)$/i.test(url.pathname)){
+    return env.ASSETS.fetch(new Request(new URL(url.pathname,reviewHost),{method:req.method}));
+  }
+  if(!["/","/index.html"].includes(url.pathname))return denyReview();
+  const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+  const setup={...marketReview(false),publicStore:true,debugAvailable:false,owner:false};
+  setup.catalog=setup.catalog.filter(p=>p.limit>0||p.id===setup.baseId).map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)}));
+  const geo=req.headers.get("X-M13-Country")||"XX";
+  url.searchParams.delete("version");
+  const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,{setup,client:canonicalUI,styles:sampleStyles});
+  return new Response(html,{headers:{
+    "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
+    "X-Frame-Options":"DENY","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
+    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+  }});
+}
 async function reviewRoute(req,url){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
   if(["/try/preview-order","/try/bag","/try/capsule"].includes(url.pathname))return denyReview();
@@ -846,7 +877,7 @@ async function reviewRoute(req,url){
 
 // Owner-authenticated canonical storefront overlay. Operational details load ONLY after server auth.
 function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,detailById,refreshDetail,getClock,setClock,getIdentity,setIdentity,quoteItem,promoRegular,money,lineLimit}){
-  const route=location.pathname.replace(/\/$/,"");
+  const route=setup.publicStore?"":location.pathname.replace(/\/$/,"");
   let debugOn=false,promoPreview=false,debugData=null,debugErr="",busy=false,squadIdx=0;
   const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
   const opKey=(p,code)=>p.id.slice(4)+(code?"~"+code:"");
@@ -882,7 +913,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,setup,items,show,render,deta
       [["qualifying",tr("Verified first signup (−30%)","Primer registro verificado (−30%)")],["pending",tr("Unverified email","Correo sin verificar")],["redeemed",tr("Already redeemed","Ya canjeado")],["signed_out",tr("Signed out (−25%)","Sin sesión (−25%)")]]
         .filter(([k])=>k!==idn).map(([k,lbl])=>'<button type="button" data-identity="'+k+'" class="profile'+(k==="qualifying"?" cta":"")+'">'+lbl+'</button>').join("")+'</div>':"";
     show('<div class="inner"><small>'+tr("WELCOME OFFER · EXTRA −5%","OFERTA DE BIENVENIDA · −5% EXTRA")+'</small><h2 id="panel-title">'+tr("First-email welcome discount","Descuento de primer registro")+'</h2>'+
-      '<p>'+tr("Verified first-time customer accounts receive an extra −5% during the Launch + New Year event (total −30% off regular prices, once per customer). Eligibility is verified and enforced by Shopify at checkout.","Las cuentas nuevas verificadas reciben −5% adicional durante el evento de Lanzamiento + Año Nuevo (−30% total sobre precio regular, una vez por cliente). Shopify verifica y aplica la elegibilidad al pagar.")+'</p>'+
+      '<p>'+(setup.publicStore&&!setup.shopifyPromoSynced?tr("The email subscriber offer is planned and is not active yet. Shopify will confirm eligible discounts at checkout when available.","La oferta para suscriptores está prevista y aún no está activa. Shopify confirmará los descuentos disponibles al pagar."):tr("Eligible email subscribers can receive an extra 5% during the seasonal event. Shopify confirms eligibility at checkout.","Los suscriptores elegibles pueden recibir un 5% adicional durante el evento. Shopify confirma la elegibilidad al pagar."))+'</p>'+
       simButtons+
       '<p class="fine">'+tr("Note: Your Shopify customer account (order history & eligibility) is separate from your local heart-saved wishlist.","Nota: Tu cuenta de cliente en Shopify (pedidos y elegibilidad) es independiente de tu lista local de favoritos.")+'</p>'+
       (setup.accountBase?'<a class="cta wide" href="'+esc(acc)+'" target="_blank" rel="noopener noreferrer">'+tr("Sign in / Create Shopify Account","Entrar / Crear cuenta en Shopify")+' ↗</a>':"")+
@@ -1643,6 +1674,7 @@ async function api(req,env,url) {
 export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
+    if(url.origin===publicShopOrigin)return publicShop(req,env,url);
     if(PREVIEW&&supply){
       if(url.origin!==reviewHost)return denyReview();
       const path=url.pathname;

@@ -531,6 +531,7 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
         # Meta credentials stay in the production dashboard. Carry them forward
         # during code uploads so CI never needs a copy. Preview inherits nothing.
         metadata["keep_bindings"] = ["secret_text"]
+        metadata["bindings"].append({"type":"service","name":"STOREFRONT","service":PREVIEW_WORKER})
         metadata["bindings"].append({"type":"secret_text","name":"LAUNCH_SHEETS_AUTH",
                                      "text":os.environ["LAUNCH_SHEETS_AUTH"].strip()})
     deploy_parts = [
@@ -552,11 +553,11 @@ def brand_worker_routes(manifest):
     # With 404-page, even unknown document navigations can resolve to the HTML
     # recovery asset before fetch() runs. Check paths before that fallback, but
     # keep the homepage, static pages and their media on the static fast path.
-    routes = ["/*", "!/", "!/assets/*", "!/catalog/assets/*", "!/privacy/*", "!/terms/*"]
+    routes = ["/*", "!/assets/*", "!/catalog/assets/*", "!/privacy/*", "!/terms/*"]
     for path in sorted(manifest):
         if path.startswith(("/assets/", "/catalog/assets/", "/privacy/", "/terms/", "/qr/")):
             continue
-        if path != "/catalog/index.html":
+        if path not in ("/catalog/index.html","/index.html"):
             routes.append("!" + path)
     if len(routes) > 100:
         raise ValueError("Review the selective Worker routing limit")
@@ -685,17 +686,8 @@ def main():
     if not os.environ.get("LAUNCH_SHEETS_AUTH", "").strip():
         sys.exit("Missing the private launch binding")
 
-    deploy_worker(
-        token, account_id, MAIN_WORKER, brand,
-        not_found_mode="404-page",
-        run_worker_first=brand_worker_routes(brand[1]),
-    )
-
-    deploy_worker(
-        token, account_id, PREVIEW_WORKER, preview,
-        not_found_mode="404-page",
-        run_worker_first=True,
-    )
+    deploy_worker(token, account_id, PREVIEW_WORKER, preview, not_found_mode="404-page", run_worker_first=True)
+    deploy_worker(token, account_id, MAIN_WORKER, brand, not_found_mode="404-page", run_worker_first=brand_worker_routes(brand[1]))
 
 
 if __name__ == "__main__":

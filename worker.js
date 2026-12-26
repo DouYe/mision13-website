@@ -281,6 +281,16 @@ async function fulfillmentTest(req,env,url) {
 export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
+    if(env.STOREFRONT&&HOSTS.has(url.host)&&(["/","/index.html","/catalog/","/try/shopify"].includes(url.pathname)||url.pathname.startsWith("/shop-assets/"))){
+      const p=url.pathname.startsWith("/shop-assets/")?url.pathname.replace("/shop-assets/","/assets/"):url.pathname==="/catalog/"?"/":url.pathname;
+      const target=new URL(p+url.search,"https://m13-storefront.internal");
+      const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req)});
+      const r=await env.STOREFRONT.fetch(new Request(target,{method:req.method,headers}));
+      if(["/","/index.html","/catalog/"].includes(url.pathname)&&req.method==="GET"&&r.headers.get("Content-Type")?.includes("text/html")){
+        return new Response((await r.text()).replaceAll("/assets/","/shop-assets/"),{status:r.status,headers:r.headers});
+      }
+      return r;
+    }
     if (url.pathname.startsWith("/fulfillment-test")) return fulfillmentTest(req,env,url);
     if (url.pathname.startsWith("/private-testing")) return privateDemo(req,url);
     if (url.pathname==="/previous-wishlist") return previousList(req,url);
