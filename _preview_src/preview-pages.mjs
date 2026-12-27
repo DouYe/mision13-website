@@ -542,6 +542,38 @@ function shopPages(api, core, startMotion) {
       section.before(wrap);wrap.append(heading,section);
       const note=section.querySelector(".community-note");
       if(note)note.textContent=description();
+      // The sample total can scroll right up to the sticky, single-item CTA.
+      // Describe the actual product selection, never the sample's color list.
+      if(selector===".pack-ladder"){
+        const total=section.querySelector(".ladder-total");
+        if(total){
+          const label=document.createElement("strong");
+          label.id="pack-sample-currency";
+          label.textContent=tr("Sample total (USD)","Total de prueba (USD)");
+          total.before(label);
+          total.setAttribute("aria-labelledby",label.id);
+        }
+        const actions=host.querySelector(".actions"),add=actions?.querySelector("button[data-add]");
+        if(add){
+          const prior=add.getAttribute("aria-describedby");
+          const line=document.createElement("div"),tag=document.createElement("b"),selection=document.createElement("span");
+          line.id="pack-bag-note";
+          tag.textContent=tr("Test pack","Pack de prueba");
+          line.append(tag,selection);
+          wrap.addEventListener("toggle",()=>{
+            if(!wrap.open){
+              line.remove();
+              if(prior===null)add.removeAttribute("aria-describedby");
+              else add.setAttribute("aria-describedby",prior);
+              return;
+            }
+            const color=host.querySelector('.sizes button[data-size][aria-pressed="true"]')?.textContent.trim();
+            selection.textContent=tr("Adds 1 ","Agregas 1 ")+item.title[lang()]+(color?" · "+color:"");
+            actions.prepend(line);
+            add.setAttribute("aria-describedby",[prior,line.id].filter(Boolean).join(" "));
+          });
+        }
+      }
       const text=section.querySelector("textarea");
       if(text){
         text.autocomplete="off";

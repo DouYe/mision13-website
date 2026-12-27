@@ -407,7 +407,37 @@ test("Review-only pages, tooling and motion never enter storefront service respo
     assert.equal(r.status,200);
     const html=await r.text();
     assert.equal(unpack(html).setup.publicStore,true);
-    assert.doesNotMatch(html,/m13-arena-layer|m13:page|pages-toggle|data-page-link|game-action\.png|game-reward|Not redeemable|Aún no se puede canjear|pack idea \(USD\)/);
+    assert.doesNotMatch(html,/m13-arena-layer|m13:page|pages-toggle|data-page-link|game-action\.png|game-reward|Not redeemable|Aún no se puede canjear|pack idea \(USD\)|pack-bag-note/);
+  }
+});
+
+test("The pack sample labels the actual one-item selection only while open",()=>{
+  const source=read("preview-pages.mjs");
+  const lab=source.slice(source.indexOf("function labPanel("),source.indexOf("const mountPackLadder=labPanel"));
+  for(const locale of ["en","es"]){
+    let line,wrap;
+    const initial=locale==="en"?"product-info":null;
+    const attributes=new Map(initial?[["aria-describedby",initial]]:[]);
+    const add={getAttribute:k=>attributes.get(k)??null,setAttribute:(k,v)=>attributes.set(k,v),removeAttribute:k=>attributes.delete(k)};
+    const actions={querySelector:s=>s==="button[data-add]"?add:null,prepend:node=>{line=node}};
+    const element=()=>({append(...children){this.children=children},remove(){line=null},addEventListener(event,handler){this[event]=handler}});
+    const document={createElement:element,createTextNode:v=>v};
+    const total={before(node){this.label=node},setAttribute(key,value){this[key]=value}};
+    const panel={before(node){wrap=node},querySelector:s=>s===".ladder-total"?total:null};
+    const host={querySelector:s=>s===".pack-ladder"?panel:s===".actions"?actions:
+      s==='.sizes button[data-size][aria-pressed="true"]'?{textContent:locale==="en"?"Blue":"Azul"}:null};
+    const build=new Function("document","lang","tr",lab+"\nreturn labPanel;")(document,()=>locale,(en,es)=>locale==="en"?en:es);
+    build(()=>{},".pack-ladder",()=>"USD",()=>"")({title:{en:"Base 13",es:"Base 13"}},host);
+    assert.equal(total.label.textContent,locale==="en"?"Sample total (USD)":"Total de prueba (USD)");
+    assert.equal(total["aria-labelledby"],total.label.id);
+    assert.equal(line,undefined);
+    wrap.open=true;wrap.toggle();
+    assert.equal(line?.id,"pack-bag-note");
+    assert.deepEqual(line.children.map(el=>el.textContent),locale==="en"?["Test pack","Adds 1 Base 13 · Blue"]:["Pack de prueba","Agregas 1 Base 13 · Azul"]);
+    assert.equal(add.getAttribute("aria-describedby"),[initial,line.id].filter(Boolean).join(" "));
+    wrap.open=false;wrap.toggle();
+    assert.equal(line,null);
+    assert.equal(add.getAttribute("aria-describedby"),initial);
   }
 });
 

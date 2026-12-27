@@ -205,6 +205,17 @@ body[data-page] .test-panel .community-preview{margin:0 0 14px;padding:0;border:
 body[data-page] .test-panel .sec-kicker{display:none}
 body[data-page] .test-panel .community-note{font-size:13px;line-height:1.45;margin:7px 0 14px;color:var(--muted)}
 body[data-page] .test-panel .review-example p{overflow-wrap:anywhere}
+/* Reserve the close control and the sticky price bar when tabbing through options. */
+body[data-page] dialog:has(#panel .product){scroll-padding-block:60px calc(var(--purchase-space,86px) + env(safe-area-inset-bottom))}
+body[data-page] dialog:has(#pack-bag-note){--purchase-space:114px}
+body[data-page] dialog:has(#panel .product) :is(#close,.actions .wish){min-width:44px;min-height:44px}
+body[data-page] .test-panel .ladder-colors label{min-width:0;font-size:12px}
+body[data-page] .test-panel :is(select,textarea,input:not([type=checkbox])){min-height:44px;min-width:0;font-size:16px}
+body[data-page] #pack-sample-currency{display:block;margin-top:14px;font-size:12px;color:var(--ink)}
+body[data-page] #pack-sample-currency+.ladder-total{margin-top:4px}
+body[data-page] #panel .product .actions:has(>#pack-bag-note){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}
+body[data-page] #pack-bag-note{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--ink);font-size:12px;font-weight:650;line-height:1.35;text-align:right;overflow-wrap:anywhere}
+body[data-page] #pack-bag-note b{flex:none;padding:3px 7px;border-radius:6px;background:#909bae25;font-size:11px;font-weight:700}
 body[data-page] .review-preview :is(textarea,input,select){max-width:100%;min-width:0}
 body[data-page] .test-panel .community-form label{min-width:0}
 body[data-page] .test-panel+.test-panel{margin-top:-6px}
