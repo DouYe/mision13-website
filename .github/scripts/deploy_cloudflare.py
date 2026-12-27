@@ -52,6 +52,7 @@ CONTENT_TYPE_MAP = {
     ".webp": "image/webp",
     ".ico": "image/x-icon",
     ".woff2": "font/woff2",
+    ".mp4": "video/mp4",
 }
 
 
@@ -185,6 +186,14 @@ def collect_assets(root: Path, skip_dirs):
     fonts = ("inter","chakra-petch") if root.name == "_preview_src" else ("inter","barlow-condensed","ibm-plex-mono")
     pages.update("assets/"+family+"-LICENSE.txt" for family in fonts)
     fixed = {name: checked_file(root, root/name) for name in sorted(pages)}
+    # One reviewed, fast-start, silent movie. Other videos and the public
+    # catalog stay outside this preview-only allowlist.
+    if root.name == "_preview_src":
+        film = "assets/hero-duel.mp4"
+        data = checked_file(root, root/film)
+        if hashlib.sha256(data).hexdigest() != "8d33cba668145c1f849a92e444d43348b10b801eeee566a4e175968c073fe295":
+            raise ValueError("Review the preview film before replacing it")
+        fixed[film] = data
     referenced = set()
     for name, data in fixed.items():
         if name.endswith((".js", ".html", ".css", ".xml", "robots.txt")):

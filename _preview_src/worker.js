@@ -1749,6 +1749,7 @@ const sampleStyles=`
 @media(min-width:957px){#grid[data-anime=true]{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:956px){#grid[data-anime=true] .cap-copy{display:none}}
 @media(max-width:662px){#grid[data-anime=true]{gap:10px}#grid[data-anime=true] .ref-card .card .picture{aspect-ratio:1}#grid[data-anime=true] .ref-card .card .desc{padding:9px;gap:5px}#grid[data-anime=true] .ref-card .card .desc strong{font-size:16px}#grid[data-anime=true] .ref-card .card .desc small{font-size:9px;letter-spacing:.02em}#grid[data-anime=true] .ref-card .tile{padding:0 7px 8px}#grid[data-anime=true] .ref-card .review-label{padding:8px;font-size:11px}#grid[data-anime=true] .ref-card .tile .cta{padding:8px 6px;font-size:12px}}`;
+const heroFilm="/assets/hero-duel.mp4";
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
@@ -1765,7 +1766,7 @@ async function previewHome(req,env,url) {
       ...reviewHeaders, "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
       "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data: "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src "+connectSrc+"; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data: "+shopBase+"/cdn/shop/files/; "+(overlay?.setup.canonical?"media-src "+reviewHost+heroFilm+"; ":"")+"font-src 'self'; connect-src "+connectSrc+"; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
     }});
   }
   // A cached conditional response could retain the previous visitor's market.
@@ -1905,8 +1906,9 @@ export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
     // The public shop forwards /shop-assets/ to this Worker's asset binding.
+    if(url.pathname===heroFilm&&(url.origin!==reviewHost||!["GET","HEAD"].includes(req.method)))return denyReview();
     // Keep the new preview gallery out of that proxy, including direct URLs.
-    if(url.origin!==reviewHost&&/^\/assets\/game-(?:action|figure|upgrades)\.png$/i.test(url.pathname))return denyReview();
+    if(url.origin!==reviewHost&&/^\/assets\/(?:game-(?:action|figure|upgrades)\.png|hero-assembly\.webp)$/i.test(url.pathname))return denyReview();
     if(url.origin===publicShopOrigin)return publicShop(req,env,url);
     if(url.origin===reviewHost&&debugOps){
       const member=/^\/api\/preview-member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
@@ -1926,6 +1928,7 @@ export default {
         else if(local.startsWith("/try/"))url.pathname=local;
         else return denyReview();
       }else if(!(path==="/try/enter"&&req.method==="POST")&&
+        path!==heroFilm&&
         !/^\/assets\/(?:upcoming\/)?[\w.-]+\.(?:webp|png|jpe?g|svg|woff2|avif)$/i.test(path)&&
         !["/robots.txt","/app.js","/styles.css","/discover.js","/catalog-data.js","/api/wishlist"].includes(path)){
         return denyReview();

@@ -5,10 +5,10 @@ body[data-page] [hidden],body[data-page] #preview-label.off-shop,body[data-page]
 body[data-page] #preview-label{position:relative;z-index:3;font-variant-numeric:tabular-nums}
 body[data-page] #top:focus{outline:0}
 body[data-page] header{position:sticky;top:0;z-index:9;background:#0c0d11f7;color:#f6f6fa}
-body[data-page] header .row{display:flex;gap:clamp(8px,1.4vw,22px);height:66px;max-width:1450px;padding-inline:var(--pad)}
+body[data-page] header .row{display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(8px,1.4vw,22px);height:66px;max-width:1450px;padding-inline:var(--pad)}
 body[data-page] header .mark{flex:0 0 auto;white-space:nowrap;font:700 clamp(18px,1.7vw,23px) Chakra,Inter,sans-serif;letter-spacing:-.045em;gap:6px}
 body[data-page] header .mark img{width:33px;height:33px}
-body[data-page] header .tools{flex:none;gap:7px;margin-left:auto}
+body[data-page] header .tools{flex:none;flex-wrap:nowrap;gap:7px;margin-left:auto}
 body[data-page] header .tools .tool-link,body[data-page] #theme-toggle,body[data-page] #bag{
   height:42px;min-width:42px;min-height:42px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
   background:#191b22;border:1px solid #ffffff14;border-radius:12px;text-decoration:none;line-height:1;color:white}
@@ -20,6 +20,10 @@ body[data-page] #top-nav a{display:flex;align-items:center;position:relative;min
 body[data-page] #top-nav a[aria-current],body[data-page] #top-nav a:hover{color:white}
 body[data-page] #top-nav a[aria-current]:after{content:"";position:absolute;bottom:-11px;background:#ff3647;height:3px;border-radius:2px;inset-inline:0}
 body[data-page] #top-nav .nav-account,#pages-toggle{display:none}
+body[data-page] #top-nav .nav-options{position:relative}
+body[data-page] #top-nav [data-more]{display:grid;place-items:center;width:40px;height:44px;color:white}
+body[data-page] #top-nav [data-appearance],body[data-page] #nav-debug{display:none}
+body[data-page] #top-nav [data-more][aria-expanded=true]+#nav-debug{display:block;position:absolute;top:100%;right:0;min-width:124px;min-height:48px;background:#171922;color:white;border:1px solid #ffffff22;border-radius:10px;font-size:14px}
 .pages-skip{position:fixed;top:0;left:12px;background:white;color:black;padding:12px;z-index:12;transform:translateY(-130%)}
 .pages-skip:focus-visible{transform:none}
 body[data-page] :is(a,button,textarea,select,input):focus-visible{outline:3px solid #f49e30;outline-offset:-3px}
@@ -111,7 +115,12 @@ body[data-page] #note{margin:0 0 4px}
 }
 @media(min-width:1340px){body[data-page=shop]:has(.side-empty) #grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:1080px){
-  body[data-page] header .row{height:60px;gap:8px}
+  body[data-page] header .row{height:56px;gap:8px}
+  body[data-page] header #theme-toggle{display:none}
+  body[data-page] #top-nav .nav-options{display:contents}
+  body[data-page] #top-nav [data-more]{display:none}
+  body[data-page] .pages-open #top-nav :is([data-appearance],#nav-debug){display:flex;align-items:center;min-height:48px;padding:0 13px;font:660 14px Inter,system-ui,sans-serif;text-align:left;color:#e9ebf2;border-radius:8px}
+  body[data-page] .pages-open #top-nav #nav-debug{color:#b0b5c4}
   body[data-page] #pages-toggle{display:inline-grid;place-items:center;border-radius:10px;flex:none;width:42px;height:42px;color:white;margin-left:-8px}
   body[data-page] #pages-toggle[aria-expanded=true]{background:#30323d}
   body[data-page] #top-nav{display:none}
@@ -120,7 +129,7 @@ body[data-page] #note{margin:0 0 4px}
   body[data-page] #top-nav a,body[data-page] #top-nav .nav-account{display:flex;align-items:center;min-height:48px;justify-content:flex-start;padding:0 13px;color:#e9ebf2;font-size:15px;border-radius:8px}
   body[data-page] #top-nav a[aria-current]{background:#431924;color:white}
   body[data-page] #top-nav a[aria-current]:after{height:auto;width:3px;inset:10px auto 10px 0}
-  body[data-page] #top-nav .nav-account{grid-column:1/-1;border-top:1px solid #ffffff20;margin-top:4px}
+  body[data-page] #top-nav :is(.nav-account,[data-appearance]){border-top:1px solid #ffffff20;margin-top:4px}
   body[data-page] .brand-hero{min-height:290px}
 }
 @media(max-width:1049px){
@@ -129,6 +138,12 @@ body[data-page] #note{margin:0 0 4px}
 }
 @media(max-width:740px){
   body[data-page]{--pad:14px}
+  html[lang=es] body[data-page] #preview-label:not(.is-debug){
+    font-size:clamp(9.5px,2.82vw,11px);letter-spacing:-.025em;padding-inline:3px
+  }
+  body[data-page] .pages-open #top-nav #nav-debug{
+    grid-column:1/-1;justify-content:flex-start;border:none;background:none;border-radius:0;font-size:12px;min-height:40px
+  }
   body[data-page] #account-link span{display:none}
   body[data-page] header .mark{font-size:18px;gap:4px}
   body[data-page] header .mark img{width:25px;height:25px}
@@ -167,6 +182,7 @@ body[data-page] #note{margin:0 0 4px}
   html[lang=es] body[data-page] #filters [data-filter=saved] .saved-label{font-size:11px}
 }
 @media(max-width:360px){
+  body[data-page] #preview-label:not(.is-debug){font-size:10px;letter-spacing:-.01em;padding-inline:4px}
   body[data-page] #filters [data-filter=saved] svg{display:none}
   body[data-page]{--pad:10px}
   body[data-page] header .row{gap:3px}

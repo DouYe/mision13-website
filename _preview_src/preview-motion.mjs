@@ -204,6 +204,94 @@ export function motion({api,hero,main,catalog}) {
   inspect.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span></span>';
   inspect.setAttribute("aria-pressed","false");
   hero.append(stage,inspect);
+  // Decorative footage is optional. Keep the original JPEG visible until
+  // playback actually starts, including when a browser declines autoplay.
+  function installFilm(){
+    const film=document.createElement("video");
+    if(!film.canPlayType?.("video/mp4"))return ()=>{};
+    film.className="m13-film";
+    film.muted=film.defaultMuted=film.playsInline=film.loop=true;
+    film.preload="none";
+    film.disablePictureInPicture=true;
+    film.setAttribute("aria-hidden","true");
+    const toggle=document.createElement("button");
+    toggle.type="button";toggle.className="m13-film-toggle";
+    toggle.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause" d="M4 3h4v14H4zM12 3h4v14h-4z"/><path class="play" d="M5 2 18 10 5 18Z"/></svg>';
+    hero.insertBefore(film,stage);
+    hero.append(toggle);
+    const connection=navigator.connection;
+    let visible=!("IntersectionObserver" in window), obscured=false;
+    let manual=null, failed=false, requested=false,playId=0;
+    function label(){
+      const playing=requested&&!film.paused;
+      const text=playing?tr("Pause the duel","Pausar el duelo"):tr("Play the duel","Reproducir el duelo");
+      toggle.setAttribute("aria-label",text);
+      toggle.title=text;
+      toggle.classList.toggle("is-playing",playing);
+    }
+    function stop(){
+      playId++;
+      requested=false;
+      film.pause();
+      label();
+    }
+    function sync(hiddenByRig=obscured){
+      obscured=hiddenByRig;
+      toggle.hidden=obscured||state.manual||failed;
+      const enabled=manual??(!reduced()&&!connection?.saveData);
+      if(toggle.hidden||!active()||!visible||!enabled){
+        if(requested)stop();else label();
+        return;
+      }
+      if(!requested){
+        requested=true;
+        const token=++playId;
+        if(!film.hasAttribute("src"))film.src="/assets/hero-duel.mp4";
+        film.play().catch(()=>{
+          if(!requested||token!==playId)return;
+          manual=false;stop();
+        });
+      }
+      label();
+    }
+    function preference(){
+      if(reduced()||connection?.saveData){
+        if(manual===true)manual=null;
+        hero.classList.remove("m13-running");
+      }
+      sync();
+    }
+    film.addEventListener("playing",()=>{
+      if(!requested){film.pause();return;}
+      hero.classList.add("m13-running");
+      label();
+    });
+    film.addEventListener("pause",()=>{
+      if(requested&&film.paused)requested=false;
+      label();
+    });
+    film.addEventListener("error",()=>{
+      failed=true;
+      hero.classList.remove("m13-running");
+      sync();
+    },{once:true});
+    toggle.addEventListener("click",()=>{
+      manual=film.paused;
+      sync();
+    });
+    if(!visible){
+      new IntersectionObserver(entries=>{
+        visible=entries[entries.length-1].isIntersecting;
+        sync();
+      }).observe(hero);
+    }
+    systemMotion.addEventListener?.("change",preference);
+    connection?.addEventListener?.("change",preference);
+    window.addEventListener("pagehide",stop);
+    return sync;
+  }
+  const filmState=installFilm();
+  let rigCoversFilm=false;
   const clash=document.createElement("section");
   clash.setAttribute("aria-labelledby","arena-heading");clash.className="m13-clash";
   clash.innerHTML=`<div class="m13-clash-copy">
@@ -553,6 +641,34 @@ export function motion({api,hero,main,catalog}) {
   let arena;
   function rig(root) {
     const camera = root.querySelector(".m13-rig-camera");
+    // Each tile is a separate camera and armor pose from the 3D master.
+    // Use the existing vector rig immediately on low-data or unsupported devices.
+    const atlas=new Image();
+    const turntable=document.createElement("canvas");
+    const pen=turntable.getContext("2d");
+    turntable.className="m13-assembly";
+    turntable.width=turntable.height=360;
+    let usable=false,shown=-1;
+    const drawPose=progress=>{
+      const frame=Math.round(clamp((progress-.1)/.81,0,1)*41);
+      if(frame===shown)return;
+      pen.clearRect(0,0,360,360);
+      pen.drawImage(atlas,frame%7*360,Math.floor(frame/7)*360,360,360,0,0,360,360);
+      shown=frame;
+    };
+    atlas.onload=()=>{
+      if(atlas.naturalWidth!==2520||atlas.naturalHeight!==2160)return;
+      drawPose(lastPose);
+      root.append(turntable);
+      root.classList.add("has-assembly");
+      usable=true;
+    };
+    function requestAssembly(){
+      if(!pen||atlas.hasAttribute("src")||!active()||reduced()||navigator.connection?.saveData)return;
+      atlas.fetchPriority="low";
+      atlas.decoding="async";
+      atlas.src="/assets/hero-assembly.webp";
+    }
     const parts = {};
     root.querySelectorAll(".m13-part[data-part]").forEach((el) => {
       parts[el.dataset.part] = el;
@@ -607,6 +723,10 @@ export function motion({api,hero,main,catalog}) {
       } else if (p < 0.72) {
         reassemblyPulsed = false;
       }
+      if(usable){
+        drawPose(p);
+        return;
+      }
       // Camera choreography (zoom, subtle orbit, vertical framing)
       const zoom = 1.04 - explode * 0.13 + inspect * 0.025 - smoothstep(0.86, 1.0, p) * 0.05 + lockPulse * 0.03;
       const camY = -inspect * 3 + smoothstep(0.86, 1.0, p) * 10;
@@ -646,7 +766,7 @@ export function motion({api,hero,main,catalog}) {
       setPartTransform("core-glow", 0, 0, 0, 0.72 + explode * 0.55 + lockPulse * 0.25, 0.18 + explode * 0.82);
       setPartTransform("blueprint-rings", 0, 0, p * 26, 0.94 + explode * 0.1, clamp(explode * 1.1, 0, 1));
     }
-    return applyProgress;
+    return {pose:applyProgress,requestAssembly};
   }
   function duel(root) {
     const camera = root.querySelector(".m13-clash-camera");
@@ -695,12 +815,16 @@ export function motion({api,hero,main,catalog}) {
     }
     return applyClash;
   }
-  const pose=rig(stage),fight=duel(clash);
+  const {pose,requestAssembly}=rig(stage),fight=duel(clash);
   let lastPose=-1,lastFrame=-1,manualFrame=false,raf=0,tween=0,playId=0;
   function setProgress(p){
     if(p===lastPose)return;
     lastPose=p;
-    const opacity=smoothstep(.015,.17,p)*(1-smoothstep(.88,1,p));
+    const opacity=smoothstep(.025,.135,p)*(1-smoothstep(.905,1,p));
+    if((opacity>.5)!==rigCoversFilm){
+      rigCoversFilm=opacity>.5;
+      filmState(rigCoversFilm);
+    }
     hero.style.setProperty("--rig-alpha",opacity.toFixed(3));
     pose(p);
   }
@@ -735,6 +859,7 @@ export function motion({api,hero,main,catalog}) {
   }
   function toggleStudy(){
     state.manual=!state.manual;
+    filmState();
     inspect.setAttribute("aria-pressed",String(state.manual));
     localize();
     cancelAnimationFrame(tween); tween=0;
@@ -796,12 +921,14 @@ export function motion({api,hero,main,catalog}) {
     cancelAnimationFrame(tween);tween=0;
     arena?.stop();
     const on=state.page==="shop";
+    filmState();
     clash.hidden=!on;
     layer.hidden=!on||reduced();
     if(!on)return;
     localize();
     if(!active())return;
     if(!reduced()){
+      requestAssembly();
       if(arena===undefined)arena=arenaLayer(canvas);
       arena?.resize();
     }
@@ -946,6 +1073,85 @@ body[data-page] .m13-scene-actions .m13-open-base:hover{background:#ffdcd9}
   body[data-page=shop] .brand-hero #intro{position:static}
   body[data-page=shop] .brand-hero .hero-ctas{position:relative;translate:0 calc(15px * var(--rig-alpha,0))}
   body[data-page] .m13-scene-actions button{font-size:12px;padding:10px}
+}
+/* Separate the moving subjects from the headline and preserve all hit targets. */
+body[data-page] .m13-film{
+  position:absolute;top:0;right:0;width:52%;height:100%;pointer-events:none;
+  z-index:-2;object-fit:cover;object-position:50% 47%;opacity:0;
+  mask-image:linear-gradient(to right,transparent 5%,#0002 12%,#000 23%);
+}
+body[data-page] .brand-hero.m13-running>img{opacity:0}
+body[data-page] .m13-running>.m13-film{opacity:calc(1 - var(--rig-alpha,0))}
+body[data-page] .m13-running::before{background:linear-gradient(90deg,#08090c 38%,#08090cc7 51%,transparent 62%),linear-gradient(0deg,#07070a55,transparent 25%)}
+body[data-page] .m13-film-toggle{
+  position:absolute;right:19px;top:19px;z-index:2;width:44px;height:44px;display:grid;place-items:center;
+  color:#fff;border:1px solid #ffffff42;background:#0a0b10cf;backdrop-filter:blur(10px);cursor:pointer;border-radius:50%;padding:0
+}
+body[data-page] .m13-film-toggle:is(:hover,:focus-visible){background:#34232a;border-color:#ff797c}
+body[data-page] .m13-film-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.m13-film-toggle.is-playing .play,.m13-film-toggle:not(.is-playing) .pause{display:none}
+@media(max-width:1079px){
+  body[data-page] .m13-film-toggle{right:10px;top:10px;width:42px;height:42px}
+  body[data-page] .m13-film{width:54%}
+  body[data-page] .m13-running::before{background:linear-gradient(90deg,#08090c 36%,#08090cb0 48%,transparent 66%)}
+}
+@media(max-width:740px){
+  body[data-page] .m13-film-toggle{top:auto;right:7px;bottom:7px}
+  body[data-page] .m13-film{width:65%;right:-4%;object-position:40% 46%}
+  body[data-page] .m13-running::before{background:linear-gradient(90deg,#08090c 35%,#08090cbb 44%,transparent 61%),linear-gradient(0deg,#08090cd6,transparent 35%)}
+  body[data-page] .brand-hero #intro h1{max-width:46vw;font-size:clamp(23px,6.75vw,36px);margin:13px 0 16px}
+  body[data-page] .brand-hero #intro{width:94%;margin-right:0}
+  body[data-page] .brand-hero .hero-ctas{padding-right:50px}
+}
+@media(max-width:410px){
+  body[data-page] .brand-hero #intro h1{max-width:44vw}
+  body[data-page] .brand-hero #intro .hero-ctas a{padding-inline:9px;font-size:11.75px}
+}
+@media(max-width:355px){
+  body[data-page] .brand-hero #intro .hero-ctas{padding-right:43px;gap:5px}
+  body[data-page] .brand-hero #intro .hero-ctas a{padding-inline:6px;font-size:11px;letter-spacing:-.025em}
+  body[data-page] .brand-hero #intro h1{margin-top:12px;margin-bottom:20px}
+  body[data-page] .m13-film{object-position:28% 46%}
+}
+/* The assembly is drawn one tile at a time with no decoder or WebGL loop. */
+.m13-rig-stage.has-assembly .m13-rig-camera{display:none}
+.m13-assembly{position:absolute;top:0;left:50%;translate:-50% 0;height:100%;width:auto;aspect-ratio:1;
+  z-index:1;filter:drop-shadow(0 8px 9px #0009)}
+.m13-rig-stage.has-assembly::before{
+  background:radial-gradient(closest-side,#8f9ab744,transparent 74%),
+    repeating-radial-gradient(circle at 50% 51%,transparent 0 32px,#fe6b6440 32px 33px,transparent 33px 55px),
+    linear-gradient(90deg,#ea7d773b 1px,transparent 1px) center/28px 28px,linear-gradient(0deg,#ea7d773b 1px,transparent 1px) center/28px 28px;
+  opacity:.78
+}
+.m13-rig-stage.has-assembly::after{
+  content:"";position:absolute;top:50%;left:50%;height:95%;aspect-ratio:1;translate:-50% -50%;
+  transform:rotate(calc(var(--m13-story-p,0)*120deg));
+  background:repeating-conic-gradient(#e7c8bda8 0 .6deg,transparent .6deg 5deg);
+  mask-image:radial-gradient(circle closest-side,transparent 94%,#000 95% 99%,transparent 100%)
+}
+@media(max-width:740px){
+  .m13-assembly{height:79%;top:-1%}
+  .m13-rig-stage.has-assembly::after{height:75%;top:38%}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes m13-arrive{from{opacity:.68;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+  @keyframes m13-wave{from{transform:translateX(-105%) skew(-19deg)}to{transform:translateX(105%) skew(-19deg)}}
+  @keyframes m13-travel{from{scale:0 1}to{scale:1 1}}
+  @supports(animation-timeline:view()){
+    body[data-page=shop] #grid>article .picture{
+      animation:m13-arrive linear both;animation-timeline:view();animation-range:entry 0% entry 38%
+    }
+    body[data-page=shop] #grid>article .picture::after{
+      content:"";position:absolute;inset:0;pointer-events:none;
+      background:linear-gradient(to right,transparent 30%,#ffffff20 50%,transparent 68%);
+      animation:m13-wave linear both;animation-timeline:view();animation-range:entry 0% entry 80%
+    }
+    body[data-page=shop] header::after{
+      content:"";position:absolute;bottom:0;left:0;width:100%;height:2px;pointer-events:none;
+      background:linear-gradient(90deg,#b81c27,#ff555a 80%,#ffc388);transform-origin:left;
+      animation:m13-travel linear both;animation-timeline:scroll(root)
+    }
+  }
 }
 @media(prefers-reduced-motion:reduce){
   .m13-arena-layer{display:none}

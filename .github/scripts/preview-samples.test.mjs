@@ -411,7 +411,34 @@ test("Review-only pages, tooling and motion never enter storefront service respo
   }
 });
 
-test("The public asset proxy cannot serve the three new game gallery images",async()=>{
+test("Silent duel and assembly assets stay in the canonical review UI",async()=>{
+  const resp=await get(canonicalWorker,root+"?lang=es&currency=MXN");
+  const html=await resp.text();
+  const sources=r=>r.headers.get("content-security-policy").split(";").map(x=>x.trim()).filter(x=>x.startsWith("media-src "));
+  assert.deepEqual(sources(resp),["media-src "+url+"/assets/hero-duel.mp4"]);
+  assert.match(html,/Pausar el duelo/);
+  assert.match(html,/Play the duel/);
+  assert.match(html,/hero-assembly\.webp/);
+  assert.match(html,/film\.preload="none"/);
+  assert.match(html,/film\.muted=film\.defaultMuted=film\.playsInline=film\.loop=true/);
+  assert.match(html,/prefers-reduced-motion: reduce/);
+  const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
+  assert.deepEqual(sources(live),[]);
+  assert.doesNotMatch(await live.text(),/hero-duel|hero-assembly|m13-film|m13-assembly|m13-travel|data-appearance/);
+  const media=filename=>readFileSync(new URL("../../_preview_src/assets/"+filename,import.meta.url));
+  const mp4=media("hero-duel.mp4"),atlas=media("hero-assembly.webp");
+  assert.ok(mp4.length<800000&&atlas.length<800000);
+  assert.equal(mp4.toString("ascii",4,8),"ftyp");
+  assert.ok(mp4.indexOf("moov")>=0&&mp4.indexOf("moov")<mp4.indexOf("mdat"));
+  const tracks=mp4.subarray(0,mp4.indexOf("mdat"));
+  assert.ok(tracks.includes("vide")&&!tracks.includes("soun"));
+  assert.equal(atlas.toString("ascii",8,12),"WEBP");
+  assert.equal(atlas.toString("ascii",12,16),"VP8X");
+  assert.equal(atlas.readUIntLE(24,3)+1,7*360);
+  assert.equal(atlas.readUIntLE(27,3)+1,6*360);
+});
+
+test("The public asset proxy cannot serve the two motion assets or game gallery images",async()=>{
   const seen=[];
   const env={ASSETS:{async fetch(req){
     seen.push([new URL(req.url).pathname,req.method]);
@@ -419,8 +446,7 @@ test("The public asset proxy cannot serve the three new game gallery images",asy
   }}};
   const readAsset=(origin,path,method)=>canonicalWorker.fetch(new Request(origin+path,{method}),env,{});
   const proxy="https://m13-storefront.internal",review="https://preview.mision13.com";
-  for(const name of ["action","figure","upgrades"]){
-    const path="/assets/game-"+name+".png";
+  for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp"]){
     for(const method of ["GET","HEAD"]){
       const before=seen.length;
       const publicAsset=await readAsset(proxy,path+"?v=1",method);
