@@ -90,6 +90,57 @@ function shopPages(api, core, startMotion) {
   window.matchMedia?.("(min-width: 1081px)")?.addEventListener?.("change",()=>toggleMenu(false));
   let lastHeader="",current="",stamp="",memberName="",mounted=false,fx;
   let returnToShop=false;
+  // When the announcement scrolls away the sticky header moves up. Read the
+  // two heights only at layout changes, then move the cart by that same amount.
+  const cartPanel=$("#sticky-cart"),promo=$("#preview-label");
+  let headerHeight=0,promoHeight=0,cartTop=-1;
+  function dockCart(){
+    if(current!=="shop")return;
+    const top=Math.ceil(headerHeight+Math.max(0,promoHeight-Math.max(0,window.scrollY)));
+    if(top===cartTop)return;
+    cartTop=top;
+    cartPanel.style.setProperty("--cart-top",top+"px");
+  }
+  function measureHeader(){
+    headerHeight=header.getBoundingClientRect().height;
+    promoHeight=promo.getBoundingClientRect().height;
+    dockCart();
+  }
+  if(typeof ResizeObserver!=="undefined"){
+    const sizes=new ResizeObserver(measureHeader);
+    sizes.observe(header);sizes.observe(promo);
+  }else window.addEventListener("resize",measureHeader);
+  window.addEventListener("scroll",dockCart,{passive:true});
+  // The existing cart renders both colors with the same button name. Give
+  // each control the visible variant and retain keyboard focus when quantities
+  // repaint the row. No changes to the cart's item keys, values or handlers.
+  for(const host of [cartPanel,api.panel]){
+    const variantLabels=()=>{
+      for(const row of host.querySelectorAll(".item")){
+        const variant=row.querySelector(".variant")?.textContent.trim();
+        if(!variant)continue;
+        for(const b of row.querySelectorAll(".qty button[aria-label]")){
+          const label=b.getAttribute("aria-label");
+          if(!label.endsWith(" · "+variant))b.setAttribute("aria-label",label+" · "+variant);
+        }
+      }
+    };
+    new MutationObserver(variantLabels).observe(host,{childList:true});
+    variantLabels();
+    host.addEventListener("click",e=>{
+      const control=e.target.closest(".qty button");
+      if(!control||e.detail!==0)return;
+      const key=control.hasAttribute("data-add")?"add":"less",id=control.dataset[key];
+      const index=[...host.querySelectorAll(".item")].indexOf(control.closest(".item"));
+      requestAnimationFrame(()=>{
+        if(control.isConnected||!id||host===api.panel&&!dialog.open)return;
+        const rows=[...host.querySelectorAll(".item")];
+        const row=rows.find(r=>r.querySelector(".qty button")?.dataset.less===id)||rows[Math.min(index,rows.length-1)];
+        const next=row?.querySelector(".qty button[data-"+key+"]:enabled")||row?.querySelector(".qty button:enabled");
+        (next||(dialog.open?$("#close"):$("#bag")))?.focus({preventScroll:true});
+      });
+    });
+  }
   function mountHeader() {
     // Reuse the existing session and Debug controls without constructing the
     // legacy anchors or mobile jump list. Never copy identity into the URL.
@@ -199,7 +250,7 @@ function shopPages(api, core, startMotion) {
     const select = (key,label,options,v)=>`<label>${label}<select id="member-${key}">${options.map(([k,text])=>`<option value="${escape(k)}"${v===k?" selected":""}>${escape(text)}</option>`).join("")}</select></label>`;
     const url=setup.accountBase+"/"+lang()+"/account";
     return `<div class="account-box">
-      <div class="account-top"><div>${kicker(tr("MISIÓN13 account","Cuenta MISIÓN13"))}<h1>${memberName?escape(memberName):tr("Your account","Tu cuenta")}</h1></div>
+      <div class="account-top"><div>${kicker(tr("MISIÓN13 account","Cuenta MISIÓN13"))}<h1 tabindex="-1">${memberName?escape(memberName):tr("Your account","Tu cuenta")}</h1></div>
       ${core.isMember()?`<button type="button" class="pages-quiet" data-member-logout>${tr("Sign out","Cerrar sesión")}</button>`:
         `<div class="account-actions"><button type="button" class="cta" data-member-mode="login">${tr("Sign in","Iniciar sesión")}</button><button class="pages-quiet" type="button" data-member-mode="register">${tr("Create account","Crear cuenta")}</button></div>`}</div>
       <a class="account-orders" href="${escape(url)}"${external}><div><h2>${tr("Order history","Historial de pedidos")}</h2><p>${tr("View orders and tracking on Shopify","Ver pedidos y seguimiento en Shopify")}</p></div><span aria-hidden="true">↗</span></a>
@@ -223,6 +274,30 @@ function shopPages(api, core, startMotion) {
     url.searchParams.set("lang",lang());url.searchParams.set("currency",currency());
     if(url.href!==location.href)history.replaceState(history.state,"",url.pathname+url.search+url.hash);
     return page;
+  }
+  // The catalog already owns #anime and the product fragments. Its other
+  // customer filters all emit #new, so remember just the visible shelf on
+  // those links. Do not persist owner-only filters or any saved item IDs.
+  const filters=$("#filters"),shelves=["figures","packs","gear","saved"];
+  window.addEventListener("click",e=>{
+    const filter=e.target.closest?.("button[data-filter]")?.dataset.filter;
+    if(!filter||!e.composedPath().includes(filters))return;
+    const url=new URL(location.href);
+    if(shelves.includes(filter))url.searchParams.set("collection",filter);
+    else url.searchParams.delete("collection");
+    if(url.href!==location.href)history.replaceState(history.state,"",url.href);
+  });
+  function restoreShelf(){
+    const url=new URL(location.href),key=url.searchParams.get("collection");
+    if(dialog.open||url.hash&&!/^#(?:new(?:-.*)?|collection|bag)$/.test(url.hash))return;
+    const target=shelves.includes(key)?key:"all";
+    const button=[...filters.querySelectorAll("button[data-filter]")].find(b=>b.dataset.filter===target);
+    if(!button||button.getAttribute("aria-pressed")==="true")return;
+    // Reuse the catalog's filtering and stock rules. Preserve the original
+    // fragment and scroll entry when its click handler resets the product URL.
+    const prior=history.state;
+    button.click();
+    history.replaceState(prior,"",url.href);
   }
   function renderPage() {
     const page=readPage(), shopping=page==="shop";
@@ -258,16 +333,21 @@ function shopPages(api, core, startMotion) {
     const side=$("#sticky-cart");side.setAttribute("aria-label",tr("Shopping cart","Carrito"));
     if(changing)toggleMenu(false);
     current=page;
+    if(shopping&&(changing||!location.hash||location.hash==="#new"))restoreShelf();
+    if(changing&&shopping)measureHeader();
     if(!mounted){mounted=true;fx=startMotion({api,hero,main,catalog,links});}
     if(changing||fx?.locale!==lang())announce(page);
     return false;
   }
-  function navigate(page) {
+  function navigate(page,replacePanel=false) {
     if(!destinations.includes(page))return;
     const target=href(page);
     if(location.pathname+location.search+location.hash!==target) {
-      history.replaceState({...history.state,pagesY:window.scrollY},"",location.href);
-      history.pushState({pagesY:0},"",target);
+      if(replacePanel)history.replaceState({pagesY:0},"",target);
+      else {
+        history.replaceState({...history.state,pagesY:window.scrollY},"",location.href);
+        history.pushState({pagesY:0},"",target);
+      }
     }
     toggleMenu(false);renderPage();
     window.scrollTo({top:0,behavior:"instant"});
@@ -293,14 +373,31 @@ function shopPages(api, core, startMotion) {
       requestAnimationFrame(()=>{if(destination===current)window.scrollTo({top,behavior:"instant"});});
     }
   });
+  // A dialog opened locally pushes a history entry. Its stock close button
+  // then replaces that entry with #new. Consuming just that entry keeps Back
+  // and Forward meaningful. Direct arrivals and Escape use the normal router.
+  let closingPanel="";
+  dialog.addEventListener("beforetoggle",e=>{
+    closingPanel=e.newState==="closed"&&history.state?.dropPanel===true&&/^#(?:bag$|new-)/.test(location.hash)
+      ?location.hash:"";
+  });
   dialog.addEventListener("close",()=>{
+    const panelHash=closingPanel;
+    closingPanel="";
+    const resetByShop=!dialog.open&&/^#(?:new|anime|factory|drafts|debug_hidden)$/.test(location.hash);
+    const pushed=Boolean(panelHash&&resetByShop&&!history.state?.dropPanel);
     if(returnToShop){
       returnToShop=false;
-      if(!dialog.open){navigate("shop");return;}
+      if(!dialog.open){navigate("shop",pushed);return;}
+    }
+    if(pushed){
+      history.replaceState({dropPanel:true},"",location.pathname+location.search+panelHash);
+      history.back();
+      return;
     }
     // Dismissing a purchase panel can replace #bag with #new. On a content
     // page the shop anchor has no meaning and must not hijack refresh.
-    if(!dialog.open&&current!=="shop"&&/^#(?:new|anime|factory|drafts|debug_hidden)$/.test(location.hash)){
+    if(resetByShop&&current!=="shop"){
       history.replaceState(history.state,"",href(current));
     }
   });

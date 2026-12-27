@@ -46,8 +46,51 @@ body[data-page] .brand-hero #intro{max-width:58%;margin-left:4%}
 body[data-page] .brand-hero h1{font-size:clamp(36px,4vw,60px);line-height:.99;margin:11px 0 13px;letter-spacing:-.055em}
 body[data-page] .brand-hero .hero-lead{font-size:14px;line-height:1.45;margin:0 0 16px;max-width:395px}
 body[data-page] .brand-hero .hero-ctas a{min-height:42px}
-body[data-page] #sticky-cart{z-index:4;top:67px}
+body[data-page] #sticky-cart{z-index:4;top:var(--cart-top,92px)}
+body[data-page] #sticky-cart .side-lines{min-height:94px}
+@media(min-width:1050px) and (max-height:640px){
+  /* A short laptop window gets one scrollable cart. Never squeeze the item
+     list down to zero to fit the price breakdown. */
+  body[data-page] #sticky-cart>*{flex:none}
+  body[data-page] #sticky-cart .side-lines{overflow:visible;min-height:0}
+}
 body[data-page] #mobile-cart{z-index:5}
+/* The inherited store mixes fixed dark surfaces with palette tokens. Keep
+   the contrasting header and pictures, but use the same palette on every
+   shopping surface, including the dialog and the two cart layouts. */
+body[data-page] #preview-label:not(.early-access){color:#fff}
+body[data-page] .wish:not([aria-pressed=true]),body[data-page] #close{color:#fff}
+body[data-page] .wish[aria-pressed=true]{color:#ff6674}
+body[data-page] .cta:not(.ghost):hover{background:#b61524}
+html[data-theme=light] body[data-page]{color-scheme:light;--line:#d7dce5;--grey:#526078;--good:#0d713d}
+html[data-theme=light] body[data-page] #heading sup,
+html[data-theme=light] body[data-page] #grid .card .desc small,
+html[data-theme=light] body[data-page] #panel .inner>small{color:var(--hot)}
+html[data-theme=light] body[data-page] #filters button{border-color:#a4adbc}
+html[data-theme=light] body[data-page] #filters button[aria-pressed=true]{color:white;background:#172033;border-color:#172033}
+html[data-theme=light] body[data-page] .ct-email:not(.is-active) .ct-name,
+html[data-theme=light] body[data-page] .ct-email .ct-pct.is-muted{color:#46536b}
+html[data-theme=light] body[data-page] :is(.final-frame .final-num,.bill.positive,.cart-shipping.qualified){color:var(--good)}
+html[data-theme=light] body[data-page] .qty button{background:#e8ecf2;color:#172033;border:1px solid #b5bdca}
+html[data-theme=light] body[data-page] .qty button:hover{background:#dae0eb}
+html[data-theme=light] body[data-page] .item{border-color:var(--line)}
+html[data-theme=light] body[data-page] dialog:not(#viewer),
+html[data-theme=light] body[data-page] #panel .actions{color:var(--ink);background:var(--surface);border-color:var(--line)}
+html[data-theme=light] body[data-page] #panel :is(.spec dt,.hint,.selected-desc,.muted,.review-map){color:var(--muted)}
+html[data-theme=light] body[data-page] #panel .sizes button[aria-pressed=true],
+html[data-theme=light] body[data-page] #panel .alternative{color:#9e1727;background:#ffebed;border-color:#b62031;box-shadow:0 0 0 1px #b62031}
+html[data-theme=light] body[data-page] #panel .slot-row button{color:#fff}
+html[data-theme=light] body[data-page] #panel .checkout :is(.variant,.fine,.native p){color:var(--muted)}
+html[data-theme=light] body[data-page] #panel .checkout :is(.continue,.edit,.native summary){color:var(--ink)}
+html[data-theme=light] body[data-page] #panel .checkout :is(.grand,.native){border-color:var(--line)}
+html[data-theme=light] body[data-page] #panel .cart-status{color:var(--good)}
+html[data-theme=light] body[data-page] #panel .cart-status.test{color:var(--muted)}
+html[data-theme=light] body[data-page] #panel .cart-status:is(.unavailable,.unresolved){color:var(--hot)}
+html[data-theme=light] body[data-page] #panel .test-panel :is(.review-example,.community-form,.community-form input,.community-form select,.community-form textarea){
+  background:var(--surface-2);color:var(--ink);border-color:var(--border-hi)}
+html[data-theme=light] body[data-page] #panel .test-panel .community-note{color:var(--muted)!important}
+html[data-theme=light] body[data-page] #panel .test-panel .review-example b{color:#895400}
+html[data-theme=light] body[data-page] #panel .test-panel .community-form output{color:var(--good)}
 body[data-page] main.wrap{max-width:1430px;padding-inline:var(--pad)}
 body[data-page]:not([data-page=shop]){padding-bottom:0}
 body[data-page]:not([data-page=shop]) main.wrap{width:100%;max-width:1232px;margin:auto}
