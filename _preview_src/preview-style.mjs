@@ -216,7 +216,11 @@ body[data-page] .test-panel+.test-panel{margin-top:-6px}
 .game-story .pages-lead{margin-bottom:12px}.game-story .pages-lead p{max-width:46ch}
 .game-testing{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-size:13px;font-weight:650;line-height:1.45}
 .game-testing:before{content:"";background:var(--hot);height:8px;width:8px;flex:none;border-radius:50%}
-.game-scenes{display:grid;gap:8px;margin-top:28px;max-width:430px}
+.game-reward{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin-top:22px;max-width:470px;padding:17px 18px;border:1px solid var(--red-bd);border-radius:15px;background:radial-gradient(ellipse at 100% 65%,var(--red-bg),transparent 76%),var(--surface)}
+.game-reward small{display:block;font-size:12px;font-weight:750;letter-spacing:.035em;line-height:1.4;color:var(--hot);text-transform:uppercase;text-wrap:balance}
+.game-reward h2{margin-top:6px;font-size:clamp(17px,1.55vw,21px);line-height:1.24;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
+.game-reward svg{display:block;width:clamp(56px,6vw,80px);height:auto;color:var(--hot)}
+.game-scenes{display:grid;gap:8px;margin-top:20px;max-width:470px}
 .game-scenes button{display:flex;align-items:center;gap:14px;padding:13px 16px;min-height:46px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;text-align:left;font-size:15px;font-weight:670}
 .game-scenes button span{font:700 16px Chakra,Inter,sans-serif;color:var(--muted)}
 .game-scenes button[aria-pressed=true]{background:var(--red-bg);border-color:var(--hot)}
@@ -267,6 +271,10 @@ body[data-page] .test-panel+.test-panel{margin-top:-6px}
   .film-card{max-width:472px;margin:auto;width:100%}.film-card>div{aspect-ratio:16/9}
   .game-stage{gap:21px}
   .game-story h1{font-size:clamp(32px,9vw,48px)}
+  .game-reward{margin-top:16px;padding:13px 14px;max-width:none;gap:10px}
+  .game-reward small{font-size:11px}
+  .game-reward h2{font-size:16px;margin-top:4px}
+  .game-reward svg{width:clamp(40px,13vw,60px)}
   .game-scenes{margin-top:18px;grid-template-columns:repeat(3,minmax(0,1fr));max-width:none;gap:6px}
   .game-scenes button{display:grid;gap:4px;align-content:start;font-size:12px;line-height:1.25;padding:8px 10px}
   .game-scenes button span{font-size:13px}

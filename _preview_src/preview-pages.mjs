@@ -200,6 +200,23 @@ function shopPages(api, core, startMotion) {
       tr("Build a Dummy 13 squad, dodge lasers and choose upgrades to take on three bosses.","Arma tu equipo de figuras Dummy 13, esquiva láseres y elige mejoras para vencer a tres jefes."),
       tr("MISIÓN13 / Mobile game","MISIÓN13 / Juego móvil"))}
       <span class="game-testing">${tr("In private testing on Android and iPhone","En pruebas privadas para Android y iPhone")}</span>
+      <aside class="game-reward" aria-labelledby="game-reward-status">
+        <div>
+          <small id="game-reward-status">${tr("Planned · Not redeemable","En proyecto · Aún no se puede canjear")}</small>
+          <h2>${tr("Complete the game. Unlock a mystery real-world reward.","Completa el juego. Desbloquea una recompensa misteriosa en el mundo real.")}</h2>
+        </div>
+        <svg aria-hidden="true" focusable="false" width="84" height="84" viewBox="0 0 84 84">
+          <path fill="#ef3448" d="m11 26 38 9v43L11 66z"/>
+          <path fill="#9e1025" d="M49 35 73 20v42L49 78z"/>
+          <path fill="#ff7480" d="M8 20 34 7l42 9-27 15z"/>
+          <path fill="#590c1c" d="m11 28 38 11 24-15v6L49 44 11 33z"/>
+          <path fill="#ff4a5b" d="m8 20 41 11v10L8 30z"/>
+          <path fill="#bf142d" d="m49 31 27-15v10L49 41z"/>
+          <path fill="#571120" d="m21 13 40 11 6-3-40-11zM60 36l5-3v34l-5 4z"/>
+          <path fill="none" stroke="white" stroke-width="4.5" stroke-linecap="round" d="M23 45c0-6 13-5 13 3 0 6-7 4-7 9m0 6v.4"/>
+          <path fill="currentColor" d="m8 3 1.6 5.4L15 10l-5.4 1.6L8 17l-1.6-5.4L1 10l5.4-1.6zM73 64l2.2 6.8L82 73l-6.8 2.2L73 82l-2.2-6.8L64 73l6.8-2.2z"/>
+        </svg>
+      </aside>
       <div class="game-scenes" role="group" aria-label="${tr("Gameplay gallery","Galería del juego")}">${screens.map(([id,text],i)=>
         `<button type="button" data-scene="${id}" aria-pressed="${i===0}" aria-controls="game-screens"><span>0${i+1}</span>${text}</button>`).join("")}</div></div>
       <figure id="game-screens">${screens.map(([id,,alt],i)=>`<img width="540" height="1170" data-frame="${id}" src="${({

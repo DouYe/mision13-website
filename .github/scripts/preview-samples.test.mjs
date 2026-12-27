@@ -388,13 +388,26 @@ test("Each English and Spanish review page returns the same real catalog, accoun
   }
 });
 
+test("The preview Game reward is a bilingual plan with no claim, tracking or remote assets",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1&page=game")).text();
+  const teaser=page.match(/<aside class="game-reward"[^>]*>[^]*?<\/aside>/g)??[];
+  assert.equal(teaser.length,1,"One planned reward teaser in the Game template");
+  const card=teaser[0];
+  assert.match(card,/Planned · Not redeemable/);
+  assert.match(card,/En proyecto · Aún no se puede canjear/);
+  assert.match(card,/Complete the game\. Unlock a mystery real-world reward\./);
+  assert.match(card,/Completa el juego\. Desbloquea una recompensa misteriosa en el mundo real\./);
+  assert.doesNotMatch(card,/<(?:a|button|form|input|iframe|script|img|image|use)\b|\b(?:src|href|on\w+|data-\S+)=|(?:fetch|sendBeacon|postMessage|url)\(|XMLHttpRequest|Storage|https?:/i);
+  assert.doesNotMatch(read("preview-style.mjs").split("\n").filter(s=>s.includes(".game-reward")).join(""),/url\s*\(/i);
+});
+
 test("Review-only pages, tooling and motion never enter storefront service responses",async()=>{
   for(const page of ["shop","videos","game","fan-clips","faq","feedback","account"]){
     const r=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page="+page),{},{});
     assert.equal(r.status,200);
     const html=await r.text();
     assert.equal(unpack(html).setup.publicStore,true);
-    assert.doesNotMatch(html,/m13-arena-layer|m13:page|pages-toggle|data-page-link|game-action\.png|pack idea \(USD\)/);
+    assert.doesNotMatch(html,/m13-arena-layer|m13:page|pages-toggle|data-page-link|game-action\.png|game-reward|Not redeemable|Aún no se puede canjear|pack idea \(USD\)/);
   }
 });
 
