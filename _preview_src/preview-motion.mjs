@@ -313,6 +313,16 @@ export function motion({api,hero,main,catalog}) {
   const replay=clash.querySelector(".m13-replay");
   const baseButton=clash.querySelector(".m13-open-base");
   const base=byId.get(setup.baseId);
+  // The shared product dialog restores its grid card. For this second entry
+  // point that card can be several screens above the person using the keyboard.
+  baseButton.addEventListener("click",()=>{
+    if(baseButton.hidden||!baseButton.dataset.detail)return;
+    dialog.addEventListener("close",()=>{
+      if(!dialog.open&&state.page==="shop"&&!baseButton.hidden){
+        baseButton.focus({preventScroll:true});
+      }
+    },{once:true});
+  });
   function refreshBase(){
     // Hand off to the same delegated detail action as a real product card.
     // If the anchor product isn't saleable in this market, omit the action.

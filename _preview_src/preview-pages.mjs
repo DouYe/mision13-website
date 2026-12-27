@@ -36,6 +36,7 @@ function shopPages(api, core, startMotion) {
   menu.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"/></svg>';
   header.querySelector(".row").prepend(menu);
   const skip = document.createElement("a");
+  catalog.tabIndex = -1;
   skip.className = "pages-skip"; skip.href="#top";
   skip.addEventListener("click",e=>{e.preventDefault();main.focus();});
   document.body.prepend(skip);
@@ -279,6 +280,38 @@ function shopPages(api, core, startMotion) {
   // customer filters all emit #new, so remember just the visible shelf on
   // those links. Do not persist owner-only filters or any saved item IDs.
   const filters=$("#filters"),shelves=["figures","packs","gear","saved"];
+  // The shared grid uses the same placeholder for an empty wishlist and for
+  // no stock. Only invite shoppers to save an item on the Saved tab.
+  const grid=$("#grid");
+  function labelEmptyGrid(){
+    const note=grid.querySelector(":scope > .empty");
+    if(!note)return;
+    const active=filters.querySelector('[aria-pressed="true"]')?.dataset.filter;
+    if(active==="saved"){
+      note.textContent=tr("Tap the heart on a figure to save it in this browser.","Toca el corazón de una figura para guardarla en este navegador.");
+    }else if(["all","figures","packs","gear","anime"].includes(active)){
+      note.textContent=active==="all"
+        ?tr("No items are available right now. Please check back later.","Por ahora no hay productos disponibles. Vuelve más tarde.")
+        :tr("No items are available in this category right now. Try another category.","Por ahora no hay productos en esta categoría. Prueba con otra.");
+    }
+  }
+  new MutationObserver(labelEmptyGrid).observe(grid,{childList:true});
+  labelEmptyGrid();
+  // Removing a saved card also removes its focused heart from the document.
+  grid.addEventListener("click",e=>{
+    const pressed=e.target.closest?.("button[data-wish]");
+    if(!pressed||e.detail!==0||!filters.querySelector('[data-filter="saved"][aria-pressed="true"]'))return;
+    const hearts=()=>[...grid.querySelectorAll("button[data-wish]")];
+    const at=hearts().indexOf(pressed);
+    requestAnimationFrame(()=>{
+      if(dialog.open||current!=="shop"||document.activeElement!==document.body)return;
+      const left=hearts(),target=left[Math.min(at,left.length-1)]||filters.querySelector('[data-filter="saved"]');
+      if(!target)return;
+      target.focus({preventScroll:true});
+      const box=target.getBoundingClientRect();
+      if(box.top<header.getBoundingClientRect().bottom||box.bottom>window.innerHeight)target.scrollIntoView({block:"center",behavior:"instant"});
+    });
+  });
   window.addEventListener("click",e=>{
     const filter=e.target.closest?.("button[data-filter]")?.dataset.filter;
     if(!filter||!e.composedPath().includes(filters))return;
@@ -327,6 +360,8 @@ function shopPages(api, core, startMotion) {
     }
     const watch=hero.querySelector('a[href="#videos"]');
     if(watch){watch.href=href("videos");watch.dataset.pageLink="videos";}
+    const browse=hero.querySelector('a[href="#new"],a[data-catalog-link]');
+    if(browse){browse.href=href("shop","new");browse.dataset.catalogLink="";}
     const label=$("#preview-label");
     label.classList.toggle("off-shop",!shopping&&!core.isDebug());
     const bag=$("#bag");bag.title=bag.getAttribute("aria-label")||tr("Cart","Carrito");
@@ -339,9 +374,9 @@ function shopPages(api, core, startMotion) {
     if(changing||fx?.locale!==lang())announce(page);
     return false;
   }
-  function navigate(page,replacePanel=false) {
+  function navigate(page,{replacePanel=false,toCatalog=false}={}) {
     if(!destinations.includes(page))return;
-    const target=href(page);
+    const target=href(page,toCatalog?"new":"");
     if(location.pathname+location.search+location.hash!==target) {
       if(replacePanel)history.replaceState({pagesY:0},"",target);
       else {
@@ -350,6 +385,11 @@ function shopPages(api, core, startMotion) {
       }
     }
     toggleMenu(false);renderPage();
+    if(toCatalog){
+      catalog.focus({preventScroll:true});
+      catalog.scrollIntoView({block:"start",behavior:"instant"});
+      return;
+    }
     window.scrollTo({top:0,behavior:"instant"});
     main.focus({preventScroll:true});
   }
@@ -359,9 +399,11 @@ function shopPages(api, core, startMotion) {
       // X and Escape dismiss in place. Continue shopping returns to the store.
       returnToShop=true;
     }
-    const a=e.target.closest?.("a[data-page-link]");
+    const a=e.target.closest?.("a[data-page-link],a[data-catalog-link]");
     if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
-    e.preventDefault();navigate(a.dataset.pageLink);
+    e.preventDefault();
+    if(a.hasAttribute("data-catalog-link"))navigate("shop",{toCatalog:true});
+    else navigate(a.dataset.pageLink);
   });
   window.addEventListener("popstate",e=>{
     // A product history transition is handled by the existing hash router.
@@ -388,7 +430,7 @@ function shopPages(api, core, startMotion) {
     const pushed=Boolean(panelHash&&resetByShop&&!history.state?.dropPanel);
     if(returnToShop){
       returnToShop=false;
-      if(!dialog.open){navigate("shop",pushed);return;}
+      if(!dialog.open){navigate("shop",{replacePanel:pushed});return;}
     }
     if(pushed){
       history.replaceState({dropPanel:true},"",location.pathname+location.search+panelHash);
