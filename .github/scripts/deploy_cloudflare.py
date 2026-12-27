@@ -689,7 +689,7 @@ def main():
         sys.exit("Missing the private launch binding")
 
     deploy_worker(token, account_id, PREVIEW_WORKER, preview, not_found_mode="404-page", run_worker_first=True)
-    deploy_worker(token, account_id, MAIN_WORKER, brand, not_found_mode="404-page", run_worker_first=brand_worker_routes(brand[1]))
+    # Preview-only release: leave the production Worker untouched.
 
 
 if __name__ == "__main__":

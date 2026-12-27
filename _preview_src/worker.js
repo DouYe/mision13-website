@@ -1045,6 +1045,12 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
     if(nav){
       nav.innerHTML='<a href="#new">'+tr("Shop","Tienda")+'</a><a href="#videos">'+tr("Videos","Videos")+'</a><a href="#squad">'+tr("Squad","Escuadrón")+'</a><a href="#faq">'+tr("FAQ","Preguntas")+'</a>';
     }
+    if(nav&&!setup.publicStore)nav.insertAdjacentHTML("beforeend",'<a href="#game">'+tr("Game","Juego")+'</a><a href="#fan-clips">'+tr("Fan clips","Clips de fans")+'</a><a href="#feedback">'+tr("Feedback","Contacto")+'</a><a href="#experience-lab">'+tr("Experiences","Experiencias")+'</a>');
+    if(nav&&!setup.publicStore){
+      const header=nav.closest("header");let jumps=header?.querySelector(".preview-jumps");
+      if(header&&!jumps){jumps=document.createElement("nav");jumps.className="preview-jumps";jumps.setAttribute("aria-label",tr("Preview sections","Secciones de vista previa"));header.appendChild(jumps);}
+      if(jumps)jumps.innerHTML='<a href="#new">'+tr("Shop","Tienda")+'</a><a href="#game">'+tr("Game","Juego")+'</a><a href="#fan-clips">'+tr("Fan clips","Clips de fans")+'</a><a href="#feedback">'+tr("Feedback","Contacto")+'</a><a href="#experience-lab">'+tr("Experiences","Experiencias")+'</a>';
+    }
     if(!tools)return;
     if(setup.previewMember){tools.querySelector("#market").style.display="none";tools.querySelector("#language").style.display="none";}
     if(setup.accountBase){
@@ -1073,6 +1079,101 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
     btn.textContent=debugOn?"Debug ON":"Debug";
     btn.title=debugOn?tr("Turn Debug OFF","Apagar Debug"):tr("Owner Debug Mode","Modo Debug");
   }
+  let labMode="reyes",labIndex=0;
+  function mountVisualLab(host,b){
+    if(setup.publicStore||!host)return;
+    const section=document.createElement("section");
+    section.id="experience-lab";section.className="brand-sec m13-lab";
+    const modes=[["reyes","01","Día de Reyes","Día de Reyes"],["command","02","Command Center","Centro de mando"],["arena","03","Energy Arena","Arena de energía"]];
+    section.innerHTML='<div class="lab-head"><div><p class="sec-kicker">MISIÓN13 / EXPERIENCE LAB</p><h2>'+tr("Three worlds. One mission.","Tres mundos. Una misión.")+'</h2></div><span>'+tr("PREVIEW EXPERIMENT","EXPERIMENTO DE VISTA PREVIA")+'</span></div><div class="lab-tabs" role="group">'+modes.map(([id,n,en,es])=>'<button type="button" data-lab-mode="'+id+'" aria-pressed="false"><small>'+n+'</small>'+tr(en,es)+'</button>').join("")+'</div><div class="lab-stage" tabindex="0" role="region" aria-label="'+tr("Interactive showcase","Demostración interactiva")+'"><canvas aria-hidden="true"></canvas><div class="lab-grid"></div><div class="lab-ring"><i></i><i></i><i></i></div><div class="lab-art"><img alt=""></div><div class="lab-copy"><p class="lab-kicker"></p><h3></h3><p class="lab-desc"></p><button type="button" class="lab-action"></button></div><div class="lab-hud"><span>13 / LIVE FX</span><span class="lab-readout">00.00</span></div><div class="lab-beam"></div></div><p class="lab-note">'+tr("Move your pointer or tilt the visual by touch. Tap the action button or press Space when the showcase is focused.","Mueve el cursor o desliza sobre la escena. Pulsa el botón o Espacio con la escena enfocada.")+'</p>';
+    host.insertBefore(section,host.firstChild);
+    const stage=section.querySelector(".lab-stage"),canvas=stage.querySelector("canvas"),ctx=canvas.getContext("2d"),art=stage.querySelector("img");
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const data={
+      reyes:{k:tr("JAN 06 / FESTIVAL DE ESTRELLAS","06 ENE / FESTIVAL DE ESTRELLAS"),title:tr("Follow the star.","Sigue la estrella."),desc:tr("A celebration of imagination, wonder and the figures that come to life.","Una celebración de imaginación, magia y figuras que cobran vida."),action:tr("Reveal the gift","Revelar la sorpresa"),color:"#ffca60"},
+      command:{k:tr("MISSION CONTROL / AUTHORIZED ACCESS","CONTROL DE MISIÓN / ACCESO AUTORIZADO"),title:tr("Deploy your squad.","Despliega tu escuadrón."),desc:tr("A holographic tactical briefing. Scan the next character to explore the roster.","Una central táctica holográfica. Escanea al siguiente personaje."),action:tr("Cycle character","Cambiar personaje"),color:"#32ddff"},
+      arena:{k:tr("CORE SYSTEM / ENERGY UNSTABLE","SISTEMA CENTRAL / ENERGÍA INESTABLE"),title:tr("Unleash the core.","Libera el núcleo."),desc:tr("Charge the energy field and watch the particles react to your movement.","Carga el campo de energía y observa cómo las partículas reaccionan."),action:tr("Pulse the core","Activar el núcleo"),color:"#fa4056"}
+    };
+    let px=.5,py=.5,burst=0,frame=0,w=0,h=0,t=0,isVisible=true;
+    const particles=Array.from({length:85},(_,i)=>({x:Math.sin(i*12.71)*.5+.5,y:Math.cos(i*5.17)*.5+.5,s:1+(i%4)*.5,phase:i*.618}));
+    function select(mode,cycle=false){
+      labMode=mode;const d=data[mode];stage.dataset.lab=mode;stage.style.setProperty("--lab-accent",d.color);
+      section.querySelectorAll("[data-lab-mode]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.labMode===mode)));
+      const ch=b.squad[labIndex%b.squad.length]||b.squad[0];
+      art.src=ch.img;art.alt=ch.name[lang()];
+      stage.querySelector(".lab-kicker").textContent=d.k;stage.querySelector("h3").textContent=d.title;
+      stage.querySelector(".lab-desc").textContent=d.desc;stage.querySelector(".lab-action").textContent=d.action;
+      stage.classList.remove("lab-pulse");if(cycle)trigger(false);if(reduced)draw();
+    }
+    function trigger(advance=true){
+      if(advance&&labMode==="command"){labIndex=(labIndex+1)%b.squad.length;select(labMode);}
+      burst=1;stage.classList.remove("lab-pulse");void stage.offsetWidth;stage.classList.add("lab-pulse");
+      if(labMode==="reyes")stage.querySelector(".lab-desc").textContent=tr("Your surprise: meet the squad. Happy Día de Reyes!","Tu sorpresa: conoce al escuadrón. ¡Feliz Día de Reyes!");
+      if(reduced)draw();
+    }
+    function draw(){
+      if(!ctx)return;
+      ctx.clearRect(0,0,w,h);const d=data[labMode],cx=w*px,cy=h*py;
+      for(const p of particles){
+        const a=p.phase+t*.006, force=bursty();let x,y;
+        if(labMode==="arena"){const r=(35+p.x*Math.min(w,h)*.61)*(1+force*.38);x=cx+Math.cos(a)*r;y=cy+Math.sin(a)*r*.7;}
+        else if(labMode==="reyes"){x=((p.x*w+Math.sin(a)*35+w)%w);y=((p.y*h+t*(.2+p.s*.08)+h)%h);}
+        else{x=p.x*w+Math.sin(a)*12;y=p.y*h+Math.cos(a)*9;}
+        ctx.globalAlpha=.28+p.s*.12;ctx.fillStyle=d.color;ctx.beginPath();ctx.arc(x,y,p.s+force*1.3,0,Math.PI*2);ctx.fill();
+        if(labMode==="arena"&&p.s>2){ctx.strokeStyle=d.color;ctx.globalAlpha=.11;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y);ctx.stroke();}
+      }
+      ctx.globalAlpha=1;
+    }
+    function bursty(){return burst;}
+    function resize(){const rect=stage.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);w=rect.width;h=rect.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);if(ctx)ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
+    function loop(){if(!stage.isConnected)return;if(isVisible&&!document.hidden){t++;burst*=.97;draw();if(t%12===0)stage.querySelector(".lab-readout").textContent=String(Math.round(px*100)).padStart(2,"0")+"."+String(Math.round(py*100)).padStart(2,"0");}frame=requestAnimationFrame(loop);}
+    stage.addEventListener("pointermove",e=>{const r=stage.getBoundingClientRect();px=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));py=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));stage.style.setProperty("--mx",px*100+"%");stage.style.setProperty("--my",py*100+"%");stage.style.setProperty("--rx",(py-.5)*-8+"deg");stage.style.setProperty("--ry",(px-.5)*12+"deg");if(reduced)draw();});
+    stage.addEventListener("pointerleave",()=>{stage.style.setProperty("--rx","0deg");stage.style.setProperty("--ry","0deg");});
+    stage.addEventListener("keydown",e=>{if(e.target===stage&&(e.key===" "||e.key==="Enter")){e.preventDefault();trigger();}});
+    section.querySelector(".lab-action").addEventListener("click",()=>trigger());
+    section.querySelectorAll("[data-lab-mode]").forEach(btn=>btn.addEventListener("click",()=>select(btn.dataset.labMode,true)));
+    if("IntersectionObserver" in window){const io=new IntersectionObserver(entries=>{isVisible=entries[0].isIntersecting;if(!stage.isConnected)io.disconnect();});io.observe(stage);}
+    if("ResizeObserver" in window){const ro=new ResizeObserver(()=>{if(stage.isConnected)resize();else ro.disconnect();});ro.observe(stage);}
+    select(labMode);resize();if(!reduced)frame=requestAnimationFrame(loop);
+  }
+  function mountPackLadder(p,host){
+    if(setup.publicStore||!host||p.id!==setup.baseId)return;
+    const ladder=document.createElement("section");ladder.className="community-preview pack-ladder";
+    const prices=[19.87,29.81,39.74,49.49,59.49,69.55];
+    ladder.innerHTML='<p class="sec-kicker">'+tr("PACK DEALS · PROPOSAL","OFERTAS POR PAQUETE · PROPUESTA")+'</p><h3>'+tr("Build a squad of 1–6","Arma un escuadrón de 1–6")+'</h3><p class="community-note">'+tr("USD draft prices before membership, shipping and tax. Demo only; not checkout prices.","Precios de prueba en USD antes de membresía, envío e impuestos. No son precios de pago.")+'</p><div class="ladder-choices">'+prices.map((price,i)=>'<button type="button" data-ladder-count="'+(i+1)+'" aria-pressed="'+(i===0)+'"><strong>'+(i+1)+' ×</strong><b>$'+price.toFixed(2)+'</b><small>$'+(price/(i+1)).toFixed(2)+' / '+tr("each","unidad")+'</small></button>').join("")+'</div><div class="ladder-colors"></div><p class="ladder-total" aria-live="polite"></p>';
+    host.insertBefore(ladder,host.querySelector(".actions")||null);
+    const colors=p.choices.filter(c=>/^(red|blue|green|white|black|yellow)$/.test(c.code));let count=1,chosen=[];
+    const total=()=>{const remaining=new Map(colors.map(c=>[c.code,c.limit||0]));const sufficient=chosen.slice(0,count).every(code=>{const n=remaining.get(code)||0;remaining.set(code,n-1);return n>0;});ladder.querySelector(".ladder-total").textContent=tr("Pack ","Paquete ")+"$"+prices[count-1].toFixed(2)+" · "+tr("Save ","Ahorra ")+"$"+(19.87*count-prices[count-1]).toFixed(2)+" · "+(sufficient?tr("Selection fits displayed stock","Selección dentro de existencias indicadas"):tr("Selection unavailable","Selección no disponible"));};
+    const draw=()=>{ladder.querySelectorAll("[data-ladder-count]").forEach(el=>el.setAttribute("aria-pressed",String(Number(el.dataset.ladderCount)===count)));
+      const area=ladder.querySelector(".ladder-colors");area.replaceChildren();for(let i=0;i<count;i++){const label=document.createElement("label"),sel=document.createElement("select");label.textContent=tr("Figure ","Figura ")+(i+1);colors.forEach(c=>{const opt=document.createElement("option");opt.value=c.code;opt.textContent=(c.label?.[lang()]||c.code)+(c.limit?"":" · "+tr("unavailable","no disponible"));if(!c.limit)opt.disabled=true;sel.append(opt);});sel.value=chosen[i]||(colors.find(c=>c.limit)?.code||"");chosen[i]=sel.value;sel.addEventListener("change",()=>{chosen[i]=sel.value;total();});label.append(sel);area.append(label);}total();};
+    ladder.querySelectorAll("[data-ladder-count]").forEach(el=>el.addEventListener("click",()=>{count=Number(el.dataset.ladderCount);draw();}));draw();
+  }
+  function mountCommunityPreview(host){
+    if(setup.publicStore||!host)return;
+    const localNote=tr("PREVIEW ONLY · No real submissions or claims.","SOLO VISTA PREVIA · Sin envíos ni reclamaciones reales.");
+    const block=(id,k,title,body)=>'<section class="brand-sec community-preview" id="'+id+'"><p class="sec-kicker">'+k+'</p><h2>'+title+'</h2>'+body+'<p class="community-note">'+localNote+'</p></section>';
+    host.insertAdjacentHTML("beforeend",
+      block("game",tr("MISIÓN13 GAME · IN DEVELOPMENT","JUEGO MISIÓN13 · EN DESARROLLO"),tr("Enter the MISIÓN13 universe","Entra en el universo MISIÓN13"),'<div class="community-game"><img src="/assets/card-game.jpg" alt="'+tr("MISIÓN13 game artwork","Arte del juego MISIÓN13")+'" loading="lazy"><div><b>'+tr("Closed testing","Pruebas cerradas")+'</b><p>'+tr("Discover the digital side of MISIÓN13. The mobile game is in testing; public download is not available yet.","Descubre el lado digital de MISIÓN13. El juego móvil está en pruebas; aún no está disponible al público.")+'</p><div class="community-reward"><small>'+tr("PLANNED · NOT ACTIVE","PRÓXIMAMENTE · NO ACTIVO")+'</small><h3>'+tr("Complete the game. Unlock a mystery real-world reward.","Completa el juego. Desbloquea una recompensa misteriosa en el mundo real.")+'</h3></div></div></div>')+
+      block("fan-clips",tr("CREATOR CHALLENGE · PLANNED","RETO DE CREADORES · PRÓXIMAMENTE"),tr("Show us your best clip","Muéstranos tu mejor clip"),'<p>'+tr("We are exploring a fan stop-motion contest. No purchase necessary. Entries and prizes are not open yet; official rules will come before launch.","Estamos preparando un concurso de stop-motion para fans. No se requiere compra. La convocatoria y los premios aún no están disponibles; publicaremos reglas antes del lanzamiento.")+'</p><div class="community-form" data-local-form role="group"><label>'+tr("Clip title","Título del clip")+'<input required maxlength="100"></label><label>'+tr("Choose a video to test (stays on this device)","Elige un video de prueba (permanece en este dispositivo)")+'<input type="file" required accept="video/*"></label><label class="community-check"><input type="checkbox" required>'+tr("I own or have permission to share the clip and every element in it, including any music and recognizable people.","Soy titular o tengo permiso para compartir el clip y todos sus elementos, incluida cualquier música y personas reconocibles.")+'</label><label class="community-check"><input type="checkbox" required>'+tr("I grant MISIÓN13 a non-exclusive, royalty-free license to edit, display, and repost my submitted clip on its website and social channels for the contest and promotion, with attribution when practical. I keep ownership.","Concedo a MISIÓN13 una licencia no exclusiva y sin regalías para editar, mostrar y republicar mi clip en su sitio y redes para el concurso y su promoción, con crédito cuando sea posible. Conservo la titularidad.")+'</label><button class="cta" type="button" data-local-submit>'+tr("Test submission","Probar envío")+'</button><output aria-live="polite"></output></div>')+
+      block("feedback",tr("WE WANT TO HEAR FROM YOU","QUEREMOS ESCUCHARTE"),tr("Feedback & contact","Comentarios y contacto"),'<p>'+tr("Tell us what you love, what could be better, or what figure you want next. This form is a preview, not a live support channel.","Cuéntanos qué te gusta, qué mejorarías o qué figura quieres ver. Este formulario es una prueba, no un canal de soporte activo.")+'</p><div class="community-form" data-local-form role="group"><label>'+tr("Topic","Tema")+'<select><option>'+tr("Store feedback","Opinión sobre la tienda")+'</option><option>'+tr("Figure suggestion","Sugerencia de figura")+'</option><option>'+tr("Game feedback","Opinión del juego")+'</option><option>'+tr("Contact / support","Contacto / soporte")+'</option></select></label><label>'+tr("Message","Mensaje")+'<textarea required maxlength="1000" rows="4" placeholder="'+tr("Test message only","Solo mensaje de prueba")+'"></textarea></label><button class="cta" type="button" data-local-submit>'+tr("Test send","Probar envío")+'</button><output aria-live="polite"></output></div>'));
+    host.querySelectorAll("[data-local-form]").forEach(form=>form.querySelector('[data-local-submit]').addEventListener("click",e=>{
+      e.preventDefault();if(![...form.querySelectorAll('input,textarea,select')].every(el=>el.reportValidity()))return;
+      const f=form.querySelector('input[type="file"]');
+      if(f&&(!f.files[0]||!f.files[0].type.startsWith("video/"))){form.querySelector("output").textContent=tr("Choose a valid video file.","Elige un archivo de vídeo válido.");return;}
+      form.querySelectorAll('input,textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value='';});form.querySelectorAll('select').forEach(el=>el.selectedIndex=0);form.querySelector("output").textContent=tr("Test successful. Nothing was uploaded or sent.","Prueba correcta. No se ha cargado ni enviado nada.");
+    }));
+  }
+  function mountReviews(p,host){
+    if(setup.publicStore||!host||!p)return;
+    const reviews=document.createElement("section");reviews.className="community-preview review-preview";
+    reviews.innerHTML='<p class="sec-kicker">'+tr("PRODUCT REVIEWS · TEST ONLY","RESEÑAS · SOLO PRUEBA")+'</p><h3>'+tr("Reviews & photos","Reseñas y fotos")+'</h3><p class="community-note">'+tr("Sample content for testing; not genuine customer feedback.","Contenido de ejemplo; no son opiniones reales de clientes.")+'</p><div class="review-example"><b>★★★★★</b><strong>'+tr("Test sample","Ejemplo de prueba")+'</strong><p>'+tr("Example: the articulation looks great in stop-motion poses.","Ejemplo: la articulación se ve genial en poses de stop-motion.")+'</p></div><div class="review-local-list"></div><div class="community-form" role="group"><label>'+tr("Rating","Calificación")+'<select required><option value="5">★★★★★ (5)</option><option value="4">★★★★☆ (4)</option><option value="3">★★★☆☆ (3)</option><option value="2">★★☆☆☆ (2)</option><option value="1">★☆☆☆☆ (1)</option></select></label><label>'+tr("Test review","Reseña de prueba")+'<textarea required maxlength="400" rows="3"></textarea></label><label>'+tr("Optional test photo (local preview only)","Foto de prueba opcional (solo local)")+'<input type="file" accept="image/*"></label><button type="button" class="cta" data-local-submit>'+tr("Post test review","Publicar reseña de prueba")+'</button><output aria-live="polite"></output></div>';
+    host.insertBefore(reviews,host.querySelector(".actions")||null);
+    const form=reviews.querySelector(".community-form"),key="m13-qa-reviews-"+p.id;
+    let entries=[];try{const v=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(v))entries=v.filter(x=>x&&Number.isInteger(x.rating)&&x.rating>=1&&x.rating<=5&&typeof x.text==="string").slice(0,5);}catch{}
+    const draw=()=>{const list=reviews.querySelector(".review-local-list");list.replaceChildren();entries.forEach(entry=>{const row=document.createElement("div");row.className="review-example";const stars=document.createElement("b"),label=document.createElement("strong"),text=document.createElement("p");stars.textContent="★".repeat(entry.rating)+"☆".repeat(5-entry.rating);label.textContent=tr("Your test review","Tu reseña de prueba");text.textContent=entry.text;row.append(stars,label,text);list.append(row);});};draw();
+    form.querySelector('[data-local-submit]').addEventListener("click",e=>{e.preventDefault();if(![...form.querySelectorAll('input,textarea,select')].every(el=>el.reportValidity()))return;const f=form.querySelector('input[type="file"]').files[0];if(f&&(!f.type.startsWith("image/")||f.size>5*1024*1024)){form.querySelector("output").textContent=tr("Choose an image under 5 MB.","Elige una imagen de menos de 5 MB.");return;}
+      entries.unshift({rating:Number(form.querySelector("select").value),text:form.querySelector("textarea").value.trim()});entries=entries.slice(0,5);try{localStorage.setItem(key,JSON.stringify(entries));}catch{}draw();if(f){const img=document.createElement("img");img.className="review-local-photo";img.alt=tr("Test photo","Foto de prueba");const reader=new FileReader();reader.onload=()=>{img.src=reader.result;reviews.querySelector(".review-local-list").firstChild?.append(img);};reader.readAsDataURL(f);}form.querySelectorAll('input,textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value='';});form.querySelectorAll('select').forEach(el=>el.selectedIndex=0);form.querySelector("output").textContent=tr("Saved only on this device. No real review published.","Guardado solo en este dispositivo. No se publicó una reseña real.");});
+  }
   function renderBrand(host){
     const b=setup.brand;
     if(!host||!b)return;
@@ -1095,6 +1196,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       '<section class="brand-sec" id="faq"><div class="sec-head"><p class="sec-kicker">'+tr("STRAIGHT ANSWERS","RESPUESTAS CLARAS")+'</p><h2>'+tr("Frequently Asked Questions","Preguntas Frecuentes")+'</h2></div><div class="faq-list">'+
       (b.faq[L]||[]).map((item,i)=>'<details class="faq-item"'+(i===0?' open':'')+'><summary>'+esc(item.q)+'</summary><p>'+esc(item.a)+'</p></details>').join("")+
       '</div></section>';
+    if(!setup.publicStore){mountVisualLab(host,b);mountCommunityPreview(host);}
   }
   const banner=()=>!debugOn?"":(promoPreview&&!setup.shopifyPromoSynced?
     tr("OWNER CAMPAIGN PREVIEW (#3+#5) · Customer mode & live checkout still charge current catalog prices until synced","VISTA PREVIA DE CAMPAÑA (#3+#5) · El modo cliente y el pago actual mantienen los precios vigentes hasta sincronizar"):
@@ -1256,7 +1358,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
     }
     return false;
   }
-  return {mountHeader,renderBrand,renderAccountPage,openWelcomeOffer,isMember:()=>setup.previewMember&&!!member,banner,onShelf,extraTabs,isDebug,isPromoPreview,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
+  return {mountHeader,renderBrand,mountReviews,mountPackLadder,renderAccountPage,openWelcomeOffer,isMember:()=>setup.previewMember&&!!member,banner,onShelf,extraTabs,isDebug,isPromoPreview,renderDebugCatalog,costTag,cartStatus,bagCost:()=>"",bagDebug,shopLink,records,click};
 }
 
 // Browser code used only in the first review build. It has no direct access to IDs, keys or orders.
@@ -1440,6 +1542,21 @@ function sampleUI({tr,currency,lang,setup,byId,render}){
 }
 
 const sampleStyles=`
+
+
+.community-preview h2{font-size:clamp(25px,4vw,38px);margin:10px 0}.community-preview p{max-width:78ch;line-height:1.5}.community-note{font-size:12px!important;color:#a0a7b5!important}.community-game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:center;padding:16px;border:1px solid #343946;border-radius:14px;background:#151820;color:#e7eaf0}.community-game img{width:100%;border-radius:8px}.community-reward{border:1px solid #e63946;border-radius:12px;padding:15px;background:#301923}.community-reward small{color:#ff8694;font-size:10px;font-weight:800}.community-reward h3{font-size:18px;line-height:1.35;margin:8px 0}.community-form{max-width:720px;display:grid;gap:12px;background:#151820;padding:16px;border:1px solid #373e4b;border-radius:12px;color:#f5f6fa}.community-form label{display:grid;gap:5px;font-size:14px}.community-form input:not([type=checkbox]),.community-form select,.community-form textarea{min-width:0;width:100%;border:1px solid #3e4554;border-radius:6px;background:#0f1218;color:#fff;padding:9px;font:inherit}.community-form .community-check{display:grid;grid-template-columns:20px 1fr;align-items:start;line-height:1.45;font-size:13px}.community-form input[type=checkbox]{width:17px;height:17px;accent-color:#e63946}.community-form output{color:#91e5b0;font-size:13px}.community-form .cta{justify-self:start}.review-preview{margin:14px 0;padding:12px 0;border-top:1px solid #454b55}.review-example{display:grid;gap:4px;border:1px solid #444954;border-radius:8px;padding:10px;margin:8px 0}.review-example b{color:#ffc95d;font-size:18px;letter-spacing:2px}.review-example strong{font-size:13px}.review-example p{margin:0;font-size:13px;overflow-wrap:anywhere}.review-local-photo{width:100%;max-width:160px;max-height:160px;object-fit:contain}.review-preview .community-form{padding:10px}.review-preview .community-note{font-size:11px!important}@media(max-width:600px){.community-game{grid-template-columns:1fr}.community-form{padding:12px}.community-form .cta{width:100%}}
+
+.preview-jumps{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;margin:0;padding:5px 10px 8px;scrollbar-width:thin}.preview-jumps a{flex:0 0 auto}.preview-jumps a{font-size:12px}.preview-jumps~*{min-width:0}.preview-jumps a{font-weight:750;padding:10px 13px;border:1px solid var(--border-hi);border-radius:8px;color:var(--text);text-decoration:none;background:var(--surface-2)}.ladder-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ladder-choices button{display:grid;gap:4px;background:var(--surface-2);border:1px solid var(--border-hi);border-radius:8px;padding:9px;color:var(--text);text-align:left}.ladder-choices button[aria-pressed=true]{border-color:#e83646;box-shadow:inset 0 0 0 1px #e83646}.ladder-choices small{font-size:10px;color:var(--muted)}.ladder-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.ladder-colors label{display:grid;gap:4px;font-size:11px}.ladder-colors select{width:100%;padding:8px;background:var(--surface-2);color:var(--text);border:1px solid var(--border-hi);border-radius:6px}.ladder-total{font-size:12px;color:var(--text)}@media(min-width:1251px){.preview-jumps{display:none}}
+/* Preview-only experience lab: section does not exist in production. */
+.m13-lab{margin:28px 0 42px;color:#f7f8fb}.lab-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.lab-head h2{font-size:clamp(26px,4vw,42px);margin:5px 0 12px}.lab-head>span{color:#aab0be;font:600 10px ui-monospace,monospace;letter-spacing:.1em}
+.lab-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}.lab-tabs button{padding:12px 9px;display:flex;gap:8px;align-items:center;text-align:left;min-width:0;background:#151820;color:#e8eaf0;border:1px solid #393e4b;border-radius:8px;font-weight:800;font-size:clamp(11px,1.4vw,14px)}.lab-tabs small{font:700 11px ui-monospace,monospace;color:#8d96a5}.lab-tabs [aria-pressed="true"]{border-color:#e43243;background:#421b25;color:white}.lab-tabs [aria-pressed="true"] small{color:#ff7f8c}
+.lab-stage{--lab-accent:#ffca60;--mx:50%;--my:50%;--rx:0deg;--ry:0deg;min-height:380px;position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--lab-accent);border-radius:18px;background:radial-gradient(ellipse at var(--mx) var(--my),color-mix(in srgb,var(--lab-accent) 27%,#0a0c13),#07090f 68%);transition:border-color .35s;background-color:#090b13;container-type:inline-size}
+.lab-stage canvas,.lab-grid,.lab-beam{position:absolute;inset:0;pointer-events:none}.lab-stage canvas{width:100%;height:100%;z-index:1}.lab-grid{opacity:.22;background:linear-gradient(90deg,transparent 95%,var(--lab-accent) 96%),linear-gradient(transparent 95%,var(--lab-accent) 96%);background-size:36px 36px;mask-image:radial-gradient(ellipse,black,transparent 78%)}.lab-stage[data-lab="reyes"] .lab-grid{background:repeating-radial-gradient(circle at 65% 45%,transparent 0 22px,#ffc960 23px 24px,transparent 25px 55px);opacity:.2}.lab-stage[data-lab="arena"] .lab-grid{background:repeating-conic-gradient(from 0deg at var(--mx) var(--my),transparent 0 12deg,#ff4360 13deg 14deg,transparent 15deg 25deg)}
+.lab-ring{position:absolute;left:62%;top:50%;width:min(48%,380px);aspect-ratio:1;transform:translate(-50%,-50%) rotateX(var(--rx)) rotateY(var(--ry));pointer-events:none}.lab-ring i{position:absolute;border:1px solid var(--lab-accent);inset:0;border-radius:50%;opacity:.5;box-shadow:0 0 26px color-mix(in srgb,var(--lab-accent) 35%,transparent);animation:lab-spin 13s linear infinite;border-left-color:transparent;border-right-color:transparent}.lab-ring i:nth-child(2){inset:11%;animation-direction:reverse;animation-duration:8s;border-style:dashed}.lab-ring i:nth-child(3){inset:24%;animation-duration:18s;border-top:3px solid var(--lab-accent);border-bottom-color:transparent}.lab-stage[data-lab="reyes"] .lab-ring{filter:drop-shadow(0 0 12px #edab43)}.lab-art{position:absolute;right:3%;top:12%;bottom:10%;width:55%;display:grid;place-items:center;pointer-events:none;z-index:2;transform:perspective(700px) rotateX(var(--rx)) rotateY(var(--ry));transition:transform .18s ease}.lab-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 20px color-mix(in srgb,var(--lab-accent) 58%,transparent));mask-image:radial-gradient(ellipse,black 35%,transparent 78%);animation:lab-float 5s ease-in-out infinite}.lab-copy{position:relative;z-index:3;padding:clamp(24px,5vw,60px);max-width:62%;min-height:380px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-shadow:0 2px 20px #07090f}.lab-kicker{font:700 11px ui-monospace,monospace;letter-spacing:.14em;color:var(--lab-accent)}.lab-copy h3{font-size:clamp(40px,7vw,76px);line-height:.92;letter-spacing:-.07em;margin:12px 0;color:#fff}.lab-desc{color:#e7e9f0;font-size:clamp(13px,1.7vw,18px);max-width:34ch;text-shadow:0 1px 4px #101017}.lab-action{border:1px solid var(--lab-accent);border-radius:6px;padding:12px 19px;background:var(--lab-accent);color:#101018;font-weight:900;cursor:pointer;box-shadow:0 0 25px color-mix(in srgb,var(--lab-accent) 35%,transparent)}.lab-action:hover{filter:brightness(1.15)}.lab-hud{position:absolute;inset:auto 14px 12px;display:flex;justify-content:space-between;font:700 10px ui-monospace,monospace;letter-spacing:.15em;color:var(--lab-accent);z-index:3}.lab-beam{z-index:4;background:linear-gradient(0deg,transparent 45%,var(--lab-accent) 50%,transparent 55%);opacity:0}.lab-pulse .lab-beam{animation:lab-scan .9s ease-out}.lab-pulse .lab-art{animation:lab-pop .65s ease-out}.lab-note{color:#aab0be;font-size:12px;margin:10px 0}.lab-stage:focus-visible,.lab-tabs button:focus-visible,.lab-action:focus-visible{outline:3px solid white;outline-offset:3px}
+@keyframes lab-spin{to{transform:rotate(360deg)}}@keyframes lab-float{50%{transform:translateY(-9px)}}@keyframes lab-scan{0%{transform:translateY(-60%);opacity:.05}40%{opacity:.4}100%{transform:translateY(60%);opacity:0}}@keyframes lab-pop{35%{transform:scale(1.08)}}
+@media(max-width:600px){.lab-head{align-items:flex-start;flex-direction:column}.lab-tabs button{flex-direction:column;align-items:flex-start;gap:3px}.lab-stage{min-height:480px}.lab-art{width:82%;height:55%;top:0;right:9%;bottom:auto}.lab-ring{width:66%;left:50%;top:29%}.lab-copy{max-width:none;min-height:480px;padding:245px 20px 34px;justify-content:flex-end}.lab-copy h3{font-size:42px}.lab-desc{margin:4px 0 12px}.lab-kicker{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.lab-stage *, .lab-stage{animation:none!important;transition:none!important}}
+
 #mode[hidden],#preview-label[hidden]{display:none}
 #preview-label.is-debug{background:#0e2e24;border-bottom:1px solid #2b6554;color:#a7f3d0}
 #preview-label.is-promo-preview{background:#47290d;border-bottom:1px solid #b45309;color:#fde68a}
@@ -1644,7 +1761,7 @@ async function previewHome(req,env,url) {
       ...reviewHeaders, "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
       "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src "+connectSrc+"; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+      "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data: "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src "+connectSrc+"; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
     }});
   }
   // A cached conditional response could retain the previous visitor's market.
