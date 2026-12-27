@@ -398,6 +398,34 @@ test("Review-only pages, tooling and motion never enter storefront service respo
   }
 });
 
+test("The public asset proxy cannot serve the three new game gallery images",async()=>{
+  const seen=[];
+  const env={ASSETS:{async fetch(req){
+    seen.push([new URL(req.url).pathname,req.method]);
+    return new Response(req.method==="HEAD"?null:"fixture",{headers:{"Content-Type":"image/png"}});
+  }}};
+  const readAsset=(origin,path,method)=>canonicalWorker.fetch(new Request(origin+path,{method}),env,{});
+  const proxy="https://m13-storefront.internal",review="https://preview.mision13.com";
+  for(const name of ["action","figure","upgrades"]){
+    const path="/assets/game-"+name+".png";
+    for(const method of ["GET","HEAD"]){
+      const before=seen.length;
+      const publicAsset=await readAsset(proxy,path+"?v=1",method);
+      assert.equal(publicAsset.status,404);
+      assert.equal(seen.length,before);
+      const previewAsset=await readAsset(review,path,method);
+      assert.equal(previewAsset.status,200);
+      assert.match(previewAsset.headers.get("X-Robots-Tag"),/noindex/);
+      assert.deepEqual(seen.at(-1),[path,method]);
+    }
+  }
+  for(const path of ["/assets/game-mystery-box.jpg","/assets/hero-clash.jpg"]){
+    const existing=await readAsset(proxy,path,"GET");
+    assert.equal(existing.status,200);
+    assert.deepEqual(seen.at(-1),[path,"GET"]);
+  }
+});
+
 test("Arena artwork has no alternative product mappings, network calls, or pricing logic",()=>{
   const source=read("preview-motion.mjs");
   assert.match(source,/byId\.get\(setup\.baseId\)/);

@@ -1904,6 +1904,9 @@ async function api(req,env,url) {
 export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
+    // The public shop forwards /shop-assets/ to this Worker's asset binding.
+    // Keep the new preview gallery out of that proxy, including direct URLs.
+    if(url.origin!==reviewHost&&/^\/assets\/game-(?:action|figure|upgrades)\.png$/i.test(url.pathname))return denyReview();
     if(url.origin===publicShopOrigin)return publicShop(req,env,url);
     if(url.origin===reviewHost&&debugOps){
       const member=/^\/api\/preview-member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
