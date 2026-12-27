@@ -23,6 +23,8 @@ from pathlib import Path
 
 MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
+# Private server modules. Never serve these as static files or bind to main.
+REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
 COMPATIBILITY_DATE = "2026-12-14"
 
@@ -202,6 +204,11 @@ def collect_assets(root: Path, skip_dirs):
             if not asset.startswith("assets/"):
                 raise ValueError("Unexpected preview media location")
             referenced.add(asset)
+        for module_name in REVIEW_UI:
+            for asset in MEDIA_REF.findall(check_copy(checked_file(root, root / module_name))):
+                if not asset.startswith("assets/"):
+                    raise ValueError("Unexpected presentation media location")
+                referenced.add(asset)
     legacy = json.loads(LEGACY_MEDIA.read_text(encoding="utf-8"))
     prefix = "_preview_src/" if root.name == "_preview_src" else ""
     for path in sorted(root.rglob("*")):
@@ -458,6 +465,10 @@ def prepare_sites(root):
         }
         if preview:
             modules["member-preview.mjs"]=modules["member-preview.mjs"].replace(b"../.github/auth/google-jose.mjs",b"./google-jose.mjs")
+            for name in REVIEW_UI:
+                if "/"+name in manifest:
+                    raise ValueError("Preview modules must stay server-side")
+                modules[name] = checked_file(src, src/name)
         for name in public_modules:
             check_copy(modules[name if preview else "_preview_src/" + name])
         if not preview:

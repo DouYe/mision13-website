@@ -2,6 +2,7 @@
 import { combinedPreview, renderFirstDrop, resolveDropOption, firstDropItems, dropCards, retailCatalog, trioPicks } from "./first-drop.mjs";
 import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
+import {withShopPages} from "./preview-pages.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -1754,7 +1755,10 @@ async function previewHome(req,env,url) {
     const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req)),client:debugOps?canonicalUI:sampleUI,styles:sampleStyles}:null;
     const notes=debugOps?null:listingNotes(url);
     if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
-    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,overlay);
+    // publicShop() above serves the production service binding. Decorate only
+    // the canonical storefront reached through the review hostname.
+    const view = overlay?.setup.canonical ? withShopPages(overlay) : overlay;
+    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
     const dbgBase=reviewHost+(reviewPath||"");
     const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"):"'none'";
     return new Response(html, {headers:{

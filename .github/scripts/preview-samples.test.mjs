@@ -12,7 +12,11 @@ const fake=n=>String(11000000000000+n);
 const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].map(fake),
   records:[7,8,9,10].map(i=>[fake(100+i),fake(200+i)]),pack:fake(11)};
 const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
-const read=n=>{const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");return n==="worker.js"?raw.replace("./member-preview.mjs",new URL("../../_preview_src/member-preview.mjs",import.meta.url).href):raw;};
+const read=n=>{
+  const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
+  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages)\.mjs/g,
+    path=>new URL("../../_preview_src/"+path,import.meta.url).href):raw;
+};
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
 const digest=createHash("sha256").update(ticket).digest("hex");
 const drop=code(read("first-drop.mjs").replace("./discover.js",code(read("discover.js"))));
@@ -357,6 +361,54 @@ const canonicalMod=await import(code(read("worker.js").replace("./first-drop.mjs
   .replace("/* DROP01_DEBUG_OPS */ null",JSON.stringify(dbgOpsFixture))
   .replace('/* DROP01_DEBUG_HASH */ ""',JSON.stringify(dbgHash))));
 const canonicalWorker=canonicalMod.default;
+
+test("Each English and Spanish review page returns the same real catalog, account and checkout contracts",async()=>{
+  for(const [lang,currency] of [["en","USD"],["es","MXN"]]){
+    const entry=root+"?lang="+lang+"&currency="+currency;
+    const original=unpack(await (await get(canonicalWorker,entry)).text());
+    for(const page of ["shop","videos","game","fan-clips","faq","feedback","account"]){
+      const response=await get(canonicalWorker,entry+"&page="+page);
+      assert.equal(response.status,200);
+      const html=await response.text(), pageData=unpack(html);
+      assert.deepEqual(pageData,original);
+      const policy=response.headers.get("content-security-policy");
+      assert.match(policy,/form-action 'none'/);
+      assert.match(policy,/script-src 'nonce-/);
+      assert.match(html,/data-page-link/);
+      assert.match(html,/m13-arena-layer/);
+      assert.doesNotMatch(html,/M13-BUNDLE-DUEL|data-m13-demo-store|initDemoStore|<form\b/i);
+      assert.doesNotMatch(JSON.stringify(pageData),/aliexpress|admin\.shopify|dsersPortal|nssComponents|supplierOption/i);
+      const scripts=[...html.matchAll(/<script nonce="([^"]+)">([^]*?)<\/script>/g)];
+      assert.ok(scripts.length);
+      for(const [,nonce,source] of scripts){
+        assert.ok(policy.includes("'nonce-"+nonce+"'"));
+        assert.doesNotThrow(()=>new Function(source));
+      }
+    }
+  }
+});
+
+test("Review-only pages, tooling and motion never enter storefront service responses",async()=>{
+  for(const page of ["shop","videos","game","fan-clips","faq","feedback","account"]){
+    const r=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page="+page),{},{});
+    assert.equal(r.status,200);
+    const html=await r.text();
+    assert.equal(unpack(html).setup.publicStore,true);
+    assert.doesNotMatch(html,/m13-arena-layer|m13:page|pages-toggle|data-page-link|game-action\.png|pack idea \(USD\)/);
+  }
+});
+
+test("Arena artwork has no alternative product mappings, network calls, or pricing logic",()=>{
+  const source=read("preview-motion.mjs");
+  assert.match(source,/byId\.get\(setup\.baseId\)/);
+  assert.match(source,/lineLimit\(base\)>0/);
+  assert.match(source,/dataset\.detail=base\.id/);
+  assert.match(source,/prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|sendBeacon|\.postMessage\(|new WebSocket|localStorage|sessionStorage|data-add=|try\/shopify|sku=|data-sku|discount=|price\s*[:=]|[2-9]\d\dv[hwb]/i);
+  const references=[...source.matchAll(/url\(#([a-z\d-]+)\)/gi)];
+  assert.ok(references.length>8);
+  for(const [,id] of references)assert.ok(source.includes('id="'+id+'"'),"Missing paint "+id);
+});
 
 test("Canonical customer mode shows ONE Base 13, ONE Clone 8, licensed anime, and zero sourcing or admin leaks",async()=>{
   const r=await get(canonicalWorker,root+"?lang=en&currency=USD");
