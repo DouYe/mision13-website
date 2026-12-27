@@ -411,6 +411,23 @@ test("Review-only pages, tooling and motion never enter storefront service respo
   }
 });
 
+test("Preview navigation keeps a single row, centered options and scrollable phone menus",async()=>{
+  const html=await (await get(canonicalWorker,root+"?lang=es&currency=MXN")).text();
+  // Base button padding used to push the 22px icon against the right edge.
+  const rule=selector=>html.split(selector+"{")[1]?.split("}")[0]||"";
+  const more=rule("body[data-page] #top-nav [data-more]");
+  assert.match(more,/place-items:center/);
+  assert.match(more,/padding:0(?:;|$)/);
+  assert.match(rule("body[data-page] header .row"),/flex-wrap:nowrap/);
+  const menu=rule("body[data-page] #pages-toggle");
+  assert.match(menu,/width:44px/);
+  assert.match(menu,/height:44px/);
+  const open=rule("body[data-page] .pages-open #top-nav");
+  assert.match(open,/max-height:calc\(100dvh/);
+  assert.match(open,/overflow:auto/);
+  assert.match(open,/overscroll-behavior-y:contain/);
+});
+
 test("Silent duel and assembly assets stay in the canonical review UI",async()=>{
   const resp=await get(canonicalWorker,root+"?lang=es&currency=MXN");
   const html=await resp.text();

@@ -21,7 +21,7 @@ body[data-page] #top-nav a[aria-current],body[data-page] #top-nav a:hover{color:
 body[data-page] #top-nav a[aria-current]:after{content:"";position:absolute;bottom:-11px;background:#ff3647;height:3px;border-radius:2px;inset-inline:0}
 body[data-page] #top-nav .nav-account,#pages-toggle{display:none}
 body[data-page] #top-nav .nav-options{position:relative}
-body[data-page] #top-nav [data-more]{display:grid;place-items:center;width:40px;height:44px;color:white}
+body[data-page] #top-nav [data-more]{display:grid;place-items:center;width:44px;height:44px;padding:0;color:white}
 body[data-page] #top-nav [data-appearance],body[data-page] #nav-debug{display:none}
 body[data-page] #top-nav [data-more][aria-expanded=true]+#nav-debug{display:block;position:absolute;top:100%;right:0;min-width:124px;min-height:48px;background:#171922;color:white;border:1px solid #ffffff22;border-radius:10px;font-size:14px}
 .pages-skip{position:fixed;top:0;left:12px;background:white;color:black;padding:12px;z-index:12;transform:translateY(-130%)}
@@ -116,16 +116,18 @@ body[data-page] #note{margin:0 0 4px}
 @media(min-width:1340px){body[data-page=shop]:has(.side-empty) #grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:1080px){
   body[data-page] header .row{height:56px;gap:8px}
+  body[data-page] header .mark,body[data-page] header .tools #account-link,body[data-page] header #bag{min-height:44px}
+  body[data-page] header .tools #account-link{min-width:44px}
   body[data-page] header #theme-toggle{display:none}
   body[data-page] #top-nav .nav-options{display:contents}
   body[data-page] #top-nav [data-more]{display:none}
   body[data-page] .pages-open #top-nav :is([data-appearance],#nav-debug){display:flex;align-items:center;min-height:48px;padding:0 13px;font:660 14px Inter,system-ui,sans-serif;text-align:left;color:#e9ebf2;border-radius:8px}
   body[data-page] .pages-open #top-nav #nav-debug{color:#b0b5c4}
-  body[data-page] #pages-toggle{display:inline-grid;place-items:center;border-radius:10px;flex:none;width:42px;height:42px;color:white;margin-left:-8px}
+  body[data-page] #pages-toggle{display:inline-grid;place-items:center;border-radius:10px;flex:none;width:44px;height:44px;color:white;margin-left:-8px}
   body[data-page] #pages-toggle[aria-expanded=true]{background:#30323d}
   body[data-page] #top-nav{display:none}
   body[data-page] .pages-open #top-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#101218;color:white;
-    border-bottom:1px solid #ffffff25;gap:4px;padding:10px var(--pad) 18px;box-shadow:0 18px 32px #0006;position:absolute;left:0;right:0;top:100%;max-height:calc(100dvh - 104px);overflow:auto}
+    border-bottom:1px solid #ffffff25;gap:4px;padding:10px var(--pad) 18px;box-shadow:0 18px 32px #0006;position:absolute;left:0;right:0;top:100%;max-height:calc(100vh - 104px);max-height:calc(100dvh - 104px);overflow:auto;overscroll-behavior-y:contain}
   body[data-page] #top-nav a,body[data-page] #top-nav .nav-account{display:flex;align-items:center;min-height:48px;justify-content:flex-start;padding:0 13px;color:#e9ebf2;font-size:15px;border-radius:8px}
   body[data-page] #top-nav a[aria-current]{background:#431924;color:white}
   body[data-page] #top-nav a[aria-current]:after{height:auto;width:3px;inset:10px auto 10px 0}
