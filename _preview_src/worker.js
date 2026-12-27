@@ -1750,6 +1750,33 @@ const sampleStyles=`
 @media(max-width:956px){#grid[data-anime=true] .cap-copy{display:none}}
 @media(max-width:662px){#grid[data-anime=true]{gap:10px}#grid[data-anime=true] .ref-card .card .picture{aspect-ratio:1}#grid[data-anime=true] .ref-card .card .desc{padding:9px;gap:5px}#grid[data-anime=true] .ref-card .card .desc strong{font-size:16px}#grid[data-anime=true] .ref-card .card .desc small{font-size:9px;letter-spacing:.02em}#grid[data-anime=true] .ref-card .tile{padding:0 7px 8px}#grid[data-anime=true] .ref-card .review-label{padding:8px;font-size:11px}#grid[data-anime=true] .ref-card .tile .cta{padding:8px 6px;font-size:12px}}`;
 const heroFilm="/assets/hero-duel.mp4";
+// The static asset binding returns the entire MP4 even for Safari's initial
+// two-byte probe. Slice only this fixed, hash-checked preview clip (< 800 KB).
+async function previewFilm(req,env){
+  const range=req.method==="GET"&&/^bytes=(\d*)-(\d*)$/i.exec((req.headers.get("Range")||"").trim());
+  const partial=range&&(range[1]||range[2]);
+  const asset=await env.ASSETS.fetch(partial?new Request(reviewHost+heroFilm,{headers:{"Accept-Encoding":"identity"}}):req);
+  const headers=new Headers(asset.headers);
+  headers.set("X-Robots-Tag","noindex, nofollow");
+  const full=()=>new Response(asset.body,{status:asset.status,headers});
+  if(asset.status!==200||!/^video\/mp4\b/i.test(headers.get("Content-Type")||""))return full();
+  headers.set("Accept-Ranges","bytes");
+  if(!partial)return full();
+  const validator=req.headers.get("If-Range");
+  if(validator&&(validator.startsWith("W/")||
+    (validator!==headers.get("ETag")&&validator!==headers.get("Last-Modified"))))return full();
+  const data=await asset.arrayBuffer(),size=data.byteLength;
+  const start=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]));
+  const end=range[1]&&range[2]?Math.min(size-1,Number(range[2])):size-1;
+  if(start>=size||start>end){
+    headers.set("Content-Range","bytes */"+size);
+    headers.delete("Content-Length");
+    return new Response(null,{status:416,headers});
+  }
+  headers.set("Content-Range","bytes "+start+"-"+end+"/"+size);
+  headers.set("Content-Length",String(end-start+1));
+  return new Response(new Uint8Array(data,start,end-start+1),{status:206,headers});
+}
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
@@ -1959,6 +1986,7 @@ export default {
       if (!["GET","HEAD"].includes(req.method)) return reply(405);
       return previewHome(req,env,url);
     }
+    if(PREVIEW&&url.pathname===heroFilm)return previewFilm(req,env);
     const asset=await env.ASSETS.fetch(req);
     if (!PREVIEW) return asset;
     const response=new Response(asset.body,asset);

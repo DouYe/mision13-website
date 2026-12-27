@@ -485,6 +485,60 @@ test("Silent duel and assembly assets stay in the canonical review UI",async()=>
   assert.equal(atlas.readUIntLE(27,3)+1,6*360);
 });
 
+test("The preview duel supports phone playback probes and seeking, without exposing it on the shop",async()=>{
+  const path="/assets/hero-duel.mp4",clip=readFileSync(new URL("../../_preview_src"+path,import.meta.url));
+  const tag='"test-duel"',date="Sun, 27 Dec 2026 22:00:00 GMT";
+  let reads=0;
+  const env={ASSETS:{async fetch(req){
+    reads++;
+    assert.equal(new URL(req.url).pathname,path);
+    return new Response(req.method==="HEAD"?null:clip,{headers:{
+      "Content-Type":"video/mp4","Content-Length":String(clip.length),ETag:tag,"Last-Modified":date
+    }});
+  }}};
+  const request=(range,validator,method="GET",origin=url)=>{
+    const headers={};
+    if(range)headers.Range=range;
+    if(validator)headers["If-Range"]=validator;
+    return canonicalWorker.fetch(new Request(origin+path,{method,headers}),env,{});
+  };
+  for(const [range,start,end,validator] of [
+    ["bytes=0-1",0,1],["bytes=700-731",700,731,tag],["bytes=283-",283,clip.length-1,date],
+    ["bytes=-16",clip.length-16,clip.length-1],["bytes=1-999999",1,clip.length-1],
+    ["bytes=-999999",0,clip.length-1],["bytes=0-0",0,0]
+  ]){
+    const r=await request(range,validator);
+    assert.equal(r.status,206,range);
+    assert.equal(r.headers.get("Content-Type"),"video/mp4");
+    assert.equal(r.headers.get("Accept-Ranges"),"bytes");
+    assert.equal(r.headers.get("Content-Range"),"bytes "+start+"-"+end+"/"+clip.length);
+    assert.equal(r.headers.get("Content-Length"),String(end-start+1));
+    assert.match(r.headers.get("X-Robots-Tag"),/noindex/);
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(clip.subarray(start,end+1)));
+  }
+  for(const range of ["bytes="+clip.length+"-","bytes=-0","bytes=25-12"]){
+    const r=await request(range);
+    assert.equal(r.status,416);
+    assert.equal(r.headers.get("Content-Range"),"bytes */"+clip.length);
+    assert.equal((await r.arrayBuffer()).byteLength,0);
+  }
+  for(const [range,validator] of [[null],["bytes=-"],["bytes=0-1,5-6"],["bytes=0-1",'"older"'],["bytes=0-1","W/"+tag]]){
+    const r=await request(range,validator);
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get("Content-Range"),null);
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(clip));
+  }
+  const head=await request("bytes=0-1",null,"HEAD");
+  assert.equal(head.status,200);
+  assert.equal(head.headers.get("Accept-Ranges"),"bytes");
+  assert.equal(head.headers.get("Content-Length"),String(clip.length));
+  assert.equal(head.body,null);
+  const before=reads;
+  assert.equal((await request("bytes=0-1",null,"GET","https://m13-storefront.internal")).status,404);
+  assert.equal((await request("bytes=0-1",null,"POST")).status,404);
+  assert.equal(reads,before);
+});
+
 test("The public asset proxy cannot serve the two motion assets or game gallery images",async()=>{
   const seen=[];
   const env={ASSETS:{async fetch(req){
