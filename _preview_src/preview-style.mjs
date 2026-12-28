@@ -262,6 +262,24 @@ body[data-page] .panel-topline.is-titled+#panel :is(.product,.checkout)>small:fi
 body[data-page] dialog:has(.panel-topline.is-titled){scroll-padding-block:calc(var(--panel-top,54px) + 8px) calc(var(--purchase-space,86px) + env(safe-area-inset-bottom))}
 body[data-page] dialog:has(#panel .product) :is(#close,.actions .wish){min-width:44px;min-height:44px}
 @media(min-width:860px){body[data-page] .panel-topline.is-titled+#panel .gallery{top:var(--panel-top,54px)}body[data-page] .panel-topline.is-titled+#panel .inner.product{padding-top:18px}}
+/* A stale option link never doubles as a quick-add for the first available color. */
+body[data-page] #panel .choose-panel{padding:16px 18px max(14px,env(safe-area-inset-bottom));color:var(--ink);min-width:0}
+.choose-panel .choice-summary{display:flex;gap:16px;align-items:center;margin-bottom:18px}
+body[data-page] #panel .choose-panel .choice-summary .picture{display:grid;place-items:center;flex:0 0 clamp(66px,22vw,108px);height:clamp(82px,27vw,128px);background:#09090d;border-radius:12px;overflow:hidden}
+.choose-panel :is(.choice-summary,.choice-thumb) :is(img,svg){width:100%;height:100%;object-fit:contain;min-height:0;max-height:100%;transition:none;transform:none}
+.choose-panel .choice-summary .set-name{display:block;background:none;border:0;text-align:left;padding:0;margin:0;color:var(--text);font:750 18px/1.25 Inter,sans-serif}
+.choose-panel .choice-summary p{margin:5px 0 0;color:var(--muted);font-size:15px;line-height:1.4}
+.choose-panel .choice-summary p:focus{outline:none;box-shadow:inset 3px 0 0 var(--hot);padding-left:10px}
+.choose-panel h3{margin:0 0 10px;font:700 14px/1.4 Inter,sans-serif;color:var(--text)}
+body[data-page] #panel .choose-panel .choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(123px,100%),1fr));gap:9px;margin:0}
+body[data-page] #panel .choose-panel .choice-grid:has(>button:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-page] #panel .choose-panel :is(.choice-grid,.choice-return) button{display:flex;align-items:center;justify-content:flex-start;gap:9px;min-width:0;min-height:58px;height:auto;border-radius:12px;background:var(--surface);border:1px solid var(--border-hi);text-align:left;white-space:normal;color:var(--ink);padding:5px 8px 5px 5px;font:650 13px/1.25 Inter,sans-serif;overflow-wrap:anywhere}
+.choose-panel .choice-thumb{display:grid;place-items:center;flex:0 0 42px;height:48px;overflow:hidden;background:#08080b;border-radius:8px}
+body[data-page] #panel .choose-panel .choice-return button{margin-top:12px;width:100%;color:var(--hot)}
+body[data-page] #panel .choose-panel button:hover{border-color:var(--hot)}
+body[data-page] #panel .choose-panel button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+body[data-page] #panel .choose-panel .continue{display:block;min-height:44px;margin:12px auto 0;background:none;color:var(--text);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+body[data-page] dialog:has(.choose-panel){scroll-padding-bottom:12px}
 .page-sheet{padding:clamp(32px,5.2vw,76px) 0 20px;color:var(--ink);margin:auto}
 .page-sheet h1{color:var(--ink);font:700 clamp(36px,4.7vw,68px)/1.03 Chakra,Inter,sans-serif;text-transform:uppercase;letter-spacing:-.046em;margin:10px 0 16px;overflow-wrap:anywhere;text-wrap:balance}
 .page-sheet h2{font:730 clamp(19px,2vw,24px)/1.25 Inter,system-ui,sans-serif;letter-spacing:-.035em;margin:0}

@@ -336,11 +336,79 @@ export function offerHeadline(active,language,timer) {
   return titles.join(" + ")+" · "+label+' <time data-end="'+iso+'">'+timer(iso)+'</time>';
 }
 
+// Resolve an unavailable or retired option before the normal picker can
+// replace it with the first active color. A partial or unknown URL is never
+// rendered or reused as an option. Choosing an alternative opens its details.
+export function optionRecovery({p,code,related,format,lang,market,limit,photo,tr}){
+  if(!code||!p.choices?.length)return null;
+  const requested=p.choices.find(x=>x.code===code);
+  if(requested&&(requested.limit??p.limit)>0)return null;
+  const other=related?.choices.find(x=>x.code===code);
+  const safe=value=>String(value).replaceAll("&","&amp;").replaceAll("<","&lt;")
+    .replaceAll(">","&gt;").replaceAll('"',"&quot;");
+  const blocked=p.blockedMarkets?.includes(market);
+  const options=p.choices.filter(x=>limit(p,x.code)>0);
+  const variant=requested||other;
+  const label=variant?safe(variant.label[lang]):"";
+  const title=[format,requested?label:""].filter(Boolean).join(" · ");
+  const reason=blocked?
+    tr("This product is unavailable for this destination.","Este producto no está disponible para este destino."):
+    requested?tr("This option is currently unavailable.","Esta opción no está disponible por ahora."):
+    other?tr(label+" isn’t available in this format.",label+" no está disponible en esta presentación."):
+    tr("This link no longer matches an option.","Este enlace ya no corresponde a una opción.");
+  const button=(item,x,returning=false)=>{
+    const previous=related?.id==="new-figure-kit"?tr("View kit","Ver kit"):tr("View assembled figure","Ver figura armada");
+    const text=returning?previous+" · "+safe(x.label[lang]):safe(x.label[lang]);
+    const shown=x.photo?'<span class="choice-thumb">'+photo(x.photo,"",true)+'</span>':"";
+    return '<button type="button" data-available-for="'+safe(item.id)+'" data-size="'+safe(x.code)+'">'+shown+'<span>'+text+'</span></button>';
+  };
+  const canReturn=other&&limit(related,other.code)>0;
+  return {
+    route:p.id+"/"+(requested||other?variant.code:"choose"),
+    html:'<div class="inner product choose-panel"><h2 id="panel-title">'+safe(p.title[lang])+'</h2>'+
+      '<div class="choice-summary">'+(requested?.photo?'<div class="picture">'+photo(requested.photo,"",true)+'</div>':"")+
+      '<div><b class="set-name">'+title+'</b><p role="status" tabindex="-1">'+reason+'</p></div></div>'+
+      (options.length?'<h3>'+tr("Choose an available option","Elige una opción disponible")+'</h3><div class="sizes choice-grid">'+
+      options.map(x=>button(p,x)).join("")+'</div>':"")+
+      (canReturn?'<div class="choice-return">'+button(related,other,true)+'</div>':"")+
+      '<button type="button" class="continue" data-back>'+tr("Back to shop","Volver a la tienda")+'</button></div>'
+  };
+}
+
 // Work with trusted source in the same way as routedController. Only replace
 // complete, unique anchors. Never feed query strings or shopper data to this.
 // Missing anchors keep the legacy implementation and fail the release tests.
 function adaptCatalog(start) {
   const parts=[
+    ["function resetLink(hash=\"\",open=false){",
+     `function recoverOption(p,code){
+        if(!code||ext?.isDebug?.()||trio(p,code)||code==="pick"&&p===single&&palette.length)return false;
+        const related=p===built?single:p===single?built:null;
+        const format=p===built?tr("Assembled","Armada"):p===single?tr("Kit + stand","Kit con soporte"):"";
+        const data=(${optionRecovery})({p,code,related,format,lang:l,market:m,limit:lineLimit,photo:photoTag,tr});
+        if(!data)return false;
+        selected=null;
+        resetLink(data.route,true);
+        show(data.html);
+        panel.querySelector(".choose-panel [role=status]")?.focus({preventScroll:true});
+        return true;
+      }
+      function resetLink(hash="",open=false){`],
+    ["if(size&&(choice(p,size)||trio(p,size)))sizes.set(id,size);",
+     "if(recoverOption(p,size))return;if(size&&(choice(p,size)||trio(p,size)))sizes.set(id,size);"],
+    ["if(a.format&&family(selected)){",
+     `if(a.availableFor&&a.size&&el.closest(".choose-panel")){
+        const item=byId.get(a.availableFor);
+        if(!item||!choice(item,a.size)||!lineLimit(item,a.size))return;
+        sizes.set(item.id,a.size);list();detail(item);
+        $("#close")?.focus({preventScroll:true});return;
+      }
+      if(a.format&&family(selected)){`],
+    ["if(selected!==packs&&target!==packs&&choice(target,code)?.limit)sizes.set(target.id,code);",
+     `if(selected!==packs&&target!==packs&&choice(selected,code)&&recoverOption(target,code))return;
+      if(selected!==packs&&target!==packs&&choice(target,code)?.limit)sizes.set(target.id,code);`],
+    ['!panel.querySelector("[data-identity],.shop-panel,.dbg-modal,.member-panel")',
+     '!panel.querySelector("[data-identity],.shop-panel,.dbg-modal,.member-panel,.choose-panel")'],
     ["refreshDetail:()=>selected&&detail(selected,false)",
      'refreshDetail:()=>dialog.open&&panel.querySelector(".checkout")?review():selected&&detail(selected,false)'],
     ["tr(\"Launch −15% + New Year −10% · Ends in \",\"Lanzamiento −15% + Año Nuevo −10% · Termina en \")+'<time data-end=\"'+live[0].endUtc+'\">'+timer(live[0].endUtc)+'</time>'",`(${offerHeadline})(live,l,timer)`],

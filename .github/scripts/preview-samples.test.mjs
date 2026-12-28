@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
 import {renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
-import {memberDeliveryNote,offerHeadline} from "../../_preview_src/preview-pages.mjs";
+import {memberDeliveryNote,offerHeadline,optionRecovery} from "../../_preview_src/preview-pages.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -476,6 +476,42 @@ test("Each English and Spanish review page returns the same real catalog, accoun
       }
     }
   }
+});
+
+test("Sold-out color links keep the requested color and offer only actual alternatives",()=>{
+  const label=en=>({en,es:en+" ES"});
+  const color=(code,stock)=>({code,limit:stock,label:label(code),photo:code+".jpg"});
+  const base={id:"new-squad-base",title:label("Base 13"),choices:[color("red",1),color("blue",0),color("green",0)]};
+  const kit={id:"new-figure-kit",title:label("Base 13"),choices:[color("red",4),color("gray",3)]};
+  const open=(code,extra={})=>optionRecovery({p:base,code,related:kit,lang:"en",market:"USD",format:"Assembled",
+    limit:(p,k)=>p.choices.find(x=>x.code===k).limit,photo:file=>'<img src="'+file+'">',tr:en=>en,...extra});
+  for(const code of ["","red",undefined])assert.equal(open(code),null);
+  const blocked=open("green");
+  assert.equal(blocked.route,"new-squad-base/green");
+  assert.match(blocked.html,/green\.jpg/);
+  assert.match(blocked.html,/Assembled · green/);
+  assert.match(blocked.html,/This option is currently unavailable/);
+  assert.match(blocked.html,/data-size="red"/);
+  assert.doesNotMatch(blocked.html,/data-size="(blue|green)"|data-add|data-checkout|aria-pressed="true"/);
+  const noFormat=open("gray");
+  assert.equal(noFormat.route,"new-squad-base/gray");
+  assert.match(noFormat.html,/View kit · gray/);
+  assert.match(noFormat.html,/gray isn’t available in this format/);
+  assert.match(noFormat.html,/data-available-for="new-figure-kit" data-size="gray"/);
+  const stale=open('"unknown"><x-test>');
+  assert.equal(stale.route,"new-squad-base/choose");
+  assert.doesNotMatch(stale.html,/x-test|unknown|data-add/);
+  const mx=open("blue",{lang:"es",market:"MXN",p:{...base,blockedMarkets:["MXN"]},tr:(en,es)=>es,limit:()=>0});
+  assert.match(mx.html,/no está disponible para este destino/);
+  assert.doesNotMatch(mx.html,/data-size|data-add|data-checkout/);
+});
+test("Only enriched preview guards retired links, format changes and alternative selection",async()=>{
+  const html=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  for(const anchor of ["function recoverOption(","if(recoverOption(p,size))return","recoverOption(target,code)","if(a.availableFor&&a.size","if(!item||!choice(item,a.size)||!lineLimit(item,a.size))return","sizes.set(item.id,a.size);list();detail(item)"]){
+    assert.ok(html.includes(anchor),anchor);
+  }
+  const prod=await (await get(canonicalWorker,"https://m13-storefront.internal/?lang=en&currency=USD")).text();
+  assert.doesNotMatch(prod,/function recoverOption\(|choice-summary|choose-panel|data-available-for/);
 });
 
 test("Help has a localized account link and one public mailbox with no order or session data",async()=>{
