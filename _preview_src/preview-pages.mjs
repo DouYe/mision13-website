@@ -11,8 +11,7 @@ export function withShopHelp(overlay) {
     const help=(${storeHelp})(api);
     const core=(${overlay.client})({...api,help});
     return {...core,
-      mountHeader(...args){core.mountHeader(...args);help.mount();},
-      renderBrand(...args){core.renderBrand(...args);help.faq();}
+      mountHeader(...args){core.mountHeader(...args);help.mount();}
     };
   }`;
   return {...overlay,client,styles:overlay.styles+helpStyle};

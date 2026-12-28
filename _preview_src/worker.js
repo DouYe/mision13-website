@@ -890,7 +890,7 @@ async function reviewRoute(req,url){
 }
 
 // Owner-authenticated canonical storefront overlay. Operational details load ONLY after server auth.
-function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup,items,show,render,detailById,refreshDetail,getClock,setClock,getIdentity,setIdentity,quoteItem,promoRegular,money,lineLimit}){
+function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup,items,show,render,detailById,refreshDetail,getClock,setClock,getIdentity,setIdentity,quoteItem,promoRegular,money,lineLimit,help}){
   const route=setup.publicStore?"":location.pathname.replace(/\/$/,"");
   let debugOn=false,promoPreview=false,debugData=null,debugErr="",busy=false,squadIdx=0;
   const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -1197,7 +1197,9 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       '<section class="brand-sec" id="faq"><div class="sec-head"><p class="sec-kicker">'+tr("STRAIGHT ANSWERS","RESPUESTAS CLARAS")+'</p><h2>'+tr("Frequently Asked Questions","Preguntas Frecuentes")+'</h2></div><div class="faq-list">'+
       (b.faq[L]||[]).map((item,i)=>'<details class="faq-item"'+(i===0?' open':'')+'><summary>'+esc(item.q)+'</summary><p>'+esc(item.a)+'</p></details>').join("")+
       '</div></section>';
-    if(!setup.publicStore){mountVisualLab(host,b);mountCommunityPreview(host);}
+    // Switching characters rebuilds the FAQ outside the main page render.
+    if(setup.publicStore)help?.faq();
+    else{mountVisualLab(host,b);mountCommunityPreview(host);}
   }
   const banner=()=>!debugOn?"":(promoPreview&&!setup.shopifyPromoSynced?
     tr("OWNER CAMPAIGN PREVIEW (#3+#5) · Customer mode & live checkout still charge current catalog prices until synced","VISTA PREVIA DE CAMPAÑA (#3+#5) · El modo cliente y el pago actual mantienen los precios vigentes hasta sincronizar"):
