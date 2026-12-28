@@ -255,6 +255,7 @@ export function memberDeliveryNote(subtotal,regular,applied,fee,threshold,scale,
 // Missing anchors keep the legacy implementation and fail the release tests.
 function adaptCatalog(start) {
   const parts=[
+    ["panel.innerHTML=html;","panel.innerHTML=html;ext?.syncPanelHeading?.();"],
     ['canonical&&filter==="figures"&&baseActive===packs?',
      'canonical&&(filter==="figures"||filter==="all")&&baseActive===packs?'],
     // Read the same option that supplied the photo, even when unavailable
@@ -335,6 +336,42 @@ function shopPages(api, core, startMotion, createTools) {
   const main = $("main#top"), hero = $(".brand-hero"), catalog = $("#new"), content = $("#brand-sections");
   const header = $("header"),nav = $("#top-nav"),tools = $(".tools"),footer = $("main footer");
   const services=createTools({api,core,content,escape});
+  // Keep the native close button and the original heading/label relationship.
+  // One opaque header spans the sheet so a tap on a color or pack can't also
+  // land on the close button. Read only public product and cart titles.
+  const dismiss=$("#close");
+  const bar=document.createElement("div");
+  bar.className="panel-topline";
+  const repeat=document.createElement("div");
+  repeat.className="panel-summary";
+  const label=document.createElement("strong"),selection=document.createElement("span");
+  label.setAttribute("aria-hidden","true");
+  selection.id="sheet-choice";
+  repeat.append(label,selection);
+  dismiss.before(bar);
+  bar.append(repeat,dismiss);
+  function syncPanelHeading(){
+    const title=api.panel.querySelector(".inner:is(.product,.checkout) > #panel-title");
+    label.textContent=title?.textContent?.trim()||"";
+    bar.classList.toggle("is-titled",!!label.textContent);
+    const product=title?.closest(".product");
+    if(!product){selection.textContent="";return;}
+    const pressed=group=>product.querySelector(group+' button[aria-pressed="true"]');
+    const size=pressed(".pack-count")?.getAttribute("aria-label");
+    const format=pressed(".formats")?.textContent.trim();
+    const variant=pressed(".sizes")||product.querySelector(".set-name");
+    const slots=Array.from(product.querySelectorAll(".slot-row button span"),node=>node.textContent.trim());
+    const hint=slots.length?slots.join(" · "):variant?.textContent.trim();
+    selection.textContent=[size||format,hint].filter(Boolean).join(" · ");
+    const action=product.querySelector(".actions [data-add]");
+    if(action&&selection.textContent)action.setAttribute("aria-describedby",selection.id);
+  }
+  if(typeof ResizeObserver!=="undefined"){
+    new ResizeObserver(entries=>{
+      const height=Math.ceil(entries[0]?.target.offsetHeight||0);
+      if(height)dialog.style.setProperty("--panel-top",height+"px");
+    }).observe(bar);
+  }
   const links = document.createElement("aside");
   links.className = "channel-ribbon";
   main.insertBefore(links,hero);
@@ -907,21 +944,37 @@ function shopPages(api, core, startMotion, createTools) {
     }
     return result;
   }
-  let lastPack="",packY=0;
+  // A format change replaces the product tile. Keep only a catalog ID and
+  // which of its two buttons opened the sheet, never a detached DOM node.
+  let lastPack="",lastItem="",fromOptions=false,packY=0;
   function rememberOrigin(state){
     if(!state?.dropPanel)return;
-    const {preset,openedY}=state;
-    const valid=Number.isFinite(openedY)&&openedY>=0&&api.byId.get("new-multicolor")?.choices?.some(v=>v.code===preset);
-    lastPack=valid?preset:"";packY=valid?openedY:0;
+    const {preset,openedY,tile,options}=state;
+    const validY=Number.isFinite(openedY)&&openedY>=0;
+    lastPack=validY&&api.byId.get("new-multicolor")?.choices?.some(v=>v.code===preset)?preset:"";
+    lastItem=!lastPack&&validY&&api.byId.has(tile)?tile:"";
+    fromOptions=!!lastItem&&options===true;
+    packY=lastPack||lastItem?openedY:0;
   }
   rememberOrigin(history.state);
-  const packOrigin=()=>lastPack?{preset:lastPack,openedY:packY}:{};
-  const priorPackY=()=>lastPack?packY:null;
-  grid.addEventListener("click",event=>{
-    const option=event.target.closest?.("button[data-pack-option]");
+  const packOrigin=()=>lastPack?{preset:lastPack,openedY:packY}:lastItem?{tile:lastItem,options:fromOptions,openedY:packY}:{};
+  const priorPackY=()=>lastPack||lastItem?packY:null;
+  main.addEventListener("click",event=>{
+    if(dialog.open)return;
+    const option=event.target.closest?.("button[data-pack-option],button[data-detail]");
     lastPack=option?.dataset.packOption||"";
+    lastItem=option?.dataset.detail||"";
+    fromOptions=!!option?.classList.contains("lead-options");
     packY=window.scrollY;
-  });
+  },true);
+  function findTile(id,options){
+    const base=[setup.baseId,"new-figure-kit","new-multicolor"];
+    const cards=[...leadCard.querySelectorAll("button.card[data-detail]"),...grid.querySelectorAll("button.card[data-detail]")];
+    const tile=cards.find(b=>b.dataset.detail===id)||(base.includes(id)&&cards.find(b=>base.includes(b.dataset.detail)));
+    if(tile)return options&&leadCard.contains(tile)?leadCard.querySelector(".lead-options")||tile:tile;
+    // If the last entry was unsaved from the Saved view, its tile no longer exists.
+    return filters.querySelector('[data-filter="saved"][aria-pressed="true"]');
+  }
   // The original hash router restores one Y position when leaving a panel.
   // Clamp that same scroll once, after the filtered catalog has rebuilt.
   function packScroll(requested,top,height,head,foot,screen){
@@ -930,11 +983,15 @@ function shopPages(api, core, startMotion, createTools) {
     return Math.min(start,Math.max(requested,end));
   }
   function returnToPack(y){
-    const code=lastPack;
-    lastPack="";
-    if(!code||current!=="shop"||dialog.open||history.state?.dropPanel)return false;
-    const pack=[...grid.querySelectorAll("[data-pack-option]")].find(el=>el.dataset.packOption===code);
-    if(!pack||![document.body,catalog,pack].includes(document.activeElement))return false;
+    const code=lastPack,item=lastItem,options=fromOptions;
+    lastPack=lastItem="";fromOptions=false;
+    if(!(code||item)||current!=="shop"||dialog.open||history.state?.dropPanel)return false;
+    const pack=code?[...grid.querySelectorAll("[data-pack-option]")].find(el=>el.dataset.packOption===code):findTile(item,options);
+    const active=document.activeElement;
+    // Back may close the modal one animation frame before the browser blurs
+    // its last button. Preserve intentional focus elsewhere on the page.
+    if(!pack||(![document.body,catalog,pack].includes(active)&&!dialog.contains(active)&&
+      !(item&&leadCard.contains(active)&&leadCard.contains(pack)&&active.matches("[data-detail]"))))return false;
     const shelf=pack.closest(".shelf-items");
     if(shelf){
       const r=shelf.getBoundingClientRect(),tile=pack.getBoundingClientRect();
@@ -1191,7 +1248,7 @@ function shopPages(api, core, startMotion, createTools) {
     if(old!==current||(!dialog.open&&current==="shop"&&location.hash==="#new")){
       const destination=current;
       requestAnimationFrame(()=>{
-        if(destination!==current||dialog.open||lastPack)return;
+        if(destination!==current||dialog.open||lastPack||lastItem)return;
         if(old===current&&location.hash==="#new")catalog.scrollIntoView({block:"start",behavior:"instant"});
         else if(Number.isFinite(e.state?.pagesY))window.scrollTo({top:e.state.pagesY,behavior:"instant"});
         else if(current==="shop"&&location.hash==="#new")catalog.scrollIntoView({block:"start",behavior:"instant"});
@@ -1246,5 +1303,5 @@ function shopPages(api, core, startMotion, createTools) {
   });
   // Only supported formats use the purchase dialog. The old sample review
   // editor and simulated price ladder have no place in a shopping flow.
-  return {...core,returnToPack,packOrigin,priorPackY,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
+  return {...core,syncPanelHeading,returnToPack,packOrigin,priorPackY,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
 }

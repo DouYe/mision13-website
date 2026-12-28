@@ -114,6 +114,7 @@ body[data-page]:not([data-page=shop]) main.wrap{width:100%;max-width:1232px;marg
 body[data-page]:not([data-page=shop]) #note{display:none}
 body[data-page] #brand-sections{min-height:min(62vh,770px)}
 body[data-page] main footer{margin:50px auto 0;padding:24px 0 32px;line-height:1.7;text-align:left;border-top:1px solid var(--border);color:var(--muted);font-size:12px}
+body[data-page] main footer>a{display:inline-flex;align-items:center;min-height:34px;vertical-align:middle;text-underline-offset:3px}
 body[data-page] .pages-footer{display:flex;gap:4px clamp(12px,1.6vw,24px);flex-wrap:wrap;align-items:center;padding:0 0 14px}
 body[data-page] .pages-footer a,body[data-page] .pages-footer button{display:inline-flex;align-items:center;min-height:38px;font-size:13px;font-weight:660;text-decoration:none;background:transparent;color:var(--ink);border:0;padding:0}
 body[data-page] .pages-footer button{margin-left:auto;color:var(--muted);font-size:11px}
@@ -211,9 +212,26 @@ body[data-page] #note{margin:0 0 4px}
 }
 
 /* Pages use the shop's existing typography and theme variables. */
-/* Reserve the close control and the sticky price bar when tabbing through options. */
-body[data-page] dialog:has(#panel .product){scroll-padding-block:60px calc(var(--purchase-space,86px) + env(safe-area-inset-bottom))}
+/* The old floating close button could cover a pack or the photo caption.
+   Keep it and the product title together, clear of the actual scroll surface. */
+body[data-page] .panel-topline{display:contents}
+body[data-page] .panel-topline:not(.is-titled) .panel-summary,body[data-page] .panel-summary span:empty{display:none}
+body[data-page] .panel-topline.is-titled{position:sticky;inset-block-start:0;z-index:5;display:flex;align-items:center;gap:12px;padding:4px 8px 4px 17px;background:#17191e;color:var(--ink);border-bottom:1px solid var(--line)}
+html[data-theme=light] body[data-page] .panel-topline.is-titled{background:var(--surface)}
+body[data-page] .panel-summary{min-width:0;overflow-wrap:anywhere;display:grid;gap:1px}
+body[data-page] .panel-summary strong{font:730 18px/1.17 Chakra,Inter,sans-serif;letter-spacing:-.025em}
+body[data-page] .panel-summary span{font:550 12px/1.32 Inter,sans-serif;color:var(--muted)}
+body[data-page] .panel-topline.is-titled+#panel .inner.product .actions{margin-inline:-17px;padding-inline:17px}
+@media(max-width:374px) and (max-height:640px){
+  body[data-page] .panel-topline.is-titled+#panel .gallery .picture:not(.trio-stage){height:clamp(144px,29dvh,187px)}
+  body[data-page] .panel-topline.is-titled+#panel .product .option-label{margin-block:7px}
+}
+body[data-page] .panel-topline.is-titled #close{position:static;margin:0 0 0 auto;flex:0 0 44px;min-width:44px;height:44px;min-height:44px}
+body[data-page] .panel-topline.is-titled+#panel :is(.product,.checkout)>#panel-title{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap;margin:0;padding:0}
+body[data-page] .panel-topline.is-titled+#panel :is(.product,.checkout)>small:first-child{display:none}
+body[data-page] dialog:has(.panel-topline.is-titled){scroll-padding-block:calc(var(--panel-top,54px) + 8px) calc(var(--purchase-space,86px) + env(safe-area-inset-bottom))}
 body[data-page] dialog:has(#panel .product) :is(#close,.actions .wish){min-width:44px;min-height:44px}
+@media(min-width:860px){body[data-page] .panel-topline.is-titled+#panel .gallery{top:var(--panel-top,54px)}body[data-page] .panel-topline.is-titled+#panel .inner.product{padding-top:18px}}
 .page-sheet{padding:clamp(32px,5.2vw,76px) 0 20px;color:var(--ink);margin:auto}
 .page-sheet h1{color:var(--ink);font:700 clamp(36px,4.7vw,68px)/1.03 Chakra,Inter,sans-serif;text-transform:uppercase;letter-spacing:-.046em;margin:10px 0 16px;overflow-wrap:anywhere;text-wrap:balance}
 .page-sheet h2{font:730 clamp(19px,2vw,24px)/1.25 Inter,system-ui,sans-serif;letter-spacing:-.035em;margin:0}

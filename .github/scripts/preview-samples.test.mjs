@@ -610,10 +610,43 @@ test("The cart explains the member shipping threshold only when the total rises"
   assert.match(show(3300,4400,0,599,3300),/2\.20 short/);
 });
 
+test("The product sheet keeps the active variant next to Close and clears it outside products",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const source=doc.match(/function syncPanelHeading\(\)\{[^]*?\r?\n  \}/)[0];
+  assert.doesNotMatch(source,/fetch\(|innerHTML|sessionStorage|\.click\(|shopEvent/);
+  const {runInNewContext}=await import("node:vm");
+  const label={},selection={id:"sheet-choice"},bar={classList:{toggle:(k,v)=>bar[k]=v}};
+  const attributes={},add={setAttribute:(k,v)=>{attributes[k]=v}};
+  const states={".actions [data-add]":add};
+  let slots=[],title=null;
+  const p={querySelector:k=>states[k]||null,querySelectorAll:k=>slots.map(textContent=>({textContent}))};
+  const panel={querySelector:()=>title};
+  const sync=runInNewContext("("+source+")",{api:{panel},bar,label,selection});
+  title={textContent:"Base 13",closest:()=>p};
+  const pressed=g=>g+' button[aria-pressed="true"]';
+  states[pressed(".formats")]={textContent:"Armada"};
+  states[pressed(".sizes")]={textContent:"Rojo"};
+  sync();
+  assert.equal(selection.textContent,"Armada · Rojo");
+  assert.equal(attributes['aria-describedby'],selection.id);
+  assert.equal(bar["is-titled"],true);
+  states[pressed(".sizes")].textContent="Azul";
+  sync();assert.equal(selection.textContent,"Armada · Azul");
+  states[pressed(".pack-count")]={getAttribute:()=>"3 figuras"};
+  slots=["Azul","Blanca","Azul"];
+  sync();assert.equal(selection.textContent,"3 figuras · Azul · Blanca · Azul");
+  slots=[];delete states[pressed(".sizes")];
+  states[".set-name"]={textContent:"Trío luminoso"};
+  sync();assert.equal(selection.textContent,"3 figuras · Trío luminoso");
+  title={textContent:"Tu bolsa",closest:()=>null};sync();
+  assert.equal(label.textContent,"Tu bolsa");assert.equal(selection.textContent,"");
+  title=null;sync();assert.equal(label.textContent,"");assert.equal(bar["is-titled"],false);
+});
+
 test("Only the routed preview synchronizes saves and compares actual preset offers",async()=>{
   const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
   const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
-  for(const anchor of ["helpDialog.open","Write a message","memberDeliveryNote","member-delivery-note","watchLocalSaves","componentRegular","a.packOption","bundle-option","packOptions(false)","bundle-colors","one-shown",'"1 of "+option.count+" shown"','"1 de "+option.count+" en foto"']){
+  for(const anchor of ["syncPanelHeading","panel-topline.is-titled","bar.append(repeat,dismiss)","helpDialog.open","Write a message","memberDeliveryNote","member-delivery-note","watchLocalSaves","componentRegular","a.packOption","bundle-option","packOptions(false)","bundle-colors","one-shown",'"1 of "+option.count+" shown"','"1 de "+option.count+" en foto"']){
     assert.ok(doc.includes(anchor),anchor);
     assert.ok(!prod.includes(anchor),anchor);
   }
@@ -633,6 +666,38 @@ test("Only the routed preview synchronizes saves and compares actual preset offe
   listeners.storage({key:"w"});assert.equal(updates,1);
   text="invalid";listeners.storage({key:"w"});assert.equal(updates,1);
   text=null;listeners.pageshow({persisted:true});assert.equal(saved.size,0);assert.equal(updates,2);
+});
+
+test("A changed Base 13 format restores the same control, including after Forward",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  const source=doc.match(/function findTile\([^]*?\r?\n  \}/)[0];
+  assert.doesNotMatch(prod,/function findTile\(|options:fromOptions/);
+  const {runInNewContext}=await import("node:vm");
+  const kit={dataset:{detail:"new-figure-kit"}},regular={dataset:{detail:"other"}},choice={},saved={};
+  let savedFilter=null;
+  const cards=[kit],shelf=[regular];
+  const leadCard={querySelectorAll:()=>cards,contains:b=>cards.includes(b),querySelector:()=>choice};
+  const find=runInNewContext("("+source+")",{
+    setup:{baseId:"built"},leadCard,grid:{querySelectorAll:()=>shelf},filters:{querySelector:()=>savedFilter}
+  });
+  assert.equal(find("built",false),kit);
+  assert.equal(find("built",true),choice);
+  assert.equal(find("new-multicolor",true),choice);
+  assert.equal(find("other",true),regular);
+  assert.equal(find("missing",false),null);
+  cards.pop();shelf.push(kit);
+  assert.equal(find("built",true),kit);
+  savedFilter=saved;shelf.pop();assert.equal(find("built",false),saved);
+  const remembered=doc.match(/function rememberOrigin\([^]*?\r?\n  \}/)[0];
+  const context={api:{byId:new Map([["built",{}]])},lastItem:"",lastPack:"",packY:0,fromOptions:false};
+  const remember=runInNewContext("("+remembered+")",context);
+  remember({dropPanel:true,tile:"built",options:true,openedY:300});
+  assert.equal(context.lastItem,"built");assert.equal(context.packY,300);assert.ok(context.fromOptions);
+  remember({dropPanel:true,tile:"missing",options:true,openedY:300});
+  assert.equal(context.lastItem,"");assert.equal(context.packY,0);assert.ok(!context.fromOptions);
+  remember({dropPanel:true,tile:"built",options:"true",openedY:-1});
+  assert.equal(context.lastItem,"");assert.equal(context.packY,0);
 });
 
 test("Restoring preset focus fits the sticky header and mobile bag in a single router scroll",async()=>{
