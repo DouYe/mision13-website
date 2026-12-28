@@ -366,7 +366,36 @@ body[data-page] dialog:has(.choose-panel){scroll-padding-bottom:12px}
 .gift-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .gift-grid label:only-child{grid-column:1/-1}
 @media(max-width:820px){.card-album{grid-template-columns:minmax(0,1fr);gap:24px;max-width:580px}.album-choices{gap:15px 12px;margin-top:14px}.album-print figcaption{margin-top:10px}.page-sheet .album-side h2{font-size:16px}.album-print figcaption strong{font-size:19px}.gift-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.page-fan-clips .pages-lead{margin-bottom:16px}
+.clip-call{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-bottom:24px}
+.clip-call .cta,.page-sheet .clip-request .pages-quiet{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;max-width:100%;width:auto;padding:11px 19px;font:700 15px/1.25 Inter,sans-serif;text-decoration:none;white-space:normal}
+.clip-call svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.clip-call small{color:var(--muted);font:560 13px/1.35 Inter,sans-serif}
+#clip-entry{max-width:1050px;scroll-margin-top:90px;border-radius:10px}
+#clip-entry:focus-visible{outline:2px solid var(--hot);outline-offset:5px}
+.page-sheet #clip-entry .pages-more,.pose-notes .pages-more{margin:4px 12px 0 0}
+.clip-request .pages-quiet{margin-inline-end:14px}
+.clip-guide{padding-top:15px;max-width:70ch}
 .lesson-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);gap:clamp(28px,5vw,72px);align-items:center;max-width:1050px}
+.pose-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:18px}
+.pose-choices button{display:flex;flex-flow:row wrap;justify-content:center;gap:3px 7px;align-items:center;min-height:45px;padding:6px 4px;font:670 14px/1.2 Inter,sans-serif;color:#edf0f7;background:#ffffff08;border:1px solid #ffffff2b;border-radius:10px;overflow-wrap:anywhere}
+.pose-choices button span{font:640 12px/1.2 ui-monospace,monospace;color:#ff96a6}
+.pose-choices button:hover{background:#ffffff15}
+.pose-choices button[aria-pressed=true]{background:#90203966;border-color:#ff546d;box-shadow:inset 0 -2px #ff546d}
+.pose-choices button[aria-pressed=true] span{color:#fff}
+.pose-notes [data-brief]{color:var(--ink);font-size:16px;line-height:1.45;margin:12px 0 6px;min-height:3em}
+.page-sheet .pose-notes ol{margin-bottom:4px}
+@media(max-width:520px){
+  .page-sheet.page-fan-clips{padding-top:22px}
+  .page-fan-clips .pages-lead h1{margin-bottom:8px}
+  .page-fan-clips .pages-lead p{margin-block:8px}
+  .clip-call{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:6px;margin-bottom:16px}
+  .clip-call .cta{width:100%}
+  .clip-call small{text-align:center}
+  .pose-choices button{flex-flow:column nowrap;font-size:13px;min-height:49px}
+  .pose-choices button span{font-size:11px}
+  .pose-choices{margin-bottom:13px}
+}
 .pose-book{background:radial-gradient(ellipse at 60% 100%,#35252f 0,transparent 80%),#121319;color:#f8fbff;min-width:0;border:1px solid #ffffff25;border-radius:20px;overflow:hidden;padding:clamp(15px,2.6vw,28px);box-shadow:0 12px 30px #0001}
 .pose-top,.pose-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .page-sheet .pose-top h2{font:700 clamp(18px,2.1vw,26px)/1.18 Chakra,Inter,system-ui,sans-serif;color:#fff}

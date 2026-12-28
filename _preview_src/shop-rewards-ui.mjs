@@ -15,7 +15,7 @@ export function cardGallery({tr,link,lead,content,rewardPanel,flags}){
     const plans=flags.cards?tr("Read the card requirements here before entering your private codes.","Revisa los requisitos antes de escribir tus códigos privados."):
       tr("The plan is one figure for six eligible cards. Keep your originals. The QR identifies the design only. Don’t share your code or a photo of the back.","El plan es una figura por seis tarjetas válidas. Guarda los originales. El QR solo identifica el diseño. No compartas tu código ni fotos del reverso.");
     const clips=flags.credit?tr("If our team has confirmed publication and sent you a private gift code, follow the delivery terms in that message.","Si confirmamos la publicación y te enviamos un código de regalo privado, consulta las condiciones de envío en ese mensaje."):
-      tr("We plan to give you a figure if we publish your eligible clip. We’ll confirm the terms before using it. This program hasn’t started yet.","Planeamos regalarte una figura si publicamos tu clip y cumple los requisitos. Confirmaremos las condiciones antes de usarlo. El programa aún no comienza.");
+      tr("If we offer a free figure for featuring your clip, we’ll agree on the figure and shipping with you in writing before we use it.","Si te ofrecemos una figura gratis por publicar tu clip, acordaremos contigo la figura y el envío por escrito antes de usarlo.");
     const rows=[
       [tr("Six collectible cards","Seis tarjetas coleccionables"),plans],
       [tr("A clip we feature","Un clip que publiquemos"),clips+" "+link("fan-clips")],

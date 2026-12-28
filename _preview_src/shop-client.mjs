@@ -23,13 +23,14 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
   const intake=allowed("clips")&&clipIntake?clipIntake({tr,lang,content,core,post,currentSignal:()=>controller.signal}):null;
   const gift=redemption&&(allowed("cards")||allowed("credit"))?redemption({tr,lang,content,core,flags,post,currentSignal:()=>controller.signal}):null;
   const picks=allowed("picks")&&communityPicks?communityPicks({api,core,post,allowed}):null;
+  const practice={};
   let book,stopLesson,album;
   function rewards(link,lead){
     album=cardGallery({tr,link,lead,content,rewardPanel:gift,flags:gift?flags:{}});
     return album.html();
   }
   function lesson(link,lead){
-    book=clipLesson({tr,link,lead,content,drawIntake:intake?.render});
+    book=clipLesson({tr,link,lead,content,drawIntake:intake?.render,inbox,memory:practice});
     return book.html();
   }
   function orderPanel(){
