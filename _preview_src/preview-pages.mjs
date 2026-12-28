@@ -3,6 +3,7 @@
 import {pageStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy} from "./preview-motion.mjs";
 import {customerTools} from "./shop-client.mjs";
+import {clipLesson,clipIntake} from "./shop-clips-ui.mjs";
 
 // Only the static contact controls and styles are shared. The preview renderer,
 // experiments and order data never become part of the public help component.
@@ -162,11 +163,26 @@ const profiles = [
   {id:"instagram", name:"Instagram", count:["115K","115 mil"], handle:"@mision13oficial", href:"https://www.instagram.com/mision13oficial/"}
 ];
 
+// The shared storefront controller is serialized verbatim for the public
+// site. Omit its retired lab, prototype upload controls, mock review writer
+// and proposed pack prices from the routed preview. Keep its return shape.
+// This transformation runs on trusted function source, never request data.
+function routedController(controller){
+  const source=String(controller);
+  const start=source.indexOf('let labMode="reyes",labIndex=0;');
+  const end=source.indexOf("const banner=()=>!debugOn",start);
+  if(start<0||end<start)return source;
+  const legacy=source.slice(start,end);
+  if(!["mountVisualLab","mountPackLadder","mountCommunityPreview","mountReviews","renderBrand"]
+    .every(name=>legacy.includes("function "+name+"(")))return source;
+  return source.slice(0,start)+"const mountPackLadder=null,mountReviews=null,renderBrand=()=>{};\n"+source.slice(end);
+}
+
 export function withShopPages(overlay,features={}) {
   if (!overlay?.setup?.canonical || overlay.setup.publicStore) return overlay;
   // Compose trusted functions only. The renderer serializes catalog data
   // separately as escaped JSON. No customer or query values enter script source.
-  const client = `api=>{const base=(${overlay.client})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,illustrate:(${armorStudy})}),(${customerTools}));}`;
+  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,illustrate:(${armorStudy})}),tools=>(${customerTools})({...tools,clipLesson:(${clipLesson}),clipIntake:${features.clips?`(${clipIntake})`:"null"}}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
 }
@@ -539,8 +555,7 @@ function shopPages(api, core, startMotion, createTools) {
   content.addEventListener("input",e=>{if(e.target.id==="answer-search")findAnswers()});
   function contact(clips){
     if(!clips)return '<div class="help-contact">'+lead(tr("Help & contact","Ayuda y contacto"),"",tr("Customer support","Atención al cliente"))+services.composer()+api.help.actions()+'</div>';
-    return lead(tr("Fan clips","Clips de fans"),tr("Clip submissions are closed. You can still plan your next stop-motion scene.","Por ahora no recibimos clips. Mientras tanto, prepara tu próxima escena de stop motion."))+
-      `<div class="pages-aside"><h2>${tr("Start with one movement","Empieza con un movimiento")}</h2><p>${tr("Keep the phone still and move one joint a little between frames. Film only your figures and keep names, faces and personal details out of the shot.","Fija tu teléfono y mueve una articulación un poco entre cada foto. Graba solo tus figuras y evita mostrar nombres, rostros o datos personales.")}</p>${link("videos",tr("Watch episodes","Ver episodios")+' →',"pages-more")}</div>`;
+    return services.lesson(link,lead);
   }
   function rewards(){
     return lead(tr("Free figures","Figuras gratis"),tr("Redemption is closed. No gifts can be claimed here yet.","Los canjes están cerrados. Por ahora no puedes reclamar regalos aquí."))+
@@ -845,7 +860,7 @@ function shopPages(api, core, startMotion, createTools) {
   }
   function renderPage() {
     const page=readPage(), shopping=page==="shop";
-    const key=JSON.stringify([page,lang(),currency(),page==="account"?memberName:""]);
+    const key=JSON.stringify([page,lang(),currency(),page==="account"||page==="fan-clips"?memberName:""]);
     const changing=current!==page;
     // The base sign-in dialog may have just finished returning to #account.
     // Normalize its temporary account view before displaying our own page.

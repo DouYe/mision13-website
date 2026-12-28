@@ -3,10 +3,11 @@
 import {allowedWrite,input,servicesEnabled,failure} from "./shop-core.mjs";
 import {orderReady,orders,finishOrderFlow} from "./shop-orders.mjs";
 import {supportReady,support} from "./shop-support.mjs";
+import {clipsReady,clips} from "./shop-clips.mjs";
 export const servicePrefix="/api/preview-member/shop/";
 export function shopFeatures(env){
   if(!servicesEnabled(env))return {};
-  return {...(orderReady(env)?{orders:true}:{}),...(supportReady(env)?{contact:true}:{})};
+  return {...(orderReady(env)?{orders:true}:{}),...(supportReady(env)?{contact:true}:{}),...(clipsReady(env)?{clips:true}:{})};
 }
 export async function shopServices(req,env,ctx){
   try{
@@ -14,7 +15,9 @@ export async function shopServices(req,env,ctx){
     if(url.origin!==ctx.origin||!ctx.path||!url.pathname.startsWith(servicePrefix)||req.headers.has("X-M13-QA"))return failure(404);
     const action=url.pathname.slice(servicePrefix.length),features=shopFeatures(env);
     if(features.orders&&action==="orders/callback")return await finishOrderFlow(req,env,scope);
-    if(url.search||!allowedWrite(req,ctx.origin))return failure(403,"origin");
+    const file=action==="clips/upload";
+    if(url.search||!allowedWrite(req,ctx.origin,file?"video/mp4":"application/json"))return failure(403,"origin");
+    if(features.clips&&(file||action==="clips/access"||action==="clips/consent"))return await clips(req,env,scope,action);
     if(features.orders&&["orders/start","orders/recent","orders/hide"].includes(action)){
       return await orders(req,env,scope,action,await input(req));
     }

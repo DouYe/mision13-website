@@ -25,11 +25,11 @@ export function result(status,data,headers=baseHeaders()){
   return new Response(JSON.stringify(data),{status,headers});
 }
 export const failure=(status,reason="unavailable")=>result(status,{error:reason});
-export function allowedWrite(req,origin){
+export function allowedWrite(req,origin,type="application/json"){
   const source=req.headers.get("Sec-Fetch-Site");
   return req.method==="POST"&&req.headers.get("Origin")===origin&&(!source||source==="same-origin")&&
     req.headers.get("X-M13-Service")==="1"&&!req.headers.get("X-M13-QA")&&
-    req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()==="application/json";
+    req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()===type;
 }
 export function onlyKeys(value,names){
   return !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).every(k=>names.includes(k));

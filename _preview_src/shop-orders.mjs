@@ -112,7 +112,7 @@ export async function buyerView(req,env,ctx){
   const member=await currentMember(req,env.DB);
   if(!member)return null;
   const view=await unseal(env,"order-view",ctx.origin+"|"+member.secret,value);
-  return view&&view.expires>now()&&isRandom(view.subject)&&Array.isArray(view.orders)?view:null;
+  return view&&view.expires>now()&&isRandom(view.subject)&&Array.isArray(view.orders)?{...view,session:member.secret}:null;
 }
 
 export async function orders(req,env,ctx,action,data){

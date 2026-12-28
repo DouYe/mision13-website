@@ -381,6 +381,27 @@ test("Only prepared preview services get explicit capability flags. QA and live 
   assert.equal((await canonicalWorker.fetch(req("https://m13-storefront.internal"),env,{})).status,405);
 });
 
+test("Clip permissions, picker and uploads require a configured non-QA preview",async()=>{
+  const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),
+    SHOPIFY_CUSTOMER_CLIENT_ID:"local-registered-value",SHOP_CLIP_TERMS:"clips-20261228-1",
+    SHOP_CLIP_STORAGE_POLICY:"private-28d",SHOP_CLIP_SAFETY:{inspect:assert.fail},
+    SHOP_CLIP_BUCKET:{put:assert.fail,delete:assert.fail}};
+  for(const [address,visible] of [[url+root+"?page=fan-clips",true],[url+root+"?qa=1&page=fan-clips",false],
+    ["https://m13-storefront.internal/",false]]){
+    const html=await (await canonicalWorker.fetch(new Request(address),env,{})).text();
+    assert.equal(!!unpack(html).setup.services?.clips,visible);
+    assert.equal(html.includes('id="clip-form"'),visible);
+    assert.equal(html.includes('<input type="file" accept=".mp4,video/mp4"'),visible);
+    if(address.startsWith(url)){
+      assert.doesNotMatch(html,/data-local-form|data-local-submit|local-review|m13-qa-reviews-|mountCommunityPreview|mountVisualLab|PACK DEALS · PROPOSAL/);
+      if(!visible)assert.doesNotMatch(html,/<input type="file"[^>]*accept="(?:video|image)/);
+    }
+    assert.equal(html.includes("/clips/upload"),visible);
+    assert.doesNotMatch(html,/shop_creator_access|SHOP_CLIP_|shop_clip_passes|SHOP_SERVICE_KEY/);
+    for(const [,source] of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))assert.doesNotThrow(()=>new Function(source));
+  }
+});
+
 test("Each English and Spanish review page returns the same real catalog, account and checkout contracts",async()=>{
   for(const [lang,currency] of [["en","USD"],["es","MXN"]]){
     const entry=root+"?lang="+lang+"&currency="+currency;

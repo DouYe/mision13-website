@@ -1,7 +1,7 @@
 // This is serialized into the preview client. Only allowlisted capability
 // flags arrive from the server. Never store an order, clip or support request
 // in browser storage, navigation state, telemetry or the page URL.
-export function customerTools({api,core,content,escape}){
+export function customerTools({api,core,content,escape,clipLesson,clipIntake}){
   const {tr,lang,currency,setup}=api;
   const flags=setup.services||{},isQA=()=>new URLSearchParams(location.search).has("qa");
   const allowed=key=>flags[key]===true&&!isQA()&&!core.isDebug();
@@ -11,11 +11,17 @@ export function customerTools({api,core,content,escape}){
     if(isQA()||core.isDebug())throw Error("offline");
     const res=await fetch("/api/preview-member/shop/"+action,{method:"POST",redirect:"error",signal,
       headers:{"Content-Type":"application/json","X-M13-Service":"1"},cache:"no-store",
-      credentials:"same-origin",referrerPolicy:"no-referrer",body:JSON.stringify(data)});
+      credentials:"same-origin",referrerPolicy:"origin",body:JSON.stringify(data)});
     const payload=await res.json();
-    if(!res.ok)throw Error(res.status===429?"retry":res.status===409?"renew":"unavailable");
+    if(!res.ok)throw Error(res.status===401?"verify":res.status===429?"retry":res.status===409?"renew":"unavailable");
     return payload;
   };
+  const intake=allowed("clips")&&clipIntake?clipIntake({tr,lang,content,core,post,currentSignal:()=>controller.signal}):null;
+  let book,stopLesson;
+  function lesson(link,lead){
+    book=clipLesson({tr,link,lead,content,drawIntake:intake?.render});
+    return book.html();
+  }
   function orderPanel(){
     if(!core.isMember()||!allowed("orders"))return "";
     return `<section class="order-list" aria-labelledby="recent-orders">
@@ -168,10 +174,10 @@ export function customerTools({api,core,content,escape}){
     });
   }
   function close(){
-    generation++;controller?.abort();cleanOrders();
+    generation++;controller?.abort();cleanOrders();intake?.clear();stopLesson?.();stopLesson=null;
   }
   function mount(){
-    controller=new AbortController();
+    controller=new AbortController();stopLesson=book?.mount();intake?.mount();
     const box=content.querySelector(".order-list");
     if(box)openOrders(box,generation);
     const form=content.querySelector("#support-form");
@@ -184,6 +190,7 @@ export function customerTools({api,core,content,escape}){
   window.addEventListener("pageshow",e=>{
     if(e.persisted){
       controller=new AbortController();
+      stopLesson=book?.mount();intake?.mount();
       const verify=content.querySelector("[data-order-start]");
       if(verify)verify.disabled=false;
     }
@@ -191,5 +198,5 @@ export function customerTools({api,core,content,escape}){
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden&&content.querySelector(".order-list")){generation++;cleanOrders()}
   });
-  return {orderPanel,composer,mount,close};
+  return {orderPanel,lesson,composer,mount,close};
 }

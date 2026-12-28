@@ -248,6 +248,25 @@ body[data-page] dialog:has(#panel .product) :is(#close,.actions .wish){min-width
 .pages-aside h2{font-size:18px}
 .pages-aside p{margin:7px 0 12px;font-size:14px}
 .pages-aside a{font-size:14px;line-height:1.6}
+.lesson-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);gap:clamp(28px,5vw,72px);align-items:center;max-width:1050px}
+.pose-book{background:radial-gradient(ellipse at 60% 100%,#35252f 0,transparent 80%),#121319;color:#f8fbff;min-width:0;border:1px solid #ffffff25;border-radius:20px;overflow:hidden;padding:clamp(15px,2.6vw,28px);box-shadow:0 12px 30px #0001}
+.pose-top,.pose-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.page-sheet .pose-top h2{font:700 clamp(18px,2.1vw,26px)/1.18 Chakra,Inter,system-ui,sans-serif;color:#fff}
+.pose-top span{font:630 12px/1.3 ui-monospace,monospace;color:#ff8498;white-space:nowrap}
+.pose-book svg{display:block;width:100%;max-height:275px}
+.pose-foot b{font:590 14px/1.4 Inter,system-ui,sans-serif}
+.pose-book .pages-quiet{background:#ffffff10;color:white;border-color:#ffffff38;padding:8px 16px;min-height:44px;min-width:82px;text-align:center}
+.pose-book .pages-quiet:hover{background:#fff2}
+.pose-book input[type=range]{display:block;width:100%;height:44px;accent-color:#ff4964;margin:0 auto -10px;cursor:pointer}
+.pose-book :focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pose-notes ol{list-style:none;counter-reset:step;padding:0;margin:14px 0 24px;color:var(--muted)}
+.pose-notes li{display:flex;gap:14px;align-items:baseline;font-size:15px;line-height:1.53;padding:10px 0}
+.pose-notes li+li{border-top:1px solid var(--border-hi)}
+.pose-notes li:before{content:counter(step,decimal-leading-zero);counter-increment:step;font:700 13px/1.3 ui-monospace,monospace;color:var(--hot)}
+.clip-privacy,.clip-intake{margin:32px 0 24px;padding-top:24px;border-top:1px solid var(--border-hi);max-width:1050px}
+.clip-intake p{max-width:75ch}
+.clip-intake [data-access]:empty{display:none}
+@media(max-width:720px){.lesson-grid{grid-template-columns:minmax(0,1fr);gap:26px}.pose-notes li{font-size:14px}.pose-foot b{font-size:13px}}
 .service-form,.account-box{background:var(--surface);border:1px solid var(--border-hi);border-radius:18px;padding:clamp(18px,2.6vw,32px);display:grid;gap:16px;min-width:0}
 .service-form p,.account-orders p{font-size:14px}
 .service-form p{margin-top:-8px}
