@@ -24,7 +24,8 @@ from pathlib import Path
 MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
 # Private server modules. Never serve these as static files or bind to main.
-REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs")
+REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs",
+             "preview-measure.mjs", "preview-measure-client.mjs")
 SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs", "shop-picks.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
 COMPATIBILITY_DATE = "2026-12-14"
@@ -520,7 +521,24 @@ def prepare_sites(root):
     return prepared
 
 
+def preview_stats_bindings(worker_name):
+    """Explicitly opt in from a preview branch after provisioning an isolated, empty D1."""
+    if worker_name != PREVIEW_WORKER:
+        return []
+    enabled = os.environ.get("M13_PREVIEW_MEASUREMENT", "").strip()
+    if not enabled:
+        return []
+    if enabled != "preview-v1" or not os.environ.get("GITHUB_REF", "").startswith("refs/heads/preview/"):
+        raise ValueError("Measurement is restricted to a preview release")
+    database = os.environ.get("M13_PREVIEW_MEASUREMENT_DB_ID", "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", database) or database == D1_DATABASE_ID.lower():
+        raise ValueError("A separate preview measurement D1 is required")
+    return [{"type":"d1","name":"SHOP_METRICS_DB","id":database},
+            {"type":"plain_text","name":"M13_ANALYTICS","text":"preview-v1"}]
+
+
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
+    metrics = preview_stats_bindings(worker_name)
     if worker_name==MAIN_WORKER:
         reject_review_links(prepared)
     worker_bytes, manifest, hash_to_file, headers, modules = prepared
@@ -556,10 +574,12 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": COMPATIBILITY_DATE,
-        "observability": {"enabled": worker_name != MAIN_WORKER, "traces": {"enabled": worker_name != MAIN_WORKER}},
+        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics,
+                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics}},
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
+            *metrics,
         ],
         "assets": {
             "jwt": completion_jwt,
@@ -721,6 +741,7 @@ def main():
         preview = bind_debug_ops(preview, debug_ops, debug_hash)
         print("Checked canonical NSS->DSers routing and owner-authenticated debug bindings on preview only.")
     reject_review_links(brand)
+    preview_stats_bindings(PREVIEW_WORKER)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
         return

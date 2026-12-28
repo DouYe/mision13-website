@@ -241,6 +241,9 @@ function adaptCatalog(start) {
   const parts=[
     ['canonical&&filter==="figures"&&baseActive===packs?',
      'canonical&&(filter==="figures"||filter==="all")&&baseActive===packs?'],
+    // Read the same option that supplied the photo, even when unavailable
+    // items lack a buy button. The hook never affects price or eligibility.
+    ["quoteItem,promoRegular:(t)=>","displayedKey:id=>byId.has(id)?key(byId.get(id)):null,quoteItem,promoRegular:(t)=>"],
     ["const reg=guestCampaignRegular(target,precision[m]);",
      `const reg=(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
@@ -290,6 +293,15 @@ function memberView(api) {
 function shopPages(api, core, startMotion, createTools) {
   const {$,tr,setup,lang,currency,markets,dialog} = api;
   if (setup.publicStore || !setup.canonical) return core;
+  // A QA visit stays excluded across direct links and restores in this tab,
+  // even when no analytics module is present on the initial response.
+  try{
+    if(setup.owner||new URL(location.href).searchParams.has("qa")){
+      sessionStorage.setItem("m13-internal-qa","1");
+      sessionStorage.removeItem("m13-stats-opt-in-v1");
+      sessionStorage.removeItem("m13-shop-session-v1");
+    }
+  }catch{}
   const escape = value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;")
     .replaceAll(">","&gt;").replaceAll('"',"&quot;");
   const main = $("main#top"), hero = $(".brand-hero"), catalog = $("#new"), content = $("#brand-sections");

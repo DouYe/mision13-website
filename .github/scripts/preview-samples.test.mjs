@@ -14,7 +14,7 @@ const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].
 const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
 const read=n=>{
   const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
-  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services)\.mjs/g,
+  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure)\.mjs/g,
     path=>new URL("../../_preview_src/"+path,import.meta.url).href):raw;
 };
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");

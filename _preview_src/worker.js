@@ -4,6 +4,7 @@ import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
 import {withShopPages,withShopHelp} from "./preview-pages.mjs";
 import {shopFeatures,shopServices,servicePrefix} from "./shop-services.mjs";
+import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff} from "./preview-measure.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -765,7 +766,7 @@ async function publicShop(req,env,url){
     "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
-async function reviewRoute(req,url){
+async function reviewRoute(req,url,diagnostic){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
   if(["/try/preview-order","/try/bag","/try/capsule"].includes(url.pathname))return denyReview();
   if(debugOps&&url.pathname==="/try/debug-auth"){
@@ -837,6 +838,7 @@ async function reviewRoute(req,url){
     const quote=debugOps?resolveCanonicalBag(lines,currency,debugOps):retailBag(lines,currency);
     const pairs=quote?.[pairKey];
     if(!pairs)return denyReview();
+    if(diagnostic)diagnostic.partial=!!quote.blocked?.length||quote.lines?.length!==lines.length;
     // Shopify's advertised cart permalink format selects presentment currency by destination.
     return redirectReview(shopBase+"/buy/"+pairs+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
   }
@@ -1788,10 +1790,12 @@ async function previewHome(req,env,url) {
     if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
     // publicShop() above serves the production service binding. Decorate only
     // the canonical storefront reached through the review hostname.
-    const view = overlay?.setup.canonical ? withShopPages(overlay,url.searchParams.has("qa")?{}:shopFeatures(env)) : overlay;
+    const pages = overlay?.setup.canonical ? withShopPages(overlay,url.searchParams.has("qa")?{}:shopFeatures(env)) : overlay;
+    const measuring=pages?.setup.canonical&&!pages.setup.owner&&!url.searchParams.has("qa")&&previewMetricsEnabled(env);
+    const view=measuring?attachPreviewMetrics(pages):pages;
     const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
     const dbgBase=reviewHost+(reviewPath||"");
-    const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"):"'none'";
+    const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":"")):"'none'";
     return new Response(html, {headers:{
       ...reviewHeaders, "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
@@ -1966,6 +1970,12 @@ export default {
         return denyReview();
       }
     }
+    if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/measurement-choice")
+      return previewMeasurementChoice(req,env);
+    if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/measure")
+      return receivePreviewMetrics(req,env,()=>marketReview(false));
+    if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/shopify"&&url.searchParams.has("m13_stats"))
+      return previewHandoff(req,url,env,ctx,diagnostic=>reviewRoute(req,url,diagnostic));
     if(url.pathname.startsWith("/try/"))return reviewRoute(req,url);
     if (url.pathname.startsWith("/api/")) {
       try { return await api(req,env,url); }
