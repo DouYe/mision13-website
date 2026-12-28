@@ -615,6 +615,31 @@ test("Only the routed preview synchronizes saves and compares actual preset offe
   text=null;listeners.pageshow({persisted:true});assert.equal(saved.size,0);assert.equal(updates,2);
 });
 
+test("Restoring preset focus fits the sticky header and mobile bag in a single router scroll",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1&collection=packs")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  assert.ok(doc.includes('if(!ext?.returnToPack?.(y))'));assert.ok(!prod.includes("returnToPack"));
+  for(const anchor of ["rememberOrigin(e.state)","...ext?.packOrigin?.()","priorPackY","x+pill.width+8<=w",
+    "#new:not(.catalog-home){scroll-margin-top:var(--top-h,57px)"]){
+    assert.ok(doc.includes(anchor),anchor);assert.ok(!prod.includes(anchor),anchor);
+  }
+  const {runInNewContext}=await import("node:vm");
+  const target=runInNewContext("("+doc.match(/function packScroll\([^]*?\r?\n  \}/)[0]+")");
+  assert.equal(target(215,273,515,68,0,631),193);
+  assert.equal(target(236,509,233,57,0,780),236);
+  assert.equal(target(10,498,233,57,66,720),89);
+  assert.equal(target(710,722,820,57,66,720),653);
+  for(const screen of [568,640,780,844,932]){
+    for(const height of [150,245,510]){
+      for(const requested of [0,250,500,900]){
+        const y=target(requested,600,height,57,66,screen);
+        assert.ok(y>=0&&600-y>=69);
+        if(height<=screen-57-66-24)assert.ok(600-y+height<=screen-78);
+      }
+    }
+  }
+});
+
 test("Shop shelves use the actual catalog and exclude the prototype panels",async()=>{
   const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
   const entry=doc.slice(doc.indexOf("function shopPages("),doc.indexOf("function motion("));

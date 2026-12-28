@@ -414,6 +414,11 @@ body[data-page] #top-nav :is(a,button):focus-visible{outline:2px solid #ff9aa1;o
 }
 /* Each real item retains its original card, details, wish button and prices. */
 body[data-page=shop] #new{min-width:0;overflow-anchor:none;scroll-margin-top:calc(var(--top-h,68px) + 10px)}
+body[data-page=shop] #new:not(.catalog-home){scroll-margin-top:var(--top-h,57px);padding-top:12px}
+body[data-page=shop] #new:focus-visible{outline:none}
+body[data-page=shop] #new:focus-visible #heading h2{position:relative}
+body[data-page=shop] #new:focus-visible #heading h2::before{content:"";position:absolute;inset:3px auto 3px -7px;width:3px;border-radius:3px;background:#ee3349}
+@media(forced-colors:active){body[data-page=shop] #new:focus-visible #heading h2{outline:2px solid Highlight}}
 body[data-page=shop] #filters{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;padding:10px 2px 12px;scrollbar-width:none;position:relative}
 body[data-page=shop] #filters::-webkit-scrollbar{display:none}
 body[data-page=shop] #filters button{min-height:44px;flex:0 0 auto;padding-inline:16px;white-space:nowrap;font-size:13px}

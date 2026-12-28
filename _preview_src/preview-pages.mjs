@@ -244,6 +244,12 @@ function adaptCatalog(start) {
     // Read the same option that supplied the photo, even when unavailable
     // items lack a buy button. The hook never affects price or eligibility.
     ["quoteItem,promoRegular:(t)=>","displayedKey:id=>byId.has(id)?key(byId.get(id)):null,quoteItem,promoRegular:(t)=>"],
+    ['history.pushState({dropPanel:true},"",where)',
+     'history.pushState({dropPanel:true,...ext?.packOrigin?.()},"",where)'],
+    ["if(restoreY!==null){",
+     "if(restoreY===null)restoreY=ext?.priorPackY?.()??null;if(restoreY!==null){"],
+    ["requestAnimationFrame(()=>window.scrollTo(0,y));",
+     'requestAnimationFrame(()=>{if(!ext?.returnToPack?.(y))window.scrollTo({top:y,behavior:"instant"})});'],
     ["const reg=guestCampaignRegular(target,precision[m]);",
      `const reg=(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
@@ -466,6 +472,7 @@ function shopPages(api, core, startMotion, createTools) {
   function measureHeader(){
     headerHeight=header.getBoundingClientRect().height;
     leadCard.style.setProperty("--head-gap",Math.ceil(headerHeight)+"px");
+    catalog.style.setProperty("--top-h",Math.ceil(headerHeight)+"px");
     promoHeight=promo.getBoundingClientRect().height;
     dockCart();
   }
@@ -866,32 +873,46 @@ function shopPages(api, core, startMotion, createTools) {
     }
     return result;
   }
-  let lastPack="",returnPack=0;
+  let lastPack="",packY=0;
+  function rememberOrigin(state){
+    if(!state?.dropPanel)return;
+    const {preset,openedY}=state;
+    const valid=Number.isFinite(openedY)&&openedY>=0&&api.byId.get("new-multicolor")?.choices?.some(v=>v.code===preset);
+    lastPack=valid?preset:"";packY=valid?openedY:0;
+  }
+  rememberOrigin(history.state);
+  const packOrigin=()=>lastPack?{preset:lastPack,openedY:packY}:{};
+  const priorPackY=()=>lastPack?packY:null;
   grid.addEventListener("click",event=>{
     const option=event.target.closest?.("button[data-pack-option]");
-    if(option)lastPack=option.dataset.packOption;
+    lastPack=option?.dataset.packOption||"";
+    packY=window.scrollY;
   });
-  // The catalog can rebuild between close, popstate and the native hash jump.
-  // Give those handlers one frame, then restore the specific tile once.
-  function restorePackFocus(){
-    if(!lastPack||dialog.open)return;
-    cancelAnimationFrame(returnPack);
-    returnPack=requestAnimationFrame(()=>{returnPack=requestAnimationFrame(()=>{
-      if(dialog.open||!lastPack||history.state?.dropPanel)return;
-      const code=lastPack;
-      lastPack="";
-      if(current!=="shop")return;
-      const pack=[...grid.querySelectorAll("[data-pack-option]")].find(el=>el.dataset.packOption===code);
-      const focus=document.activeElement;
-      if(!pack||![document.body,catalog,pack].includes(focus))return;
-      pack.focus({preventScroll:true});
-      const rect=pack.getBoundingClientRect();
-      const edge=header.getBoundingClientRect().bottom+10;
-      if(rect.top<edge||rect.top>innerHeight-56)window.scrollBy({top:rect.top-edge,behavior:"instant"});
-    })});
+  // The original hash router restores one Y position when leaving a panel.
+  // Clamp that same scroll once, after the filtered catalog has rebuilt.
+  function packScroll(requested,top,height,head,foot,screen){
+    const start=Math.max(0,top-head-12);
+    const end=Math.max(0,top+height+foot+12-screen);
+    return Math.min(start,Math.max(requested,end));
   }
-  dialog.addEventListener("close",restorePackFocus);
-  window.addEventListener("hashchange",restorePackFocus);
+  function returnToPack(y){
+    const code=lastPack;
+    lastPack="";
+    if(!code||current!=="shop"||dialog.open||history.state?.dropPanel)return false;
+    const pack=[...grid.querySelectorAll("[data-pack-option]")].find(el=>el.dataset.packOption===code);
+    if(!pack||![document.body,catalog,pack].includes(document.activeElement))return false;
+    const shelf=pack.closest(".shelf-items");
+    if(shelf){
+      const r=shelf.getBoundingClientRect(),tile=pack.getBoundingClientRect();
+      if(tile.left<r.left-1||tile.right>r.right+1)
+        shelf.scrollTo({left:shelf.scrollLeft+tile.left-r.left,behavior:"instant"});
+    }
+    const rect=pack.getBoundingClientRect(),foot=$("#mobile-cart").getBoundingClientRect().height;
+    const dest=packScroll(y,rect.top+window.scrollY,rect.height,Math.ceil(header.getBoundingClientRect().height),Math.ceil(foot),innerHeight);
+    window.scrollTo({top:dest,behavior:"instant"});
+    pack.focus({preventScroll:true});
+    return true;
+  }
   function presentFirst(cards,browsing){
     const first=browsing?cards.find(c=>c.id===setup.baseId)||cards.find(c=>c.id==="new-figure-kit"||c.id==="new-multicolor"):null;
     const anchor=first?.id;
@@ -1011,7 +1032,12 @@ function shopPages(api, core, startMotion, createTools) {
   let restoring=false;
   function centerFilter(active){
     if(!active)return;
-    filters.scrollLeft=active.offsetLeft-(filters.clientWidth-active.offsetWidth)/2;
+    const box=filters.getBoundingClientRect(),pill=active.getBoundingClientRect();
+    const x=pill.left-box.left+filters.scrollLeft, w=filters.clientWidth;
+    // Keep the first chips whole when this category already fits on screen.
+    if(x+pill.width+8<=w){filters.scrollLeft=0;return}
+    if(filters.scrollWidth-x+8<=w){filters.scrollLeft=filters.scrollWidth;return}
+    filters.scrollLeft=x-(w-pill.width)/2;
   }
   filters.addEventListener("click",e=>{
     const filter=e.target.closest("button[data-filter]")?.dataset.filter;
@@ -1117,12 +1143,13 @@ function shopPages(api, core, startMotion, createTools) {
   });
   window.addEventListener("popstate",e=>{
     // A product history transition is handled by the existing hash router.
+    rememberOrigin(e.state);
     const old=current;
     renderPage();
     if(old!==current||(!dialog.open&&current==="shop"&&location.hash==="#new")){
       const destination=current;
       requestAnimationFrame(()=>{
-        if(destination!==current||dialog.open)return;
+        if(destination!==current||dialog.open||lastPack)return;
         if(old===current&&location.hash==="#new")catalog.scrollIntoView({block:"start",behavior:"instant"});
         else if(Number.isFinite(e.state?.pagesY))window.scrollTo({top:e.state.pagesY,behavior:"instant"});
         else if(current==="shop"&&location.hash==="#new")catalog.scrollIntoView({block:"start",behavior:"instant"});
@@ -1148,7 +1175,7 @@ function shopPages(api, core, startMotion, createTools) {
       if(!dialog.open){navigate("shop",{replacePanel:pushed});return;}
     }
     if(pushed){
-      history.replaceState({dropPanel:true},"",location.pathname+location.search+panelHash);
+      history.replaceState({dropPanel:true,...packOrigin()},"",location.pathname+location.search+panelHash);
       history.back();
       return;
     }
@@ -1177,5 +1204,5 @@ function shopPages(api, core, startMotion, createTools) {
   });
   // Only supported formats use the purchase dialog. The old sample review
   // editor and simulated price ladder have no place in a shopping flow.
-  return {...core,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
+  return {...core,returnToPack,packOrigin,priorPackY,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
 }
