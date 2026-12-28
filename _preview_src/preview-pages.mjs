@@ -263,25 +263,27 @@ export function componentRegular(colors,slot,dec,regular) {
 
 // This listener never clicks a heart, posts a vote or shares the bag between
 // tabs. Read the latest value again in case several writes arrived together.
-function watchLocalSaves({wishKey,saved,normalizeId,byId,list,panel,dialog,wish}){
+function watchLocalSaves({wishKey,saved,normalizeId,byId,list,panel,dialog,wish,readSaved}){
   const refresh=()=>{
     let ids;
     try{ids=JSON.parse(localStorage.getItem(wishKey)||"[]")}catch{return}
     if(!Array.isArray(ids))return;
-    const next=new Set(ids.filter(id=>typeof id==="string").map(normalizeId).filter(id=>byId.has(id)));
+    const next=readSaved?new Set(ids.map(v=>readSaved(v)?.id).filter(Boolean)):
+      new Set(ids.filter(id=>typeof id==="string").map(normalizeId).filter(id=>byId.has(id)));
     if(next.size===saved.size&&[...saved].every(id=>next.has(id)))return;
     saved.clear();for(const id of next)saved.add(id);
     const focus=document.activeElement;
-    const controls=["wish","filter","detail","packOption","add","browse"];
+    const controls=["savedKey","openChoice","wish","filter","detail","packOption","add","browse"];
     const key=controls.find(prop=>focus?.dataset?.[prop]);
     const value=key&&focus.dataset[key];
     list();
     // Leave the open dialog, zoom, selected options and any inputs in place.
     if(dialog.open){
       for(const button of panel.querySelectorAll("button[data-wish]")){
-        const item=byId.get(button.dataset.wish);
+        const row=readSaved?.(button.dataset.savedKey);
+        const item=row?.p||byId.get(button.dataset.wish);
         if(!item)continue;
-        const temp=document.createElement("div");temp.innerHTML=wish(item);
+        const temp=document.createElement("div");temp.innerHTML=wish(item,row?.id);
         const source=temp.firstElementChild;
         for(const name of ["aria-pressed","aria-label"])button.setAttribute(name,source.getAttribute(name));
         button.replaceChildren(...source.childNodes);
@@ -339,7 +341,7 @@ export function offerHeadline(active,language,timer) {
 // Resolve an unavailable or retired option before the normal picker can
 // replace it with the first active color. A partial or unknown URL is never
 // rendered or reused as an option. Choosing an alternative opens its details.
-export function optionRecovery({p,code,related,format,lang,market,limit,photo,tr}){
+export function optionRecovery({p,code,related,format,formats=[],lang,market,limit,photo,tr}){
   if(!code||!p.choices?.length)return null;
   const requested=p.choices.find(x=>x.code===code);
   if(requested&&(requested.limit??p.limit)>0)return null;
@@ -351,14 +353,19 @@ export function optionRecovery({p,code,related,format,lang,market,limit,photo,tr
   const variant=requested||other;
   const label=variant?safe(variant.label[lang]):"";
   const title=[format,requested?label:""].filter(Boolean).join(" · ");
+  const canSwitch=code==="choose"&&formats.length>1;
+  const picker=canSwitch?'<div class="saved-formats" role="group" aria-label="'+tr("Format","Presentación")+'">'+
+    formats.map(([item,text])=>'<button type="button" data-select-format="'+safe(item.id)+'" aria-pressed="'+(p===item)+'">'+safe(text)+'</button>').join("")+'</div>':"";
   const reason=blocked?
     tr("This product is unavailable for this destination.","Este producto no está disponible para este destino."):
     requested?tr("This option is currently unavailable.","Esta opción no está disponible por ahora."):
     other?tr(label+" isn’t available in this format.",label+" no está disponible en esta presentación."):
+    canSwitch?tr("Choose a format and an option.","Elige una presentación y una opción."):
+    code==="choose"?tr("Choose an option for this saved item.","Elige una opción para este artículo guardado."):
     tr("This link no longer matches an option.","Este enlace ya no corresponde a una opción.");
   const button=(item,x,returning=false)=>{
     const previous=related?.id==="new-figure-kit"?tr("View kit","Ver kit"):tr("View assembled figure","Ver figura armada");
-    const text=returning?previous+" · "+safe(x.label[lang]):safe(x.label[lang]);
+    const text=returning?previous+" · "+safe(x.label[lang]):safe(x.label[lang])+(x.count>1?" · "+Number(x.count)+tr(" figures"," figuras"):"");
     const shown=x.photo?'<span class="choice-thumb">'+photo(x.photo,"",true)+'</span>':"";
     return '<button type="button" data-available-for="'+safe(item.id)+'" data-size="'+safe(x.code)+'">'+shown+'<span>'+text+'</span></button>';
   };
@@ -367,7 +374,7 @@ export function optionRecovery({p,code,related,format,lang,market,limit,photo,tr
     route:p.id+"/"+(requested||other?variant.code:"choose"),
     html:'<div class="inner product choose-panel"><h2 id="panel-title">'+safe(p.title[lang])+'</h2>'+
       '<div class="choice-summary">'+(requested?.photo?'<div class="picture">'+photo(requested.photo,"",true)+'</div>':"")+
-      '<div><b class="set-name">'+title+'</b><p role="status" tabindex="-1">'+reason+'</p></div></div>'+
+      '<div>'+(canSwitch?"":'<b class="set-name">'+title+'</b>')+'<p role="status" tabindex="-1">'+reason+'</p></div></div>'+picker+
       (options.length?'<h3>'+tr("Choose an available option","Elige una opción disponible")+'</h3><div class="sizes choice-grid">'+
       options.map(x=>button(p,x)).join("")+'</div>':"")+
       (canReturn?'<div class="choice-return">'+button(related,other,true)+'</div>':"")+
@@ -516,18 +523,123 @@ function previewQuantityEdits(){
   ];
 }
 
+// The heart remembers the exact sellable choice in this browser. Keep the
+// catalog's family id separate for optional, per-product community counts.
+export function savedChoice(value,byId,normalizeId,trio){
+  if(typeof value!=="string"||value.length>120||!/^new-[a-z0-9-]+(?:~[a-z0-9.-]+)?$/.test(value))return null;
+  const [raw,code=""]=value.split("~"),p=byId.get(normalizeId(raw));
+  // The Worker can omit the entire kit or preset format during a stockout.
+  // Keep only known format tokens, with no price, photo or route to checkout.
+  if(!p){
+    const formats=raw==="new-figure-kit"?["red","blue","black","white","gray","duo","rig"]:
+      raw==="new-multicolor"?["2","3","6","9","mix","mono","surprise"]:null;
+    const picks=raw==="new-figure-kit"&&code.startsWith("pick.")?code.split(".").slice(1):[];
+    if(!formats||code&&!formats.includes(code)&&
+      !([2,3,6].includes(picks.length)&&picks.every(c=>c!=="rig"&&formats.includes(c))))return null;
+    return {id:value,missing:raw};
+  }
+  const exact=p.choices.some(c=>c.code===code)||!!trio(p,code);
+  if(!code&&!p.choices.length)return {p,id:p.id,code:"",choose:false};
+  if(!exact){
+    // Family-only legacy saves have no color. A removed option is no longer a
+    // purchase instruction either. Never transfer its old code into markup.
+    if(!p.choices.length)return null;
+    return {p,id:p.id,code:"",choose:true};
+  }
+  return {p,id:p.id+"~"+code,code,choose:false};
+}
+
+function previewSavedEdits(){
+  return [
+    ['const wishKey="m13-drop-saved-v1";','const wishKey="m13-drop-saved-options-v2";let previousSaves=[];'],
+    ['const ids=JSON.parse(localStorage.getItem(wishKey)||"[]");',
+     'const ids=JSON.parse(localStorage.getItem(wishKey)??localStorage.getItem("m13-drop-saved-v1")??"[]");'],
+    ['if(Array.isArray(ids))for(const id of ids)if(typeof id==="string"&&byId.has(normalizeId(id)))saved.add(normalizeId(id));',
+     'if(Array.isArray(ids))previousSaves=ids;'],
+    ['function persistWish(){try{localStorage.setItem(wishKey,JSON.stringify([...saved]));}catch{}}',
+     'function persistWish(){try{localStorage.setItem(wishKey,JSON.stringify([...saved]));return true}catch{return false}}'],
+    ['const chosen=p=>{','let drawingSave=null;const chosen=p=>{if(drawingSave?.p===p)return drawingSave.code;'],
+    ['const wish=target=>{const p=family(target)?baseAnchor:target;return',`
+      const readSaved=value=>(${savedChoice})(value,byId,normalizeId,trio);
+      for(const raw of previousSaves){const row=readSaved(raw);if(row)saved.add(row.id)}
+      previousSaves=[];
+      function renderSaved(row,i){
+        const {p,code,id,choose}=row;
+        if(row.missing){
+          const format=row.missing==="new-figure-kit"?tr("Kit + stand","Kit con soporte"):tr("Pack","Pack");
+          return '<article class="missing-format"><span aria-hidden="true">'+icon(heart,true)+'</span><strong>Base 13 · '+format+'</strong>'+
+            '<p>'+tr("This option is unavailable. Your selection is still saved on this device.","Esta opción no está disponible. Tu selección sigue guardada en este dispositivo.")+'</p>'+
+            '<button type="button" class="continue" aria-pressed="true" data-wish="missing" data-saved-key="'+id+'">'+tr("Remove from Saved","Quitar de Guardados")+'</button></article>';
+        }
+        const buyable=!choose&&lineLimit(p,code)>0;
+        const label=choose?tr("Choose an option","Elige una opción"):
+          chosenText(p,code)||p.spec?.[l==="es"?1:0]||p.tag[l];
+        const open='data-detail="'+p.id+'" data-open-choice="'+id+'"';
+        const examples=choose?p.choices.filter(v=>v.photo&&lineLimit(p,v.code)>0).slice(0,3):[];
+        const picture=choose?(examples.length>1?'<span class="saved-range">'+examples.map(v=>photoTag(v.photo,"",i<4)).join("")+'</span>':photoTag(examples[0]?.photo||p.photo,"",i<4)):image(p,i<4,code);
+        let offer="";
+        // Reuse the exact existing price presentation for this saved option.
+        // Never replace the current shopper selection or an open dialog.
+        if(buyable){
+          drawingSave=row;
+          try{offer=offerBox(p);}finally{drawingSave=null}
+        }
+        const call=buyable?'<button class="cta wide" data-add="'+id+'"><span>'+tr("+ Add to bag","+ Agregar a la bolsa")+'</span></button>':
+          '<button class="cta wide" '+open+'>'+(choose?label:tr("See details","Ver detalles"))+' <span aria-hidden="true">↗</span></button>';
+        return '<article data-saved-item="'+p.id+'" data-saved-choice="'+id+'"><button class="card" '+open+'><span class="picture">'+picture+'</span>'+
+          '<span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+label+'</span></span></button>'+wish(p,id)+
+          '<div class="tile">'+(buyable||choose?offer:'<p class="held-choice">'+unavailableLabel(p)+'</p>')+call+'</div></article>';
+      }
+      const wish=(target,id=key(target))=>{
+        const p=family(target)?baseAnchor:target;
+        const row=readSaved(id),active=saved.has(id);
+        const description=row&&!row.choose&&row.code?chosenText(row.p,row.code):"";
+        const name=(active?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+target.title[l]+(description?" · "+description:"");
+        return`],
+    [`data-wish="'+p.id+'" aria-pressed="'+saved.has(p.id)+'" aria-label="'+(saved.has(p.id)?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+p.title[l]+'">'+icon(heart,saved.has(p.id))`,
+     `data-wish="'+p.id+'" data-saved-key="'+id+'" aria-pressed="'+active+'" aria-label="'+name.replaceAll('"',"&quot;")+'">'+icon(heart,active)`],
+    ['const subset=items.filter(p=>{',`const orderable=row=>!!row.p&&!row.choose&&lineLimit(row.p,row.code)>0;
+      const subset=filter==="saved"?Array.from(saved,readSaved).filter(Boolean).sort((a,b)=>Number(orderable(b))-Number(orderable(a))):items.filter(p=>{`],
+    ['if(filter==="saved")return saved.has(p.id);',''],
+    ['$("#grid").innerHTML=subset.map((p,i)=>{','$("#grid").innerHTML=subset.map((p,i)=>{if(filter==="saved")return renderSaved(p,i);'],
+    ['if(a.detail){opener=a.detail;detail(byId.get(a.detail))}',`if(a.openChoice){
+        const row=readSaved(a.openChoice);
+        if(!row?.p||!saved.has(row.id))return;
+        const {p,code,choose}=row;
+        if(recoverOption(p,choose?"choose":code))return;
+        if(choose)return;
+        if(code)sizes.set(p.id,code);
+        detail(p);return;
+      }
+      if(a.detail){opener=a.detail;detail(byId.get(a.detail))}`],
+    ['const yes=saved.has(a.wish);',`const row=readSaved(a.savedKey);
+      if(!row)return;
+      const yes=saved.has(row.id);`],
+    ['if(yes)saved.delete(a.wish);else saved.add(a.wish);persistWish();',
+     'if(yes)saved.delete(row.id);else if(row.p){if(row.code){saved.delete(row.p.id);saved.delete(a.wish);}saved.add(row.id);}const stored=persistWish();'],
+    ['$("#status").textContent=yes?tr("Removed","Eliminado"):tr("Saved","Guardado");',
+     '$("#status").textContent=!stored?tr("Changed in this tab only","Cambio solo en esta pestaña"):yes?tr("Removed","Eliminado"):tr("Saved","Guardado");'],
+    [`(selected?panel:document).querySelector('[data-wish="'+a.wish+'"]')?.focus({preventScroll:true});`,
+     `(selected?panel:document).querySelector('[data-saved-key="'+row.id+'"]')?.focus({preventScroll:true});`]
+  ];
+}
+
 // Work with trusted source in the same way as routedController. Only replace
 // complete, unique anchors. Never feed query strings or shopper data to this.
 // Missing anchors keep the legacy implementation and fail the release tests.
 function adaptCatalog(start) {
   const parts=[
     ...previewQuantityEdits(),
+    ...previewSavedEdits(),
     ["function resetLink(hash=\"\",open=false){",
      `function recoverOption(p,code){
-        if(!code||ext?.isDebug?.()||trio(p,code)||code==="pick"&&p===single&&palette.length)return false;
+        if(!code||code!=="choose"&&ext?.isDebug?.()||trio(p,code)||code==="pick"&&p===single&&palette.length)return false;
         const related=p===built?single:p===single?built:null;
-        const format=p===built?tr("Assembled","Armada"):p===single?tr("Kit + stand","Kit con soporte"):"";
-        const data=(${optionRecovery})({p,code,related,format,lang:l,market:m,limit:lineLimit,photo:photoTag,tr});
+        const format=p===built?tr("Assembled","Armada"):p===single?tr("Kit + stand","Kit con soporte"):p===packs?"Packs":"";
+        const formats=code==="choose"&&family(p)?[
+          [built,tr("Assembled","Armada")],[single,tr("Kit + stand","Kit con soporte")],[packs,"Packs"]
+        ].filter(([item])=>item&&(p===item||item.choices.some(c=>lineLimit(item,c.code)>0))):[];
+        const data=(${optionRecovery})({p,code,related,format,formats,lang:l,market:m,limit:lineLimit,photo:photoTag,tr});
         if(!data)return false;
         selected=null;
         resetLink(data.route,true);
@@ -539,7 +651,12 @@ function adaptCatalog(start) {
     ["if(size&&(choice(p,size)||trio(p,size)))sizes.set(id,size);",
      "if(recoverOption(p,size))return;if(size&&(choice(p,size)||trio(p,size)))sizes.set(id,size);"],
     ["if(a.format&&family(selected)){",
-     `if(a.availableFor&&a.size&&el.closest(".choose-panel")){
+     `if(a.selectFormat&&el.closest(".choose-panel")){
+        const target=byId.get(a.selectFormat);
+        if(family(target))recoverOption(target,"choose");
+        return;
+      }
+      if(a.availableFor&&a.size&&el.closest(".choose-panel")){
         const item=byId.get(a.availableFor);
         if(!item||!choice(item,a.size)||!lineLimit(item,a.size))return;
         sizes.set(item.id,a.size);list();detail(item);
@@ -593,7 +710,7 @@ function adaptCatalog(start) {
       }
       if(a.detail){opener=a.detail;detail(byId.get(a.detail))}`],
     ['render();locationChanged();window.addEventListener("hashchange",locationChanged);',
-     `(${watchLocalSaves})({wishKey,saved,normalizeId,byId,list,panel,dialog,wish});
+     `(${watchLocalSaves})({wishKey,saved,normalizeId,byId,list,panel,dialog,wish,readSaved});
       render();locationChanged();window.addEventListener("hashchange",locationChanged);`]
   ];
   let text=String(start);
@@ -691,7 +808,7 @@ function shopPages(api, core, startMotion, createTools) {
     if(!product){selection.textContent="";return;}
     const pressed=group=>product.querySelector(group+' button[aria-pressed="true"]');
     const size=pressed(".pack-count")?.getAttribute("aria-label");
-    const format=pressed(".formats")?.textContent.trim();
+    const format=(pressed(".formats")||pressed(".saved-formats"))?.textContent.trim();
     const variant=pressed(".sizes")||product.querySelector(".set-name");
     const slots=Array.from(product.querySelectorAll(".slot-row button span"),node=>node.textContent.trim());
     const hint=slots.length?slots.join(" · "):variant?.textContent.trim();
@@ -1149,16 +1266,18 @@ function shopPages(api, core, startMotion, createTools) {
   // Removing a saved card also removes its focused heart from the document.
   grid.addEventListener("click",e=>{
     const pressed=e.target.closest?.("button[data-wish]");
-    if(!pressed||e.detail!==0||!filters.querySelector('[data-filter="saved"][aria-pressed="true"]'))return;
+    if(!pressed||!filters.querySelector('[data-filter="saved"][aria-pressed="true"]'))return;
     const hearts=()=>[...grid.querySelectorAll("button[data-wish]")];
-    const at=hearts().indexOf(pressed);
+    const at=hearts().indexOf(pressed),keyboard=e.detail===0;
     requestAnimationFrame(()=>{
       if(dialog.open||current!=="shop"||document.activeElement!==document.body)return;
-      const left=hearts(),target=left[Math.min(at,left.length-1)]||filters.querySelector('[data-filter="saved"]');
+      const left=hearts();
+      if(!keyboard&&left.length)return;
+      const target=left[Math.min(at,left.length-1)]||filters.querySelector('[data-filter="saved"]');
       if(!target)return;
       target.focus({preventScroll:true});
       const box=target.getBoundingClientRect();
-      if(box.top<header.getBoundingClientRect().bottom||box.bottom>window.innerHeight)target.scrollIntoView({block:"center",behavior:"instant"});
+      if(keyboard&&(box.top<header.getBoundingClientRect().bottom||box.bottom>window.innerHeight))target.scrollIntoView({block:"center",behavior:"instant"});
     });
   });
   // Keep the existing catalog's orderability checks, options, prices and event
@@ -1309,30 +1428,34 @@ function shopPages(api, core, startMotion, createTools) {
   }
   // A format change replaces the product tile. Keep only a catalog ID and
   // which of its two buttons opened the sheet, never a detached DOM node.
-  let lastPack="",lastItem="",fromOptions=false,packY=0;
+  let lastPack="",lastItem="",lastChoice="",fromOptions=false,packY=0;
   function rememberOrigin(state){
     if(!state?.dropPanel)return;
     const {preset,openedY,tile,options}=state;
     const validY=Number.isFinite(openedY)&&openedY>=0;
     lastPack=validY&&api.byId.get("new-multicolor")?.choices?.some(v=>v.code===preset)?preset:"";
     lastItem=!lastPack&&validY&&api.byId.has(tile)?tile:"";
+    lastChoice=lastItem&&typeof state.choice==="string"&&/^new-[a-z0-9-]+(?:~[a-z0-9.-]+)?$/.test(state.choice)?state.choice:"";
     fromOptions=!!lastItem&&options===true;
     packY=lastPack||lastItem?openedY:0;
   }
   rememberOrigin(history.state);
-  const packOrigin=()=>lastPack?{preset:lastPack,openedY:packY}:lastItem?{tile:lastItem,options:fromOptions,openedY:packY}:{};
+  const packOrigin=()=>lastPack?{preset:lastPack,openedY:packY}:lastItem?{tile:lastItem,choice:lastChoice,options:fromOptions,openedY:packY}:{};
   const priorPackY=()=>lastPack||lastItem?packY:null;
   main.addEventListener("click",event=>{
     if(dialog.open)return;
     const option=event.target.closest?.("button[data-pack-option],button[data-detail]");
     lastPack=option?.dataset.packOption||"";
     lastItem=option?.dataset.detail||"";
+    lastChoice=option?.dataset.openChoice||"";
     fromOptions=!!option?.classList.contains("lead-options");
     packY=window.scrollY;
   },true);
-  function findTile(id,options){
+  function findTile(id,options,choice){
     const base=[setup.baseId,"new-figure-kit","new-multicolor"];
     const cards=[...leadCard.querySelectorAll("button.card[data-detail]"),...grid.querySelectorAll("button.card[data-detail]")];
+    if(choice)return cards.find(b=>b.dataset.openChoice===choice)||
+      filters.querySelector('[data-filter="saved"][aria-pressed="true"]');
     const tile=cards.find(b=>b.dataset.detail===id)||(base.includes(id)&&cards.find(b=>base.includes(b.dataset.detail)));
     if(tile)return options&&leadCard.contains(tile)?leadCard.querySelector(".lead-options")||tile:tile;
     // If the last entry was unsaved from the Saved view, its tile no longer exists.
@@ -1346,14 +1469,15 @@ function shopPages(api, core, startMotion, createTools) {
     return Math.min(start,Math.max(requested,end));
   }
   function returnToPack(y){
-    const code=lastPack,item=lastItem,options=fromOptions;
-    lastPack=lastItem="";fromOptions=false;
+    const code=lastPack,item=lastItem,choice=lastChoice,options=fromOptions;
+    lastPack=lastItem=lastChoice="";fromOptions=false;
     if(!(code||item)||current!=="shop"||dialog.open||history.state?.dropPanel)return false;
-    const pack=code?[...grid.querySelectorAll("[data-pack-option]")].find(el=>el.dataset.packOption===code):findTile(item,options);
+    const pack=code?[...grid.querySelectorAll("[data-pack-option]")].find(el=>el.dataset.packOption===code):findTile(item,options,choice);
     const active=document.activeElement;
     // Back may close the modal one animation frame before the browser blurs
     // its last button. Preserve intentional focus elsewhere on the page.
     if(!pack||(![document.body,catalog,pack].includes(active)&&!dialog.contains(active)&&
+      !(item&&active?.dataset?.detail===item&&grid.contains(active))&&
       !(item&&leadCard.contains(active)&&leadCard.contains(pack)&&active.matches("[data-detail]"))))return false;
     const shelf=pack.closest(".shelf-items");
     if(shelf){
@@ -1435,7 +1559,7 @@ function shopPages(api, core, startMotion, createTools) {
     grid.classList.toggle("shelves",browsing);
     catalog.classList.toggle("catalog-home",browsing);
     for(const card of cards){
-      const item=api.byId.get(card.id);
+      const item=api.byId.get(card.dataset.savedItem||card.id);
       if(!item)continue;
       const label=card.querySelector(".desc strong")?.textContent;
       const add=card.querySelector("button[data-add]");
@@ -1494,6 +1618,26 @@ function shopPages(api, core, startMotion, createTools) {
     if(filters.scrollWidth-x+8<=w){filters.scrollLeft=filters.scrollWidth;return}
     filters.scrollLeft=x-(w-pill.width)/2;
   }
+  // Late font and scrollbar changes can clip the active chip on a deep link.
+  // Reposition only on layout or content changes, never while the user swipes.
+  function revealActiveFilter(){
+    if(current!=="shop"||!filters.clientWidth)return;
+    const active=filters.querySelector('button:focus')||filters.querySelector('button[aria-pressed="true"]');
+    if(!active)return;
+    const rail=filters.getBoundingClientRect(),r=active.getBoundingClientRect();
+    if(r.left<rail.left||r.right>rail.right)centerFilter(active);
+  }
+  if(typeof ResizeObserver!=="undefined"){
+    const chips=new ResizeObserver(revealActiveFilter);
+    const watchChips=()=>{
+      chips.disconnect();
+      chips.observe(filters);
+      for(const node of filters.children)chips.observe(node);
+    };
+    watchChips();
+    new MutationObserver(watchChips).observe(filters,{childList:true});
+  }else window.addEventListener("resize",revealActiveFilter);
+  document.fonts?.ready?.then(revealActiveFilter);
   filters.addEventListener("click",e=>{
     const filter=e.target.closest("button[data-filter]")?.dataset.filter;
     if(restoring||!filter||!["all",...shelves].includes(filter))return;

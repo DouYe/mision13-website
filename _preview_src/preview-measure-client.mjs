@@ -342,7 +342,7 @@ export function observeStore(api,core,initialPermission=true) {
       }
     }else{
       for(const tile of document.querySelectorAll('#shop-lead article, #grid article')){
-        let key=tile.querySelector('.tile [data-add]')?.dataset.add||api.displayedKey?.(tile.id);
+        let key=tile.querySelector('.tile [data-add]')?.dataset.add||tile.dataset.savedChoice||api.displayedKey?.(tile.id);
         if(!key&&!byId.get(tile.id)?.choices?.length)key=tile.id;
         watch(tile.querySelector('button.card'),key,'card');
       }
@@ -412,7 +412,7 @@ export function observeStore(api,core,initialPermission=true) {
       return;
     }
     if(a.wish&&byId.has(a.wish)&&['card','detail'].includes(surface)){
-      beforeClick.set(e,{wish:a.wish,surface,was:el.getAttribute('aria-pressed')==='true'});return;
+      beforeClick.set(e,{wish:a.wish,option:a.savedKey,surface,was:el.getAttribute('aria-pressed')==='true'});return;
     }
     const group=a.filter||a.browse;
     if(group&&shelves.has(group)){
@@ -427,9 +427,11 @@ export function observeStore(api,core,initialPermission=true) {
     const intent=beforeClick.get(e);
     if(!intent||pause||!allowed())return;
     if(intent.wish){
-      // A heart saves the product family. Never attribute the action to a guessed color.
-      const buttons=Array.from(document.querySelectorAll('button[data-wish]')).filter(b=>b.dataset.wish===intent.wish);
-      const pressed=buttons.length?buttons[0].getAttribute('aria-pressed')==='true':false;
+      // Match the same heart when a family has multiple saved colors. Only
+      // the canonical family id leaves this browser in a wish measurement.
+      const buttons=Array.from(document.querySelectorAll('button[data-wish]')).filter(b=>
+        b.dataset.wish===intent.wish&&b.dataset.savedKey===intent.option);
+      const pressed=buttons.some(b=>b.getAttribute('aria-pressed')==='true');
       if(pressed!==intent.was)push('wish',{product:intent.wish,active:pressed,surface:intent.surface});
       return;
     }

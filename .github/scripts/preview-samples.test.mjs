@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
-import {renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
-import {memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits} from "../../_preview_src/preview-pages.mjs";
+import {trioPicks,renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
+import {savedChoice,memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits} from "../../_preview_src/preview-pages.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -478,6 +478,40 @@ test("Each English and Spanish review page returns the same real catalog, accoun
   }
 });
 
+test("Saved items preserve exact variants, pack order and repeated colors without trusting stored display data",()=>{
+  const product=(id,...codes)=>({id,choices:codes.map(code=>({code,limit:code==="green"?0:2}))});
+  const base=product("new-squad-base","red","white","green"),kit=product("new-figure-kit","red","blue","white","gray","duo");
+  const presets=product("new-multicolor","9","3","mix"),plain=product("new-hood");
+  const byId=new Map([base,kit,presets,plain].map(p=>[p.id,p]));
+  const read=value=>savedChoice(value,byId,id=>id==="new-assembled"?base.id:id,
+    (p,code)=>p===kit?trioPicks(code,kit.choices,[2,3,6]):null);
+  const selections=["new-squad-base~white","new-squad-base~green","new-figure-kit~pick.gray.blue.white",
+    "new-figure-kit~pick.red.red","new-figure-kit~pick.duo.white.blue.blue.red.red","new-multicolor~9","new-multicolor~mix","new-hood"];
+  const rows=selections.map(read);
+  assert.deepEqual(rows.map(row=>row.id),selections);
+  assert.ok(rows.every(row=>!row.choose&&row.p));
+  assert.equal(rows[2].code,"pick.gray.blue.white");
+  assert.equal(rows[1].p.choices.find(c=>c.code===rows[1].code).limit,0);
+  assert.deepEqual(read("new-assembled"),{id:base.id,p:base,code:"",choose:true});
+  assert.equal(read("new-squad-base~missing").choose,true);
+  assert.equal(read("new-figure-kit~pick.red").choose,true);
+  for(const invalid of ["new-unknown","new-hood~red","new-hood~",null,23,{},["new-hood"],
+     'new-hood"><img>',"new-squad-base~white~green","new-squad-base~white:2","new-squad-base~"+"a".repeat(120)])assert.equal(read(invalid),null);
+  byId.delete(kit.id);byId.delete(presets.id);
+  for(const raw of selections.slice(2,7))assert.deepEqual(read(raw),{id:raw,missing:raw.split("~")[0]});
+  for(const raw of ["new-multicolor~500","new-figure-kit~pick.red.unlisted","new-figure-kit~pick.rig.red"])assert.equal(read(raw),null);
+});
+test("The enhanced Saved view is confined to preview and provides no implicit buy option for legacy saves",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1&collection=saved")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  for(const piece of ["m13-drop-saved-options-v2","function renderSaved(","data-saved-choice","data-select-format",
+    "if(!row?.p||!saved.has(row.id))return","const buyable=!choose&&lineLimit(p,code)>0",
+    "function revealActiveFilter()","if(a.openChoice)","Changed in this tab only"]){
+    assert.ok(doc.includes(piece),piece);assert.ok(!prod.includes(piece),piece);
+  }
+  assert.ok(doc.includes('localStorage.getItem(wishKey)??localStorage.getItem("m13-drop-saved-v1")'));
+  assert.ok(!doc.includes('localStorage.setItem("m13-drop-saved-v1"'));
+});
 test("Sold-out color links keep the requested color and offer only actual alternatives",()=>{
   const label=en=>({en,es:en+" ES"});
   const color=(code,stock)=>({code,limit:stock,label:label(code),photo:code+".jpg"});
@@ -498,6 +532,11 @@ test("Sold-out color links keep the requested color and offer only actual altern
   assert.match(noFormat.html,/View kit · gray/);
   assert.match(noFormat.html,/gray isn’t available in this format/);
   assert.match(noFormat.html,/data-available-for="new-figure-kit" data-size="gray"/);
+  const choose=open("choose",{formats:[[base,"Assembled"],[kit,"Kit + stand"]]});
+  assert.match(choose.html,/data-select-format="new-figure-kit" aria-pressed="false"/);
+  assert.match(choose.html,/data-select-format="new-squad-base" aria-pressed="true"/);
+  assert.doesNotMatch(choose.html,/data-add|data-checkout|data-size="(green|blue)"/);
+  assert.doesNotMatch(blocked.html,/data-select-format/);
   const stale=open('"unknown"><x-test>');
   assert.equal(stale.route,"new-squad-base/choose");
   assert.doesNotMatch(stale.html,/x-test|unknown|data-add/);
@@ -957,6 +996,12 @@ test("A changed Base 13 format restores the same control, including after Forwar
   cards.pop();shelf.push(kit);
   assert.equal(find("built",true),kit);
   savedFilter=saved;shelf.pop();assert.equal(find("built",false),saved);
+  const white={dataset:{detail:"built",openChoice:"new-squad-base~white"}};
+  const green={dataset:{detail:"built",openChoice:"new-squad-base~green"}};
+  shelf.push(green,white);
+  assert.equal(find("built",false,white.dataset.openChoice),white);
+  shelf.pop();
+  assert.equal(find("built",false,white.dataset.openChoice),saved);
   const remembered=doc.match(/function rememberOrigin\([^]*?\r?\n  \}/)[0];
   const context={api:{byId:new Map([["built",{}]])},lastItem:"",lastPack:"",packY:0,fromOptions:false};
   const remember=runInNewContext("("+remembered+")",context);
