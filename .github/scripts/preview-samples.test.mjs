@@ -658,6 +658,124 @@ test("The cart explains the member shipping threshold only when the total rises"
   assert.match(show(3300,4400,0,599,3300),/2\.20 short/);
 });
 
+test("Only a generic hide notice reaches other open order views and observers close on exit",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const code=page.match(/function linkOrderViews\(signal,conceal\)\{[^]*?\r?\n  \}/)[0];
+  assert.ok(page.includes('await post("orders/hide");concealOthers()'));
+  const {runInNewContext}=await import("node:vm");
+  const events=[],open=new Set();
+  class BroadcastChannel{
+    constructor(){open.add(this)}
+    postMessage(data){events.push(data);for(const b of open)if(this!==b)b.onmessage({data})}
+    close(){open.delete(this)}
+  }
+  const link=runInNewContext("("+code+")",{BroadcastChannel});
+  let first=0,second=0;const a=new AbortController(),b=new AbortController();
+  const send=link(a.signal,()=>first++),notify=link(b.signal,()=>second++);
+  send();assert.equal(first,0);assert.equal(second,1);
+  assert.deepEqual(events,["hide"]);
+  for(const listener of open)listener.onmessage({data:"show"});
+  assert.equal(first,0);assert.equal(second,1);
+  b.abort();assert.equal(open.size,1);send();notify();assert.equal(second,1);assert.equal(first,0);
+  a.abort();assert.equal(open.size,0);
+  const offline=runInNewContext("("+code+")",{});
+  offline(new AbortController().signal,()=>assert.fail())();
+});
+
+test("Owner and QA tabs never re-enable preview service writes on a clean URL",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  const code=page.match(/function isQA\(\)\{[^]*?\r?\n  \}/)[0];
+  const {runInNewContext}=await import("node:vm");
+  for(const [owner,query,marker,disabled] of [[true,"",null,true],[false,"?qa",null,true],
+    [false,"?lang=es","1",true],[false,"?lang=en",null,false],[false,"","blocked",true]]){
+    const run=runInNewContext("("+code+")",{setup:{owner},location:{search:query},URLSearchParams,
+      sessionStorage:{getItem(key){
+        assert.equal(key,"m13-internal-qa");
+        if(marker==="blocked")throw Error("storage unavailable");
+        return marker;
+      }}});
+    assert.equal(run(),disabled);
+  }
+  assert.ok(page.includes('if(isQA()||core.isDebug())throw Error("offline");'));
+});
+
+test("Account tab notices discard stale reads and never transmit shopper information",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const code=doc.match(/function watchAccountTabs\(invalidate,refresh\) \{[^]*?\r?\n\}/)[0];
+  assert.doesNotMatch(code,/email|cookie|Storage|fetch\(|order|credentials|location/);
+  assert.ok(doc.includes('if(!currentRead?.())return;'));
+  assert.ok(doc.includes('panel.querySelector(".checkout")?review():selected&&detail(selected,false)'));
+  const {runInNewContext}=await import("node:vm");
+  for(const supported of [true,false]){
+    const events={},sent=[],updates=[],channels=[];
+    const document={hidden:false,addEventListener:(key,f)=>events[key]=f};
+    const window={addEventListener:(key,f)=>events[key]=f};
+    class BroadcastChannel{
+      constructor(id){
+        if(!supported)throw Error("Not available");
+        assert.equal(id,"m13-preview-account-v1");channels.push(this);
+      }
+      postMessage(m){sent.push(m)}
+      close(){this.closed=true}
+    }
+    const start=runInNewContext("("+code+")",{window,document,BroadcastChannel});
+    const clearReasons=[];
+    const accountRead=start(external=>{clearReasons.push(external);updates.push("clear")},()=>updates.push("recheck"));
+    const earlier=accountRead(false),later=accountRead(true);
+    assert.equal(earlier(),false);assert.equal(later(),true);
+    assert.deepEqual(sent,supported?["changed"]:[]);
+    document.hidden=true;events.visibilitychange();
+    if(supported){
+      channels[0].onmessage({data:"unknown"});assert.equal(updates.length,0);
+      channels[0].onmessage({data:"changed"});
+      assert.deepEqual(updates,["clear"]);assert.equal(later(),false);
+    }
+    document.hidden=false;events.visibilitychange();assert.deepEqual(updates,["clear","recheck"]);
+    assert.deepEqual(clearReasons,[supported]);
+    const active=accountRead(false);
+    if(supported){
+      channels[0].onmessage({data:"changed"});assert.equal(active(),false);
+      assert.deepEqual(updates.slice(2),["clear","recheck"]);
+    }
+    const inFlight=accountRead(false);
+    events.pagehide();assert.equal(inFlight(),false);
+    if(supported)assert.ok(channels[0].closed);
+    updates.length=0;events.pageshow({persisted:true});
+    assert.deepEqual(updates,["clear","recheck"]);
+    assert.equal(clearReasons.at(-1),false);
+    assert.deepEqual(sent,supported?["changed"]:[]);
+  }
+});
+
+test("The preview offer signs in first and removing the panel releases all login inputs",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  assert.ok(doc.includes('if(setup.previewMember&&!promoPreview){openMember("login");return;}'));
+  assert.ok(doc.includes('data-member-mode="register"'));
+  assert.ok(!prod.includes("clearAccountPanel"));
+  const source=doc.match(/function memberView\(api\) \{[^]*?\r?\n\}/)[0];
+  assert.doesNotMatch(source,/fetch\(|localStorage|sessionStorage|sendBeacon|\.submit\(/);
+  const {runInNewContext}=await import("node:vm");
+  const listen={},window={addEventListener:(k,f)=>listen[k]=f};
+  const dialog={open:false,addEventListener:(k,f)=>listen[k]=f,close(){this.open=false}};
+  let removed=false,focus="",stops=0;
+  const email={value:"",addEventListener:(k,f)=>listen[k]=f,closest:()=>form};
+  const password={value:"",focus(){focus="password"}},heading={focus(){focus="heading"}};
+  const form={querySelector:s=>s==="h2"?heading:s==="#member-password"?password:{},
+    querySelectorAll:()=>[email,password],remove(){removed=true}};
+  const panel={querySelector:s=>removed?null:s==="#member-email"?email:form};
+  const adapter=runInNewContext("("+source+")",{window})({panel,dialog,tr:a=>a,show:()=>{dialog.open=true;removed=false}});
+  adapter.show();assert.equal(email.autocapitalize,"none");assert.equal(email.spellcheck,false);
+  const enter={key:"Enter",preventDefault:()=>stops++};
+  listen.keydown({...enter,isComposing:true});assert.equal(stops,0);
+  listen.keydown(enter);assert.equal(focus,"password");assert.equal(stops,1);
+  adapter.show();assert.equal(focus,"heading");
+  listen.close();assert.equal(removed,false);
+  email.value=password.value="fixture";
+  dialog.close();listen.close();assert.ok(removed);assert.equal(email.value+password.value,"");
+  adapter.show();listen.pagehide();assert.ok(removed);assert.ok(!dialog.open);
+});
+
 test("The product sheet keeps the active variant next to Close and clears it outside products",async()=>{
   const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
   const source=doc.match(/function syncPanelHeading\(\)\{[^]*?\r?\n  \}/)[0];

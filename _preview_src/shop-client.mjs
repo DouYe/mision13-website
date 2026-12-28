@@ -3,7 +3,11 @@
 // in browser storage, navigation state, telemetry or the page URL.
 export function customerTools({api,core,content,escape,clipLesson,clipIntake,cardGallery,redemption,communityPicks}){
   const {tr,lang,currency,setup}=api;
-  const flags=setup.services||{},isQA=()=>new URLSearchParams(location.search).has("qa");
+  const flags=setup.services||{};
+  function isQA(){
+    if(setup.owner||new URLSearchParams(location.search).has("qa"))return true;
+    try{return sessionStorage.getItem("m13-internal-qa")==="1"}catch{return true}
+  }
   const allowed=key=>flags[key]===true&&!isQA()&&!core.isDebug();
   const inbox="mision13store@outlook.com";
   let generation=0,controller=null,expire=0;
@@ -58,6 +62,22 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     box.querySelector("[data-order-start]").hidden=false;
     box.querySelector("[data-order-note]").textContent="";
   }
+  // Only an open order view needs to listen. The signal contains no identity
+  // or order state and can only dismiss an existing view, never open one.
+  function linkOrderViews(signal,conceal){
+    let notices;
+    try{
+      notices=new BroadcastChannel("m13-preview-order-view-v1");
+      notices.onmessage=event=>{
+        if(event.data==="hide"&&!signal.aborted)conceal();
+      };
+      signal.addEventListener("abort",()=>notices.close(),{once:true});
+    }catch{notices=null}
+    return ()=>{
+      if(signal.aborted)return;
+      try{notices?.postMessage("hide")}catch{}
+    };
+  }
   async function openOrders(box,rev){
     const note=box.querySelector("[data-order-note]"),list=box.querySelector("ol");
     const verify=box.querySelector("[data-order-start]"),hide=box.querySelector("[data-order-hide]");
@@ -74,11 +94,19 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
         if(canOpen())location.assign(url.href);else verify.disabled=false;
       }catch{if(canOpen())unavailable();verify.disabled=false}
     };
+    const concealOthers=linkOrderViews(controller.signal,clear);
     hide.onclick=async()=>{
-      clear();verify.focus();
-      try{await post("orders/hide")}catch{if(box.isConnected)note.textContent=tr("Hidden here. Sign out to end your session.","Ocultos aquí. Cierra sesión para terminar.")}
+      clear();concealOthers();verify.focus();
+      // Include any pane opened while the server expired the proof cookie.
+      try{await post("orders/hide");concealOthers()}catch{
+        if(box.isConnected)note.textContent=tr("Hidden here. Sign out to end your session.","Ocultos aquí. Cierra sesión para terminar.");
+      }
     };
-    function clear(){cleanOrders();generation++}
+    function clear(){
+      const focused=document.activeElement===hide;
+      cleanOrders();generation++;
+      if(focused)verify.focus({preventScroll:true});
+    }
     if(location.hash==="#orders-unavailable"){
       unavailable();history.replaceState(history.state,"",location.pathname+location.search);return;
     }

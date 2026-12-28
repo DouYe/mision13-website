@@ -164,6 +164,45 @@ const profiles = [
   {id:"tiktok", name:"TikTok", count:["642.7K","642.7 mil"], handle:"@mision13oficial", href:"https://www.tiktok.com/@mision13oficial"},
   {id:"instagram", name:"Instagram", count:["115K","115 mil"], handle:"@mision13oficial", href:"https://www.instagram.com/mision13oficial/"}
 ];
+// A cross-tab notice only invalidates the view. The same-origin session
+// endpoint is the sole authority for the replacement account. A delayed
+// earlier session read must never repaint a signed-out page.
+export function watchAccountTabs(invalidate,refresh) {
+  let channel=null,revision=0,pending=false,paused=false;
+  function recheck(external=false){
+    revision++;
+    invalidate(external);
+    pending=paused||document.hidden;
+    if(!pending)refresh();
+  }
+  function connect(){
+    try{
+      channel=new BroadcastChannel("m13-preview-account-v1");
+      channel.onmessage=e=>{if(e.data==="changed"&&!paused)recheck(true)};
+    }catch{channel=null}
+  }
+  connect();
+  document.addEventListener("visibilitychange",()=>{
+    if(paused||document.hidden)return;
+    if(pending){pending=false;refresh()}
+    else if(!channel)recheck();
+  });
+  window.addEventListener("pagehide",()=>{
+    paused=true;revision++;
+    channel?.close();channel=null;
+  });
+  window.addEventListener("pageshow",e=>{
+    if(e.persisted){paused=false;connect();recheck()}
+  });
+  return changed=>{
+    const version=++revision;
+    pending=false;
+    if(changed){
+      try{channel?.postMessage("changed")}catch{}
+    }
+    return ()=>!paused&&version===revision;
+  };
+}
 
 // The shared storefront controller is serialized verbatim for the public
 // site. Omit its retired lab, prototype upload controls, mock review writer
@@ -177,7 +216,34 @@ function routedController(controller){
   const legacy=source.slice(start,end);
   if(!["mountVisualLab","mountPackLadder","mountCommunityPreview","mountReviews","renderBrand"]
     .every(name=>legacy.includes("function "+name+"(")))return source;
-  return source.slice(0,start)+"const mountPackLadder=null,mountReviews=null,renderBrand=()=>{};\n"+source.slice(end);
+  // A product explicitly offers "Sign in". Do not let a prior visit to
+  // registration change the action attached to that label.
+  const signIn='if(setup.previewMember&&!promoPreview){openMember();return;}';
+  const client=source.slice(0,start)+"const mountPackLadder=null,mountReviews=null,renderBrand=()=>{};\n"+source.slice(end);
+  const startRefresh="async function refreshMember(reopen=false){";
+  const check='const r=await memberApi("session");';
+  const paint="memberChecked=true;";
+  if([signIn,startRefresh,check,paint].some(s=>client.split(s).length!==2))return client;
+  return client
+    .replace(signIn,'if(setup.previewMember&&!promoPreview){openMember("login");return;}')
+    .replace(paint,`memberChecked=true;
+      if(member&&dialog.open&&panel.querySelector(".member-panel"))dialog.close();
+      if(wasSigned!==!!member)refreshPrices();`)
+    .replace(startRefresh,()=>`
+      function refreshPrices(){
+        if(dialog.open&&panel.querySelector(".product,.checkout"))refreshDetail?.();
+      }
+      const accountRead=setup.previewMember?(${watchAccountTabs})((external)=>{
+        // A tab switch to retrieve a password is not a session change.
+        if(external&&dialog.open&&panel.querySelector(".member-panel"))dialog.close();
+        if(!member)return;
+        member=null;memberChecked=true;render();refreshPrices();
+      },()=>refreshMember()):null;
+      ${startRefresh}
+        const currentRead=accountRead?.(reopen),wasSigned=!!member;
+    `)
+    .replace(check,`const r=await memberApi("session").catch(()=>({ok:false}));
+      if(!currentRead?.())return;`);
 }
 
 // Shopify receives the individual variants of a build-your-own kit. A preset
@@ -275,6 +341,8 @@ export function offerHeadline(active,language,timer) {
 // Missing anchors keep the legacy implementation and fail the release tests.
 function adaptCatalog(start) {
   const parts=[
+    ["refreshDetail:()=>selected&&detail(selected,false)",
+     'refreshDetail:()=>dialog.open&&panel.querySelector(".checkout")?review():selected&&detail(selected,false)'],
     ["tr(\"Launch −15% + New Year −10% · Ends in \",\"Lanzamiento −15% + Año Nuevo −10% · Termina en \")+'<time data-end=\"'+live[0].endUtc+'\">'+timer(live[0].endUtc)+'</time>'",`(${offerHeadline})(live,l,timer)`],
     ["function renderSideCart(){",
      `function checkoutGuide(){
@@ -336,14 +404,37 @@ export function withShopPages(overlay,features={}) {
   return withShopHelp({...overlay, client, adaptCatalog, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
 }
 
-// The shared sign-in handler supplies fields and OAuth. Only the explanatory
-// copy differs here. Never infer a verified shopper identity from a password.
+// Use the existing account endpoints, OAuth frame and login handlers. Never
+// infer Shopify order access from a storefront password.
 function memberView(api) {
-  const {panel,tr}=api;
-  return {...api, show(html){
-    api.show(html);
-    const form=panel.querySelector(".member-panel:has(#member-email)");
+  const {panel,tr,dialog}=api;
+  function clearAccountPanel(){
+    const form=panel.querySelector(".member-panel");
     if(!form)return;
+    for(const field of form.querySelectorAll("input"))field.value="";
+    form.remove();
+  }
+  // A rapid reopen can precede the previous dialog's async close event.
+  dialog.addEventListener("close",()=>{if(!dialog.open)clearAccountPanel()});
+  window.addEventListener("pagehide",()=>{
+    if(!panel.querySelector(".member-panel"))return;
+    clearAccountPanel();
+    if(dialog.open)dialog.close();
+  });
+  return {...api, show(html){
+    const switching=dialog.open&&!!panel.querySelector(".member-panel");
+    api.show(html);
+    const field=panel.querySelector("#member-email"),form=field?.closest(".member-panel");
+    if(!form)return;
+    field.autocapitalize="none";field.spellcheck=false;
+    field.addEventListener("keydown",e=>{
+      if(e.key!=="Enter"||e.isComposing)return;
+      e.preventDefault();form.querySelector("#member-password")?.focus();
+    });
+    if(switching){
+      const heading=form.querySelector("h2");
+      heading.tabIndex=-1;heading.focus({preventScroll:true});
+    }
     form.querySelector("small").textContent=tr("MISIÓN13 · MEMBER ACCOUNT","MISIÓN13 · CUENTA DE MIEMBRO");
     form.querySelector("h2 + p").textContent=tr("Sign in here or shop as a guest. Shopify verifies your identity separately before displaying orders.","Inicia sesión aquí o compra como invitado. Shopify verifica tu identidad por separado antes de mostrar tus pedidos.");
     const note=form.querySelector("p.fine:last-child");
@@ -632,6 +723,7 @@ function shopPages(api, core, startMotion, createTools) {
     if(account){
       account.onclick=null;account.removeAttribute("target");account.href=href("account");account.dataset.pageLink="account";
       account.setAttribute("aria-label",tr("Account and orders","Cuenta y pedidos"));
+      account.title=account.getAttribute("aria-label");
       account.querySelector(".acc-txt").textContent=names().account;
     }
     if(lastHeader===lang()+currency())return;
