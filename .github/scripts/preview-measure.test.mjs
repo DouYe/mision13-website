@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {disposableDB} from './preview-sqlite.mjs';
-import {report,summarizeDay,closePreviewDay,coverage} from './preview-report.mjs';
+import {report,prunePreview,summarizeDay,closePreviewDay,coverage} from './preview-report.mjs';
 import {inventory,parseEvents,storeDay,receivePreviewMetrics,previewMetricsEnabled,previewHandoff,previewMeasurementChoice} from '../../_preview_src/preview-measure.mjs';
 import {observeStore,attachPreviewMetrics} from '../../_preview_src/preview-measure-client.mjs';
 
@@ -499,4 +499,77 @@ test('Health and duration do not leak strings, and an opener cannot inherit cons
   assert.ok(!JSON.stringify(h.requests).includes('private field'));
   const cloned=harness({opener:true});cloned.visible(1);cloned.advance(5000);cloned.hide();
   assert.equal(cloned.requests.length,0);
+});
+
+const closeAt=Date.parse('2026-12-28T09:35:00Z');
+dbTest('Only yesterday closes at Pacific 01:00–11:59, including both clock changes',async db=>{
+  for(const [label,opens,last,noon] of [
+    ['2026-03-07','2026-03-08T09:00Z','2026-03-08T18:59Z','2026-03-08T19:00Z'],
+    ['2026-11-01','2026-11-02T09:00Z','2026-11-02T19:59Z','2026-11-02T20:00Z'],
+    ['2026-10-31','2026-11-01T08:00Z','2026-11-01T19:59Z','2026-11-01T20:00Z']
+  ]){
+    await assert.rejects(closePreviewDay(db,label,Date.parse(opens)-1),/Pacific/);
+    assert.equal((await closePreviewDay(db,label,Date.parse(opens))).day,label);
+    assert.equal((await closePreviewDay(db,label,Date.parse(last))).day,label);
+    await assert.rejects(closePreviewDay(db,label,Date.parse(noon)),/Pacific/);
+    await assert.rejects(closePreviewDay(db,storeDay(Date.parse(opens)),Date.parse(opens)),/Pacific/);
+  }
+  for(const v of [null,'2026-02-29','2026-13-01','2026-11-31',[],[day],day+' '])
+    await assert.rejects(report(db,v),/calendar/);
+});
+dbTest('Manual prune works with no new traffic, keeps boundary rows and respects the Pacific date',async(db,env)=>{
+  const t=Date.parse('2026-06-03T07:01Z'); // Pacific June 3, 00:01. 90 calendar days ago was March 5.
+  for(const date of ['2026-03-04','2026-03-05']){
+    db.prepare('INSERT INTO shop_daily VALUES(?,?)').bind(date,'{}').run();
+    db.prepare("INSERT INTO shop_hops VALUES(?,'USD','complete',1)").bind(date).run();
+  }
+  for(const n of [1,2])db.prepare("INSERT INTO shop_budget VALUES(?,'hops',20,'fixture')").bind(Math.floor(t/86400000)-n).run();
+  const expired=t-48*3600000;
+  for(const when of [expired,expired+60000]){
+    const payload=body([view],{day:storeDay(when),sid:randomUUID()});
+    assert.equal((await send(payload,env,{},url,when)).status,204);
+  }
+  assert.deepEqual(await prunePreview(db,t),{samples:1,hops:1,summaries:1,budgets:2});
+  assert.equal(dbAll(db,'SELECT * FROM shop_sample')[0].minute,Math.floor(expired/60000)+1);
+  for(const table of ['shop_hops','shop_daily'])
+    assert.deepEqual(dbAll(db,'SELECT day FROM '+table).map(r=>r.day),['2026-03-05']);
+  assert.deepEqual(await prunePreview(db,t),{samples:0,hops:0,summaries:0,budgets:0});
+});
+dbTest('Abort on malformed summary, changed scope, unknown data or failed private validation',async(db,env)=>{
+  await send(body(),env);
+  const summary=await report(db,day,closeAt);
+  for(const invalid of [{...summary,scope:'public'},{...summary,day:'2026-12-26'},{...summary,skus:[{key:sid}]},
+      {...summary,segments:{sid:1}},{...summary,totals:{sessions:-1}},{}]){
+    db.prepare('INSERT OR REPLACE INTO shop_daily VALUES(?,?)').bind(day,JSON.stringify(invalid)).run();
+    await assert.rejects(closePreviewDay(db,day,closeAt),/summary/);
+  }
+  db.prepare('DELETE FROM shop_daily').run();
+  await assert.rejects(closePreviewDay(db,day,closeAt,async()=>{throw Error('Validation stopped')}),/Validation stopped/);
+  assert.equal(dbAll(db,'SELECT * FROM shop_sample').length,1);
+  assert.equal(dbAll(db,'SELECT * FROM shop_daily').length,0);
+});
+dbTest('Reject incomplete results, preserve a competing close and leave its raw evidence untouched',async(db,env)=>{
+  await send(body(),env);
+  for(const result of [undefined,[],[{success:true}],Array(7).fill({success:false})]){
+    const bad={...db,batch:()=>result};
+    assert.equal((await send(body(),envFor(bad))).status,503);
+    await assert.rejects(closePreviewDay(bad,day,closeAt),/receipt/);
+    await assert.rejects(prunePreview(bad,closeAt),/receipt/);
+  }
+  const other=summarizeDay(day,[],[],closeAt);
+  await assert.rejects(closePreviewDay({...db,batch:ops=>{
+    db.prepare('INSERT INTO shop_daily VALUES(?,?)').bind(day,JSON.stringify(other)).run();
+    return db.batch(ops);
+  }},day,closeAt),/Recheck/);
+  assert.equal(dbAll(db,'SELECT * FROM shop_sample').length,1);
+  assert.deepEqual(await report(db,day,closeAt),other);
+});
+dbTest('A failing close transaction rolls all removals back and a retry succeeds',async(db,env)=>{
+  await send(body(),env);
+  const broken={...db,batch:ops=>db.batch([...ops,db.prepare('INSERT INTO shop_hops VALUES(NULL,NULL,NULL,NULL)')])};
+  await assert.rejects(closePreviewDay(broken,day,closeAt));
+  assert.equal(dbAll(db,'SELECT * FROM shop_sample').length,1);
+  assert.equal(dbAll(db,'SELECT * FROM shop_daily').length,0);
+  await closePreviewDay(db,day,closeAt);
+  assert.equal(dbAll(db,'SELECT * FROM shop_sample').length,0);
 });

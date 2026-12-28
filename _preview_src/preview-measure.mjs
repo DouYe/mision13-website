@@ -12,6 +12,10 @@ const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).
 const reply=status=>new Response(null,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 const dayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'});
 export const storeDay=(time=Date.now())=>dayFmt.format(time);
+// Apply day offsets to the Pacific calendar label, including 23- and 25-hour days.
+export function priorStoreDay(now,days){
+  return new Date(Date.parse(storeDay(now)+'T00:00:00Z')-days*86400000).toISOString().slice(0,10);
+}
 
 export function previewMetricsEnabled(env){
   return env?.M13_ANALYTICS==='preview-v1'&&!!env.SHOP_METRICS_DB&&env.SHOP_METRICS_DB!==env.DB;
@@ -176,8 +180,8 @@ const insert='INSERT INTO shop_sample(day,sid,doc,seq,minute,kind,page,lang,curr
 export function cleanup(db,now=Date.now()){
   return db.prepare('DELETE FROM shop_sample WHERE minute<=?').bind(Math.floor(now/60000)-48*60);
 }
-function retention(db,now){
-  const firstDay=storeDay(now-90*86400000);
+export function retention(db,now){
+  const firstDay=priorStoreDay(now,90);
   return [
     cleanup(db,now),
     db.prepare('DELETE FROM shop_hops WHERE day<?').bind(firstDay),
@@ -210,8 +214,9 @@ export async function receivePreviewMetrics(req,env,setup,now=Date.now()){
     const {first,check}=reserve(db,now,'events',body);
     const statements=rows.map(r=>db.prepare(insert).bind(body.day,body.sid,r.doc,r.seq,minute,r.kind,r.page,r.lang,
       r.currency,country,device,body.channel,r.item,r.stock,r.surface,r.prior,r.delta,r.remaining,r.detail,r.seconds,r.offer,...check));
-    const result=await db.batch([first,...statements,...retention(db,now)]);
-    if(result.some(x=>x.success===false))return reply(503);
+    const batch=[first,...statements,...retention(db,now)];
+    const result=await db.batch(batch);
+    if(!Array.isArray(result)||result.length!==batch.length||!result.every(x=>x?.success===true))return reply(503);
     return reply(result[0]?.meta?.changes===0?429:204);
   }catch{return reply(503)}
 }

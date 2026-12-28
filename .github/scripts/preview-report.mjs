@@ -1,5 +1,6 @@
 // Private operator-side rollup. Never mount the query or exports as a route.
 // One site per database, one business day at a time. Never stitch visitors.
+import {priorStoreDay,retention} from '../../_preview_src/preview-measure.mjs';
 const rate=(a,b)=>b?Math.round(a/b*10000)/10000:null;
 const average=values=>values.length?Math.round(100*values.reduce((a,b)=>a+b,0)/values.length)/100:null;
 function midpoint(values){
@@ -336,30 +337,90 @@ export function coverage(catalog,report,currency,expectedKeys=[]){
     availableWithoutRecordedExposure:eligible.filter(r=>!rows.get(r.key)?.availableReach).map(r=>r.key)};
 }
 
-export async function report(db,day,now=Date.now()){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw new Error('Specify a calendar date');
+function calendar(day){
+  if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
+  const date=Date.parse(day+'T00:00:00Z');
+  return Number.isFinite(date)&&new Date(date).toISOString().slice(0,10)===day;
+}
+const expected=Object.keys(summarizeDay('2001-01-01',[],[],0)).sort().join(',');
+function checked(day,result){
+  // A truncated, wrong-day or wrong-site summary must never authorize deletion.
+  if(result?.scope!=='preview'||result.day!==day||Object.keys(result).sort().join(',')!==expected||
+     !Number.isSafeInteger(result.totals?.sessions)||result.totals.sessions<0||
+     !Number.isSafeInteger(result.redirects?.total)||result.redirects.total<0||
+     !Array.isArray(result.skus)||!Array.isArray(result.products))throw new Error('Invalid preview summary');
+  function allowed(v,k,depth){
+    if(depth>8)return false;
+    if(v===null||Number.isFinite(v))return true;
+    if(typeof v==='string'){
+      if(k==='scope')return v==='preview';
+      if(k==='day')return v===day;
+      if(k==='evidence')return /^(?:no-denominator|small-sample|descriptive)$/.test(v);
+      return (k==='key'||k==='product')&&/^new-[a-z0-9-]{1,56}(?:~[a-z0-9-]{1,40})?$/.test(v);
+    }
+    return typeof v==='object'&&Object.entries(v).every(([name,entry])=>
+      /^[a-zA-Z0-9-]{1,60}$/.test(name)&&
+      !/^(doc|sid|seq|ticket|minute|url|ip|token|cookie|account|order|address|phone)$/i.test(name)&&
+      allowed(entry,name,depth+1));
+  }
+  const text=JSON.stringify(result);
+  if(!allowed(result,'',0)||/[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}/i.test(text))
+    throw new Error('Unexpected field in preview summary');
+  if(new TextEncoder().encode(text).length>1900000)throw new Error('Split the preview rollup before saving');
+  return result;
+}
+export async function savedReport(db,day){
+  if(!calendar(day))throw new Error('Specify a calendar date');
   const frozen=await db.prepare('SELECT summary FROM shop_daily WHERE day=?').bind(day).first();
-  if(frozen)return JSON.parse(frozen.summary);
+  if(frozen==null)return null;
+  return checked(day,JSON.parse(frozen.summary));
+}
+export async function report(db,day,now=Date.now()){
+  return (await savedReport(db,day))??openReport(db,day,now);
+}
+async function openReport(db,day,now){
   const rows=await db.prepare('SELECT * FROM shop_sample WHERE day=? ORDER BY sid,doc,seq LIMIT 20001').bind(day).all();
-  if(rows.success===false||!Array.isArray(rows.results))throw new Error('Measurement read failed');
+  if(rows?.success!==true||!Array.isArray(rows.results))throw new Error('Measurement read failed');
   if(rows.results.length>=20001)throw new Error('Partition by whole sessions before reporting this day');
   const hops=await db.prepare('SELECT * FROM shop_hops WHERE day=?').bind(day).all();
-  if(hops.success===false||!Array.isArray(hops.results))throw new Error('Handoff read failed');
-  return summarizeDay(day,rows.results,hops.results,now);
+  if(hops?.success!==true||!Array.isArray(hops.results))throw new Error('Handoff read failed');
+  return checked(day,summarizeDay(day,rows.results,hops.results,now));
 }
-const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'});
-export async function closePreviewDay(db,day,now=Date.now()){
-  // Close yesterday only. Leave ample time for retries and the 30 minute idle window.
-  if(day!==fmt.format(now-12*3600000)||day===fmt.format(now-3600000))
+const pacificHour=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hour:'2-digit',hourCycle:'h23'});
+async function commit(db,ops){
+  const outcome=await db.batch(ops);
+  if(!Array.isArray(outcome)||outcome.length!==ops.length||!outcome.every(r=>r?.success===true))
+    throw new Error('Incomplete D1 maintenance receipt');
+  return outcome;
+}
+// Manual operator path. No HTTP handler, telemetry or scheduler.
+export async function prunePreview(db,now=Date.now()){
+  const outcome=await commit(db,retention(db,now));
+  return Object.fromEntries(['samples','hops','summaries','budgets'].map((k,i)=>[k,outcome[i].meta?.changes??null]));
+}
+export async function closePreviewDay(db,day,now=Date.now(),verify=()=>{}){
+  // Stop admitting previous-day packets at 00:02. Allow the idle session window to expire.
+  const hour=Number(pacificHour.format(now));
+  if(!calendar(day)||day!==priorStoreDay(now,1)||!(hour>=1&&hour<12))
     throw new Error('Close the previous Pacific day between 01:00 and noon');
-  const result=await report(db,day,now);
-  const ops=[
-    db.prepare('INSERT OR IGNORE INTO shop_daily(day,summary) VALUES(?,?)').bind(day,JSON.stringify(result)),
-    db.prepare('DELETE FROM shop_sample WHERE day=?').bind(day),
-    db.prepare('DELETE FROM shop_hops WHERE day=?').bind(day),
-    db.prepare('DELETE FROM shop_sample WHERE minute<=?').bind(Math.floor(now/60000)-2880)
-  ];
-  const saved=await db.batch(ops);
-  if(saved.some(x=>x.success===false))throw new Error('Daily close failed');
-  return result;
+  const previous=await savedReport(db,day);
+  if(previous){
+    await verify(previous);
+    await prunePreview(db,now);
+    return previous;
+  }
+  const result=await openReport(db,day,now);
+  const encoded=JSON.stringify(result);
+  await verify(result);
+  // D1 batches are atomic. Never delete source rows if a competing close stored a different result.
+  const match=' AND EXISTS (SELECT 1 FROM shop_daily WHERE day=? AND summary=?)';
+  await commit(db,[
+    db.prepare('INSERT INTO shop_daily(day,summary) VALUES(?,?) ON CONFLICT(day) DO NOTHING').bind(day,encoded),
+    db.prepare('DELETE FROM shop_sample WHERE day=?'+match).bind(day,day,encoded),
+    db.prepare('DELETE FROM shop_hops WHERE day=?'+match).bind(day,day,encoded),
+    ...retention(db,now)
+  ]);
+  const saved=await savedReport(db,day);
+  if(!saved||JSON.stringify(saved)!==encoded)throw new Error('Recheck the stored preview day before exporting');
+  return saved;
 }
