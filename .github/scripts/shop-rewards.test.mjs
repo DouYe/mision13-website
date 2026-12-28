@@ -5,6 +5,8 @@ import {testShop} from "./shop-fixture.mjs";
 import {now,random} from "../../_preview_src/shop-core.mjs";
 import {shopFeatures} from "../../_preview_src/shop-services.mjs";
 import {installRewards,rewardBuyer,rewardToken,rewardVersion} from "../../_preview_src/shop-rewards.mjs";
+import {redemption} from "../../_preview_src/shop-rewards-ui.mjs";
+import {runInNewContext} from "node:vm";
 
 // Synthetic inputs only. No production worksheet or credentials exist here.
 async function setup({distinct=false,num=6,stock=1}={}){
@@ -134,4 +136,68 @@ test("Service and publication credits are pre-authorized, account bound, one-tim
   assert.equal(count("uses"),2);assert.equal(count("claims"),2);
   sql.exec("UPDATE shop_reward_slots SET active=0 WHERE pool='credit'");
   assert.equal(sql.prepare("SELECT count(*) n FROM shop_reward_claims WHERE state='review'").get().n,2);
+});
+test("Bag totals survive new sessions, count more than six reservations and exclude other accounts, holds and completed gifts",async()=>{
+  const {env,own,other,buyer,who,sql,slots,claim,history,bind}=await setup();
+  const status=async u=>(await history(u)).json();
+  slots("credit",7);
+  assert.equal((await claim()).status,200);
+  for(let i=0;i<5;i++){
+    assert.equal((await claim({pool:"credit",codes:[await bind("care",0)]})).status,200);
+  }
+  // Simulate the following rate-limit period only in the in-memory fixture.
+  sql.exec("UPDATE shop_rate_limits SET expires=0");
+  const last={pool:"credit",codes:[await bind("clip",0)]};
+  const again=await buyer(own.subject);
+  for(const u of [again,own])assert.equal((await claim(last,u)).status,200);
+  const summary=await status(again);
+  assert.equal(summary.history.length,6);
+  assert.deepEqual(summary.reserved,{cards:1,credit:6});
+  assert.deepEqual((await status(other)).reserved,{cards:0,credit:0});
+  assert.deepEqual(Object.keys(summary).sort(),["history","reserved","seconds","version"]);
+  for(const key of [who,own.subject,own.session,last.codes[0]])assert.ok(!JSON.stringify(summary).includes(key));
+  sql.exec("UPDATE shop_reward_sources SET expires=1");
+  sql.exec("UPDATE shop_reward_claims SET state='fulfilled' WHERE pool='cards'");
+  sql.exec("UPDATE shop_reward_slots SET active=0 WHERE id=(SELECT slot FROM shop_reward_claims WHERE pool='credit' LIMIT 1)");
+  assert.deepEqual((await status(again)).reserved,{cards:0,credit:5});
+  delete env.SHOP_CREDIT_POLICY;
+  const closed=await status(own);
+  assert.deepEqual(closed.reserved,{cards:0,credit:0});
+  assert.deepEqual(closed.history,[{pool:"cards",state:"fulfilled"}]);
+  sql.exec("UPDATE shop_reward_adults SET authorized=0");
+  assert.equal((await history(own)).status,401);
+});
+test("A private gift card is display-only and stale or malformed results cannot reappear in the bag",async()=>{
+  const el=()=>({children:[],setAttribute(k,v){this[k]=v},append(...a){this.children.push(...a)},replaceChildren(){this.children=[]},
+    remove(){this.removed=true},get childElementCount(){return this.children.length}});
+  const empty={tagName:"P",textContent:"Your bag is empty.",hidden:false};
+  const title={parentElement:{children:[empty]},isConnected:true,after(n){rendered.push(n)}};
+  const document={createElement:el,hidden:false},dialog={open:true},rendered=[],queue=[],controller=new AbortController();
+  const make=runInNewContext("("+redemption+")",{document,Date,setTimeout,queueMicrotask,clearTimeout,AbortController});
+  let signed=true;
+  const tool=make({tr:en=>en,content:{querySelector:()=>null},core:{isMember:()=>signed},flags:{credit:true,cards:true},
+    currentSignal:()=>controller.signal,post:(url,body,signal)=>{
+      assert.equal(url,"rewards/status");assert.deepEqual(Object.keys(body),[]);
+      return new Promise(resolve=>queue.push({resolve,signal}));
+    }});
+  const snapshot={version:rewardVersion,seconds:27,reserved:{cards:1,credit:2},history:[]};
+  const begin=async()=>{tool.showBag(title,dialog);await Promise.resolve();return queue.pop()};
+  const finish=async(p,r=snapshot)=>{p.resolve(r);await new Promise(resolve=>setImmediate(resolve))};
+  try{
+    const stale=await begin(),next=await begin();
+    assert.ok(stale.signal.aborted);await finish(stale);
+    assert.equal(rendered.length,0);
+    await finish(next);assert.equal(rendered.length,1);
+    assert.equal(empty.hidden,true);const copy=JSON.stringify(rendered[0]);
+    assert.match(copy,/2 free figures/);assert.match(copy,/Shipping included/);assert.match(copy,/separately/);
+    tool.clear();assert.ok(rendered[0].removed);assert.equal(empty.hidden,false);
+    for(const fields of [{seconds:0},{version:"old"},{reserved:{credit:"1",cards:0}},{reserved:{cards:0,credit:0}}]){
+      await finish(await begin(),{...snapshot,...fields});
+    }
+    const loggedOut=await begin();signed=false;await finish(loggedOut);assert.equal(await begin(),undefined);
+    signed=true;const hidden=await begin();document.hidden=true;await finish(hidden);
+    document.hidden=false;const closed=await begin();dialog.open=false;await finish(closed);
+    dialog.open=true;const gone=await begin();controller.abort();await finish(gone);
+    assert.equal(rendered.length,1);assert.equal(empty.hidden,false);
+  }finally{tool.clearBag()}
 });

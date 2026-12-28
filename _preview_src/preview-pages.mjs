@@ -682,7 +682,7 @@ function adaptCatalog(start) {
       function renderSideCart(){`],
     ["tr(\"Final currency, shipping, taxes and membership confirmed at checkout\",\"Moneda, envío, impuestos y membresía confirmados al pagar\")","checkoutGuide()"],
     ["tr(\"Final currency, shipping and taxes are confirmed by your shipping address at Shopify checkout.\",\"La moneda final, el envío y los impuestos se confirman según tu dirección de envío en Shopify.\")","checkoutGuide()"],
-    ["panel.innerHTML=html;","panel.innerHTML=html;ext?.syncPanelHeading?.();"],
+    ["panel.innerHTML=html;","panel.innerHTML=html;ext?.syncPanelHeading?.();ext?.syncBagGift?.();"],
     ['canonical&&filter==="figures"&&baseActive===packs?',
      'canonical&&(filter==="figures"||filter==="all")&&baseActive===packs?'],
     // Read the same option that supplied the photo, even when unavailable
@@ -1222,6 +1222,7 @@ function shopPages(api, core, startMotion, createTools) {
         `<div class="account-actions"><button type="button" class="cta" data-member-mode="login">${tr("Sign in","Iniciar sesión")}</button><button class="pages-quiet" type="button" data-member-mode="register">${tr("Create account","Crear cuenta")}</button></div>`}</div>
       ${services.orderPanel()}
       <a class="account-orders" href="${escape(url)}"${external}><div><h2>${tr("Order history","Historial de pedidos")}</h2><p>${tr("View orders on Shopify","Ver pedidos en Shopify")}</p></div><span aria-hidden="true">↗</span></a>
+      ${services.accountGift(link)}
       <a class="account-saved" href="${escape(categoryHref("saved"))}" data-browse="saved">
         ${glyph("saved")} <span>${tr("Saved in this browser","Guardados en este navegador")}</span><strong data-local-total>${localSavedCount()}</strong> ${glyph("next")}</a>
       <div class="account-options">${select("language",tr("Language","Idioma"),[["en","English"],["es","Español"]],lang())}
@@ -1836,5 +1837,5 @@ function shopPages(api, core, startMotion, createTools) {
   });
   // Only supported formats use the purchase dialog. The old sample review
   // editor and simulated price ladder have no place in a shopping flow.
-  return {...core,syncPanelHeading,returnToPack,packOrigin,priorPackY,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
+  return {...core,syncPanelHeading,syncBagGift:services.bagGift,returnToPack,packOrigin,priorPackY,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
 }

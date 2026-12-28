@@ -361,6 +361,17 @@ body[data-page] dialog:has(.choose-panel){scroll-padding-bottom:12px}
 .card-rules{margin-bottom:24px;max-width:940px}
 .card-rules p a{white-space:nowrap}
 .gift-panel{margin:32px 0}
+.account-box .gift-panel{margin:0;min-width:0}
+.page-sheet .account-codes .pages-more,.page-sheet .gift-panel .pages-more{margin:0}
+.gift-panel>p .pages-more{display:inline;padding:4px 0}
+.account-box .gift-panel .service-form{max-width:none;border:0;border-radius:0;background:none;padding:0}
+.account-codes p,.reserved-gifts p,.gift-panel [data-reward-status]{color:var(--muted);font-size:14px;line-height:1.5;margin:6px 0 0}
+.gift-panel [data-reward-status]:empty,.reserved-gifts[hidden]{display:none}
+.reserved-gifts{display:grid;gap:6px;margin:16px 0;min-width:0;text-align:left}
+.reserved-gift{position:relative;border-radius:12px;background:var(--surface);border:1px solid var(--border-hi);padding:14px 14px 14px 24px;overflow-wrap:anywhere}
+.reserved-gift:before{content:"";position:absolute;inset:16px auto 16px 10px;width:4px;background:#d81e36;border-radius:4px}
+.reserved-gift strong{color:var(--ink);font-size:16px;line-height:1.25}
+.reserved-gifts>.reserved-gift p{color:var(--muted);font:inherit;font-size:14px;line-height:1.5;text-transform:none;letter-spacing:normal}
 .gift-panel .service-form{margin-top:16px;max-width:620px}
 .gift-panel p,.gift-panel ul{max-width:62ch}
 .gift-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}

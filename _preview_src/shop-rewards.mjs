@@ -74,8 +74,23 @@ export async function rewards(req,env,ctx,action){
   if(!access)return failure(401,"verify");
   if(action==="rewards/status"){
     if(!onlyKeys(data,[]))return failure(400,"request");
-    const [set]=await db.batch([db.prepare("SELECT pool,state FROM shop_reward_claims WHERE buyer=? ORDER BY created DESC,receipt LIMIT 6").bind(buyer)]);
-    return result(200,{version:rewardVersion,seconds:Math.max(0,Math.min(access.expires,view.expires)-now()),history:set.results.map(({pool,state})=>({pool,state}))});
+    // A reservation remains valid after its source code expires. Reversals
+    // and inventory holds move it into review. Never send a code, receipt,
+    // slot, buyer ID or any Shopify line to either view.
+    const active="buyer=? AND ((pool='cards' AND policy=?) OR (pool='credit' AND policy=?))";
+    const terms=[buyer,modes.cards?rewardVersion+"|"+env.SHOP_CARD_POLICY:null,
+      modes.credit?rewardVersion+"|"+env.SHOP_CREDIT_POLICY:null];
+    const [proof,set,totals]=await db.batch([
+      db.prepare(`SELECT MIN(a.expires,s.expires) AS until_at FROM shop_reward_adults a
+        JOIN preview_member_sessions s ON s.secret=? WHERE a.buyer=? AND a.authorized=1`).bind(view.session,buyer),
+      db.prepare(`SELECT pool,state FROM shop_reward_claims WHERE ${active} ORDER BY created DESC,receipt LIMIT 6`).bind(...terms),
+      db.prepare(`SELECT pool,COUNT(*) AS n FROM shop_reward_claims WHERE ${active} AND state='reserved' GROUP BY pool`).bind(...terms)
+    ]);
+    const seconds=Math.min(proof.results[0]?.until_at||0,access.expires,view.expires)-now();
+    if(!(seconds>0))return failure(401,"verify");
+    const reserved={cards:0,credit:0};
+    for(const {pool,n} of totals.results)if(pool==="cards"||pool==="credit")reserved[pool]=n;
+    return result(200,{version:rewardVersion,seconds,reserved,history:set.results.map(({pool,state})=>({pool,state}))});
   }
   if(action!=="rewards/reserve")return failure(404);
   if(!await limit(env,"reward-tries",[["buyer",buyer,6],["ip",sourceIp(req),24],["all","reserve",200]]))return failure(429,"retry");

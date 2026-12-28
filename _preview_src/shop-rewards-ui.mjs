@@ -85,7 +85,7 @@ export function redemption({tr,lang,content,core,flags,post,currentSignal}){
     const instruction=cards?(flags.designs?
       tr("Use one original code from each of the six designs delivered to this account. Shipping is included.","Usa un código original de cada uno de los seis diseños entregados a esta cuenta. El envío está incluido."):
       tr("Use six different original codes delivered to this account. Designs may repeat. Shipping is included.","Usa seis códigos originales distintos entregados a esta cuenta. Se permiten diseños repetidos. El envío está incluido.")):
-      tr("Use the private code issued for this account. The delivery terms in your confirmed offer apply.","Usa el código privado emitido para esta cuenta. Aplican las condiciones de envío de tu oferta confirmada.");
+      tr("Use the private code our team sent to this account. Your confirmed offer sets the shipping terms. Never email your code.","Usa el código privado que nuestro equipo envió a esta cuenta. Se aplican las condiciones de envío de tu oferta. Nunca lo envíes por correo.");
     return `<form method="post" class="service-form gift-claim" data-reward="${pool}" aria-labelledby="gift-${pool}-title" autocomplete="off">
       <h2 id="gift-${pool}-title">${cards?tr("Your card set","Tus tarjetas"):tr("Your gift code","Tu código de regalo")}</h2>
       <p id="gift-${pool}-terms">${instruction}</p>
@@ -95,20 +95,85 @@ export function redemption({tr,lang,content,core,flags,post,currentSignal}){
       <button type="submit" class="cta">${cards?tr("Reserve with six cards","Reservar con seis tarjetas"):tr("Reserve with a gift code","Reservar con un código de regalo")}</button>
       <p role="status" tabindex="-1"></p></form>`;
   }
-  function render(link){
-    return `<section class="gift-panel"><h2>${tr("Private reservations","Reservas privadas")}</h2>
-      <p>${tr("For eligible adults. First verify your Shopify account.","Para adultos que cumplan los requisitos. Primero verifica tu cuenta de Shopify.")} ${link("account",undefined,"pages-more")}</p>
+  function render(link,account=false){
+    const intro=tr("For eligible adults. Verify your Shopify account to see your reservations.","Para adultos que cumplan los requisitos. Verifica tu cuenta de Shopify para ver tus reservas.");
+    return `<section class="gift-panel"><h2>${account&&flags.credit?tr("Team codes & gifts","Códigos del equipo y regalos"):tr("Private reservations","Reservas privadas")}</h2>
+      <p>${intro} ${account?link("free-figures",tr("Card guide","Guía de tarjetas"),"pages-more"):link("account",undefined,"pages-more")}</p>
       <p role="status" data-reward-status></p><div hidden data-reward-zone>
+        <div class="reserved-gifts" data-gift-cards aria-live="polite"></div>
         <ul aria-label="${tr("Recent reservations","Reservas recientes")}"></ul>
-        ${flags.cards?controls("cards"):""}${flags.credit?controls("credit"):""}
+        ${flags.cards&&!account?controls("cards"):""}${flags.credit?controls("credit"):""}
       </div></section>`;
   }
-  let expire;
+  // Rebuild from the current authenticated view. Never persist a free line
+  // in the storefront bag, put a claim on a cart URL or change a paid total.
+  function lifetime(r,start){
+    if(r?.version!==version||!Number.isSafeInteger(r.seconds)||r.seconds<=0||
+      !Array.isArray(r.history)||r.history.length>6||
+      !["cards","credit"].every(k=>Number.isSafeInteger(r.reserved?.[k])&&r.reserved[k]>=0&&(!r.reserved[k]||flags[k]===true)))return 0;
+    return Math.max(0,start+Math.min(r.seconds,300)*1000-Date.now());
+  }
+  function present(target,r,bag=false){
+    target.replaceChildren();
+    for(const kind of ["credit","cards"]){
+      const count=r.reserved[kind];
+      if(!count)continue;
+      const card=document.createElement("article"),title=document.createElement("strong"),note=document.createElement("p");
+      card.className="reserved-gift";
+      title.textContent=(count===1?tr("Free figure","Figura gratis"):count+" "+tr("free figures","figuras gratis"))+
+        " · "+(count===1?tr("Reserved","Reservada"):tr("Reserved","Reservadas"));
+      note.textContent=kind==="cards"?tr("Six-card reward. Shipping included. Confirm delivery with the team.",
+        "Premio de seis tarjetas. Envío incluido. Confirma la entrega con el equipo."):
+        tr("Team gift. Your offer sets the shipping terms. Confirm any cost or combined delivery with us before ordering.",
+           "Regalo del equipo. Se aplican las condiciones de tu oferta. Confirma con nosotros los gastos o el envío combinado antes de comprar.");
+      card.append(title,note);
+      target.append(card);
+    }
+    if(bag&&target.childElementCount){
+      const note=document.createElement("p");
+      note.textContent=tr("We arrange gifts separately. Checkout covers the items you buy.",
+        "Coordinamos los regalos por separado. El total solo incluye tu compra.");
+      target.append(note);
+    }
+    target.hidden=!target.childElementCount;
+  }
+  let expire,epoch=0,bagRevision=0,bagExpire,bagBox,pending,emptyNote;
+  function clearBag(){
+    bagRevision++;clearTimeout(bagExpire);
+    pending?.abort();pending=null;bagBox?.remove();bagBox=null;
+    if(emptyNote){emptyNote.hidden=false;emptyNote=null}
+  }
+  function showBag(title,dialog){
+    clearBag();
+    if(!title||!core.isMember()||document.hidden)return;
+    const rev=bagRevision,signal=currentSignal();
+    const active=()=>rev===bagRevision&&signal&&!signal.aborted&&title.isConnected&&dialog.open&&!document.hidden&&core.isMember();
+    queueMicrotask(async()=>{
+      if(!active())return;
+      const start=Date.now();
+      pending=new AbortController();
+      try{
+        const r=await post("rewards/status",{},pending.signal);
+        if(!active())return;
+        const time=lifetime(r,start);
+        if(!time||(!r.reserved.cards&&!r.reserved.credit))return;
+        const box=document.createElement("div");
+        box.className="reserved-gifts";box.setAttribute("role","status");
+        present(box,r,true);
+        emptyNote=Array.from(title.parentElement.children).find(el=>el.tagName==="P"&&!el.hidden&&
+          el.textContent===tr("Your bag is empty.","Tu bolsa está vacía."));
+        if(emptyNote)emptyNote.hidden=true;
+        bagBox=box;title.after(box);
+        bagExpire=setTimeout(clearBag,time);
+      }catch{/* A missing or expired proof never prevents normal checkout. */}
+      finally{if(rev===bagRevision)pending=null}
+    });
+  }
   function clear(){
-    clearTimeout(expire);
+    epoch++;clearTimeout(expire);clearBag();
     const area=content.querySelector("[data-reward-zone]");
     if(!area)return;
-    area.hidden=true;area.querySelector("ul").replaceChildren();
+    area.hidden=true;area.querySelector("ul").replaceChildren();area.querySelector("[data-gift-cards]").replaceChildren();
     for(const form of area.querySelectorAll("form")){
       form.reset();form.onsubmit=null;form.querySelector('[role="status"]').textContent="";
       for(const f of form.elements)f.disabled=false;
@@ -117,22 +182,28 @@ export function redemption({tr,lang,content,core,flags,post,currentSignal}){
   }
   async function mount(){
     const area=content.querySelector("[data-reward-zone]");
-    if(!area||!core.isMember())return;
-    const signal=currentSignal(),note=content.querySelector("[data-reward-status]"),list=area.querySelector("ul");
-    const valid=()=>!signal.aborted&&area.isConnected&&core.isMember()&&!document.hidden;
-    const blocked=()=>{clear();note.textContent=tr("Verify again in Account or contact support.","Vuelve a verificar en Cuenta o contacta a soporte.")};
+    if(!area||!core.isMember()||document.hidden)return;
+    clear();
+    const rev=epoch,signal=currentSignal(),note=content.querySelector("[data-reward-status]"),list=area.querySelector("ul");
+    const valid=()=>rev===epoch&&!signal.aborted&&area.isConnected&&core.isMember()&&!document.hidden;
+    const blocked=()=>{clear();note.textContent=tr("Verify with Shopify in Account or contact support.","Verifica tu identidad con Shopify en Cuenta o contacta a soporte.")};
     function recent(row){
       const item=document.createElement("li");
       item.textContent=(row.pool==="cards"?tr("Cards","Tarjetas"):tr("Gift","Regalo"))+" · "+state(row.state);
       return item;
     }
-    try{
+    async function refresh(){
+      const start=Date.now();
       const r=await post("rewards/status");
-      if(!valid())return;
-      if(r.version!==version||!Array.isArray(r.history)||!(r.seconds>0))return blocked();
-      list.replaceChildren(...r.history.map(recent));
-      area.hidden=false;expire=setTimeout(blocked,Math.min(300,r.seconds)*1000);
-    }catch{if(valid())blocked();return}
+      if(!valid())return false;
+      const time=lifetime(r,start);
+      if(!time){blocked();return false}
+      present(area.querySelector("[data-gift-cards]"),r);
+      list.replaceChildren(...r.history.map(recent));list.hidden=!r.history.length;
+      area.hidden=false;clearTimeout(expire);expire=setTimeout(blocked,time);
+      return true;
+    }
+    try{if(!await refresh())return}catch{if(valid())blocked();return}
     for(const form of area.querySelectorAll("form")){
       let busy=false;
       form.onsubmit=async e=>{
@@ -153,19 +224,23 @@ export function redemption({tr,lang,content,core,flags,post,currentSignal}){
           const r=await post("rewards/reserve",body,signal);
           if(!valid()||area.hidden)return;
           msg.textContent=state(r.state);
-          const history=await post("rewards/status").catch(()=>null);
-          if(valid()&&!area.hidden&&Array.isArray(history?.history))list.replaceChildren(...history.history.map(recent));
+          try{await refresh()}catch{
+            if(valid())blocked();
+          }
         }catch(err){
           if(!valid()||area.hidden)return;
           if(err.message==="verify")return blocked();
           msg.textContent=err.message==="retry"?tr("Try again later.","Vuelve a intentarlo más tarde."):
             tr("We couldn’t confirm the reservation. Check your history or contact support without sharing any codes.","No pudimos confirmar la reserva. Consulta el historial o contacta a soporte sin compartir códigos.");
         }finally{
-          busy=false;for(const f of form.elements)f.disabled=false;
-          if(valid()&&!area.hidden)msg.focus();
+          busy=false;
+          if(valid()&&!area.hidden){
+            for(const f of form.elements)f.disabled=false;
+            msg.focus();
+          }
         }
       };
     }
   }
-  return {render,clear,mount};
+  return {render,clear,mount,showBag,clearBag};
 }

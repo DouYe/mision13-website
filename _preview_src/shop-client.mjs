@@ -21,13 +21,22 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     return payload;
   };
   const intake=allowed("clips")&&clipIntake?clipIntake({tr,lang,content,core,post,currentSignal:()=>controller.signal}):null;
-  const gift=redemption&&(allowed("cards")||allowed("credit"))?redemption({tr,lang,content,core,flags,post,currentSignal:()=>controller.signal}):null;
+  const gift=redemption&&(allowed("cards")||allowed("credit"))?redemption({tr,lang,content,core,flags,post,currentSignal:()=>controller?.signal}):null;
   const picks=allowed("picks")&&communityPicks?communityPicks({api,core,post,allowed}):null;
   const practice={};
   let book,stopLesson,album;
   function rewards(link,lead){
     album=cardGallery({tr,link,lead,content,rewardPanel:gift,flags:gift?flags:{}});
     return album.html();
+  }
+  function accountGift(link){
+    if(gift&&core.isMember())return gift.render(link,true);
+    return `<div class="account-codes">${link("free-figures",tr("Team codes & free figures","Códigos del equipo y figuras gratis")+" →","pages-more")}
+      <p>${tr("Keep your code private. Follow the instructions from our team.","Mantén tu código en privado. Sigue las instrucciones de nuestro equipo.")}</p></div>`;
+  }
+  function bagGift(){
+    if(!gift||!controller||controller.signal.aborted)return;
+    gift.showBag(api.panel.querySelector(".inner.checkout > #panel-title"),api.dialog);
   }
   function lesson(link,lead){
     book=clipLesson({tr,link,lead,content,drawIntake:intake?.render,inbox,memory:practice});
@@ -63,8 +72,7 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     box.querySelector("[data-order-start]").hidden=false;
     box.querySelector("[data-order-note]").textContent="";
   }
-  // Only an open order view needs to listen. The signal contains no identity
-  // or order state and can only dismiss an existing view, never open one.
+  // A signal can only dismiss an existing private view, never open one.
   function linkOrderViews(signal,conceal){
     let notices;
     try{
@@ -95,8 +103,8 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
         if(canOpen())location.assign(url.href);else verify.disabled=false;
       }catch{if(canOpen())unavailable();verify.disabled=false}
     };
-    const concealOthers=linkOrderViews(controller.signal,clear);
     hide.onclick=async()=>{
+      const concealOthers=notifyOrderViews;
       clear();concealOthers();verify.focus();
       // Include any pane opened while the server expired the proof cookie.
       try{await post("orders/hide");concealOthers()}catch{
@@ -105,7 +113,7 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     };
     function clear(){
       const focused=document.activeElement===hide;
-      cleanOrders();generation++;
+      conceal();
       if(focused)verify.focus({preventScroll:true});
     }
     if(location.hash==="#orders-unavailable"){
@@ -238,18 +246,28 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
       for(const f of [reply,body,topic,send])f.disabled=false;
     },{once:true});
   }
+  let notifyOrderViews=()=>{};
+  function conceal(){
+    cleanOrders();generation++;gift?.clear();
+  }
+  function watch(){
+    if(!allowed("orders"))return;
+    notifyOrderViews=linkOrderViews(controller.signal,conceal);
+    if(gift&&api.dialog.open)bagGift();
+  }
   function close(){
     generation++;controller?.abort();cleanOrders();intake?.clear();gift?.clear();picks?.close();stopLesson?.();stopLesson=null;
   }
   function mount(){
     controller=new AbortController();stopLesson=book?.mount();intake?.mount();album?.mount();gift?.mount();picks?.redraw();
+    watch();
     const box=content.querySelector(".order-list");
     if(box)openOrders(box,generation);
     const form=content.querySelector("#support-form");
     if(form)contactForm(form);
   }
   document.addEventListener("click",e=>{
-    if(e.target.closest?.("[data-member-logout]"))close();
+    if(e.target.closest?.("[data-member-logout]")){notifyOrderViews();close()}
   },true);
   window.addEventListener("pagehide",close);
   window.addEventListener("pageshow",e=>{
@@ -257,17 +275,17 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
       controller=new AbortController();
       const form=content.querySelector("#support-form");
       if(form)contactForm(form);
-      stopLesson=book?.mount();intake?.mount();gift?.mount();
+      stopLesson=book?.mount();intake?.mount();gift?.mount();watch();
       const verify=content.querySelector("[data-order-start]");
       if(verify)verify.disabled=false;
     }
   });
+  if(gift)api.dialog.addEventListener("close",()=>{if(!api.dialog.open)gift.clearBag()});
   document.addEventListener("visibilitychange",()=>{
-    if(document.hidden&&content.querySelector(".order-list")){generation++;cleanOrders()}
-    if(gift&&content.querySelector("[data-reward-zone]")){
-      if(document.hidden){controller?.abort();gift.clear()}
-      else if(controller?.signal.aborted){controller=new AbortController();gift.mount()}
-    }
+    if(document.hidden){conceal();return}
+    if(!controller||controller.signal.aborted||!gift)return;
+    gift.mount();
+    if(api.dialog.open)bagGift();
   });
-  return {orderPanel,lesson,rewards,composer,mount,close,picks};
+  return {orderPanel,accountGift,bagGift,lesson,rewards,composer,mount,close,picks};
 }
