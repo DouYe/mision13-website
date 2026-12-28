@@ -440,12 +440,18 @@ test("The preview Game reward is a bilingual plan with no claim, tracking or rem
 });
 
 test("Review-only pages, tooling and motion never enter storefront service responses",async()=>{
+  const preview=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  const component=preview.match(/function storeHelp\([^]*?\r?\n\}/)?.[0];
+  assert.ok(component);
   for(const page of ["shop","videos","game","free-figures","fan-clips","faq","feedback","account"]){
     const r=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page="+page),{},{});
     assert.equal(r.status,200);
     const html=await r.text();
     assert.equal(unpack(html).setup.publicStore,true);
-    assert.doesNotMatch(html,/store-help-title|data-copy-help|function storeHelp\(/);
+    assert.ok(html.includes(component),"Public Help uses the tested recipient and account actions");
+    assert.equal(html.match(/function storeHelp\(/g)?.length,1);
+    assert.doesNotMatch(html,/<details class="help-practice"|<div class="help-contact"|<form\b/i);
+    assert.match(r.headers.get("content-security-policy"),/form-action 'none'/);
     assert.doesNotMatch(html,/m13-arena-layer|m13:page|pages-toggle|data-page-link|game-action\.png|game-reward|Not redeemable|Aún no se puede canjear|pack idea \(USD\)|pack-bag-note/);
   }
 });

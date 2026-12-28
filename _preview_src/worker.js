@@ -2,7 +2,7 @@
 import { combinedPreview, renderFirstDrop, resolveDropOption, firstDropItems, dropCards, retailCatalog, trioPicks } from "./first-drop.mjs";
 import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
-import {withShopPages} from "./preview-pages.mjs";
+import {withShopPages,withShopHelp} from "./preview-pages.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -757,7 +757,7 @@ async function publicShop(req,env,url){
   setup.catalog=setup.catalog.filter(p=>p.limit>0||p.id===setup.baseId).map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)}));
   const geo=req.headers.get("X-M13-Country")||"XX";
   url.searchParams.delete("version");
-  const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,{setup,client:canonicalUI,styles:sampleStyles});
+  const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,withShopHelp({setup,client:canonicalUI,styles:sampleStyles}));
   return new Response(html,{headers:{
     "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"strict-origin","X-Content-Type-Options":"nosniff",
     "X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin-allow-popups","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
@@ -890,7 +890,7 @@ async function reviewRoute(req,url){
 }
 
 // Owner-authenticated canonical storefront overlay. Operational details load ONLY after server auth.
-function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup,items,show,render,detailById,refreshDetail,getClock,setClock,getIdentity,setIdentity,quoteItem,promoRegular,money,lineLimit}){
+function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup,items,show,render,detailById,refreshDetail,getClock,setClock,getIdentity,setIdentity,quoteItem,promoRegular,money,lineLimit,help}){
   const route=setup.publicStore?"":location.pathname.replace(/\/$/,"");
   let debugOn=false,promoPreview=false,debugData=null,debugErr="",busy=false,squadIdx=0;
   const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
@@ -1197,7 +1197,9 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       '<section class="brand-sec" id="faq"><div class="sec-head"><p class="sec-kicker">'+tr("STRAIGHT ANSWERS","RESPUESTAS CLARAS")+'</p><h2>'+tr("Frequently Asked Questions","Preguntas Frecuentes")+'</h2></div><div class="faq-list">'+
       (b.faq[L]||[]).map((item,i)=>'<details class="faq-item"'+(i===0?' open':'')+'><summary>'+esc(item.q)+'</summary><p>'+esc(item.a)+'</p></details>').join("")+
       '</div></section>';
-    if(!setup.publicStore){mountVisualLab(host,b);mountCommunityPreview(host);}
+    // Switching characters rebuilds the FAQ outside the main page render.
+    if(setup.publicStore)help?.faq();
+    else{mountVisualLab(host,b);mountCommunityPreview(host);}
   }
   const banner=()=>!debugOn?"":(promoPreview&&!setup.shopifyPromoSynced?
     tr("OWNER CAMPAIGN PREVIEW (#3+#5) · Customer mode & live checkout still charge current catalog prices until synced","VISTA PREVIA DE CAMPAÑA (#3+#5) · El modo cliente y el pago actual mantienen los precios vigentes hasta sincronizar"):
