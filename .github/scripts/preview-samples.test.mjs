@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
 import {renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
+import {memberDeliveryNote} from "../../_preview_src/preview-pages.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -593,10 +594,26 @@ test("Build-your-own estimates use Shopify components in every market, keeping p
   assert.equal(total,30);
 });
 
+test("The cart explains the member shipping threshold only when the total rises",()=>{
+  const show=(sub,reg,member,fee,threshold,scale=100,es=false)=>memberDeliveryNote(
+    sub,reg,member,fee,threshold,scale,5,n=>n.toFixed(scale===1?0:2),(a,b)=>es?b:a);
+  const guest=show(3487,4648,0,599,3300);
+  assert.match(guest,/5% member discount/);assert.match(guest,/0\.45 short/);assert.match(guest,/up by 3\.67/);
+  const signed=show(3255,4648,232,599,3300);
+  assert.match(signed,/0\.45 short/);assert.match(signed,/exceeds the member savings by 3\.67/);
+  assert.match(show(12735,16978,0,2000,12500,100,true),/6\.13.*11\.52/);
+  assert.match(show(32235,42978,0,6000,31990,1,true),/1903.*3852/);
+  for(const args of [[0,0,0,599,3300],[3299,4399,0,599,3300],[3550,5000,0,599,3300],
+    [3487,4648,0,232,3300],[3487,4648,0,0,3300],[3487,4648,0,599,NaN],[3487,4648,0,599,0]]){
+    assert.equal(show(...args),"");
+  }
+  assert.match(show(3300,4400,0,599,3300),/2\.20 short/);
+});
+
 test("Only the routed preview synchronizes saves and compares actual preset offers",async()=>{
   const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
   const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
-  for(const anchor of ["watchLocalSaves","componentRegular","a.packOption","bundle-option","packOptions(false)","bundle-colors","one-shown",'"1 of "+option.count+" shown"','"1 de "+option.count+" en foto"']){
+  for(const anchor of ["helpDialog.open","Write a message","memberDeliveryNote","member-delivery-note","watchLocalSaves","componentRegular","a.packOption","bundle-option","packOptions(false)","bundle-colors","one-shown",'"1 of "+option.count+" shown"','"1 de "+option.count+" en foto"']){
     assert.ok(doc.includes(anchor),anchor);
     assert.ok(!prod.includes(anchor),anchor);
   }

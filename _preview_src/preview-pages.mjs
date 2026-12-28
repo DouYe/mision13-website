@@ -234,6 +234,22 @@ function watchLocalSaves({wishKey,saved,normalizeId,byId,list,panel,dialog,wish}
   window.addEventListener("pageshow",event=>{if(event.persisted)refresh()});
 }
 
+// Informational only. Compare the existing order-level discounts and threshold
+// in integer minor units, without changing the items or the payment handoff.
+export function memberDeliveryNote(subtotal,regular,applied,fee,threshold,scale,pct,money,tr) {
+  if(![subtotal,regular,applied,fee,threshold,scale,pct].every(n=>Number.isSafeInteger(n)&&n>=0)
+    ||!scale||!pct||pct>=100||!threshold||!fee||subtotal>regular)return "";
+  const saving=applied||Math.floor(regular*pct/100),guest=subtotal+applied,member=guest-saving;
+  if(!saving||member<0||guest<threshold||member>=threshold||fee<=saving)return "";
+  const gap=money((threshold-member)/scale),diff=money((fee-saving)/scale);
+  const sentence=applied?
+    tr("After the member discount, you’re "+gap+" short of free shipping. Estimated shipping exceeds the member savings by "+diff+".",
+       "Con el descuento de miembro te faltan "+gap+" para el envío gratis. El envío estimado supera el ahorro de miembro por "+diff+"."):
+    tr("With the "+pct+"% member discount, you’d be "+gap+" short of free shipping. Your estimated total would go up by "+diff+".",
+       "Con el "+pct+"% de miembro te faltarían "+gap+" para el envío gratis. El total estimado subiría "+diff+".");
+  return '<p class="member-delivery-note">'+sentence+'</p>';
+}
+
 // Work with trusted source in the same way as routedController. Only replace
 // complete, unique anchors. Never feed query strings or shopper data to this.
 // Missing anchors keep the legacy implementation and fail the release tests.
@@ -250,6 +266,12 @@ function adaptCatalog(start) {
      "if(restoreY===null)restoreY=ext?.priorPackY?.()??null;if(restoreY!==null){"],
     ["requestAnimationFrame(()=>window.scrollTo(0,y));",
      'requestAnimationFrame(()=>{if(!ext?.returnToPack?.(y))window.scrollTo({top:y,behavior:"instant"})});'],
+    ["return {held,totals,targetSub,payload:",
+     `const note=canonical&&setup.shopifyPromoSynced&&lines.length&&activeEv.length
+        &&["signed_out","qualifying"].includes(pricingIdentity())
+        ?(${memberDeliveryNote})(subtotal,regularSub,emailOff,Math.round(fee*scale),Math.round(threshold*scale),
+          scale,promoData.emailSignupPct,money,tr):"";
+      return {held,totals:totals+note,targetSub,payload:`],
     ["const reg=guestCampaignRegular(target,precision[m]);",
      `const reg=(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
@@ -1159,6 +1181,13 @@ function shopPages(api, core, startMotion, createTools) {
     rememberOrigin(e.state);
     const old=current;
     renderPage();
+    // A page change can modify both search and fragment with no hashchange.
+    // Restore a direct Help arrival, and close it again on Forward.
+    if(helpDialog){
+      if(location.hash==="#help"){
+        if(!helpDialog.open)$("#help-button")?.click();
+      }else if(helpDialog.open)helpDialog.close();
+    }
     if(old!==current||(!dialog.open&&current==="shop"&&location.hash==="#new")){
       const destination=current;
       requestAnimationFrame(()=>{

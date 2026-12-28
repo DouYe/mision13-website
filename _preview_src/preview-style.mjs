@@ -52,11 +52,29 @@ body[data-page] .brand-hero .hero-lead{font-size:14px;line-height:1.45;margin:0 
 body[data-page] .brand-hero .hero-ctas a{min-height:42px}
 body[data-page] #sticky-cart{z-index:4;top:var(--cart-top,92px)}
 body[data-page] #sticky-cart .side-lines{min-height:94px}
+body[data-page] .member-delivery-note{margin:10px 0;padding:8px 10px;border-inline-start:3px solid #edaf4e;background:rgba(231,168,54,.10);text-align:left;color:var(--ink);line-height:1.46;font-size:13px;border-radius:3px 8px 8px 3px}
+body[data-page] #sticky-cart .member-delivery-note{font-size:12px}
+body[data-page] .checkout .bill{min-width:0;column-gap:8px;flex-wrap:wrap}
+body[data-page] .checkout .bill>strong{white-space:nowrap;margin-inline-start:auto}
+body[data-page] #sticky-cart .grand{font-size:16px;line-height:1.25}
+@media(min-width:1050px) and (max-height:760px){
+  body[data-page] #sticky-cart{padding:10px 14px;gap:7px;scroll-padding-bottom:62px}
+  body[data-page] #sticky-cart .side-lines{min-height:82px}
+  body[data-page] #sticky-cart .side-lines .item{padding-block:8px}
+  body[data-page] #sticky-cart .bill{font-size:13px;margin:5px 0}
+  body[data-page] #sticky-cart .grand{font-size:15px;padding-top:8px}
+  body[data-page] #sticky-cart .member-delivery-note{margin:6px 0;padding:6px 8px;line-height:1.35}
+  body[data-page] #sticky-cart .cart-fine{margin-block:4px}
+  body[data-page] #sticky-cart .shop-checkout{margin-top:6px;min-height:44px}
+}
 @media(min-width:1050px) and (max-height:640px){
-  /* A short laptop window gets one scrollable cart. Never squeeze the item
-     list down to zero to fit the price breakdown. */
+  /* One scroll area for the whole bag. Give keyboard focus enough room
+     above the pinned checkout even with several lines and a warning. */
   body[data-page] #sticky-cart>*{flex:none}
   body[data-page] #sticky-cart .side-lines{overflow:visible;min-height:0}
+  body[data-page] #sticky-cart .side-bottom{display:contents}
+  body[data-page] #sticky-cart .side-bottom>*{flex:none}
+  body[data-page] #sticky-cart .shop-checkout{position:sticky;bottom:0;z-index:1;margin:0;box-shadow:0 0 0 7px var(--surface)}
 }
 body[data-page] #mobile-cart{z-index:5}
 /* The inherited store mixes fixed dark surfaces with palette tokens. Keep
