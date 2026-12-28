@@ -289,7 +289,9 @@ export function motion({api,main,leadCard,illustrate}) {
     if(p<.025)deferred=false;
     const play=ready&&!deferred;
     const art=play||posterReady;
-    const blend=photo.complete&&photo.naturalWidth>0?(play?smoothstep(.84,.998,p):smoothstep(.04,.32,p)):0;
+    // Leave a short dwell on the photo. A finger lift or wheel step can stop
+    // within a few CSS pixels of the sticky boundary after the last pose.
+    const blend=photo.complete&&photo.naturalWidth>0?(play?smoothstep(.84,.96,p):smoothstep(.04,.32,p)):0;
     if(art&&(shown!==f&&play||shown===-1)){
       if(play){
         ctx.drawImage(atlas,(f%8)*384,Math.floor(f/8)*480,384,480,0,0,384,480);
@@ -493,6 +495,7 @@ body[data-page=shop] #shop-lead{position:relative;min-width:0;margin:0 0 clamp(2
 #shop-lead .is-photo .rig-caption span+span{display:inline;color:#c2c2c9}
 #shop-lead .rig-caption b{height:2px;flex:1;margin-left:16px;background:#454553;border-radius:2px;overflow:hidden}
 #shop-lead .rig-caption b:after{content:"";display:block;width:100%;height:100%;background:#ff414b;transform:scaleX(var(--built,0));transform-origin:left}
+#shop-lead .is-photo .rig-caption b:after{transform:scaleX(1)}
 #shop-lead .assembling .card{padding-bottom:32px}
 #shop-lead .lead-offer{min-width:0;align-self:center;padding:26px clamp(16px,3vw,54px) 26px 0}
 /* The small first-pose thumbnail fills the gap before the full poster decodes. */

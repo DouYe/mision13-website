@@ -715,6 +715,29 @@ test("The redesigned shop uses the scroll assembly, with no active duel or stati
   assert.equal(gray.readUInt16LE(28)&0x3fff,5*320);
 });
 
+test("The photo and completed caption settle together even if a phone gesture stops just before the sticky edge",async()=>{
+  const html=await (await get(canonicalWorker,root+"?lang=en&currency=USD")).text();
+  const code=html.slice(html.indexOf("function motion("));
+  const maths=code.slice(code.indexOf("const clamp ="),code.indexOf("  };",code.indexOf("const smoothstep ="))+4);
+  const body=code.slice(code.indexOf("function track(){"),code.indexOf("function schedule(){",code.indexOf("function track(){")));
+  const draw=new Function("window","mount","photo","paint","ready",maths+';'+
+    'let raf,study,lastProgress,shown=-1,deferred=false,atlas,poster,posterReady=false;'+
+    'const leadCard={style:{getPropertyValue:()=>"57px"}},run={getBoundingClientRect:()=>({top:212-window.scrollY,height:547.5,bottom:759.5-window.scrollY})},ctx={drawImage(){}},active=()=>true,reduced=()=>false;'+body+';track();return shown');
+  const classes={},mount={offsetHeight:480,style:{setProperty(){}},classList:{toggle(name,on){classes[name]=on}}};
+  const paint={style:{}},photo={complete:true,naturalWidth:384};
+  for(const [y,frame,done] of [[0,0,false],[192,47,false],[219.2,47,true],[286,47,true],[150,37,false],[0,0,false]]){
+    assert.equal(draw({scrollY:y},mount,photo,paint,true),frame);
+    assert.equal(classes["is-photo"],done);
+    assert.equal(paint.hidden,done);
+  }
+  draw({scrollY:220},mount,{complete:false,naturalWidth:0},paint,true);
+  assert.equal(classes["is-photo"],false);
+  assert.equal(paint.hidden,false);
+  draw({scrollY:120},mount,photo,paint,false);
+  assert.equal(classes["is-photo"],true);
+  assert.match(html,/\.is-photo \.rig-caption b:after\{transform:scaleX\(1\)/);
+});
+
 test("The preview duel supports phone playback probes and seeking, without exposing it on the shop",async()=>{
   const path="/assets/hero-duel.mp4",clip=readFileSync(new URL("../../_preview_src"+path,import.meta.url));
   const tag='"test-duel"',date="Sun, 27 Dec 2026 22:00:00 GMT";
