@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
 import {renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
-import {memberDeliveryNote} from "../../_preview_src/preview-pages.mjs";
+import {memberDeliveryNote,offerHeadline} from "../../_preview_src/preview-pages.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -552,6 +552,54 @@ test("Help uses actual Shopify policy links and separates the shop sign-in from 
   for(const link of ["shipping-policy","refund-policy"])assert.ok(html.includes("https://nmx7ht-xp.myshopify.com/policies/"+link));
   for(const copy of ["unopened items","sin abrir en su empaque original","30 days","30 días","1 answer","1 respuesta","verifica tu identidad por separado","Shopify verifies your identity separately"])assert.ok(html.includes(copy),copy);
   assert.ok(!html.includes("90-day money back")&&!html.includes("100% safe material"));
+});
+
+test("The preview adapts its discount rows to each shelf card independently",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  for(const rule of ["container:offer / inline-size","@container offer (max-width:233px)",
+    ".ct-email .ct-pct{grid-column:2;grid-row:1/3}",".ct-timer+.ct-pct{grid-column:2;grid-row:1/3}",
+    ".ct-row .ct-name{white-space:normal;overflow-wrap:anywhere"])assert.ok(page.includes(rule),rule);
+});
+
+test("The preview headline follows active offers, language and actual expiry order",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {setup:{promoEvents:ev}}=unpack(page);
+  const [launch,year]=ev,soon={...year,endUtc:"2027-01-01T20:30:00Z"};
+  const show=(list,lang="en")=>offerHeadline(list,lang,iso=>iso.slice(0,16));
+  assert.equal(show([]),"");
+  assert.match(show(ev),/^Launch −15% \+ New Year −10% · Ends in <time/);
+  assert.match(show(ev,"es"),/^Lanzamiento −15% \+ Año Nuevo −10% · Termina en <time/);
+  assert.match(show([launch]),/^Launch −15% · Ends in <time/);
+  assert.match(show([year],"es"),/^Año Nuevo −10% · Termina en <time/);
+  for(const list of [[launch,soon],[soon,launch]]){
+    assert.match(show(list),/Next offer ends in <time data-end="2027-01-01T20:30:00\.000Z">2027-01-01T20:30<\/time>/);
+    assert.match(show(list,"es"),/La próxima oferta termina en/);
+  }
+  assert.match(show([{...year,name:{en:"A & B <launch>"}}]),/A &amp; B &lt;launch&gt;/);
+  for(const change of [{name:null},{pct:0},{pct:"5"},{pct:110},{endUtc:"bad"}])
+    assert.equal(show([{...launch,...change}]),"");
+  assert.ok(page.includes("function offerHeadline(")&&!page.includes("Launch −15% + New Year −10% · Ends in"));
+});
+
+test("Checkout guidance matches the market, with a separate caveat for a member estimate",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  assert.ok(!prod.includes("function checkoutGuide(")&&!prod.includes("function offerHeadline("));
+  const {runInNewContext}=await import("node:vm");
+  const code=doc.slice(doc.indexOf("function checkoutGuide("),doc.indexOf("function renderSideCart("));
+  assert.equal(doc.match(/checkoutGuide\(\)/g)?.length,3);
+  const r=doc.slice(doc.indexOf("const region=code=>"),doc.indexOf("const unavailableLabel="));
+  for(const [m,en,es] of [["USD","United States","Estados Unidos"],["MXN","Mexico","México"],["CLP","Chile","Chile"],["EUR","Spain","España"],["PEN","Peru","Perú"]]){
+    for(const lang of ["en","es"])for(const identity of ["qualifying","signed_out"])for(const active of [true,false]){
+      const guide=runInNewContext(r+code+";checkoutGuide()",{
+        tr:(a,b)=>lang==="es"?b:a,m,setup:{shopifyPromoSynced:true},
+        pricingIdentity:()=>identity,pricingEvents:()=>active?[{}]:[]
+      });
+      assert.ok(guide.includes((lang==="es"?es:en)+" ("+m+")"));
+      assert.match(guide,/Shop Pay/);
+      assert.equal(/5 ?%/.test(guide),identity==="qualifying"&&active);
+    }
+  }
 });
 
 test("Build-your-own estimates use Shopify components in every market, keeping presets as one variant",async()=>{

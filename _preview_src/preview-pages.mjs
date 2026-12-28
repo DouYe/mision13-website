@@ -250,11 +250,43 @@ export function memberDeliveryNote(subtotal,regular,applied,fee,threshold,scale,
   return '<p class="member-delivery-note">'+sentence+'</p>';
 }
 
+// Same active rows as the product table, including a possible partial window.
+// Preserve configured ordering but count down to the earliest ending offer.
+export function offerHeadline(active,language,timer) {
+  if(!active.length)return "";
+  const titles=[],ends=new Set();
+  for(const offer of active){
+    const name=offer.name?.[language],end=Date.parse(offer.endUtc);
+    if(!name||typeof name!=="string"||!(offer.pct>0&&offer.pct<=100)||
+        !Number.isFinite(offer.pct)||!Number.isFinite(end))return "";
+    ends.add(end);
+    const safe=name.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    titles.push(safe+" −"+offer.pct+"%");
+  }
+  const earliest=Math.min(...ends);
+  const iso=new Date(earliest).toISOString();
+  const label=language==="es"?(ends.size>1?"La próxima oferta termina en":"Termina en"):
+    (ends.size>1?"Next offer ends in":"Ends in");
+  return titles.join(" + ")+" · "+label+' <time data-end="'+iso+'">'+timer(iso)+'</time>';
+}
+
 // Work with trusted source in the same way as routedController. Only replace
 // complete, unique anchors. Never feed query strings or shopper data to this.
 // Missing anchors keep the legacy implementation and fail the release tests.
 function adaptCatalog(start) {
   const parts=[
+    ["tr(\"Launch −15% + New Year −10% · Ends in \",\"Lanzamiento −15% + Año Nuevo −10% · Termina en \")+'<time data-end=\"'+live[0].endUtc+'\">'+timer(live[0].endUtc)+'</time>'",`(${offerHeadline})(live,l,timer)`],
+    ["function renderSideCart(){",
+     `function checkoutGuide(){
+        const country=region(m)+" ("+m+")";
+        const estimate=tr(country+" · Check the delivery country in Shopify or Shop Pay. Your address sets currency, shipping and taxes.",
+          country+" · Revisa el país de entrega en Shopify o Shop Pay. Tu dirección determina la moneda, el envío y los impuestos.");
+        return estimate+(setup.shopifyPromoSynced&&pricingIdentity()==="qualifying"&&pricingEvents().length?
+          tr(" Sign in to your eligible Shopify account to confirm the 5% discount."," Inicia sesión en tu cuenta elegible de Shopify para confirmar el 5 % de descuento."):"");
+      }
+      function renderSideCart(){`],
+    ["tr(\"Final currency, shipping, taxes and membership confirmed at checkout\",\"Moneda, envío, impuestos y membresía confirmados al pagar\")","checkoutGuide()"],
+    ["tr(\"Final currency, shipping and taxes are confirmed by your shipping address at Shopify checkout.\",\"La moneda final, el envío y los impuestos se confirman según tu dirección de envío en Shopify.\")","checkoutGuide()"],
     ["panel.innerHTML=html;","panel.innerHTML=html;ext?.syncPanelHeading?.();"],
     ['canonical&&filter==="figures"&&baseActive===packs?',
      'canonical&&(filter==="figures"||filter==="all")&&baseActive===packs?'],
@@ -688,9 +720,9 @@ function shopPages(api, core, startMotion, createTools) {
       [0,tr("Can I change or cancel my order?","¿Puedo cambiar o cancelar mi pedido?"),
        tr("Contact us as soon as possible with your order number and the change you need. We’ll check its status. Changes may no longer be possible once preparation or shipping has started.","Escríbenos cuanto antes con el número de pedido y el cambio que necesitas. Revisaremos el estado. Una vez que empiece la preparación o el envío, quizá ya no podamos hacer cambios.")],
       [0,tr("How does the 5% member discount work?","¿Cómo funciona el descuento del 5 % para miembros?"),
-       tr("The shop displays an estimate. Sign in to the eligible Shopify account at checkout and check the final discount before paying. Seasonal offers have separate end dates.","La tienda muestra una estimación. Al pagar, inicia sesión en la cuenta de Shopify que cumple los requisitos y comprueba el descuento final. Las promociones de temporada tienen sus propias fechas de término.")],
+       tr("When the 5% offer is active, the shop shows an estimate. Sign in to your eligible Shopify account at checkout and check the discount before paying. Your MISIÓN13 login alone doesn't confirm eligibility.","Cuando la oferta del 5 % está activa, la tienda muestra una estimación. Al pagar, inicia sesión en tu cuenta elegible de Shopify y comprueba el descuento. Iniciar sesión en MISIÓN13 por sí solo no garantiza el descuento.")],
       [0,tr("Can I choose my currency and language?","¿Puedo elegir la moneda y el idioma?"),
-       tr("Open ","Abre ")+link("account")+tr(" to select English or Spanish and USD, MXN, EUR, CLP or PEN. You can change both while signed out. Shopify uses the delivery address to confirm the market."," para elegir español o inglés y USD, MXN, EUR, CLP o PEN. Puedes cambiar ambos sin iniciar sesión. Shopify confirma el mercado según tu dirección de entrega.")],
+       tr("Open ","Abre ")+link("account")+tr(" to select English or Spanish and USD, MXN, EUR, CLP or PEN. You can change both while signed out. If the currency changes at checkout, check the delivery country in Shopify and any address saved in Shop Pay."," para elegir español o inglés y USD, MXN, EUR, CLP o PEN. Puedes cambiar ambos sin iniciar sesión. Si cambia la moneda al pagar, revisa el país de entrega en Shopify y la dirección guardada en Shop Pay.")],
       [0,tr("Where are my saved figures?","¿Dónde veo mis figuras guardadas?"),
        tr("Tap a heart to save a figure in this browser. Find your list under Catalog → Saved. Clearing site data can erase it.","Toca el corazón para guardar una figura en este navegador. Abre Catálogo → Guardados para ver tu lista. Si borras los datos del sitio, se puede perder.")],
       [2,tr("What if a figure arrives damaged or a part is missing?","¿Qué hago si la figura llega dañada o le falta una pieza?"),

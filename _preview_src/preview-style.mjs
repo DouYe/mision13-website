@@ -54,6 +54,30 @@ body[data-page] #sticky-cart{z-index:4;top:var(--cart-top,92px)}
 body[data-page] #sticky-cart .side-lines{min-height:94px}
 body[data-page] .member-delivery-note{margin:10px 0;padding:8px 10px;border-inline-start:3px solid #edaf4e;background:rgba(231,168,54,.10);text-align:left;color:var(--ink);line-height:1.46;font-size:13px;border-radius:3px 8px 8px 3px}
 body[data-page] #sticky-cart .member-delivery-note{font-size:12px}
+/* Size the offer grid by the space in the card, including tablet shelves
+   and half-width dialogs. The name must never be clipped by a sign-in CTA. */
+body[data-page] .ct-table{container:offer / inline-size;min-width:0}
+body[data-page] .ct-row .ct-name{white-space:normal;overflow-wrap:anywhere;line-height:1.2;text-wrap:pretty}
+@container offer (max-width:290px){
+  body[data-page] .ct-row:not(.ct-reg){grid-template-columns:minmax(0,1fr) auto 46px}
+  body[data-page] .ct-row.ct-total{grid-template-columns:minmax(0,1fr) 46px}
+  body[data-page] .ct-row .ct-name{padding:5px 3px 5px 7px}
+  body[data-page] .ct-timer,body[data-page] .ct-act{padding-inline:2px 5px}
+  body[data-page] .ct-act .signup-cta-btn{padding-inline:7px}
+}
+@container offer (max-width:233px){
+  body[data-page] .ct-row.ct-email{grid-template-columns:minmax(0,1fr) 46px}
+  body[data-page] .ct-email .ct-name{padding:6px 7px 3px}
+  body[data-page] .ct-email .ct-act{grid-column:1;padding:0 7px 6px;justify-content:flex-start}
+  body[data-page] .ct-email .ct-pct{grid-column:2;grid-row:1/3}
+  body[data-page] .ct-email .signup-cta-btn{width:100%}
+}
+@container offer (max-width:204px){
+  body[data-page] .ct-row:has(.ct-timer){grid-template-columns:minmax(0,1fr) 46px}
+  body[data-page] .ct-row:has(.ct-timer) .ct-name{padding-block:5px 0}
+  body[data-page] .ct-timer{grid-column:1;padding:2px 7px 5px;justify-content:flex-start}
+  body[data-page] .ct-timer+.ct-pct{grid-column:2;grid-row:1/3}
+}
 body[data-page] .checkout .bill{min-width:0;column-gap:8px;flex-wrap:wrap}
 body[data-page] .checkout .bill>strong{white-space:nowrap;margin-inline-start:auto}
 body[data-page] #sticky-cart .grand{font-size:16px;line-height:1.25}
