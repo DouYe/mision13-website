@@ -1,7 +1,159 @@
-// Only previewHome() uses this adapter. The public shop uses the same Worker
-// via a service binding and must continue to receive the original renderer.
+// The preview page router and motion stay isolated from the public shop.
+// The contact adapter below also works without the preview router.
 import {pageStyle} from "./preview-style.mjs";
 import {motion, motionStyle} from "./preview-motion.mjs";
+
+// Only the static contact controls and styles are shared. The preview renderer,
+// experiments and order data never become part of the public help component.
+export function withShopHelp(overlay) {
+  if(!overlay?.setup?.canonical)return overlay;
+  const client=`api=>{
+    const help=(${storeHelp})(api);
+    const core=(${overlay.client})({...api,help});
+    return {...core,
+      mountHeader(...args){core.mountHeader(...args);help.mount();},
+      renderBrand(...args){core.renderBrand(...args);help.faq();}
+    };
+  }`;
+  return {...overlay,client,styles:overlay.styles+helpStyle};
+}
+
+function storeHelp({$,tr,lang,setup}) {
+  // Recipient and subject contain no cart, order, account or URL data.
+  const mailbox="mision13store@outlook.com";
+  const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const actions=()=>{
+    const subject=encodeURIComponent(tr("[MISIÓN13] Store help","[MISIÓN13] Ayuda con la tienda"));
+    const orders=setup.accountBase+(lang()==="es"?"/es/account":"/en/account");
+    return `<div class="help-actions">
+      <section>
+        <h3>${tr("Where’s my order?","¿Dónde está mi pedido?")}</h3>
+        <p>${tr("Sign in to Shopify with the email you used at checkout. Select your order to see its status and tracking when available.","Entra a Shopify con el correo que usaste al pagar. Elige tu pedido para ver su estado y el rastreo cuando esté disponible.")}</p>
+        <a class="help-action" href="${orders}" target="_blank" rel="noopener noreferrer">${icon("M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M7.5 5l9 4v4")}${tr("Track my order","Rastrear mi pedido")}<span aria-hidden="true">↗</span><span class="help-sr">${tr(" (opens Shopify in a new tab)"," (abre Shopify en otra pestaña)")}</span></a>
+      </section>
+      <section>
+        <h3>${tr("Contact MISIÓN13","Contacta a MISIÓN13")}</h3>
+        <p>${tr("For order questions, include your order number. Never send card details, passwords or sign-in codes.","Si tienes dudas sobre una compra, incluye el número de pedido. No envíes datos de tu tarjeta, contraseñas ni códigos de acceso.")}</p>
+        <a class="help-action help-email" href="mailto:${mailbox}?subject=${subject}">${icon("M3 5h18v14H3zM3 6l9 7 9-7")}${tr("Email us","Escríbenos por correo")}</a>
+        <div class="help-address"><span dir="ltr">${mailbox}</span><button type="button" data-copy-help aria-label="${tr("Copy email address","Copiar dirección de correo")}">${tr("Copy","Copiar")}</button></div>
+        <div class="help-result" role="status" aria-live="polite"></div>
+      </section></div>`;
+  };
+  const box=document.createElement("dialog");
+  box.id="store-help";
+  box.setAttribute("aria-labelledby","store-help-title");
+  document.body.append(box);
+  const entry=document.createElement("button");
+  entry.id="help-button";
+  entry.type="button";
+  entry.setAttribute("aria-haspopup","dialog");
+  entry.setAttribute("aria-controls",box.id);
+  const foot=entry.cloneNode(false);
+  foot.id="help-footer";
+  const title=()=>tr("Help & contact","Ayuda y contacto");
+  const open=()=>{
+    if(box.open||document.querySelector("dialog[open]"))return;
+    box.innerHTML=`<div class="help-head"><h2 id="store-help-title">${title()}</h2><button type="button" autofocus aria-label="${tr("Close help","Cerrar ayuda")}">${icon("M6 6l12 12M6 18L18 6")}</button></div>${actions()}`;
+    box.querySelector("button").onclick=()=>box.close();
+    box.showModal();
+    box.scrollTop=0;
+  };
+  entry.onclick=foot.onclick=open;
+  box.addEventListener("click",e=>{
+    if(e.target!==box)return;
+    const b=box.getBoundingClientRect();
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)box.close();
+  });
+  box.addEventListener("close",()=>{
+    if(location.hash==="#help")history.replaceState(history.state,"",location.pathname+location.search);
+    if(document.activeElement===document.body)entry.focus({preventScroll:true});
+  });
+  const route=()=>{
+    if(location.hash==="#help")open();
+    else if(box.open)box.close();
+  };
+  window.addEventListener("hashchange",()=>queueMicrotask(route));
+  document.addEventListener("click",async e=>{
+    const copy=e.target.closest?.("button[data-copy-help]");
+    if(!copy)return;
+    const card=copy.closest(".help-actions");
+    const status=card.querySelector(".help-result");
+    try{
+      await navigator.clipboard.writeText(mailbox);
+      status.textContent=tr("Email address copied.","Dirección de correo copiada.");
+    }catch{
+      const address=card.querySelector(".help-address span");
+      window.getSelection()?.selectAllChildren?.(address);
+      status.textContent=tr("Select the address and copy it manually.","Selecciona la dirección y cópiala manualmente.");
+    }
+  });
+  let locale;
+  function mount() {
+    if(!entry.isConnected){
+      const tools=$("header .tools");
+      if(!tools)return;
+      tools.insertBefore(entry,tools.querySelector("#account-link,#bag"));
+      $("main footer")?.prepend(foot);
+      queueMicrotask(route);
+    }
+    if(lang()===locale)return;
+    locale=lang();
+    entry.title=foot.textContent=title();
+    entry.setAttribute("aria-label",title());
+    entry.innerHTML=icon("M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 2.8c-.8.35-1 1-1 2M12 17h.01")+`<span>${tr("Help","Ayuda")}</span>`;
+  }
+  function faq() {
+    if(!setup.publicStore)return;
+    const list=$("#faq .faq-list");
+    if(!list||list.querySelector(".help-faq"))return;
+    const button=foot.cloneNode(true);
+    button.removeAttribute("id");
+    button.className="help-faq";
+    button.textContent=tr("Track an order or contact us","Rastrea tu pedido o contáctanos")+" →";
+    button.onclick=open;
+    list.prepend(button);
+  }
+  return {actions,mount,faq};
+}
+
+const helpStyle=`
+header .tools #help-button{border-radius:12px;flex:none;min-width:44px;min-height:44px;gap:6px;padding:0 11px;color:#fff;background:#20232c;border:1px solid #393f4b}
+#help-button:hover,#store-help .help-head button:hover{background:#373d4d}
+#help-footer,.help-faq{display:flex;min-height:44px;align-items:center;justify-content:center;color:var(--red-hi,#ff848c);font:700 14px Inter,sans-serif;text-decoration:underline;text-underline-offset:4px}
+#help-footer{margin:0 auto 6px}.help-faq{justify-self:start}
+#store-help{width:min(460px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid #404553;border-radius:22px;box-shadow:0 22px 90px #0007;background:#151820;color:#fafaff}
+#store-help::backdrop{background:#03050bc7}
+#store-help{scroll-padding-block:80px 10px}
+#store-help .help-actions :focus-visible{scroll-margin-block:6px}
+html:has(#store-help[open]){overflow:hidden}
+#store-help .help-head{position:sticky;z-index:1;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 12px 24px;background:#151820;border-bottom:1px solid #343946}
+#store-help h2{font:700 24px/1.15 Chakra,Inter,sans-serif;letter-spacing:-.03em;color:white}
+#store-help .help-head button{flex:none;width:44px;height:44px;display:grid;place-items:center;background:#252936;border-radius:50%;color:#fff}
+.help-contact{max-width:650px;margin:0 auto}.help-contact .help-actions{border-radius:18px;border:1px solid var(--border,#343946);background:var(--surface,#151820);color:var(--text,#fafaff)}
+.help-actions{--help-accent:#ff959b;--help-info:#c6ccda;--help-line:#353b48}
+html[data-theme=light] body[data-page] .help-actions{--help-accent:#a51a2b;--help-info:#42506a;--help-line:#ccd1dc}
+html[data-theme=light] body[data-page] #store-help .help-head{background:var(--surface);border-color:var(--line)}
+html[data-theme=light] body[data-page] #store-help h2{color:var(--ink)}
+html[data-theme=light] body[data-page] #store-help .help-head button,html[data-theme=light] body[data-page] #help-button{background:#eef1f6;border:1px solid #ccd1dc;color:#172033}
+html[data-theme=light] body[data-page] #help-footer{color:#a51a2b}
+.help-actions section{min-width:0;margin:0;padding:21px 24px;display:grid;gap:10px}
+.help-actions section+section{border-top:1px solid var(--help-line);padding-bottom:14px}
+.help-actions h3{font:730 18px/1.25 Inter,sans-serif;letter-spacing:-.03em;margin:0;color:inherit}
+.help-actions p,.help-result{font:450 14px/1.5 Inter,sans-serif;color:var(--help-info);margin:0}
+.help-actions .help-action{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;border:1px solid var(--help-line);border-radius:12px;font:700 15px/1.35 Inter,sans-serif;min-height:46px;padding:10px 8px;color:inherit;text-align:center;text-decoration:none;margin-top:3px}
+.help-actions .help-email{background:#c41d30;border-color:#c41d30;color:#fff}
+.help-actions .help-action:hover{border-color:var(--help-accent);text-decoration:underline;text-underline-offset:3px}
+.help-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.help-address{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 6px;font:570 13px/1.55 Inter,sans-serif}
+.help-address span{user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
+.help-address button{color:var(--help-accent);font:700 13px Inter,sans-serif;min-height:44px;min-width:44px;padding:0;background:transparent;text-decoration:underline;text-underline-offset:3px}
+.help-result:empty{margin-top:-10px}
+.help-practice{margin-top:24px}.help-practice summary{cursor:pointer;font-size:14px;color:var(--muted);padding:14px 0}
+#help-button:focus-visible,#help-footer:focus-visible,.help-faq:focus-visible,#store-help button:focus-visible,.help-actions :focus-visible,.help-practice summary:focus-visible{outline:3px solid #67bbff;outline-offset:3px}
+html[data-theme=light] body[data-page] :is(#help-button,#help-footer,#store-help button,.help-actions a,.help-actions button,.help-practice summary):focus-visible{outline-color:#184ea8}
+@media(max-width:1240px){header .tools #help-button{padding:0}#help-button span{display:none}}
+@media(max-width:520px){#store-help .help-head{padding:10px 10px 10px 16px}#store-help h2{font-size:21px}.help-actions section{padding:17px 16px}.help-actions p{font-size:13.5px}.help-address{font-size:12px}}
+`;
 
 const profiles = [
   // Public profile display values checked 2026-12-27. These audiences overlap.
@@ -16,7 +168,7 @@ export function withShopPages(overlay) {
   // separately as escaped JSON. No customer or query values enter script source.
   const client = `api=>{const base=(${overlay.client})(api);return (${shopPages})(api,base,(${motion}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
-  return {...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,brand}};
+  return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,brand}});
 }
 
 function shopPages(api, core, startMotion) {
@@ -277,21 +429,21 @@ function shopPages(api, core, startMotion) {
     const info = clips ?
       lead(tr("Fan clips","Clips de fans"),tr("Try out a stop-motion clip from your camera roll. This is a practice form. Entries are closed and no rights are transferred.","Prueba un clip de stop motion de tu galería. Es un formulario de prueba. La convocatoria está cerrada y no cedes ningún derecho."),tr("Community","Comunidad"))+
       `<div class="pages-aside"><h2>${tr("Need a starting point?","¿Buscas inspiración?")}</h2><p>${tr("Set your phone down, keep the light steady and move one joint a little between frames.","Fija tu teléfono, mantén la luz constante y mueve una articulación un poco entre cada foto.")}</p>${link("videos",tr("Watch the series","Ver la serie")+" →")}</div>`:
-      lead(tr("Feedback & contact","Contacto y opiniones"),tr("Have an idea for a new figure or a suggestion for the shop? Try the form with a sample message.","¿Tienes una idea para una figura o una sugerencia para la tienda? Prueba el formulario con un mensaje de ejemplo."),tr("Get in touch","Escríbenos"))+
-      `<div class="pages-aside"><h2>${tr("Need help with an order?","¿Necesitas ayuda con un pedido?")}</h2><p>${tr("For real support, email us with your order number.","Para recibir ayuda, escríbenos por correo con tu número de pedido.")}</p><a href="mailto:mision13store@outlook.com">mision13store@outlook.com ↗</a></div>`;
+      lead(tr("Help & contact","Ayuda y contacto"),"",tr("Customer support","Atención al cliente"))+api.help.actions();
     const fields=clips?
       `<label>${tr("Clip title","Título del clip")}<input autocomplete="off" required maxlength="100" placeholder="${tr("My first stop motion","Mi primer stop motion")}"></label>
        <label>${tr("Choose a video","Elige un video")}<input type="file" required accept="video/*"></label>
        <label class="check-row"><input type="checkbox" required>${tr("I own this clip or have permission to use everything in it, including music and the people shown.","El clip es mío o tengo permiso para usar su contenido, incluida la música y la imagen de las personas que aparecen.")}</label>
        <label class="check-row"><input type="checkbox" required>${tr("I understand this is a test. Any future use of my clip would require separate permission.","Entiendo que es una prueba. Cualquier uso futuro de mi clip requeriría un permiso aparte.")}</label>`:
-      `<label>${tr("Topic","Tema")}<select>${[tr("Store feedback","Opinión sobre la tienda"),tr("Figure suggestion","Sugerencia de figura"),tr("Game feedback","Opinión del juego"),tr("Contact and support","Contacto y ayuda")].map(t=>'<option>'+t+'</option>').join("")}</select></label>
+      `<label>${tr("Topic","Tema")}<select>${[tr("Store feedback","Opinión sobre la tienda"),tr("Figure suggestion","Sugerencia de figura"),tr("Game feedback","Opinión del juego")].map(t=>'<option>'+t+'</option>').join("")}</select></label>
        <label>${tr("Message","Mensaje")}<textarea required autocomplete="off" maxlength="1000" rows="5" placeholder="${tr("Use sample text only","Usa solo texto de ejemplo")}"></textarea></label>`;
-    return `<div class="pages-columns"><div>${info}</div>
-      <div class="pages-test" role="group" data-local-form aria-labelledby="demo-heading">
+    const practice=`<div class="pages-test" role="group" data-local-form aria-labelledby="demo-heading">
       <h2 id="demo-heading">${tr("Preview only","Solo prueba")}</h2>
       <p>${tr("Nothing is uploaded, sent or saved. Leave out personal details.","No se sube, envía ni guarda nada. No incluyas datos personales.")}</p>
       ${fields}<button class="cta" data-local-submit type="button">${clips?tr("Test clip","Probar clip"):tr("Test message","Probar mensaje")}</button>
-      <output aria-live="polite"></output></div></div>`;
+      <output aria-live="polite"></output></div>`;
+    if(clips)return `<div class="pages-columns"><div>${info}</div>${practice}</div>`;
+    return `<div class="help-contact">${info}<details class="help-practice"><summary>${tr("Try the feedback form · Preview only","Probar el formulario de opiniones · Solo prueba")}</summary>${practice}</details></div>`;
   }
   function account() {
     const select = (key,label,options,v)=>`<label>${label}<select id="member-${key}">${options.map(([k,text])=>`<option value="${escape(k)}"${v===k?" selected":""}>${escape(text)}</option>`).join("")}</select></label>`;

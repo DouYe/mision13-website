@@ -388,6 +388,44 @@ test("Each English and Spanish review page returns the same real catalog, accoun
   }
 });
 
+test("Help has a localized account link and one public mailbox with no order or session data",async()=>{
+  for(const lang of ["en","es"]){
+    const html=await (await get(canonicalWorker,root+"?lang="+lang+"&qa=1&page=feedback")).text();
+    const source=html.match(/function storeHelp\([^]*?\r?\n\}/)?.[0];
+    assert.ok(source);
+    assert.doesNotMatch(source,/<(?:form|input|textarea|iframe)\b|fetch\(|sendBeacon|postMessage|XMLHttpRequest|localStorage|sessionStorage|document\.cookie|\.value\b/i);
+    const setup=unpack(html).setup;
+    assert.equal(setup.accountBase,"https://nmx7ht-xp.myshopify.com");
+    const tr=(en,es)=>lang==="es"?es:en;
+    const handlers={};
+    const element=()=>({addEventListener(){},setAttribute(){},cloneNode:element});
+    const document={createElement:element,body:{append(){}},addEventListener:(name,fn)=>{handlers[name]=fn}};
+    const window={addEventListener(){}},navigator={};
+    const build=new Function("document","window","navigator","return ("+source+")")(document,window,navigator);
+    const card=build({lang:()=>lang,setup,tr}).actions();
+    const links=Array.from(card.matchAll(/href="([^"]+)"/g),m=>m[1]);
+    assert.deepEqual(links,[setup.accountBase+"/"+lang+"/account",
+      "mailto:mision13store@outlook.com?subject="+encodeURIComponent(tr("[MISIÓN13] Store help","[MISIÓN13] Ayuda con la tienda"))]);
+    assert.match(card,/target="_blank" rel="noopener noreferrer"/);
+    assert.ok(card.includes(tr("Track my order","Rastrear mi pedido")));
+    assert.ok(card.includes(tr("Email us","Escríbenos por correo")));
+    assert.match(card,/role="status" aria-live="polite"/);
+    assert.match(html,/<details class="help-practice"><summary>/);
+    const status={},address={},result={querySelector:q=>q===".help-result"?status:address};
+    const event={target:{closest:()=>({closest:()=>result})}};
+    let copy,selected;
+    navigator.clipboard={writeText:async v=>{copy=v}};
+    await handlers.click(event);
+    assert.equal(copy,"mision13store@outlook.com");
+    assert.equal(status.textContent,tr("Email address copied.","Dirección de correo copiada."));
+    navigator.clipboard={writeText:async()=>{throw new Error("clipboard unavailable")}};
+    window.getSelection=()=>({selectAllChildren:v=>{selected=v}});
+    await handlers.click(event);
+    assert.equal(selected,address);
+    assert.match(status.textContent,/manually|manualmente/);
+  }
+});
+
 test("The preview Game reward is a bilingual plan with no claim, tracking or remote assets",async()=>{
   const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1&page=game")).text();
   const teaser=page.match(/<aside class="game-reward"[^>]*>[^]*?<\/aside>/g)??[];
@@ -407,6 +445,7 @@ test("Review-only pages, tooling and motion never enter storefront service respo
     assert.equal(r.status,200);
     const html=await r.text();
     assert.equal(unpack(html).setup.publicStore,true);
+    assert.doesNotMatch(html,/store-help-title|data-copy-help|function storeHelp\(/);
     assert.doesNotMatch(html,/m13-arena-layer|m13:page|pages-toggle|data-page-link|game-action\.png|game-reward|Not redeemable|Aún no se puede canjear|pack idea \(USD\)|pack-bag-note/);
   }
 });
