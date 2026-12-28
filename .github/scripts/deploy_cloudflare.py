@@ -537,8 +537,35 @@ def preview_stats_bindings(worker_name):
             {"type":"plain_text","name":"M13_ANALYTICS","text":"preview-v1"}]
 
 
+def preview_support_bindings(worker_name):
+    """Explicit preview opt-in only. Send to the existing verified mailbox."""
+    if worker_name != PREVIEW_WORKER:
+        return []
+    enabled = os.environ.get("M13_PREVIEW_SUPPORT", "").strip()
+    key = os.environ.get("M13_PREVIEW_SUPPORT_KEY", "").strip()
+    if not enabled and not key:
+        return []
+    if enabled != "verified-inbox-v1" or os.environ.get("GITHUB_REF") != "refs/heads/preview/shop-studio-20261228":
+        raise ValueError("Support delivery requires its approved preview release")
+    # A dedicated random 32-byte key is required, never a reused provider token.
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", key):
+        raise ValueError("Missing or invalid preview support key")
+    decoded = base64.urlsafe_b64decode(key+"=")
+    if len(set(decoded)) < 12 or base64.urlsafe_b64encode(decoded).decode().rstrip("=") != key:
+        raise ValueError("Invalid preview support key")
+    sender, recipient = "info@mision13.com", "mision13store@outlook.com"
+    return [
+        {"type":"send_email","name":"SHOP_SUPPORT_MAIL","allowed_destination_addresses":[recipient],
+         "allowed_sender_addresses":[sender]},
+        {"type":"plain_text","name":"SHOP_SUPPORT_RECIPIENT","text":recipient},
+        {"type":"plain_text","name":"SHOP_SUPPORT_FROM","text":sender},
+        {"type":"secret_text","name":"SHOP_SERVICE_KEY","text":key},
+    ]
+
+
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
     metrics = preview_stats_bindings(worker_name)
+    support = preview_support_bindings(worker_name)
     if worker_name==MAIN_WORKER:
         reject_review_links(prepared)
     worker_bytes, manifest, hash_to_file, headers, modules = prepared
@@ -574,12 +601,13 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": COMPATIBILITY_DATE,
-        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics,
-                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics}},
+        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics and not support,
+                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics and not support}},
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
             *metrics,
+            *support,
         ],
         "assets": {
             "jwt": completion_jwt,
@@ -742,6 +770,7 @@ def main():
         print("Checked canonical NSS->DSers routing and owner-authenticated debug bindings on preview only.")
     reject_review_links(brand)
     preview_stats_bindings(PREVIEW_WORKER)
+    preview_support_bindings(PREVIEW_WORKER)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
         return

@@ -107,7 +107,7 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     return `<form id="support-form" method="post" class="service-form" autocomplete="off" aria-labelledby="support-heading" novalidate>
       <h2 id="support-heading">${tr("Write to us","Escríbenos")}</h2>
       <p>${direct?tr("Our support team will use your email to reply.","El equipo de soporte usará tu correo para responder."):
-      tr("Prepare a message here. Copy it, open your email app, then paste and send it there.","Prepara tu mensaje aquí. Cópialo, abre tu correo, pégalo y envíalo desde ahí.")}</p>
+      tr("Copy your message here, then paste and send it in your email app.","Copia tu mensaje aquí, luego pégalo y envíalo desde tu correo.")}</p>
       <div class="service-pair">
         <label>${tr("Your email","Tu correo")}<input type="email" name="reply" maxlength="254" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required></label>
         <label>${tr("Topic","Asunto")}<select name="topic">${options.map(([key,en,es])=>`<option value="${key}">${tr(en,es)}</option>`).join("")}</select></label>
@@ -116,8 +116,9 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
       <label hidden aria-hidden="true">Company<input tabindex="-1" name="company" autocomplete="off"></label>
       <p id="care-note">${tr("Under 13? Ask an adult to contact us. For an order, include its number. Leave out your address, payment details, passwords and login codes.","Si tienes menos de 13 años, pide a un adulto que nos escriba. Si es un pedido, incluye su número. No compartas tu dirección, datos de pago, contraseñas ni códigos de acceso.")} <a href="https://mision13.com/privacy/" target="_blank" rel="noopener noreferrer">${tr("Privacy","Privacidad")}</a></p>
       <div class="service-actions">
-        <button type="submit" class="cta">${direct?tr("Send to support","Enviar a soporte"):tr("Copy message","Copiar mensaje")}</button>
-        <a class="pages-quiet" href="mailto:${inbox}?subject=${encodeURIComponent(tr("MISIÓN13 store help","Ayuda con la tienda MISIÓN13"))}">${tr("Open email app","Abrir correo")} ↗</a>
+        <button type="submit" class="cta">${direct?tr("Send to support","Enviar a soporte"):tr("1. Copy message","1. Copiar mensaje")}</button>
+        ${direct?`<button type="button" class="pages-quiet" data-contact-copy hidden>${tr("Copy message","Copiar mensaje")}</button>`:""}
+        <a class="pages-quiet" data-contact-email ${direct?"":"hidden"} href="mailto:${inbox}?subject=${encodeURIComponent(tr("MISIÓN13 store help","Ayuda con la tienda MISIÓN13"))}">${direct?tr("Open email app","Abrir correo"):tr("2. Open email app","2. Abrir correo")} ↗</a>
       </div>
       <p role="status" tabindex="-1" data-contact-note></p>
       <label hidden data-manual>${tr("Copy the text below and send it to ","Copia el texto y envíalo a ")}${inbox}<textarea rows="4" readonly></textarea></label>
@@ -129,33 +130,53 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     // Keep the field's accessible name stable when an inline alert is added.
     reply.setAttribute("aria-label",tr("Your email","Tu correo"));
     body.setAttribute("aria-label",tr("Message","Mensaje"));
+    const email=form.querySelector("[data-contact-email]"),backup=form.querySelector("[data-contact-copy]");
+    const originalSubject=email.href,here=controller.signal;
     let ticket=null,busy=false;
-    const prepare=()=>ticket||=post("support/form").then(r=>r.ticket).catch(()=>null);
-    if(direct)form.addEventListener("focusin",()=>{if(!busy)prepare()});
+    // Contact doesn't use the shopper's member or checkout identity.
+    const contactPost=async(path,data)=>{
+      const c=new AbortController(),stop=()=>c.abort(),timeout=setTimeout(stop,15000);
+      if(here.aborted)stop();else here.addEventListener("abort",stop,{once:true});
+      try{return await post(path,data,c.signal,"omit")}
+      finally{clearTimeout(timeout);here.removeEventListener("abort",stop)}
+    };
+    const prepare=()=>ticket||=contactPost("support/form",{}).then(r=>r.ticket).catch(()=>null);
+    if(direct)form.addEventListener("focusin",()=>{if(!busy)prepare()},{signal:here});
     function resetNote(){
       form.querySelector("#contact-error")?.remove();
       note.textContent="";manual.hidden=true;manual.querySelector("textarea").value="";
+      email.hidden=!direct;email.href=originalSubject;
+      if(backup)backup.hidden=true;
       for(const f of [body,reply]){f.removeAttribute("aria-invalid");f.removeAttribute("aria-errormessage")}
     }
-    form.addEventListener("input",resetNote);
+    form.addEventListener("input",resetNote,{signal:here});
     function warn(field,message){
       const error=document.createElement("span");
       error.id="contact-error";error.setAttribute("role","alert");error.textContent=message;field.after(error);
       field.setAttribute("aria-invalid","true");field.setAttribute("aria-errormessage",error.id);
       field.focus({preventScroll:true});field.parentElement.scrollIntoView({block:"center",behavior:"instant"});
     }
-    form.addEventListener("submit",async e=>{
-      e.preventDefault();if(busy||company.value)return;resetNote();
+    async function sendOrCopy(e){
+      e.preventDefault();if(busy||company.value||here.aborted)return;resetNote();
       const addr=reply.value.trim(),msg=body.value.trim();
       if(!reply.validity.valid||!addr||!/@[^@]+\.[^@]+$/.test(addr)||addr.includes("..")||addr.includes(".@")||addr.startsWith("."))
         return warn(reply,tr("Enter a valid reply email.","Escribe un correo válido para recibir la respuesta."));
       if(!msg||msg.length>2000)return warn(body,tr("Enter a message of up to 2,000 characters.","Escribe un mensaje de hasta 2,000 caracteres."));
-      const draft=[topic.selectedOptions[0].textContent,tr("Reply to ","Responder a ")+addr,"",msg].join("\n");
-      if(!direct){
+      const selected=topic.selectedOptions[0].textContent;
+      const draft=[selected,tr("Reply to ","Responder a ")+addr,"",msg].join("\n");
+      if(!direct||e.currentTarget===backup){
+        const subject=tr("MISIÓN13 support","Ayuda de MISIÓN13")+" · "+selected;
+        email.href="mailto:"+inbox+"?subject="+encodeURIComponent(subject);
+        email.hidden=false;
+        if(backup)backup.hidden=false;
         try{
           await navigator.clipboard.writeText(draft);
-          note.textContent=tr("Copied. Paste it in your email app and press Send.","Listo. Pega el mensaje en tu correo y pulsa Enviar.");
+          if(here.aborted||reply.value.trim()!==addr||body.value.trim()!==msg||selected!==topic.selectedOptions[0].textContent||email.hidden)return;
+          note.textContent=direct?tr("Copied. You can paste this in your email app.","Mensaje copiado. Puedes pegarlo en tu correo."):
+            tr("Copied. Paste the message in your email app and press Send.","Mensaje copiado. Pégalo en tu correo y pulsa Enviar.");
+          email.focus({preventScroll:true});email.scrollIntoView({block:"nearest"});
         }catch{
+          if(here.aborted||reply.value.trim()!==addr||body.value.trim()!==msg||selected!==topic.selectedOptions[0].textContent||email.hidden)return;
           manual.hidden=false;const field=manual.querySelector("textarea");field.value=draft;field.focus();field.select();
         }
         return;
@@ -165,10 +186,13 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
       for(const f of [reply,body,topic])f.disabled=true;
       try{
         const one=await prepare();ticket=null;if(!one)throw Error("unavailable");
-        const res=await post("support/send",{ticket:one,reply:addr,topic:topic.value,body:msg,lang:lang(),company:""});
+        const res=await contactPost("support/send",{ticket:one,reply:addr,topic:topic.value,body:msg,lang:lang(),company:""});
         if(res.accepted!==true)throw Error("unavailable");
+        if(here.aborted)return;
         form.reset();note.textContent=tr("Your message was accepted for delivery to support.","Se aceptó tu mensaje para enviarlo a soporte.");
       }catch(err){
+        if(here.aborted)return;
+        backup.hidden=false;
         note.textContent=err.message==="renew"?tr("Your form expired. Wait a moment, then try again.","El formulario caducó. Espera un momento e inténtalo de nuevo."):
           err.message==="retry"?tr("Please wait or use your email app.","Espera un momento o usa tu correo."):
           tr("We couldn’t confirm delivery. Your message is still here. You can send it by email.","No pudimos confirmar el envío. Tu mensaje sigue aquí. Puedes enviarlo por correo.");
@@ -177,7 +201,13 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
         for(const f of [reply,body,topic,send])f.disabled=false;
         busy=false;form.removeAttribute("aria-busy");
       }
-    });
+    }
+    form.addEventListener("submit",sendOrCopy,{signal:here});
+    backup?.addEventListener("click",sendOrCopy,{signal:here});
+    here.addEventListener("abort",()=>{
+      ticket=null;form.reset();resetNote();form.removeAttribute("aria-busy");
+      for(const f of [reply,body,topic,send])f.disabled=false;
+    },{once:true});
   }
   function close(){
     generation++;controller?.abort();cleanOrders();intake?.clear();gift?.clear();picks?.close();stopLesson?.();stopLesson=null;
@@ -196,6 +226,8 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
   window.addEventListener("pageshow",e=>{
     if(e.persisted){
       controller=new AbortController();
+      const form=content.querySelector("#support-form");
+      if(form)contactForm(form);
       stopLesson=book?.mount();intake?.mount();gift?.mount();
       const verify=content.querySelector("[data-order-start]");
       if(verify)verify.disabled=false;

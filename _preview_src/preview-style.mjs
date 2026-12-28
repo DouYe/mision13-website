@@ -310,6 +310,10 @@ body[data-page] dialog:has(#panel .product) :is(#close,.actions .wish){min-width
 .service-form a:not(.pages-quiet){color:inherit;text-decoration:underline}
 .service-form [role=status]{font-weight:600;color:var(--ink);margin:0}
 .service-form #contact-error{color:var(--ink);font-weight:650;font-size:14px;line-height:1.5;border-inline-start:3px solid var(--hot);padding-inline-start:9px}
+body[data-page] #store-help .help-actions .help-compose{color:#fff;border-color:#c41d30;background:#c41d30}
+body[data-page] #store-help .help-actions .help-compose+.help-email{color:inherit;background:transparent;border-color:var(--help-line)}
+#support-form [data-contact-note]:empty{display:none}
+#support-form [data-contact-email]{scroll-margin:88px 0}
 .service-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .service-actions .pages-quiet{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:10px 15px}
 .service-pair{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;min-width:0}

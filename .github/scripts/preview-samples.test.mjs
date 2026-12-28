@@ -365,7 +365,7 @@ const canonicalWorker=canonicalMod.default;
 test("Only prepared preview services get explicit capability flags. QA and live stay closed",async()=>{
   const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),
     SHOPIFY_CUSTOMER_CLIENT_ID:"fake-registered-value",SHOP_SUPPORT_RECIPIENT:"mision13store@outlook.com",
-    SHOP_SUPPORT_FROM:"support@mision13.com",SHOP_SUPPORT_MAIL:{send:assert.fail}};
+    SHOP_SUPPORT_FROM:"info@mision13.com",SHOP_SUPPORT_MAIL:{send:assert.fail}};
   for(const [address,ready] of [[url+root,true],[url+root+"?qa=1",false],["https://m13-storefront.internal/",false]]){
     const r=await canonicalWorker.fetch(new Request(address),env,{});
     assert.equal(r.status,200);
@@ -462,6 +462,9 @@ test("Each English and Spanish review page returns the same real catalog, accoun
       assert.match(html,/m13-arena-layer/);
       assert.doesNotMatch(html,/M13-BUNDLE-DUEL|data-m13-demo-store|initDemoStore|<form\b(?! id="support-form" method="post")/i);
       assert.match(html,/<form id="support-form" method="post"/);
+    assert.match(html,/Write a message/);assert.match(html,/Escribir un mensaje/);
+    assert.match(html,/data-contact-email/);assert.match(html,/data-contact-copy/);
+    assert.match(html,/post\(path,data,c\.signal,"omit"\)/);
       assert.doesNotMatch(html,/SHOP_SERVICE_KEY|SHOP_SUPPORT_FROM|SHOPIFY_CUSTOMER_CLIENT_ID|shop_order_flows/);
       assert.doesNotMatch(JSON.stringify(pageData),/aliexpress|admin\.shopify|dsersPortal|nssComponents|supplierOption/i);
       const scripts=[...html.matchAll(/<script nonce="([^"]+)">([^]*?)<\/script>/g)];

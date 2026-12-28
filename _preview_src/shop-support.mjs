@@ -4,13 +4,14 @@ import {input,onlyKeys,failure,result,limit,sourceIp,opaque,now,random,seal,unse
 const destination="mision13store@outlook.com";
 const subjects={order:"Order",delivery:"Delivery",returns:"Returns",product:"Product",site:"Website feedback",other:"Other"};
 export const supportReady=env=>typeof env.SHOP_SUPPORT_MAIL?.send==="function"&&
-  env.SHOP_SUPPORT_RECIPIENT===destination&&/^[a-z0-9._-]{1,60}@mision13\.com$/.test(env.SHOP_SUPPORT_FROM||"");
+  env.SHOP_SUPPORT_RECIPIENT===destination&&env.SHOP_SUPPORT_FROM==="info@mision13.com";
 const emailOk=s=>typeof s==="string"&&s.length<=254&&/^[A-Za-z0-9.!#$%&'*+/=?^_{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(s)&&
   !s.startsWith(".")&&!s.includes("..")&&!s.includes(".@");
 const topicOk=s=>typeof s==="string"&&Object.hasOwn(subjects,s);
 const tidy=s=>typeof s==="string"?s.replace(/\r\n?/g,"\n").trim():"";
 const ticketTTL=1800;
 export async function support(req,env,ctx,action){
+  if(req.headers.has("Cookie")||req.headers.has("Authorization"))return failure(403,"origin");
   const data=await input(req,12288);
   const db=env.DB,ip=sourceIp(req);
   if(action==="support/form"){

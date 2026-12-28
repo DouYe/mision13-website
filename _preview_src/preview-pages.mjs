@@ -383,6 +383,18 @@ function shopPages(api, core, startMotion, createTools) {
   function link(key,label=names()[key],cls="") {
     return `<a class="${cls}" href="${escape(href(key))}" data-page-link="${key}">${label}</a>`;
   }
+  // The shared help dialog remains usable as-is on the public storefront.
+  // Add an entry to the composer only when the routed store is running.
+  const helpDialog=$("#store-help");
+  function openContactLink(){
+    if(!helpDialog?.open||readPage()==="feedback"||helpDialog.querySelector("[data-page-link]"))return;
+    helpDialog.querySelector(".help-email")?.insertAdjacentHTML("beforebegin",
+      link("feedback",tr("Write a message","Escribir un mensaje")+" →","help-action help-compose"));
+  }
+  if(helpDialog){
+    new MutationObserver(openContactLink).observe(helpDialog,{attributes:true,attributeFilter:["open"]});
+    openContactLink();
+  }
   const icons={
     youtube:'<path fill="currentColor" d="M23 6.5A3.1 3.1 0 0 0 20.8 4C18.9 3.5 12 3.5 12 3.5S5.1 3.5 3.2 4A3.1 3.1 0 0 0 1 6.5a38 38 0 0 0 0 11A3.1 3.1 0 0 0 3.2 20c1.9.5 8.8.5 8.8.5s6.9 0 8.8-.5a3.1 3.1 0 0 0 2.2-2.5 38 38 0 0 0 0-11Z"/><path fill="white" d="M10 8v8l6-4Z"/>',
     tiktok:'<path fill="currentColor" d="M14 2h3a5 5 0 0 0 5 5v3a8 8 0 0 1-5-1.7V16a7 7 0 1 1-7-7v3.4a3.6 3.6 0 1 0 3.5 3.6V2Z"/>',
@@ -1138,6 +1150,7 @@ function shopPages(api, core, startMotion, createTools) {
     const a=e.target.closest?.("a[data-page-link],a[data-catalog-link]");
     if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
     e.preventDefault();
+    if(helpDialog?.open&&a.closest("#store-help")===helpDialog)helpDialog.close();
     if(a.hasAttribute("data-catalog-link"))navigate("shop",{toCatalog:true});
     else navigate(a.dataset.pageLink);
   });

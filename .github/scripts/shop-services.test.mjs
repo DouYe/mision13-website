@@ -10,7 +10,7 @@ const endpoint=ctx.origin+servicePrefix;
 const envFor=()=>({DB:fixture(),SHOP_SERVICE_KEY:random(),SHOPIFY_CUSTOMER_CLIENT_ID:"local-account-fixture"});
 const headers={Origin:ctx.origin,"Content-Type":"application/json","X-M13-Service":"1","Sec-Fetch-Site":"same-origin"};
 function call(env,action,data={},Cookie="",extra={}){
-  return shopServices(new Request(endpoint+action,{method:"POST",headers:{...headers,Cookie,...extra},body:JSON.stringify(data)}),env,ctx);
+  return shopServices(new Request(endpoint+action,{method:"POST",headers:{...headers,...(Cookie?{Cookie}:{}),...extra},body:JSON.stringify(data)}),env,ctx);
 }
 async function session(env){
   const raw=random(),secret=await digest(raw);
@@ -137,7 +137,7 @@ test("Consent starts are time-bounded and superseded in the same session",async(
 
 function supportEnv(){
   const calls=[];
-  const env={...envFor(),SHOP_SUPPORT_FROM:"store@mision13.com",SHOP_SUPPORT_RECIPIENT:"mision13store@outlook.com",
+  const env={...envFor(),SHOP_SUPPORT_FROM:"info@mision13.com",SHOP_SUPPORT_RECIPIENT:"mision13store@outlook.com",
     SHOP_SUPPORT_MAIL:{send:async data=>{calls.push(data);return {messageId:random()}}}};
   return {env,calls};
 }
@@ -146,7 +146,7 @@ const ticketFor=(env,n=-4)=>seal(env,"support-form",ctx.origin,{id:random(),issu
 test("Support requires an approved sender and a single fixed destination",async()=>{
   const {env,calls}=supportEnv();
   assert.equal(shopFeatures(env).contact,true);
-  for(const vars of [{SHOP_SUPPORT_FROM:"other@example.invalid"},{SHOP_SUPPORT_RECIPIENT:"other@example.invalid"},{SHOP_SUPPORT_MAIL:null}]){
+  for(const vars of [{SHOP_SUPPORT_FROM:"other@example.invalid"},{SHOP_SUPPORT_FROM:"other@mision13.com"},{SHOP_SUPPORT_RECIPIENT:"other@example.invalid"},{SHOP_SUPPORT_MAIL:null}]){
     assert.equal((await call({...env,...vars},"support/form")).status,404);
   }
   const r=await call(env,"support/form"),ticket=(await r.json()).ticket;
@@ -191,4 +191,22 @@ test("Direct contact is rate limited even when the browser changes sessions",asy
     assert.equal(r.status,i===3?429:202);
   }
   assert.equal(calls.length,3);
+});
+test("Contact works without identity and rejects account-bearing requests",async()=>{
+  const {env,calls}=supportEnv();
+  const {cookie}=await session(env);
+  for(const header of [{Cookie:cookie},{Authorization:"unneeded"}]){
+    assert.equal((await call(env,"support/form",{},"",header)).status,403);
+    assert.equal((await call(env,"support/send",{...draft,ticket:await ticketFor(env)},"",header)).status,403);
+  }
+  assert.equal(calls.length,0);
+  assert.equal((await call(env,"support/form")).status,200);
+});
+test("An unconfirmed mail transport result is never a success",async()=>{
+  const {env}=supportEnv();let count=0;
+  env.SHOP_SUPPORT_MAIL.send=async()=>{count++;return {}};
+  const ticket=await ticketFor(env);
+  assert.equal((await call(env,"support/send",{...draft,ticket})).status,503);
+  assert.equal((await call(env,"support/send",{...draft,ticket})).status,409);
+  assert.equal(count,1);
 });
