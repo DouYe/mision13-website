@@ -81,6 +81,12 @@ body[data-page] .ct-row .ct-name{white-space:normal;overflow-wrap:anywhere;line-
 body[data-page] .checkout .bill{min-width:0;column-gap:8px;flex-wrap:wrap}
 body[data-page] .checkout .bill>strong{white-space:nowrap;margin-inline-start:auto}
 body[data-page] #sticky-cart .grand{font-size:16px;line-height:1.25}
+body[data-page] #sticky-cart .cart-head button{
+  display:inline-flex;align-items:center;justify-content:center;min-width:52px;min-height:36px;
+  padding-inline:10px;border-radius:9px;background:var(--surface);border:1px solid var(--border-hi);
+  font:640 13px/1.25 Inter,sans-serif;text-decoration:none;color:var(--text)
+}
+body[data-page] #sticky-cart .cart-head button:hover{color:var(--hot);border-color:currentColor}
 @media(min-width:1050px) and (max-height:760px){
   body[data-page] #sticky-cart{padding:10px 14px;gap:7px;scroll-padding-bottom:62px}
   body[data-page] #sticky-cart .side-lines{min-height:82px}
@@ -588,6 +594,12 @@ body[data-page=shop] article .desc>.picked-total{color:var(--text);display:block
 body[data-page] #panel .member-panel label{display:block;margin:12px 0 6px}
 body[data-page] #panel .member-panel input{font-size:16px;min-height:44px}
 body[data-page] #panel .member-panel p{line-height:1.48}
+body[data-page] #panel .member-panel .fine a{display:inline-flex;align-items:center;min-height:36px;max-width:100%;overflow-wrap:anywhere}
+@media(min-width:560px) and (max-width:1049px) and (max-height:520px){
+  /* Retain the header bag, return its second action to document flow. */
+  body[data-page=shop]{padding-bottom:env(safe-area-inset-bottom)}
+  body[data-page=shop] #mobile-cart{position:static;padding-bottom:8px}
+}
 .answer-tools input::placeholder{color:var(--muted)}
 .answer-tools [role=group]{display:flex;flex-wrap:wrap;gap:6px}
 .answer-tools button{font-size:14px;color:var(--ink);border:1px solid var(--border-hi);border-radius:32px;padding:8px 16px;min-height:44px;background:var(--surface)}

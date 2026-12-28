@@ -866,6 +866,41 @@ test("A changed Base 13 format restores the same control, including after Forwar
   assert.equal(context.lastItem,"");assert.equal(context.packY,0);
 });
 
+test("A cart redraw keeps the active variant in view, including limits, unavailable lines and the last removal",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {runInNewContext}=await import("node:vm");
+  const pick=runInNewContext("("+page.match(/function nextCartControl\([^]*?\r?\n  \}/)[0]+")");
+  const line=(id,capped=false,held=false)=>({querySelector(selector){
+    if(selector===".qty button[data-less]")return held?null:{dataset:{less:id}};
+    if(selector===".qty button:enabled,button[data-remove]:enabled")return held?id+"-remove":id+"-less";
+    if(selector===".qty button[data-add]:enabled"&&!held&&!capped)return id+"-add";
+    return null;
+  }});
+  const red=line("red"),blue=line("blue",true),held=line("gray",false,true);
+  assert.equal(pick([blue,red],0,"add","red"),"red-add");
+  assert.equal(pick([red,blue],1,"add","blue"),"blue-less");
+  assert.equal(pick([red],1,"less","blue"),"red-less");
+  assert.equal(pick([held],0,"less","red"),"gray-remove");
+  assert.equal(pick([red],0,"remove","gray"),"red-less");
+  assert.equal(pick([],0,"remove","gray"),undefined);
+  assert.ok(page.includes('host.querySelector(".checkout [data-back]")||dismiss'));
+  assert.ok(page.includes("viewport.scrollTop+=item.top-"));
+  assert.ok(page.includes('getComputedStyle(lines).overflowY==="visible"'));
+  assert.ok(page.includes('min-width:52px;min-height:36px;'));
+});
+
+test("Landscape product fits under one header and preserves the bag in ordinary document flow",async()=>{
+  for(const locale of ["lang=en&currency=USD","lang=es&currency=MXN"]){
+    const html=await (await get(canonicalWorker,root+"?qa=1&"+locale)).text();
+    for(const value of ["@media(min-width:560px) and (max-height:520px)",
+      "--stage:clamp(160px,calc(100svh - var(--head-gap,58px) - 42px",
+      "#mobile-cart{position:static",'getComputedStyle(mobile).position==="fixed"',
+      "#shop-lead .lead-offer .tile .cta{min-height:44px","body[data-page] #panel .member-panel .fine a{display:inline-flex"]){
+      assert.ok(html.includes(value),value);
+    }
+  }
+});
+
 test("Restoring preset focus fits the sticky header and mobile bag in a single router scroll",async()=>{
   const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1&collection=packs")).text();
   const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();

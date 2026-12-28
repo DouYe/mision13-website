@@ -678,11 +678,24 @@ function shopPages(api, core, startMotion, createTools) {
   // The existing cart renders both colors with the same button name. Give
   // each control the visible variant and retain keyboard focus when quantities
   // repaint the row. No changes to the cart's item keys, values or handlers.
+  // Keep the selected variant in reach after an existing quantity handler
+  // replaces the whole sheet. A deleted last row returns to shopping.
+  function nextCartControl(rows,index,key,id){
+    const row=rows.find(r=>r.querySelector(".qty button[data-less]")?.dataset.less===id)
+      ||rows[Math.min(index,rows.length-1)];
+    return row?.querySelector(".qty button[data-"+key+"]:enabled")
+      ||row?.querySelector(".qty button:enabled,button[data-remove]:enabled");
+  }
   for(const host of [cartPanel,api.panel]){
     const variantLabels=()=>{
       for(const row of host.querySelectorAll(".item")){
         const variant=row.querySelector(".variant")?.textContent.trim();
         if(!variant)continue;
+        const remove=row.querySelector("button[data-remove]");
+        if(remove){
+          const name=row.querySelector("strong")?.textContent.trim();
+          remove.setAttribute("aria-label",[remove.textContent,name,variant].filter(Boolean).join(" · "));
+        }
         for(const b of row.querySelectorAll(".qty button[aria-label]")){
           const label=b.getAttribute("aria-label");
           if(!label.endsWith(" · "+variant))b.setAttribute("aria-label",label+" · "+variant);
@@ -692,16 +705,32 @@ function shopPages(api, core, startMotion, createTools) {
     new MutationObserver(variantLabels).observe(host,{childList:true});
     variantLabels();
     host.addEventListener("click",e=>{
-      const control=e.target.closest(".qty button");
-      if(!control||e.detail!==0)return;
-      const key=control.hasAttribute("data-add")?"add":"less",id=control.dataset[key];
+      const control=e.target.closest(".qty button,.item button[data-remove]");
+      if(!control)return;
+      const sheet=host===api.panel;
+      const key=control.hasAttribute("data-add")?"add":control.hasAttribute("data-less")?"less":"remove";
+      const id=control.dataset[key],y=control.getBoundingClientRect().top;
       const index=[...host.querySelectorAll(".item")].indexOf(control.closest(".item"));
       requestAnimationFrame(()=>{
-        if(control.isConnected||!id||host===api.panel&&!dialog.open)return;
+        if(control.isConnected||!id||index<0||sheet!==dialog.open)return;
+        if(sheet&&!host.querySelector(".checkout"))return;
+        const focused=document.activeElement;
+        if(focused&&focused!==document.body&&focused!==dialog&&focused!==host)return;
         const rows=[...host.querySelectorAll(".item")];
-        const row=rows.find(r=>r.querySelector(".qty button")?.dataset.less===id)||rows[Math.min(index,rows.length-1)];
-        const next=row?.querySelector(".qty button[data-"+key+"]:enabled")||row?.querySelector(".qty button:enabled");
-        (next||(dialog.open?$("#close"):$("#bag")))?.focus({preventScroll:true});
+        const next=nextCartControl(rows,index,key,id);
+        if(next){
+          const lines=sheet?null:host.querySelector(".side-lines");
+          const whole=lines&&getComputedStyle(lines).overflowY==="visible";
+          const viewport=sheet?dialog:whole?host:lines;
+          if(viewport){
+            const bounds=viewport.getBoundingClientRect(),item=next.getBoundingClientRect();
+            const min=bounds.top+(sheet?bar.offsetHeight:0)+3;
+            const pinned=whole&&host.querySelector(".shop-checkout");
+            const max=bounds.bottom-item.height-(pinned?pinned.offsetHeight+16:3);
+            viewport.scrollTop+=item.top-Math.max(min,Math.min(y,max));
+          }
+        }
+        (next||(sheet?host.querySelector(".checkout [data-back]")||dismiss:$("#bag")))?.focus({preventScroll:true});
       });
     });
   }
@@ -1122,7 +1151,8 @@ function shopPages(api, core, startMotion, createTools) {
       if(tile.left<r.left-1||tile.right>r.right+1)
         shelf.scrollTo({left:shelf.scrollLeft+tile.left-r.left,behavior:"instant"});
     }
-    const rect=pack.getBoundingClientRect(),foot=$("#mobile-cart").getBoundingClientRect().height;
+    const rect=pack.getBoundingClientRect(),mobile=$("#mobile-cart");
+    const foot=getComputedStyle(mobile).position==="fixed"?mobile.getBoundingClientRect().height:0;
     const dest=packScroll(y,rect.top+window.scrollY,rect.height,Math.ceil(header.getBoundingClientRect().height),Math.ceil(foot),innerHeight);
     window.scrollTo({top:dest,behavior:"instant"});
     pack.focus({preventScroll:true});

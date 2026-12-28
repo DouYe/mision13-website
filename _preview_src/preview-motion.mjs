@@ -537,6 +537,36 @@ body[data-page=shop] #shop-lead{position:relative;min-width:0;margin:0 0 clamp(2
  #shop-lead .lead-jump a{font-size:13px}
  #shop-lead .rig-hinge .wish{right:7px;top:7px}
 }
+/* In landscape the product, controls and the last frame occupy the usable
+   height below the single sticky header. No nested gesture or scroll lock. */
+@media(min-width:560px) and (max-height:520px){
+  body[data-page=shop] #shop-lead{
+    --run:clamp(24px,7svh,38px);
+    --stage:clamp(160px,calc(100svh - var(--head-gap,58px) - 42px - env(safe-area-inset-bottom)),354px);
+    margin-bottom:22px
+  }
+  #shop-lead article{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(274px,1fr);gap:clamp(10px,2vw,24px)}
+  #shop-lead .rig-run{border-radius:15px}
+  #shop-lead .lead-offer{padding:6px 12px 6px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 5px}
+  #shop-lead .assembling+.lead-offer{padding-top:calc(5px + var(--run))}
+  #shop-lead .lead-offer .desc{display:contents}
+  #shop-lead .lead-offer .desc small{display:none}
+  #shop-lead .lead-offer .desc h1{grid-column:1;grid-row:1;font-size:clamp(21px,3.2vw,30px)}
+  #shop-lead .lead-offer .lead-options{grid-column:2;grid-row:1;gap:2px;margin:0;font-size:13px}
+  #shop-lead .lead-offer .desc>span,#shop-lead .lead-offer .tile{grid-column:1/-1;font-size:14px}
+  #shop-lead .lead-offer .tile{padding:4px 0 0}
+  #shop-lead .lead-offer .tile .cta{min-height:44px;margin-top:5px}
+  #shop-lead .rig-hinge .wish{right:6px;top:6px}
+  #shop-lead .rig-caption{padding-inline:10px;letter-spacing:.045em}
+  #shop-lead .rig-caption b{margin-left:8px}
+}
+@media(min-width:560px) and (max-height:365px){
+  #shop-lead .lead-offer{gap:0 5px}
+  #shop-lead .lead-offer .ct-row{min-height:21px}
+  #shop-lead .lead-offer .ct-row :is(.ct-name,.ct-timer,.ct-act){padding-block:2px}
+  #shop-lead .lead-offer .desc>span{font-size:13px}
+  #shop-lead .lead-offer .tile{padding-top:2px}
+}
 @media(prefers-reduced-motion: reduce){
  .m13-arena-layer,#shop-lead .m13-assembly,#shop-lead .rig-caption{display:none!important}
  #shop-lead .assembling .rig-hinge{position:relative;top:auto}
