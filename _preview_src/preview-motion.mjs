@@ -1,7 +1,7 @@
 // These scroll frames use the studio's articulated Dummy 13 by soozafone
 // (CC BY 4.0). The product photo is the final still. All controls, options
 // and pricing stay with the real catalog. No time-driven playback.
-export function motion({api,main,leadCard}) {
+export function motion({api,main,leadCard,illustrate}) {
   const {dialog}=api;
   const systemMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
   const state={locale:"",page:""};
@@ -220,6 +220,7 @@ export function motion({api,main,leadCard}) {
   let arena;
   const reduced=()=>systemMotion.matches||navigator.connection?.saveData===true;
   const grid=main.querySelector("#grid");
+  const study=illustrate?.({grid,enabled:()=>active()&&!reduced(),schedule,locale:()=>state.locale});
   const poster=new Image(),atlas=new Image();
   let target,run,mount,ctx,paint,photo,shown=-1,raf=0,failed=false;
   let posterReady=false,ready=false,lastProgress=0,deferred=false;
@@ -273,6 +274,7 @@ export function motion({api,main,leadCard}) {
   }
   function track(){
     raf=0;
+    study?.draw();
     if(!run||!ctx||!active()||reduced())return;
     // This is an ordinary sticky region. Map only its natural document travel
     // to the pose. Never cancel scroll/touch, synthesize scroll, or trap focus.
@@ -305,7 +307,7 @@ export function motion({api,main,leadCard}) {
   }
   function schedule(){
     if(!active()||reduced())return;
-    if(run&&!raf)raf=requestAnimationFrame(track);
+    if((run||study?.inRange())&&!raf)raf=requestAnimationFrame(track);
     arena?.scroll();
   }
   let focusCard;
@@ -333,7 +335,7 @@ export function motion({api,main,leadCard}) {
     arena?.stop();
     const on=state.page==="shop";
     layer.hidden=!on||reduced();
-    connect();
+    connect();study?.sync();
     if(!active()||reduced())return;
     if(arena===undefined)arena=arenaLayer(canvas);
     arena?.resize();
@@ -363,7 +365,99 @@ export function motion({api,main,leadCard}) {
   return state;
 }
 
+// Decorative armor study for a matching shelf image only. The catalog marks
+// eligible cards when it builds them. The photo beneath, its accessible name
+// and its native button remain the source of truth.
+export function armorStudy({grid,enabled,schedule,locale}) {
+  if(typeof IntersectionObserver!=="function")return;
+  let target,overlay,ctx,canvas,tag,near=false,failed=false,loaded=false,pending=false;
+  let displayed=-1,deferred=false;
+  const sheet=new Image();
+  const range=()=>{
+    const rect=target.getBoundingClientRect(),height=window.innerHeight;
+    return {rect,p:Math.max(0,Math.min(1,(height-rect.top)/Math.max(1,height*.46+rect.height*.32)))};
+  };
+  const watch=new IntersectionObserver(entries=>{
+    const current=entries.filter(e=>e.target===target).at(-1);
+    if(!current||!enabled())return;
+    near=current.isIntersecting;
+    if(near)schedule();
+    else if(overlay)overlay.hidden=true;
+  },{rootMargin:"260px 0px 360px"});
+  function release(){
+    watch.disconnect();
+    overlay?.remove();target=overlay=canvas=ctx=tag=null;
+    near=false;displayed=-1;deferred=false;
+  }
+  function sync(){
+    const next=failed||!enabled()?null:grid.querySelector("[data-gray-art] .card .picture");
+    if(next===target){if(tag)label();return}
+    release();
+    if(next){target=next;watch.observe(target)}
+  }
+  function label(){
+    tag.textContent=locale()==="es"?"Ilustración 3D":"3D illustration";
+  }
+  function reject(){failed=true;release()}
+  function load(){
+    if(loaded||pending||failed)return;
+    pending=true;
+    sheet.decoding="async";sheet.fetchPriority="low";
+    sheet.onload=()=>{
+      if(sheet.naturalWidth!==2560||sheet.naturalHeight!==1600){reject();return}
+      loaded=true;if(enabled()&&target&&near)schedule();
+    };
+    sheet.onerror=reject;
+    sheet.src="/assets/gray-assembly.webp?v=1";
+  }
+  function build(){
+    canvas=document.createElement("canvas");canvas.width=320;canvas.height=320;
+    ctx=canvas.getContext("2d",{alpha:false});
+    if(!ctx){reject();return false}
+    overlay=document.createElement("span");overlay.className="gray-study";
+    overlay.hidden=true;overlay.setAttribute("aria-hidden","true");
+    tag=document.createElement("span");label();
+    overlay.append(canvas,tag);target.append(overlay);return true;
+  }
+  function draw(){
+    if(!near||!target||!enabled())return;
+    const {p,rect}=range();
+    if(!rect.width||rect.bottom<0||rect.right<=0||rect.left>=window.innerWidth||rect.top>window.innerHeight+360){
+      if(overlay)overlay.hidden=true;
+      return;
+    }
+    if(!loaded){
+      if(p>.35)deferred=true;
+      if(window.scrollY>20&&p<.9)load();
+      return;
+    }
+    if(p<.06)deferred=false;
+    // When a direct jump opens the shelf, keep the photo. Never replace it
+    // halfway through a pass. Scrolling back to the start resets the study.
+    if(p>=1||deferred||rect.top>=window.innerHeight){
+      if(overlay)overlay.hidden=true;
+      return;
+    }
+    if(!overlay&&!build())return;
+    const f=Math.round(39*Math.max(0,Math.min(1,(p-.09)/.739)));
+    if(f!==displayed){
+      ctx.drawImage(sheet,(f%8)*320,Math.floor(f/8)*320,320,320,0,0,320,320);
+      displayed=f;
+    }
+    const a=Math.max(0,Math.min(1,(p-.85)/.15));
+    overlay.style.opacity=String(1-a*a*(3-2*a));overlay.hidden=false;
+  }
+  new MutationObserver(sync).observe(grid,{childList:true});
+  return {sync,draw,inRange:()=>!!target&&near};
+}
+
 export const motionStyle=`
+#grid .picture:has(.gray-study){position:relative}
+#grid .gray-study{position:absolute;inset:0;pointer-events:none;background:#08080b;isolation:isolate;z-index:1;overflow:hidden}
+#grid .gray-study[hidden]{display:none}
+#grid .gray-study canvas{display:block;width:100%;height:100%;object-fit:contain}
+#grid .gray-study>span{position:absolute;bottom:4px;left:5px;color:#e3e6ef;background:#08080be6;font:570 11px/1.15 Inter,sans-serif;padding:3px 5px;border-radius:4px}
+@media(prefers-reduced-motion:reduce){#grid .gray-study{display:none}}
 /* Full-viewport field is inert, below the shop and its navigation. */
 body[data-page] {isolation:isolate}
 body[data-page] .m13-arena-layer{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none;contain:strict}

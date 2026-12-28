@@ -536,7 +536,7 @@ test("The redesigned shop uses the scroll assembly, with no active duel or stati
   assert.match(html,/prefers-reduced-motion: reduce/);
   const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
   assert.deepEqual(sources(live),[]);
-  assert.doesNotMatch(await live.text(),/hero-duel|hero-assembly|m13-film|m13-assembly|m13-travel|data-appearance/);
+  assert.doesNotMatch(await live.text(),/hero-duel|hero-assembly|gray-assembly|gray-study|m13-film|m13-assembly|m13-travel|data-appearance/);
   const media=filename=>readFileSync(new URL("../../_preview_src/assets/"+filename,import.meta.url));
   const mp4=media("hero-duel.mp4"),atlas=media("hero-assembly.webp");
   assert.ok(mp4.length<800000&&atlas.length<800000);
@@ -553,6 +553,11 @@ test("The redesigned shop uses the scroll assembly, with no active duel or stati
   assert.ok(poster.length<30000);
   assert.equal(poster.readUInt16LE(26)&0x3fff,384);
   assert.equal(poster.readUInt16LE(28)&0x3fff,480);
+  const gray=media("gray-assembly.webp");
+  assert.ok(gray.length<330000);
+  assert.equal(gray.toString("ascii",8,12),"WEBP");
+  assert.equal(gray.readUInt16LE(26)&0x3fff,8*320);
+  assert.equal(gray.readUInt16LE(28)&0x3fff,5*320);
 });
 
 test("The preview duel supports phone playback probes and seeking, without exposing it on the shop",async()=>{
@@ -617,7 +622,7 @@ test("The public asset proxy cannot serve the two motion assets or game gallery 
   }}};
   const readAsset=(origin,path,method)=>canonicalWorker.fetch(new Request(origin+path,{method}),env,{});
   const proxy="https://m13-storefront.internal",review="https://preview.mision13.com";
-  for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp","/assets/hero-assembly-start.webp"]){
+  for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp","/assets/hero-assembly-start.webp","/assets/gray-assembly.webp"]){
     for(const method of ["GET","HEAD"]){
       const before=seen.length;
       const publicAsset=await readAsset(proxy,path+"?v=1",method);

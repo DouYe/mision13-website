@@ -1,7 +1,7 @@
 // The preview page router and motion stay isolated from the public shop.
 // The contact adapter below also works without the preview router.
 import {pageStyle} from "./preview-style.mjs";
-import {motion, motionStyle} from "./preview-motion.mjs";
+import {motion, motionStyle, armorStudy} from "./preview-motion.mjs";
 import {customerTools} from "./shop-client.mjs";
 
 // Only the static contact controls and styles are shared. The preview renderer,
@@ -166,7 +166,7 @@ export function withShopPages(overlay,features={}) {
   if (!overlay?.setup?.canonical || overlay.setup.publicStore) return overlay;
   // Compose trusted functions only. The renderer serializes catalog data
   // separately as escaped JSON. No customer or query values enter script source.
-  const client = `api=>{const base=(${overlay.client})((${memberView})(api));return (${shopPages})(api,base,(${motion}),(${customerTools}));}`;
+  const client = `api=>{const base=(${overlay.client})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,illustrate:(${armorStudy})}),(${customerTools}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
 }
@@ -777,6 +777,8 @@ function shopPages(api, core, startMotion, createTools) {
       const add=card.querySelector("button[data-add]");
       if(label&&add)add.setAttribute("aria-label",add.textContent.trim()+" · "+label+" · "+(card.querySelector(".desc>span")?.textContent||""));
       if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";
+      if(card.id==="new-clone-8"&&add?.dataset.add==="new-clone-8~gray"&&!add.disabled&&
+        card.querySelector('.finish-photo image[href="/assets/drop-photo-clone-gray.webp"]'))card.dataset.grayArt="";
     }
     presentFirst(cards,browsing);
     if(!browsing)return;
