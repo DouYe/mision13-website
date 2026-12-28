@@ -5,6 +5,7 @@ import {motion, motionStyle, armorStudy} from "./preview-motion.mjs";
 import {customerTools} from "./shop-client.mjs";
 import {clipLesson,clipIntake} from "./shop-clips-ui.mjs";
 import {cardGallery,redemption} from "./shop-rewards-ui.mjs";
+import {communityPicks} from "./shop-picks-ui.mjs";
 
 // Only the static contact controls and styles are shared. The preview renderer,
 // experiments and order data never become part of the public help component.
@@ -183,7 +184,7 @@ export function withShopPages(overlay,features={}) {
   if (!overlay?.setup?.canonical || overlay.setup.publicStore) return overlay;
   // Compose trusted functions only. The renderer serializes catalog data
   // separately as escaped JSON. No customer or query values enter script source.
-  const addons=`clipLesson:(${clipLesson}),clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
+  const addons=`communityPicks:${features.picks?`(${communityPicks})`:"null"},clipLesson:(${clipLesson}),clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
   const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,illustrate:(${armorStudy})}),tools=>(${customerTools})({...tools,${addons}}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
@@ -569,6 +570,8 @@ function shopPages(api, core, startMotion, createTools) {
         `<div class="account-actions"><button type="button" class="cta" data-member-mode="login">${tr("Sign in","Iniciar sesión")}</button><button class="pages-quiet" type="button" data-member-mode="register">${tr("Create account","Crear cuenta")}</button></div>`}</div>
       ${services.orderPanel()}
       <a class="account-orders" href="${escape(url)}"${external}><div><h2>${tr("Order history","Historial de pedidos")}</h2><p>${tr("View orders on Shopify","Ver pedidos en Shopify")}</p></div><span aria-hidden="true">↗</span></a>
+      <a class="account-saved" href="${escape(categoryHref("saved"))}" data-browse="saved">
+        ${glyph("saved")} <span>${tr("Saved in this browser","Guardados en este navegador")}</span><strong data-local-total>${localSavedCount()}</strong> ${glyph("next")}</a>
       <div class="account-options">${select("language",tr("Language","Idioma"),[["en","English"],["es","Español"]],lang())}
       ${select("currency",tr("Currency","Moneda"),markets.map(c=>[c,c]),currency())}</div></div>`;
   }
@@ -642,16 +645,41 @@ function shopPages(api, core, startMotion, createTools) {
     if(key!=="all")u.searchParams.set("collection",viewFor(key));
     return u.pathname+u.search+u.hash;
   };
+  // Read the storefront's own current count, including changes while storage
+  // is disabled. Never combine this browser's list with aggregate picks.
+  function localSavedCount(){
+    const text=enabledFilter("saved")?.textContent||"";
+    return Number(text.match(/\d+\s*$/)?.[0])||0;
+  }
+  function savedName(){
+    const n=localSavedCount();
+    return groupLabel("saved")+(n?" ("+n+")":"");
+  }
   let catalogMarkup="";
   function syncCatalogLinks(){
     const links=nav.querySelector("#catalog-links");
     if(!links)return;
     const items=["all","figures","packs","anime","gear","saved"].filter(id=>enabledFilter(id));
-    const next=items.map(id=>`<a href="${escape(categoryHref(id))}" data-browse="${id}">${groupLabel(id)}${glyph(id==="saved"?"saved":"next")}</a>`).join("");
+    const next=items.map(id=>`<a href="${escape(categoryHref(id))}" data-browse="${id}">${id==="saved"?savedName():groupLabel(id)}${glyph(id==="saved"?"saved":"next")}</a>`).join("");
     if(next!==catalogMarkup||!links.firstChild){
       links.innerHTML=next;
       catalogMarkup=next;
     }
+  }
+  // The grid observer moves the first figure into (or out of) a tall sticky
+  // scene. Scrolling before that mutation lands midway down short collections.
+  // Only finish the most recent navigation, after layout and before paint.
+  let pendingCatalog=0;
+  function alignCatalog(){
+    const destination=location.href;
+    cancelAnimationFrame(pendingCatalog);
+    pendingCatalog=requestAnimationFrame(()=>{
+      if(location.href!==destination||current!=="shop"||dialog.open)return;
+      const target=filters.querySelector('[data-filter][aria-pressed="true"]');
+      centerFilter(target);
+      catalog.scrollIntoView({block:"start",behavior:"instant"});
+      history.replaceState({...history.state,pagesY:window.scrollY},"",destination);
+    });
   }
   function visitCategory(key){
     if(!enabledFilter(key))key="all";
@@ -662,7 +690,7 @@ function shopPages(api, core, startMotion, createTools) {
     }
     toggleMenu(false);renderPage();
     catalog.focus({preventScroll:true});
-    catalog.scrollIntoView({block:"start",behavior:"instant"});
+    alignCatalog();
   }
   function measureShelf(row){
     const area=row.closest(".catalog-group");
@@ -756,7 +784,8 @@ function shopPages(api, core, startMotion, createTools) {
     sheet.append(copy,options,tile);
     first.replaceChildren(run,sheet);
     const top=document.createElement("div");top.className="lead-jump";
-    top.innerHTML=`<b>${groupLabel("featured")}</b><a data-browse="all" href="${escape(categoryHref("all"))}">${tr("Browse all","Ver catálogo")} ${glyph("next")}</a>`;
+    const savedLink=localSavedCount()?`<a href="${escape(categoryHref("saved"))}" data-browse="saved">${glyph("saved")} ${savedName()}</a>`:`<b>${groupLabel("featured")}</b>`;
+    top.innerHTML=`${savedLink}<a data-browse="all" href="${escape(categoryHref("all"))}">${tr("Browse all","Ver catálogo")} ${glyph("next")}</a>`;
     leadCard.setAttribute("aria-labelledby","lead-title");
     leadCard.append(top,first);
     leadCard.hidden=false;
@@ -776,6 +805,8 @@ function shopPages(api, core, startMotion, createTools) {
       if(label?.nodeType===3)label.textContent=groupLabel("anime")+" ";
     }
     syncCatalogLinks();
+    const localTotal=content.querySelector("[data-local-total]");
+    if(localTotal)localTotal.textContent=String(localSavedCount());
     filters.setAttribute("aria-label",tr("Catalog filters","Filtros del catálogo"));
     const cards=Array.from(grid.querySelectorAll(":scope>article"));
     const browsing=currentFilter==="all"&&cards.length>0&&!core.isDebug();
@@ -792,6 +823,7 @@ function shopPages(api, core, startMotion, createTools) {
         card.querySelector('.finish-photo image[href="/assets/drop-photo-clone-gray.webp"]'))card.dataset.grayArt="";
     }
     presentFirst(cards,browsing);
+    services.picks?.redraw();
     if(!browsing)return;
     const focused=grid.contains(document.activeElement)?document.activeElement:null;
     const grouped={featured:[],anime:[],packs:[],shadow:[],gear:[]};
@@ -838,10 +870,8 @@ function shopPages(api, core, startMotion, createTools) {
   window.addEventListener("click",e=>{
     const filter=e.target.closest?.("button[data-filter]")?.dataset.filter;
     if(restoring||!filter||!e.composedPath().includes(filters)||!["all",...shelves].includes(filter))return;
-    const active=enabledFilter(filter);
-    centerFilter(active);
-    catalog.scrollIntoView({block:"start",behavior:"instant"});
     history.replaceState({pagesY:window.scrollY},"",categoryHref(filter));
+    alignCatalog();
   });
   function restoreShelf(){
     const url=new URL(location.href),key=url.searchParams.get("collection");
@@ -912,7 +942,7 @@ function shopPages(api, core, startMotion, createTools) {
     toggleMenu(false);renderPage();
     if(toCatalog){
       catalog.focus({preventScroll:true});
-      catalog.scrollIntoView({block:"start",behavior:"instant"});
+      alignCatalog();
       return;
     }
     window.scrollTo({top:0,behavior:"instant"});

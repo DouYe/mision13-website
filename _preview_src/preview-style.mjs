@@ -476,6 +476,17 @@ body[data-page=shop] .bundle-door b{display:flex;align-items:center;justify-cont
 body[data-page] .answer-tools input:focus-visible{outline:0}
 body[data-page] #panel .member-panel :is([data-member-submit],.member-switch,button.continue){display:flex;align-items:center;justify-content:center;width:100%;text-align:center;min-height:44px!important}
 body[data-page] #panel .member-panel .member-switch{margin:8px auto!important;border:1px solid var(--border-hi);border-radius:12px;font-size:14px!important}
+#shop-lead .lead-jump [data-browse=saved] svg{transform:none;fill:var(--hot);color:var(--hot)}
+body[data-page] .account-saved{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--text);font-size:14px;font-weight:650;text-decoration:none}
+.account-saved strong{margin-left:auto}
+.account-saved svg{color:var(--hot);width:20px;height:20px;flex:none}
+.account-saved:hover span{text-decoration:underline;text-underline-offset:4px}
+.member-picks{background:var(--surface);color:var(--text);border:1px solid var(--border);padding:12px 16px;margin:18px 0;border-radius:14px}
+.member-picks summary{padding:12px 0;cursor:pointer;font-weight:650}
+.pick-body p{font:400 14px/1.6 Inter,sans-serif;max-width:65ch;overflow-wrap:anywhere}
+.pick-body ul{padding:0;margin:0}
+.pick-body li{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0;justify-content:space-between;border-block-start:1px solid var(--border)}
+body[data-page=shop] article .desc>.picked-total{color:var(--text);display:block;font-size:12px;line-height:1.4;font-weight:600}
 body[data-page] #panel .member-panel label{display:block;margin:12px 0 6px}
 body[data-page] #panel .member-panel input{font-size:16px;min-height:44px}
 body[data-page] #panel .member-panel p{line-height:1.48}

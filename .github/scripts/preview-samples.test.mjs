@@ -429,6 +429,23 @@ test("Six genuine fronts are preview-only. Redemption controls need configuratio
   }
 });
 
+test("Private hearts are reachable on preview. Group counts require policy and stay out of QA and public traffic",async()=>{
+  const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),SHOPIFY_CUSTOMER_CLIENT_ID:"local-registered-value",
+    SHOP_PICK_POLICY:"picks-20261228-1"};
+  for(const [where,options,on] of [[url+root,env,true],[url+root+"?qa=1",env,false],[url+root,{},false],
+    ["https://m13-storefront.internal/",env,false]]){
+    const html=await (await canonicalWorker.fetch(new Request(where),options,{})).text();
+    const inReview=where.startsWith(url);
+    for(const name of ["data-local-total","function localSavedCount","function alignCatalog","pendingCatalog=requestAnimationFrame"])
+      assert.equal(html.includes(name),inReview,name);
+    for(const name of ["picks/counts","picks/mine","picks/forget","picks/add","Count my pick","Sumar mi voto"])
+      assert.equal(html.includes(name),on,name);
+    assert.equal(!!unpack(html).setup.services?.picks,on);
+    assert.doesNotMatch(html,/preview_member_picks|preview_pick_access|SHOP_PICK_POLICY/);
+    for(const [,source] of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))assert.doesNotThrow(()=>new Function(source));
+  }
+});
+
 test("Each English and Spanish review page returns the same real catalog, account and checkout contracts",async()=>{
   for(const [lang,currency] of [["en","USD"],["es","MXN"]]){
     const entry=root+"?lang="+lang+"&currency="+currency;

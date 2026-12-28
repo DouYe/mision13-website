@@ -1941,7 +1941,8 @@ export default {
     if(url.origin!==reviewHost&&/^\/assets\/(?:game-(?:action|figure|upgrades)\.png|(?:hero-assembly(?:-start)?|gray-assembly|collection-0[1-6])\.webp)$/i.test(url.pathname))return denyReview();
     if(url.origin===publicShopOrigin)return publicShop(req,env,url);
     if(url.origin===reviewHost&&debugOps){
-      if(url.pathname.startsWith(servicePrefix))return shopServices(req,env,{origin:reviewHost,path:reviewPath});
+      if(url.pathname.startsWith(servicePrefix))return shopServices(req,env,{origin:reviewHost,path:reviewPath,
+        pickList:()=>canonicalCatalog(debugOps).filter(p=>p.limit>0&&!p.draftOnly&&!p.testOnly&&!p.rightsPending).map(p=>p.id)});
       const member=/^\/api\/preview-member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
       const frame=/^\/api\/preview-member\/button\/(en|es)$/.exec(url.pathname);
       if(member&&!url.search)return memberPreview(req,env.DB,member[1]);

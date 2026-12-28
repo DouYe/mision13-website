@@ -1,23 +1,24 @@
 // This is serialized into the preview client. Only allowlisted capability
 // flags arrive from the server. Never store an order, clip or support request
 // in browser storage, navigation state, telemetry or the page URL.
-export function customerTools({api,core,content,escape,clipLesson,clipIntake,cardGallery,redemption}){
+export function customerTools({api,core,content,escape,clipLesson,clipIntake,cardGallery,redemption,communityPicks}){
   const {tr,lang,currency,setup}=api;
   const flags=setup.services||{},isQA=()=>new URLSearchParams(location.search).has("qa");
   const allowed=key=>flags[key]===true&&!isQA()&&!core.isDebug();
   const inbox="mision13store@outlook.com";
   let generation=0,controller=null,expire=0;
-  const post=async(action,data={},signal=controller?.signal)=>{
+  const post=async(action,data={},signal=controller?.signal,credentials="same-origin")=>{
     if(isQA()||core.isDebug())throw Error("offline");
     const res=await fetch("/api/preview-member/shop/"+action,{method:"POST",redirect:"error",signal,
       headers:{"Content-Type":"application/json","X-M13-Service":"1"},cache:"no-store",
-      credentials:"same-origin",referrerPolicy:"origin",body:JSON.stringify(data)});
+      credentials,referrerPolicy:"origin",body:JSON.stringify(data)});
     const payload=await res.json();
     if(!res.ok)throw Error(res.status===401?"verify":res.status===429?"retry":res.status===409?"renew":"unavailable");
     return payload;
   };
   const intake=allowed("clips")&&clipIntake?clipIntake({tr,lang,content,core,post,currentSignal:()=>controller.signal}):null;
   const gift=redemption&&(allowed("cards")||allowed("credit"))?redemption({tr,lang,content,core,flags,post,currentSignal:()=>controller.signal}):null;
+  const picks=allowed("picks")&&communityPicks?communityPicks({api,core,post,allowed}):null;
   let book,stopLesson,album;
   function rewards(link,lead){
     album=cardGallery({tr,link,lead,content,rewardPanel:gift,flags:gift?flags:{}});
@@ -179,10 +180,10 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     });
   }
   function close(){
-    generation++;controller?.abort();cleanOrders();intake?.clear();gift?.clear();stopLesson?.();stopLesson=null;
+    generation++;controller?.abort();cleanOrders();intake?.clear();gift?.clear();picks?.close();stopLesson?.();stopLesson=null;
   }
   function mount(){
-    controller=new AbortController();stopLesson=book?.mount();intake?.mount();album?.mount();gift?.mount();
+    controller=new AbortController();stopLesson=book?.mount();intake?.mount();album?.mount();gift?.mount();picks?.redraw();
     const box=content.querySelector(".order-list");
     if(box)openOrders(box,generation);
     const form=content.querySelector("#support-form");
@@ -207,5 +208,5 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
       else if(controller?.signal.aborted){controller=new AbortController();gift.mount()}
     }
   });
-  return {orderPanel,lesson,rewards,composer,mount,close};
+  return {orderPanel,lesson,rewards,composer,mount,close,picks};
 }
