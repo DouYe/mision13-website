@@ -47,6 +47,8 @@ test("The opening joins the actual lead card at the same center and scale on bot
     [768,1024,3072,2880,384,480,"classic"],[1280,800,4032,3200,672,400,"wide"]]){
     const t=visit({width,height});t.load(w,h);
     assert.equal(t.stage.dataset.shape,mode);assert.equal(t.images.length,2);
+    const prefix=mode==="classic"?"hero-assembly":"assembly-"+mode;
+    assert.deepEqual(t.images.map(i=>i.src),["/assets/"+prefix+"-start.webp?v=studio3","/assets/"+prefix+".webp?v=studio3"]);
     for(const p of [.25,.5,.75,.88]){
       t.scroll(p);
       assert.equal(t.photo.classList.contains("take-hidden"),true);
@@ -58,7 +60,7 @@ test("The opening joins the actual lead card at the same center and scale on bot
     assert.ok(Math.abs(x+s*fw/2-r.left-r.width/2)<.1);
     assert.ok(Math.abs(y+s*fh/2-r.top-r.height/2)<.1);
     assert.ok(Math.abs(Math.min(s*fw,s*fh*.8)-r.width)<.1);
-    t.scroll(.906);assert.ok(Math.abs(+t.host.style.opacity-.5)<.001);
+    t.scroll(.906);assert.equal(t.host.style.opacity,"0");
     assert.equal(t.stage.style["--veil"],"0");assert.ok(!t.photo.classList.contains("take-hidden"));
     t.scroll(.94);assert.equal(t.host.style.opacity,"0");assert.ok(!t.photo.classList.contains("take-hidden"));
     t.scroll(1.3);assert.ok(t.stage.hidden);
@@ -78,15 +80,34 @@ test("The phone menu only returns once the figure is inside its footprint",()=>{
     t.scroll(.75);
     assert.equal(t.stage.style["--veil"],"1");
     assert.ok(!t.stage.classList.contains("release"));
+    assert.ok(!t.stage.classList.contains("docked"));
     t.scroll(.85);
+    assert.ok(t.stage.classList.contains("docked"));
+    assert.equal(t.stage.style.transform,"translate3d(0,"+t.win.scrollY+"px,0)");
     assert.ok(+t.stage.style["--veil"]<.3&&+t.stage.style["--veil"]>.15);
     assert.ok(t.stage.classList.contains("release"));
     const [,y,s]=t.host.style.transform.match(/translate3d\([-\.\d]+px,([-.\d]+)px,0\) scale\(([.\d]+)\)/).map(Number);
     assert.ok(Math.abs(y+s*105-t.photo.getBoundingClientRect().top)<.1);
     t.scroll(.925);assert.equal(t.stage.style["--veil"],"0");
     t.scroll(.25);assert.equal(t.stage.style["--veil"],"1");
+    assert.equal(t.stage.style.transform,"");
+    assert.ok(!t.stage.classList.contains("docked"));
     const late=visit({width,height});late.scroll(.55);late.load();
-    assert.equal(late.stage.style["--veil"],late.host.style.opacity);
+    assert.ok(+late.stage.style["--veil"]>+late.host.style.opacity);
+  }
+});
+test("Pausing or flicking across the seam never paints a second moving copy",()=>{
+  for(const quick of [false,true]){
+    const t=visit({width:320,height:700});
+    if(quick)t.scroll(.55);
+    t.load();
+    for(const p of [.61,.615,.67,.82,.85,.882,.883,.89,.906,.911,.95,1.12,.897,.878,.54,.35,.91,.01]){
+      t.scroll(p);
+      const portrait=!t.stage.hidden&&Number(t.host.style.opacity)>0;
+      const product=!t.photo.classList.contains("take-hidden");
+      assert.notEqual(portrait,product,"One visible pose at "+p);
+      if(!quick&&p>=.883)assert.ok(product);
+    }
   }
 });
 test("Keyboard access, an explicit skip and an in-place product dialog preserve navigation",()=>{
@@ -108,7 +129,27 @@ test("Late or broken sheets cannot rewind a shopper, and losing the eligible car
     t.go("shop",false);assert.ok(t.stage.removed);
   }
 });
-test("The two opening crops and the stills keep a bounded payload",()=>{
+test("A delayed red still holds the exact centered final frame, then yields to the full card",()=>{
+  for(const [width,height,w,h,sw,sh,x,y] of [[360,800,2880,3960,360,450,2520,3405],
+    [768,1024,3072,2880,384,480,2688,2400],[1280,800,4032,3200,320,400,3536,2800]]){
+    const t=visit({width,height}),held=[];t.load(w,h);
+    Object.assign(t.photo,{complete:false,naturalWidth:0,after(node){held.push(node)}});
+    t.scroll(.88);assert.equal(held.length,0);
+    t.photo.dataset.final="red";
+    t.scroll(.94);t.scroll(1.1);t.scroll(.99);
+    assert.equal(held.length,1);
+    assert.deepEqual([held[0].width,held[0].height],[sw,sh]);
+    assert.deepEqual(t.draws.at(-1).slice(1),[x,y]);
+    assert.equal(t.host.style.opacity,"0");
+    t.photo.complete=true;t.photo.naturalWidth=768;t.events.get("load")();
+    assert.ok(held[0].removed);
+  }
+});
+test("The three opening crops and stills keep a bounded payload and a common red version",()=>{
+  const pages=readFileSync(new URL("../../_preview_src/preview-pages.mjs",import.meta.url),"utf8");
+  assert.ok(pages.includes('/assets/assembly-red-final.webp?v=studio3'));
+  const classic=readFileSync(new URL("../../_preview_src/assets/hero-assembly.webp",import.meta.url));
+  assert.ok(classic.length>1000&&classic.length<500000);
   for(const [name,limit] of [["phone",540000],["wide",500000],["phone-start",50000],["wide-start",50000],["red-final",45000],["gray-final",40000]]){
     const bytes=readFileSync(new URL("../../_preview_src/assets/assembly-"+name+".webp",import.meta.url));
     assert.equal(bytes.toString("ascii",8,12),"WEBP");assert.ok(bytes.length>1000&&bytes.length<=limit,name);

@@ -1525,7 +1525,7 @@ function shopPages(api, core, startMotion, createTools) {
         photo.parentElement?.querySelector(".art-note")?.remove();
         photo.src=original;
       },{once:true});
-      photo.src="/assets/assembly-red-final.webp";
+      photo.src="/assets/assembly-red-final.webp?v=studio3";
       const marker=document.createElement("span");
       marker.className="art-note";marker.textContent=tr("3D view","Vista 3D");photo.after(marker);
     }

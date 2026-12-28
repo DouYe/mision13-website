@@ -1264,6 +1264,7 @@ test("Public asset proxy excludes motion, game gallery and collection card front
   const readAsset=(origin,path,method)=>canonicalWorker.fetch(new Request(origin+path,{method}),env,{});
   const proxy="https://m13-storefront.internal",review="https://preview.mision13.com";
   for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp","/assets/hero-assembly-start.webp","/assets/gray-assembly.webp",
+    ...["phone","wide","phone-start","wide-start","red-final","gray-final"].map(a=>"/assets/assembly-"+a+".webp"),
     ...[1,2,3,4,5,6].map(i=>"/assets/collection-0"+i+".webp")]){
     for(const method of ["GET","HEAD"]){
       const before=seen.length;
