@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
 import {renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
-import {memberDeliveryNote,offerHeadline,optionRecovery} from "../../_preview_src/preview-pages.mjs";
+import {memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits} from "../../_preview_src/preview-pages.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -513,6 +513,72 @@ test("Only enriched preview guards retired links, format changes and alternative
   const prod=await (await get(canonicalWorker,"https://m13-storefront.internal/?lang=en&currency=USD")).text();
   assert.doesNotMatch(prod,/function recoverOption\(|choice-summary|choose-panel|data-available-for/);
 });
+test("Kit colors have one shared allocation across singles, repetitions and different custom packs",()=>{
+  const red={code:"red",limit:4},blue={code:"blue",limit:3},black={code:"black",limit:0};
+  const choices={single:[red],pair:[red,red],trio:[red,red,red],mixed:[red,blue],three:[blue,blue,blue],blocked:[black]};
+  const read=id=>({units:choices[id],cap:id==="blocked"?0:id==="assembled"||id==="preset"?1:4});
+  const cart=new Map([["trio",1],["pair",1],["mixed",1],["blocked",1],["assembled",1]]);
+  const plan=previewBagLimits(cart,read);
+  assert.deepEqual([...plan.held],["pair","blocked"]);
+  assert.deepEqual([...plan.limited],["pair"]);
+  assert.equal(plan.check("trio").max,1);
+  assert.equal(plan.check("single").max,0);
+  assert.equal(plan.check("three").max,0);
+  assert.ok(plan.check("assembled").full&&!plan.check("preset").full);
+  assert.equal(plan.left(blue),2);
+  assert.equal(plan.conflict(choices.three),2);
+  assert.equal(plan.canPick(choices.pair,1,blue),true);
+  assert.equal(plan.canPick(choices.pair,1,red),false);
+  assert.equal(plan.canPick(choices.pair,0,black),false);
+  cart.delete("trio");
+  const after=previewBagLimits(cart,read,plan.limited);
+  assert.equal(after.check("single").max,3);
+  assert.equal(after.check("mixed").max,3);
+  assert.ok(after.held.has("pair"),"A stale quantity cannot become chargeable when another line is removed");
+  cart.delete("pair");
+  assert.equal(previewBagLimits(cart,read,after.limited).check("pair").max,1);
+  const stale=previewBagLimits(new Map([["preset",2]]),read);
+  assert.ok(stale.limited.has("preset"));
+  assert.equal(previewBagLimits(new Map(),()=>({units:[{code:"red",limit:9},{code:"red",limit:9}],cap:9})).check("duo").max,9);
+  const hundred=new Map(Array.from({length:100},(_,i)=>["x"+i,1]));
+  const crowded=previewBagLimits(hundred,read);
+  assert.ok(crowded.check("pair").full&&!crowded.check("x3").full);
+});
+
+test("Mixed-quantity decisions agree with the checkout resolver across all five markets",()=>{
+  const ops=structuredClone(dbgOpsFixture);
+  for(const color of ["red","white","blue"]){
+    const row=stockData.rows["figure-kit~"+color];
+    ops.variants["figure-kit~"+color]={fallback:{equivalentVerified:true,variant:row.variant,stock:row.stock,provider:"DSers"}};
+  }
+  const skus=["red","white","pick.red.red","pick.white.red","pick.red.blue.red","pick.blue.white.white","pick.red.red.blue.blue.white.white"].map(x=>"new-figure-kit~"+x);
+  const read=id=>{
+    const units=id.split("~")[1].replace(/^pick\./,"").split(".").map(code=>({code,limit:4}));
+    return {cap:4,units};
+  };
+  for(const currency of ["USD","MXN","CLP","EUR","PEN"]){
+    for(const first of skus)for(const second of skus){
+      if(first===second)continue;
+      for(const q of [1,2,4]){
+        const rows=[[first,q],[second,1]];
+        const plan=previewBagLimits(new Map(rows),read);
+        const resolved=canonicalMod.resolveCanonicalBag(rows,currency,ops);
+        assert.deepEqual([...plan.held],resolved.blocked.map(r=>r.key));
+        assert.deepEqual(rows.filter(([key])=>!plan.held.has(key)),resolved.lines);
+      }
+    }
+  }
+});
+
+test("Preview guards full adds, preserves held lines and presents accessible choices without altering public cart logic",async()=>{
+  const html=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  for(const marker of ["function planBag(","function previewBagLimits(","if(plan.held.has(id))","if(a.add&&(step.full||q>limit))","data-bag-limit","data-fix-mix","limited:[...pausedLines]","Límite alcanzado","Cantidad en espera","inventory.canPick(custom,slot,v)"]){
+    assert.ok(html.includes(marker),marker);
+  }
+  const live=await (await get(canonicalWorker,"https://m13-storefront.internal/?lang=es&currency=MXN")).text();
+  assert.doesNotMatch(live,/previewBagLimits|data-bag-limit|data-fix-mix|pausedLines/);
+});
+
 
 test("Help has a localized account link and one public mailbox with no order or session data",async()=>{
   for(const lang of ["en","es"]){
@@ -819,7 +885,7 @@ test("The product sheet keeps the active variant next to Close and clears it out
   const {runInNewContext}=await import("node:vm");
   const label={},selection={id:"sheet-choice"},bar={classList:{toggle:(k,v)=>bar[k]=v}};
   const attributes={},add={setAttribute:(k,v)=>{attributes[k]=v}};
-  const states={".actions [data-add]":add};
+  const states={".actions :is([data-add],[data-open-bag],[data-fix-mix])":add};
   let slots=[],title=null;
   const p={querySelector:k=>states[k]||null,querySelectorAll:k=>slots.map(textContent=>({textContent}))};
   const panel={querySelector:()=>title};

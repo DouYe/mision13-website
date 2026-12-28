@@ -252,6 +252,11 @@ body[data-page] .panel-summary{min-width:0;overflow-wrap:anywhere;display:grid;g
 body[data-page] .panel-summary strong{font:730 18px/1.17 Chakra,Inter,sans-serif;letter-spacing:-.025em}
 body[data-page] .panel-summary span{font:550 12px/1.32 Inter,sans-serif;color:var(--muted)}
 body[data-page] .panel-topline.is-titled+#panel .inner.product .actions{margin-inline:-17px;padding-inline:17px}
+body[data-page] .tile button[data-bag-limit],
+body[data-page] .product .actions :is([data-open-bag],[data-fix-mix]){white-space:normal;line-height:1.16;padding:8px 12px;min-height:44px;font-size:14px}
+body[data-page] .product .mix-issue{font-size:14px;font-weight:600;line-height:1.45;padding:8px 12px;margin:12px 0;border-inline-start:3px solid #e62b39;background:color-mix(in srgb,currentColor 6%,transparent)}
+body[data-page] .product .palette button:disabled{position:relative;opacity:.55;cursor:not-allowed}
+body[data-page] .product .palette button:disabled::after{content:"";width:100%;height:2px;background:currentColor;box-shadow:0 0 0 1px var(--surface);position:absolute;left:0;top:50%;transform:rotate(-45deg)}
 @media(max-width:374px) and (max-height:640px){
   body[data-page] .panel-topline.is-titled+#panel .gallery .picture:not(.trio-stage){height:clamp(144px,29dvh,187px)}
   body[data-page] .panel-topline.is-titled+#panel .product .option-label{margin-block:7px}

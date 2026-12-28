@@ -375,11 +375,153 @@ export function optionRecovery({p,code,related,format,lang,market,limit,photo,tr
   };
 }
 
+// A single kit and a mix of colors use the same individual variants. A preset
+// pack or an assembled figure is independent. Nine is the UI ceiling and may
+// stand for unbounded stock. Count exact shared stock only below that ceiling.
+export function previewBagLimits(cart,getLine,previous=new Set()){
+  const reserved=new Map(),held=new Set(),limited=new Set(),accepted=new Map();
+  const info=id=>{
+    const {cap,units}=getLine(id),needs=new Map();
+    for(const c of units||[]){
+      if(c.limit==null||c.limit>=9)continue;
+      const need=needs.get(c.code)||{code:c.code,max:c.limit,n:0};
+      need.n++;needs.set(c.code,need);
+    }
+    return {cap,needs};
+  };
+  const room=(line,own=0)=>{
+    let max=line.cap;
+    for(const part of line.needs.values()){
+      const left=part.max-(reserved.get(part.code)||0)+own*part.n;
+      const count=Math.floor(left/part.n);
+      max=Math.min(max,Math.max(0,count));
+    }
+    return max;
+  };
+  // Keep a stale quantity intact and outside the charge. It must never become
+  // payable merely because a different line was removed or the tab reloaded.
+  for(const [id,q] of cart){
+    const line=info(id);
+    if(previous.has(id)||q>room(line)){
+      held.add(id);
+      if(previous.has(id)||line.cap>0||[...line.needs.values()].some(n=>n.max>0&&n.n>n.max))limited.add(id);
+      continue;
+    }
+    accepted.set(id,line);
+    for(const n of line.needs.values())reserved.set(n.code,(reserved.get(n.code)||0)+n.n*q);
+  }
+  const check=id=>{
+    if(held.has(id))return {full:true,max:0};
+    const own=accepted.has(id)?cart.get(id):0;
+    const max=room(accepted.get(id)||info(id),own);
+    const tooMany=!own&&accepted.size>=100;
+    return {full:tooMany||own>=max,max,tooMany};
+  };
+  const left=c=>c.limit==null||c.limit>=9?Infinity:Math.max(0,c.limit-(reserved.get(c.code)||0));
+  const conflict=parts=>parts?.findIndex((c,i)=>parts.slice(0,i+1).filter(x=>x.code===c.code).length>left(c))??-1;
+  const canPick=(parts,slot,color)=>parts.filter((c,i)=>i!==slot&&c.code===color.code).length<left(color);
+  return {check,held,limited,left,conflict,canPick};
+}
+
+function previewQuantityEdits(){
+  return [
+    ['const storageKey="m13-drop-bag-v3";',`
+      let pausedLines=new Set();
+      function planBag(){
+        const read=id=>{
+          const [slug,code]=id.split("~"),p=byId.get(slug);
+          const units=p===single&&p?(selectedUnits(p,code)||[choice(p,code)].filter(Boolean)):[];
+          return {cap:lineLimit(p,code),units};
+        };
+        return (${previewBagLimits})(cart,read,pausedLines);
+      }
+      function limitLink(){
+        return tr("Limit reached · View bag","Límite alcanzado · Ver bolsa");
+      }
+      function labelFullChoices(plan){
+        for(const b of document.querySelectorAll(".tile button[data-add]")){
+          const capped=plan.check(b.dataset.add).full;
+          if(capped===b.hasAttribute("data-bag-limit"))continue;
+          b.toggleAttribute("data-bag-limit",capped);
+          const text=b.querySelector("span")||b;
+          const name=capped?limitLink():tr("+ Add to bag","+ Agregar a la bolsa");
+          const prior=text.textContent;
+          text.textContent=name;
+          if(b.ariaLabel&&b.ariaLabel.startsWith(prior))b.ariaLabel=name+b.ariaLabel.slice(prior.length);
+        }
+      }
+      const storageKey="m13-drop-bag-v3";`],
+    ['if(key(p,size)===k)cart.set(k,Math.min(q+(cart.get(k)||0),lineLimit(p,size)||9));',
+     `if(key(p,size)===k){
+            cart.set(k,Math.min(q+(cart.get(k)||0),9));
+            if(Array.isArray(state.limited)&&state.limited.includes(k))pausedLines.add(k);
+          }`],
+    ['let total=0,count=0;',`let total=0,count=0;
+      const plan=planBag();pausedLines=plan.limited;
+      labelFullChoices(plan);`],
+    ['if(!lineLimit(byId.get(slug),size))continue;','if(plan.held.has(id))continue;'],
+    ['JSON.stringify({lines:[...cart],clock,identity})','JSON.stringify({lines:[...cart],clock,identity,limited:[...pausedLines]})'],
+    ['const lines=[],held=[];','const lines=[],held=[],plan=planBag();'],
+    ['if(!lineLimit(p,size)){held.push([id,q]);continue}', 'if(plan.held.has(id)){held.push([id,q]);continue}'],
+    ['function bagRow([id,q],held=false){','function bagRow([id,q],held=false,plan=planBag()){'],
+    ['p=byId.get(slug),limit=lineLimit(p,size);','p=byId.get(slug),limit=plan.check(id).max;'],
+    ['tr("Limit of "+limit+" per order","Máximo "+limit+" por pedido")',
+     '(limit<lineLimit(p,size)?tr("Up to "+limit+" with this mix","Máximo "+limit+" con esta selección"):tr("Limit of "+limit+" per order","Máximo "+limit+" por pedido"))'],
+    ['+(held?unavailableLabel(p):money(q*quoteItem(p,size).finalPrice))',
+     '+(held&&plan.limited.has(id)?tr("On hold ×","En espera ×")+q:held?unavailableLabel(p):money(q*quoteItem(p,size).finalPrice))'],
+    ['if(!bill?.held?.length)return "";',`if(!bill?.held?.length)return "";
+      if(bill.plan.limited.size){
+        const byStock=bill.held.filter(([id])=>bill.plan.limited.has(id));
+        const rest=bill.held.filter(([id])=>!bill.plan.limited.has(id));
+        return '<section class="held-items" role="status"><strong>'+tr("Quantity on hold","Cantidad en espera")+'</strong><p>'+
+          tr("These quantities exceeded the limit. They’re excluded from checkout. Remove them and select a new quantity or mix.",
+             "Estas cantidades superaron el límite y no se incluyen en el pago. Quítalas y elige otra cantidad o combinación.")+
+          '</p>'+byStock.map(line=>bagRow(line,true,bill.plan)).join("")+'</section>'+
+          (rest.length?heldNotice({held:rest,plan:{limited:new Set()}}):"");
+      }`],
+    ['lines.map(line=>bagRow(line)).join("")+heldNotice(bill)','lines.map(line=>bagRow(line,false,bill.plan)).join("")+heldNotice(bill)'],
+    ['destination+lines.map(line=>bagRow(line)).join("")+held+pay','destination+lines.map(line=>bagRow(line,false,bill?.plan)).join("")+held+pay'],
+    ['const actionBtn=!lineLimit(p)?',`const inventory=planBag(),room=inventory.check(key(p)),problem=inventory.conflict(custom);
+      const actionBtn=problem>=0?'<button class="cta" data-slot="'+problem+'" data-fix-mix>'+tr("Change figure ","Cambia la figura ")+(problem+1)+'</button>':
+        room.full&&lineLimit(p)?'<button class="cta" data-open-bag>'+limitLink()+'</button>':!lineLimit(p)?`],
+    ['if("openBag" in a){setStage("cart");shopEvent("shop_cart");review();return}',
+     `if("openBag" in a){
+        const fromDetail=dialog.open&&el.closest(".product");
+        setStage("cart");shopEvent("shop_cart");review();
+        if(fromDetail)$("#close")?.focus({preventScroll:true});
+        return;
+      }`],
+    ['const [slug,code]=id.split("~"),limit=lineLimit(byId.get(slug),code);',
+     `const [slug,code]=id.split("~"),step=planBag().check(id),limit=step.max;
+      if(a.add&&(step.full||q>limit)){
+        setStage("cart");review();
+        $("#status").textContent=tr("Limit reached. Quantity unchanged.","Límite alcanzado. La cantidad no cambió.");
+        return;
+      }`],
+    ['p.choices.some(v=>v.code==="rig")','p.choices.some(v=>v.code==="rig"&&v.limit!==0)'],
+    ['const colors=palette.map(v=>',`const inventory=planBag(),problem=inventory.conflict(custom);
+      const extra=problem<0?null:inventory.left(custom[problem]);
+      const issue=problem>=0?'<p class="mix-issue" role="status">'+custom[problem].label[l]+' · '+
+        (extra===0?tr("None left to add.","No quedan más para agregar."):
+          tr("You can add up to "+extra+".","Puedes agregar hasta "+extra+"."))+
+        ' '+tr("Change the color of figure ","Cambia el color de la figura ")+(problem+1)+'.</p>':"";
+      const colors=palette.map(v=>`],
+    ['+v.code+\'" title="\'+v.label[l]',`+v.code+'" '+(inventory.canPick(custom,slot,v)?"":"disabled ")+'title="'+v.label[l]`],
+    ['+slots+\'</div><div class="choose-now"',`+slots+'</div>'+issue+'<div class="choose-now"`],
+    ['tr("Tap a figure, then a color. Repeats are OK.","Toca una figura y luego un color. Puedes repetir.")',
+     'tr("Tap a figure, then a color. You can repeat available colors.","Toca una figura y elige un color. Puedes repetir los colores disponibles.")'],
+    ['panel.querySelector(target)?.focus({preventScroll:true});',
+     `panel.querySelector(target)?.focus({preventScroll:true});
+      if("fixMix" in a)panel.querySelector(".choose-now")?.scrollIntoView({block:"center",behavior:"instant"});`]
+  ];
+}
+
 // Work with trusted source in the same way as routedController. Only replace
 // complete, unique anchors. Never feed query strings or shopper data to this.
 // Missing anchors keep the legacy implementation and fail the release tests.
 function adaptCatalog(start) {
   const parts=[
+    ...previewQuantityEdits(),
     ["function resetLink(hash=\"\",open=false){",
      `function recoverOption(p,code){
         if(!code||ext?.isDebug?.()||trio(p,code)||code==="pick"&&p===single&&palette.length)return false;
@@ -440,7 +582,7 @@ function adaptCatalog(start) {
         &&["signed_out","qualifying"].includes(pricingIdentity())
         ?(${memberDeliveryNote})(subtotal,regularSub,emailOff,Math.round(fee*scale),Math.round(threshold*scale),
           scale,promoData.emailSignupPct,money,tr):"";
-      return {held,totals:totals+note,targetSub,payload:`],
+      return {plan,held,totals:totals+note,targetSub,payload:`],
     ["const reg=guestCampaignRegular(target,precision[m]);",
      `const reg=(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
@@ -554,7 +696,7 @@ function shopPages(api, core, startMotion, createTools) {
     const slots=Array.from(product.querySelectorAll(".slot-row button span"),node=>node.textContent.trim());
     const hint=slots.length?slots.join(" · "):variant?.textContent.trim();
     selection.textContent=[size||format,hint].filter(Boolean).join(" · ");
-    const action=product.querySelector(".actions [data-add]");
+    const action=product.querySelector(".actions :is([data-add],[data-open-bag],[data-fix-mix])");
     if(action&&selection.textContent)action.setAttribute("aria-describedby",selection.id);
   }
   if(typeof ResizeObserver!=="undefined"){
