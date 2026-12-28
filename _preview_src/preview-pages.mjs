@@ -777,6 +777,7 @@ function shopPages(api, core, startMotion, createTools) {
   try{
     if(setup.owner||new URL(location.href).searchParams.has("qa")){
       sessionStorage.setItem("m13-internal-qa","1");
+      sessionStorage.removeItem("m13-touch-v1");
       sessionStorage.removeItem("m13-stats-opt-in-v1");
       sessionStorage.removeItem("m13-shop-session-v1");
     }

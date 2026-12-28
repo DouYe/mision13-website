@@ -526,6 +526,10 @@ def preview_stats_bindings(worker_name):
     if worker_name != PREVIEW_WORKER:
         return []
     enabled = os.environ.get("M13_PREVIEW_MEASUREMENT", "").strip()
+    interactions = os.environ.get("M13_PREVIEW_INTERACTIONS", "").strip()
+    if interactions and (interactions != "shop-totals-v1" or enabled != "preview-v1" or
+                         os.environ.get("GITHUB_REF") != "refs/heads/preview/shop-studio-20261228"):
+        raise ValueError("Interaction counts require an explicitly enrolled shop preview")
     if not enabled:
         return []
     if enabled != "preview-v1" or not os.environ.get("GITHUB_REF", "").startswith("refs/heads/preview/"):
@@ -533,8 +537,11 @@ def preview_stats_bindings(worker_name):
     database = os.environ.get("M13_PREVIEW_MEASUREMENT_DB_ID", "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", database) or database == D1_DATABASE_ID.lower():
         raise ValueError("A separate preview measurement D1 is required")
-    return [{"type":"d1","name":"SHOP_METRICS_DB","id":database},
-            {"type":"plain_text","name":"M13_ANALYTICS","text":"preview-v1"}]
+    result = [{"type":"d1","name":"SHOP_METRICS_DB","id":database},
+              {"type":"plain_text","name":"M13_ANALYTICS","text":"preview-v1"}]
+    if interactions:
+        result.append({"type":"plain_text","name":"M13_INTERACTIONS","text":interactions})
+    return result
 
 
 def preview_support_bindings(worker_name):

@@ -1,20 +1,200 @@
 // Compiled into preview HTML only when the separate measurement binding exists.
 // Pure storefront adapter. Inactive sessions never write identifiers or send data.
-export function attachPreviewMetrics(view) {
+export function attachPreviewMetrics(view,counts=false) {
   if (!view?.setup?.canonical || view.setup.publicStore || view.setup.owner) return view;
-  const client='api=>{const core=('+view.client+')(api);try{('+measureSettings+')(api,core,'+observeStore+')}catch{}return core}';
+  const client='api=>{const core=('+view.client+')(api);try{('+measureSettings+')(api,core,'+observeStore+','+(counts===true?interactionTotals:'null')+')}catch{}return core}';
   const controls=`.privacy-choice{max-width:42rem;margin:12px auto 0;line-height:1.5;font-size:13px;color:var(--muted);text-align:left}
 .privacy-choice summary{display:list-item;text-align:center;color:var(--text);cursor:pointer;min-height:44px;padding:12px 0;font-weight:600}
 .privacy-choice>div{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.privacy-choice>div[hidden]{display:none}
 .privacy-choice button{flex:1 1 11rem;min-height:44px;padding:9px 14px;background:var(--surface);border:1px solid var(--border-hi);border-radius:12px;color:var(--text);font:inherit;font-weight:600;cursor:pointer}
 .privacy-choice button:disabled{opacity:.65;cursor:default}
 .privacy-choice :is(summary,button):focus-visible{outline:3px solid var(--hot);outline-offset:3px}`;
   return {...view,client,styles:(view.styles||'')+controls};
 }
 
+export function interactionTotals({details,eligible,api,core}){
+  // Separate adult choice. Nothing below subscribes to gestures before both
+  // choices are on. Numeric counts never enter storage, history or shop_sample.
+  const key="m13-touch-v1",base="m13-stats-opt-in-v1";
+  const extra=document.createElement("div"),explain=document.createElement("p"),toggle=document.createElement("button");
+  toggle.type="button";toggle.setAttribute("aria-pressed","false");
+  extra.append(explain,toggle);details.append(extra);
+  let detach=null,spent=0,blocked=false;
+  const safe=fn=>(...args)=>{try{return fn(...args)}catch{}};
+  const baseOn=()=>{
+    try{return !blocked&&eligible()&&sessionStorage.getItem(base)==="yes"&&
+      !/bot|crawler|spider|headless|lighthouse|preview|slurp|facebookexternalhit|whatsapp|curl\/|wget\//i.test(navigator.userAgent)}
+    catch{return false}
+  };
+  const on=()=>{try{return baseOn()&&sessionStorage.getItem(key)==="yes"}catch{return false}};
+  function render(){
+    const enabled=on(),can=baseOn(),{tr}=api;
+    if(!can){try{sessionStorage.removeItem(key)}catch{}}
+    if(!enabled&&detach){detach();detach=null}
+    if(enabled&&!detach)detach=listen();
+    extra.hidden=!can;toggle.disabled=!can;
+    explain.textContent=tr(
+      "Optional for adults. Help size the controls by sharing store-wide counts of taps, swipes and scroll depth. When supported, share broad ranges of touch width, height, pressure and hold time. No positions or paths. We keep daily totals for about 90 days and random delivery receipts for up to two days, cleared on the next cleanup.",
+      "Opcional para adultos. Para mejorar los controles, comparte conteos de pulsaciones, deslizamientos y avance por la tienda. Si tu pantalla lo permite, incluimos rangos de ancho, alto, presión y duración del toque. Sin posiciones ni trayectorias. Conservamos los totales diarios unos 90 días y los recibos aleatorios de entrega hasta dos días, con borrado en la siguiente limpieza.");
+    toggle.textContent=enabled?tr("Stop sharing control counts","Dejar de compartir conteos"):tr("Share control counts in this tab","Compartir conteos en esta pestaña");
+    toggle.setAttribute("aria-pressed",String(enabled));
+  }
+  toggle.onclick=safe(event=>{
+    if(on())sessionStorage.removeItem(key);
+    else if(event?.isTrusted&&baseOn())sessionStorage.setItem(key,"yes");
+    render();
+  });
+  for(const type of ["m13:page","m13:consent"])document.addEventListener(type,safe(render));
+  window.addEventListener("pageshow",safe(render));
+  render();
+  function listen(){
+    const stop=new AbortController(),options={signal:stop.signal,capture:true,passive:true};
+    const counts=new Uint8Array(28);
+    let actions=0,touches=0,depth=0,hold=null,rail=null,arm=0,settle=0,discard=0,flushTimer=0;
+    let scrollFrom=null,until=0,resting=null;
+    let last=-Infinity,lastInput=-Infinity,lastSent=-Infinity,day=Math.floor(Date.now()/86400000);
+    const scope='#grid,#shop-lead,#top-nav,#pages-toggle,#bag,#filters,#mobile-cart,#sticky-cart,.inner.product,.inner.checkout';
+    const skip='form,input,select,textarea,[contenteditable],.privacy-choice,.member-panel,[data-checkout],.reserved-gifts,[data-debug-toggle],[data-debug-submit],[disabled]';
+    const keys=['[data-detail],[data-pack-option]','[data-format],[data-size],[data-count],[data-pick],[data-configure],[data-sets]',
+      '[data-wish]','[data-add],[data-less],[data-remove],[data-open-bag],#bag','#pages-toggle,.catalog-toggle',
+      '[data-filter],[data-browse],[data-catalog-link]',
+      '[data-page-link="shop"],[data-page-link="game"],[data-page-link="videos"],[data-page-link="faq"],[data-page-link="fan-clips"],[data-page-link="free-figures"]',
+      '[data-shelf-nav],.shelf-controls button'];
+    function shop(){
+      return !stop.signal.aborted&&!document.hidden&&!document.prerendering&&
+        document.body.dataset.page==="shop"&&!core.isDebug?.()&&spent<3;
+    }
+    function forget(){
+      hold=rail=scrollFrom=resting=null;clearTimeout(arm);clearTimeout(settle);clearTimeout(discard);
+    }
+    function reset(){
+      forget();clearTimeout(flushTimer);flushTimer=0;counts.fill(0);actions=touches=0;
+    }
+    function flush(){
+      if(!on()||stop.signal.aborted){reset();return}
+      if(spent>=3||Date.now()-lastSent<15000||day!==Math.floor(Date.now()/86400000)){reset();return}
+      // A short visit must not reveal one touch's set of properties.
+      if(touches<5)counts.fill(0,13);
+      if(!counts.some(Boolean)){reset();return}
+      const body=JSON.stringify({v:1,batch:crypto.randomUUID(),utcday:day,counts:Array.from(counts)});
+      reset();
+      if(body.length>256)return;
+      spent++;lastSent=Date.now();
+      fetch(location.pathname.replace(/\/$/,"")+"/try/measure",{method:"POST",
+        headers:{"Content-Type":"application/json","X-M13-Consent":"yes","X-M13-Counts":"shop-totals-v1"},
+        credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",redirect:"error",keepalive:true,body})
+        .then(safe(r=>{if(!r.ok){blocked=true;render()}})).catch(()=>{blocked=true;safe(render)()});
+    }
+    function mark(){
+      if(!flushTimer)flushTimer=setTimeout(safe(flush),30000);
+    }
+    function ready(){
+      if(!on()){reset();return false}
+      const utc=Math.floor(Date.now()/86400000);
+      if(day!==utc){reset();day=utc;depth=0}
+      return true;
+    }
+    function action(i){
+      if(actions>=40)return;
+      actions++;counts[i]++;mark();
+    }
+    const pick=target=>{
+      if(!target?.closest||target.closest(skip)||!target.closest(scope))return -1;
+      const el=target.closest("a,button");
+      return el?keys.findIndex(selector=>el.matches(selector)):-1;
+    };
+    const size=n=>!Number.isFinite(n)||n<=1||n>128?0:n<=8?1:n<=16?2:3;
+    const force=n=>!Number.isFinite(n)||n<=0||n>=1||n===0.5?0:n<1/3?1:n<=2/3?2:3;
+    const bind=(target,name,handler)=>target.addEventListener(name,safe(handler),options);
+    bind(document,"click",e=>{
+      scrollFrom=resting=null;
+      if(!e.isTrusted||!shop()||actions>=40||e.timeStamp-last<75)return;
+      const i=pick(e.target);if(i<0||!ready())return;
+      last=e.timeStamp;action(i);
+    });
+    function band(){
+      const length=document.documentElement.scrollHeight-window.innerHeight;
+      if(!(length>0))return 0;
+      const pc=window.scrollY*100/length;
+      return pc<25?0:pc<50?1:pc<75?2:pc<90?3:4;
+    }
+    function settlePage(){
+      // Eligibility belongs to the input and scroll, even when the browser
+      // defers this timer. An unrelated later scroll supersedes the timer.
+      const timely=scrollFrom!==null&&Date.now()<until;
+      clearTimeout(arm);arm=setTimeout(safe(()=>{
+        if(!shop()||api.dialog?.open||!ready()){resting=scrollFrom=null;return}
+        const from=scrollFrom;scrollFrom=null;resting=band();
+        if(from===null||!timely)return;
+        for(let i=from;i<resting;i++)if(!(depth&(1<<i))){
+          counts[9+i]=1;depth|=1<<i;mark();
+        }
+      }),180);
+    }
+    function intend(){
+      if(depth===15||api.dialog?.open)return;
+      const now=Date.now();
+      // A passive wheel listener can run after the compositor scrolls.
+      // Remember only the previous settled band. A jump without input
+      // updates the baseline but never contributes a crossing.
+      if(scrollFrom===null||now>=until)scrollFrom=resting??band();
+      until=now+2400;
+    }
+    if(shop())settlePage();
+    bind(window,"resize",()=>{resting=scrollFrom=null;if(shop()&&depth!==15)settlePage()});
+    bind(document,"wheel",e=>{
+      if(!e.isTrusted||!shop()||e.ctrlKey||e.target?.closest?.(skip))return;
+      intend();if(scrollFrom!==null)settlePage();
+    });
+    bind(document,"pointerdown",e=>{
+      if(!e.isTrusted||!shop()||e.pointerType!=="touch")return;
+      hold=rail=scrollFrom=null;clearTimeout(settle);
+      if(!e.isPrimary||e.button!==0||e.timeStamp-lastInput<75||!ready())return;
+      lastInput=e.timeStamp;
+      if(!e.target?.closest||e.target.closest(skip))return;
+      intend();
+      const list=e.target.closest("#grid .shelf-items");
+      if(list&&actions<40)rail={list,offset:list.scrollLeft};
+      if(touches<32&&pick(e.target)>=0){
+        hold={id:e.pointerId,at:e.timeStamp,width:size(e.width),height:size(e.height),pressure:force(e.pressure)};
+      }
+      if(hold||rail){clearTimeout(discard);discard=setTimeout(()=>{rail=hold=null},4000)}
+    });
+    bind(document,"pointercancel",e=>{if(e.isTrusted)hold=null});
+    bind(document,"pointerup",e=>{
+      const h=hold;hold=null;
+      if(e.isTrusted&&e.pointerType==="touch")scrollFrom=null;
+      if(!e.isTrusted||!h||e.pointerType!=="touch"||h.id!==e.pointerId||!shop()||
+        !ready()||pick(e.target)<0)return;
+      rail=null;clearTimeout(settle);
+      const ms=e.timeStamp-h.at;
+      if(!Number.isFinite(ms)||ms<0||ms>4000||touches>=32)return;
+      counts[ms<250?13:ms<700?14:15]++;counts[16+h.width]++;counts[20+h.height]++;counts[24+h.pressure]++;
+      touches++;mark();
+    });
+    // Read a shelf displacement or scroll progress only after a short pause.
+    // No pointermove, raw touch events, continuous DOM reads or animation loop.
+    bind(document,"scroll",e=>{
+      if(!e.isTrusted||!shop())return;
+      if(rail&&e.target===rail.list){
+        clearTimeout(settle);settle=setTimeout(safe(()=>{
+          if(!shop()||!ready()||!rail?.list.isConnected)return;
+          const moved=Math.abs(rail.list.scrollLeft-rail.offset);rail=null;
+          if(moved>=48){scrollFrom=resting=null;action(8)}
+        }),140);
+      }
+      if(e.target===document&&depth!==15&&!api.dialog?.open)settlePage();
+    });
+    bind(document,"m13:page",forget);
+    bind(document,"visibilitychange",()=>{if(document.hidden)flush()});
+    bind(window,"pagehide",flush);
+    return ()=>{stop.abort();reset()};
+  }
+}
 // The choice uses the same tab as shopping. No global cookie or device ID.
 // The controls are passive and available even when the browser disables storage.
-function measureSettings(api,core,start){
+function measureSettings(api,core,start,totals){
   const host=document.querySelector('main footer');
   if(!host||api.setup?.owner)return;
   const opt='m13-stats-opt-in-v1',sid='m13-shop-session-v1',qa='m13-internal-qa';
@@ -48,15 +228,15 @@ function measureSettings(api,core,start){
     if(sessionStorage.getItem(opt)==='yes'){activated=true;start(api,core,atLoad)}
   }
   off.onclick=()=>{
-    try{sessionStorage.removeItem(opt);sessionStorage.removeItem(sid)}catch{}
+    try{sessionStorage.removeItem(opt);sessionStorage.removeItem(sid);sessionStorage.removeItem("m13-touch-v1")}catch{}
     document.dispatchEvent(new Event('m13:consent'));show();
   };
-  on.onclick=()=>{
-    if(!eligible())return;
+  on.onclick=event=>{
+    if(!event?.isTrusted||!eligible())return;
     try{
-      sessionStorage.removeItem(sid);sessionStorage.setItem(opt,'yes');
+      sessionStorage.removeItem(sid);sessionStorage.removeItem("m13-touch-v1");sessionStorage.setItem(opt,'yes');
       if(activated)document.dispatchEvent(new Event('m13:consent'));
-      else begin();
+      else{begin();document.dispatchEvent(new Event('m13:consent'))}
     }catch{}
     show();
   };
@@ -65,6 +245,7 @@ function measureSettings(api,core,start){
   document.addEventListener('m13:consent',show);
   window.addEventListener('pageshow',()=>{show();try{begin()}catch{}});
   show();try{begin(true)}catch{}
+  totals?.({details,eligible,api,core});
 }
 
 export function observeStore(api,core,initialPermission=true) {

@@ -4,7 +4,7 @@ import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
 import {withShopPages,withShopHelp} from "./preview-pages.mjs";
 import {shopFeatures,shopServices,servicePrefix} from "./shop-services.mjs";
-import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff} from "./preview-measure.mjs";
+import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff,tallyEnabled} from "./preview-measure.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -1807,7 +1807,7 @@ async function previewHome(req,env,url) {
     // the canonical storefront reached through the review hostname.
     const pages = overlay?.setup.canonical ? withShopPages(overlay,url.searchParams.has("qa")?{}:shopFeatures(env)) : overlay;
     const measuring=pages?.setup.canonical&&!pages.setup.owner&&!url.searchParams.has("qa")&&previewMetricsEnabled(env);
-    const view=measuring?attachPreviewMetrics(pages):pages;
+    const view=measuring?attachPreviewMetrics(pages,tallyEnabled(env)):pages;
     const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
     const dbgBase=reviewHost+(reviewPath||"");
     const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":"")):"'none'";

@@ -1,6 +1,6 @@
 // Private operator-side rollup. Never mount the query or exports as a route.
 // One site per database, one business day at a time. Never stitch visitors.
-import {priorStoreDay,retention} from '../../_preview_src/preview-measure.mjs';
+import {priorStoreDay,retention,pruneTally} from '../../_preview_src/preview-measure.mjs';
 const rate=(a,b)=>b?Math.round(a/b*10000)/10000:null;
 const average=values=>values.length?Math.round(100*values.reduce((a,b)=>a+b,0)/values.length)/100:null;
 function midpoint(values){
@@ -395,7 +395,7 @@ async function commit(db,ops){
 }
 // Manual operator path. No HTTP handler, telemetry or scheduler.
 export async function prunePreview(db,now=Date.now()){
-  const outcome=await commit(db,retention(db,now));
+  const outcome=await commit(db,[...retention(db,now),...pruneTally(db,now)]);
   return Object.fromEntries(['samples','hops','summaries','budgets'].map((k,i)=>[k,outcome[i].meta?.changes??null]));
 }
 export async function closePreviewDay(db,day,now=Date.now(),verify=()=>{}){
@@ -418,7 +418,7 @@ export async function closePreviewDay(db,day,now=Date.now(),verify=()=>{}){
     db.prepare('INSERT INTO shop_daily(day,summary) VALUES(?,?) ON CONFLICT(day) DO NOTHING').bind(day,encoded),
     db.prepare('DELETE FROM shop_sample WHERE day=?'+match).bind(day,day,encoded),
     db.prepare('DELETE FROM shop_hops WHERE day=?'+match).bind(day,day,encoded),
-    ...retention(db,now)
+    ...retention(db,now),...pruneTally(db,now)
   ]);
   const saved=await savedReport(db,day);
   if(!saved||JSON.stringify(saved)!==encoded)throw new Error('Recheck the stored preview day before exporting');

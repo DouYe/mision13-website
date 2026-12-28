@@ -68,15 +68,17 @@ test('Standalone measurement choice is opt-in, no fetch and no query consent',as
   const sandbox={window:{addEventListener:(k,fn)=>listeners[k]=fn},document:{getElementById:k=>items[k]},navigator:{},sessionStorage:{getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}};
   runInNewContext(html.match(/<script nonce="[^"]+">([^]*?)<\/script>/)[1],sandbox);
   assert.equal(map.size,0);assert.match(items.msg.textContent,/^Off/);
-  items.allow.onclick();assert.equal(map.get('m13-stats-opt-in-v1'),'yes');
-  map.set('m13-shop-session-v1','old');items.allow.onclick();
+  const allow=()=>items.allow.onclick({isTrusted:true});
+  items.allow.onclick({isTrusted:false});assert.equal(map.size,0);
+  allow();assert.equal(map.get('m13-stats-opt-in-v1'),'yes');
+  map.set('m13-shop-session-v1','old');allow();
   assert.equal(map.get('m13-shop-session-v1'),'old');
   items.msg.textContent='';listeners.pageshow();assert.match(items.msg.textContent,/^Allowed/);
   items.stop.onclick();assert.equal(map.size,0);assert.match(items.msg.textContent,/^Off/);
-  sandbox.navigator.globalPrivacyControl=true;items.allow.onclick();assert.equal(map.size,0);
-  sandbox.navigator.globalPrivacyControl=false;map.set('m13-internal-qa','1');items.allow.onclick();assert.equal(map.size,1);
+  sandbox.navigator.globalPrivacyControl=true;allow();assert.equal(map.size,0);
+  sandbox.navigator.globalPrivacyControl=false;map.set('m13-internal-qa','1');allow();assert.equal(map.size,1);
   map.clear();sandbox.sessionStorage.getItem=()=>{throw new Error('storage unavailable')};
-  listeners.pageshow();items.allow.onclick();assert.match(items.msg.textContent,/^Off/);assert.equal(map.size,0);
+  listeners.pageshow();allow();assert.match(items.msg.textContent,/^Off/);assert.equal(map.size,0);
 });
 test('Validate market inventory, cap, repeated kit components, and suppressed rows',()=>{
   assert.equal(index.lookup(red,'USD').stock,'available');

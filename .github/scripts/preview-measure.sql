@@ -44,3 +44,18 @@ CREATE TABLE IF NOT EXISTS shop_budget (
   ticket TEXT NOT NULL,
   PRIMARY KEY(utcday,lane)
 ) WITHOUT ROWID;
+
+-- Optional interaction totals. No dimension or contact is attached to a visitor.
+-- The per-delivery receipt prevents a retransmission from increasing any sum.
+CREATE TABLE IF NOT EXISTS shop_tally_receipt (
+  utcday INTEGER NOT NULL,
+  batch TEXT NOT NULL,
+  ticket TEXT NOT NULL,
+  PRIMARY KEY(utcday,batch)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS shop_tally (
+  day TEXT NOT NULL,
+  bucket INTEGER NOT NULL CHECK(bucket BETWEEN 0 AND 27),
+  n INTEGER NOT NULL CHECK(n>=0),
+  PRIMARY KEY(day,bucket)
+) WITHOUT ROWID;

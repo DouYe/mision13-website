@@ -20,6 +20,44 @@ export function priorStoreDay(now,days){
 export function previewMetricsEnabled(env){
   return env?.M13_ANALYTICS==='preview-v1'&&!!env.SHOP_METRICS_DB&&env.SHOP_METRICS_DB!==env.DB;
 }
+// Independent opt-in, isolated quota and no link to a shop_sample session.
+// These are unordered marginal counts. The browser never emits a trace.
+export function tallyEnabled(env){
+  return previewMetricsEnabled(env)&&env.M13_INTERACTIONS==="shop-totals-v1";
+}
+export function validTally(data,now){
+  if(!exact(data,["v","batch","utcday","counts"])||data.v!==1||!uuid(data.batch)||
+    data.utcday!==Math.floor(now/86400000)||!Array.isArray(data.counts)||data.counts.length!==28)return false;
+  const a=data.counts;
+  for(let i=0;i<28;i++)if(!int(a[i],0,i>=9&&i<13?1:40))return false;
+  const sum=(from,to)=>a.slice(from,to).reduce((x,y)=>x+y,0);
+  const actions=sum(0,9),contacts=sum(13,16);
+  return actions<=40&&contacts<=32&&(contacts===0||contacts>=5)&&
+    [16,20,24].every(i=>sum(i,i+4)===contacts)&&(actions+contacts+sum(9,13)>0);
+}
+export function pruneTally(db,now){
+  return [
+    db.prepare("DELETE FROM shop_tally_receipt WHERE utcday<?").bind(Math.floor(now/86400000)-1),
+    db.prepare("DELETE FROM shop_tally WHERE day<?").bind(priorStoreDay(now,90))
+  ];
+}
+async function accumulateTally(db,data,now){
+  if(!validTally(data,now))return reply(400);
+  const {batch,utcday,counts}=data,ticket=crypto.randomUUID();
+  // The same transaction first admits a new, bounded packet and then
+  // sums the vector. Neither a parallel duplicate nor an old ticket can add.
+  const accept=db.prepare(`INSERT OR IGNORE INTO shop_tally_receipt(utcday,batch,ticket)
+    SELECT ?,?,? WHERE (SELECT COUNT(*) FROM shop_tally_receipt WHERE utcday=?)<144`)
+    .bind(utcday,batch,ticket,utcday);
+  const totals=db.prepare(`INSERT INTO shop_tally(day,bucket,n)
+    SELECT ?,CAST(key AS INTEGER),value FROM json_each(?) WHERE value>0
+    AND EXISTS(SELECT 1 FROM shop_tally_receipt WHERE utcday=? AND batch=? AND ticket=?)
+    ON CONFLICT(day,bucket) DO UPDATE SET n=n+excluded.n`)
+    .bind(storeDay(now),JSON.stringify(counts),utcday,batch,ticket);
+  const result=await db.batch([accept,totals,...pruneTally(db,now)]);
+  if(!Array.isArray(result)||result.length!==4||!result.every(x=>x?.success===true))return reply(503);
+  return reply(result[0].meta?.changes===1?204:429);
+}
 // The stand-alone privacy shortcut cannot change consent via query strings.
 // No script from the store, links off site, network calls or events on this page.
 export function previewMeasurementChoice(req,env){
@@ -40,10 +78,10 @@ export function previewMeasurementChoice(req,env){
     '!["1","yes"].includes(navigator.doNotTrack)}'+
     'function show(){let on=false;try{on=eligible()&&sessionStorage.getItem(opt)==="yes"}catch{}'+
     'out.textContent=on?"Allowed · Permitido":"Off · Desactivado"}'+
-    'function change(on){try{if(!on||!eligible()){sessionStorage.removeItem(opt);sessionStorage.removeItem("m13-shop-session-v1")}'+
+    'function change(on){try{sessionStorage.removeItem("m13-touch-v1");if(!on||!eligible()){sessionStorage.removeItem(opt);sessionStorage.removeItem("m13-shop-session-v1")}'+
     'else if(sessionStorage.getItem(opt)!=="yes"){sessionStorage.removeItem("m13-shop-session-v1");sessionStorage.setItem(opt,"yes")}}catch{}show()}'+
     'show();window.addEventListener("pageshow",show);'+
-    'document.getElementById("allow").onclick=()=>change(true);document.getElementById("stop").onclick=()=>change(false)})()</script></html>';
+    'document.getElementById("allow").onclick=e=>{if(e?.isTrusted)change(true)};document.getElementById("stop").onclick=()=>change(false)})()</script></html>';
   return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Referrer-Policy':'no-referrer',
     'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow',
     'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'" }});
@@ -195,15 +233,19 @@ export async function receivePreviewMetrics(req,env,setup,now=Date.now()){
   const h=req.headers;
   if(req.method!=='POST'||new URL(req.url).search||h.get('Origin')!==host||h.get('X-M13-Consent')!=='yes'||
      h.has('Cookie')||h.has('Referer')||h.has('Authorization'))return reply(403);
+  const tally=h.has("X-M13-Counts");
+  if(tally&&(!tallyEnabled(env)||h.get("X-M13-Counts")!=="shop-totals-v1"))return reply(404);
   if(h.get('Content-Type')?.toLowerCase()!=='application/json'||h.has('Content-Encoding'))return reply(415);
-  if(!/^\d{1,4}$/.test(h.get('Content-Length')||'')||Number(h.get('Content-Length'))>7680)return reply(413);
+  const cap=tally?256:7680;
+  if(!/^\d{1,4}$/.test(h.get('Content-Length')||'')||Number(h.get('Content-Length'))>cap)return reply(413);
   let body;
   try{
     const bytes=await req.arrayBuffer();
-    if(bytes.byteLength!==Number(h.get('Content-Length'))||bytes.byteLength>7680)return reply(413);
+    if(bytes.byteLength!==Number(h.get('Content-Length'))||bytes.byteLength>cap)return reply(413);
     body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   }catch{return reply(400)}
   try{
+    if(tally)return await accumulateTally(env.SHOP_METRICS_DB,body,now);
     const rows=parseEvents(body,inventory(setup()),now);
     if(!rows)return reply(400);
     const db=env.SHOP_METRICS_DB;
