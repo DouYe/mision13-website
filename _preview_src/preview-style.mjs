@@ -469,17 +469,19 @@ body[data-page] #top-nav .catalog-toggle{display:flex;align-items:center;cursor:
 body[data-page] #top-nav .catalog-toggle .page-icon:last-child{width:14px;height:14px;transition:transform .16s}
 body[data-page] #top-nav .catalog-toggle[aria-expanded=true] .page-icon:last-child{transform:rotate(-180deg)}
 body[data-page] .nav-catalog{position:relative}
-body[data-page] #catalog-links{background:#161920;border:1px solid #383c47;border-radius:14px;padding:8px}
+body[data-page] #catalog-links{background:#101218;border:0;border-radius:0 0 11px 11px;padding:3px 5px 6px}
 body[data-page] #top-nav #catalog-links a{
-  font-size:14px;display:flex;justify-content:space-between;border-radius:8px;color:#f3f4f8;
-  padding:8px 12px;min-height:44px;line-height:1.25
+  font-size:13px;display:flex;justify-content:space-between;border-radius:6px;color:#d4d7df;
+  padding:5px 10px;min-height:38px;line-height:1.22
 }
 body[data-page] #top-nav #catalog-links a:hover{background:#262b34}
 body[data-page] #top-nav :is(a,button):focus-visible{outline:2px solid #ff9aa1;outline-offset:-2px}
 @media(min-width:1081px){
  body[data-page] #top-nav{gap:clamp(9px,1.16vw,22px)}
  body[data-page] #top-nav :is(a,.catalog-toggle){font-size:clamp(12px,1vw,14px);letter-spacing:-.025em}
- body[data-page] #catalog-links{position:absolute;top:calc(100% + 3px);left:-14px;z-index:10;min-width:230px;box-shadow:0 12px 40px #0007}
+ body[data-page] #catalog-links{position:absolute;top:100%;left:-9px;z-index:10;min-width:176px;padding-top:9px;box-shadow:0 12px 22px #0004}
+ body[data-page] #top-nav #catalog-links a{white-space:nowrap;width:100%;gap:16px}
+ body[data-page] #catalog-links .page-icon{width:14px;height:14px}
  body[data-page] #catalog-links:not([hidden]){animation:catalog-in .16s ease-out}
 }
 @media(min-width:1081px) and (max-width:1399px){
@@ -507,7 +509,9 @@ body[data-page] #top-nav :is(a,button):focus-visible{outline:2px solid #ff9aa1;o
  body[data-page] #top-nav .catalog-toggle .page-icon:last-child{margin-left:auto}
  body[data-page] #top-nav>a:hover,body[data-page] #top-nav .catalog-toggle:hover{background:#242731;border-radius:8px}
  body[data-page] #top-nav .nav-catalog{margin:0}
- body[data-page] #catalog-links{margin:0 2px 8px;padding:3px 4px 3px 24px}
+ body[data-page] #catalog-links{margin:0 0 4px;padding:0 0 0 28px;background:none;border-radius:0}
+ body[data-page] #top-nav #catalog-links a{min-height:44px;padding:3px 11px;font-size:14px;font-weight:530}
+ body[data-page] #top-nav #catalog-links .page-icon{width:14px;height:14px;margin-left:auto;color:#a8acb8}
  body[data-page] #catalog-links:not([hidden]){animation:catalog-in .15s ease-out}
  body[data-page] #top-nav :is(a,button,.nav-catalog){flex:none}
 }

@@ -1,7 +1,7 @@
 // The preview page router and motion stay isolated from the public shop.
 // The contact adapter below also works without the preview router.
 import {pageStyle} from "./preview-style.mjs";
-import {motion, motionStyle, armorStudy} from "./preview-motion.mjs";
+import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
 import {customerTools} from "./shop-client.mjs";
 import {clipLesson,clipIntake} from "./shop-clips-ui.mjs";
 import {cardGallery,redemption} from "./shop-rewards-ui.mjs";
@@ -726,7 +726,7 @@ export function withShopPages(overlay,features={}) {
   // Compose trusted functions only. The renderer serializes catalog data
   // separately as escaped JSON. No customer or query values enter script source.
   const addons=`communityPicks:${features.picks?`(${communityPicks})`:"null"},clipLesson:(${clipLesson}),clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
-  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,illustrate:(${armorStudy})}),tools=>(${customerTools})({...tools,${addons}}));}`;
+  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})}),tools=>(${customerTools})({...tools,${addons}}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   return withShopHelp({...overlay, client, adaptCatalog, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
 }
@@ -829,7 +829,7 @@ function shopPages(api, core, startMotion, createTools) {
   // come from the catalog renderer on every change of market or selection.
   const leadCard=document.createElement("section");
   leadCard.id="shop-lead";leadCard.hidden=true;
-  main.insertBefore(leadCard,catalog);
+  main.insertBefore(leadCard,links);
   main.tabIndex = -1;
   const menu = document.createElement("button");
   menu.id="pages-toggle"; menu.type="button";
@@ -1515,7 +1515,19 @@ function shopPages(api, core, startMotion, createTools) {
     const detail=copy.querySelector(":scope > span");
     const contents=built?tr("No stand included","Sin soporte"):anchor==="new-figure-kit"?tr("Stand included","Con soporte"):"";
     if(detail&&contents)detail.append(" · "+contents);
-    const details=anchor==="new-multicolor"?tr("Bundle options","Ver opciones"):tr("Details & colors","Detalles y colores");
+    if(scene){
+      const original=photo.getAttribute("src");
+      photo.dataset.final="red";
+      photo.addEventListener("error",()=>{
+        photo.removeAttribute("data-final");
+        photo.parentElement?.querySelector(".art-note")?.remove();
+        photo.src=original;
+      },{once:true});
+      photo.src="/assets/assembly-red-final.webp";
+      const marker=document.createElement("span");
+      marker.className="art-note";marker.textContent=tr("3D view","Vista 3D");photo.after(marker);
+    }
+    const details=anchor==="new-multicolor"?tr("Bundle options","Ver opciones"):scene?tr("Photos & colors","Fotos y colores"):tr("Details & colors","Detalles y colores");
     open.setAttribute("aria-label",[details,heading.textContent,selection,contents].filter(Boolean).join(" · "));
     if(photo.tagName==="IMG"){photo.loading="eager";photo.fetchPriority="high"}
     const run=document.createElement("div");run.className="rig-run";
@@ -1566,7 +1578,18 @@ function shopPages(api, core, startMotion, createTools) {
       if(label&&add)add.setAttribute("aria-label",add.textContent.trim()+" · "+label+" · "+(card.querySelector(".desc>span")?.textContent||""));
       if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";
       if(card.id==="new-clone-8"&&add?.dataset.add==="new-clone-8~gray"&&!add.disabled&&
-        card.querySelector('.finish-photo image[href="/assets/drop-photo-clone-gray.webp"]'))card.dataset.grayArt="";
+        card.querySelector('.finish-photo image[href="/assets/drop-photo-clone-gray.webp"]')){
+        card.dataset.grayArt="";
+        const picture=card.querySelector(".card .picture");
+        if(picture&&!picture.querySelector(".gray-final")){
+          const still=new Image(),note=document.createElement("span");
+          still.className="gray-final";still.alt="";still.loading="lazy";still.decoding="async";
+          note.className="art-note";note.textContent=tr("3D illustration","Ilustración 3D");
+          still.onerror=()=>{delete card.dataset.grayArt;still.remove();note.remove()};
+          still.src="/assets/assembly-gray-final.webp";
+          picture.append(still,note);
+        }
+      }
     }
     presentFirst(cards,browsing);
     services.picks?.redraw();
@@ -1715,7 +1738,9 @@ function shopPages(api, core, startMotion, createTools) {
     if(location.pathname+location.search+location.hash!==target) {
       if(replacePanel)history.replaceState({pagesY:0},"",target);
       else {
-        history.replaceState({...history.state,pagesY:window.scrollY},"",location.href);
+        // After leaving Shop, the opening passage is retired for this visit.
+        const travel=current==="shop"&&page!=="shop"?($("#opening-travel")?.offsetHeight||0):0;
+        history.replaceState({...history.state,pagesY:Math.max(0,window.scrollY-travel)},"",location.href);
         history.pushState({pagesY:0},"",target);
       }
     }
