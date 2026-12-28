@@ -180,6 +180,88 @@ function routedController(controller){
   return source.slice(0,start)+"const mountPackLadder=null,mountReviews=null,renderBrand=()=>{};\n"+source.slice(end);
 }
 
+// Shopify receives the individual variants of a build-your-own kit. A preset
+// is one sellable variant with its own regular price. Combine integer minor
+// units first, then let the existing order-level campaign math run once.
+export function componentRegular(colors,slot,dec,regular) {
+  const scale=10**dec;
+  if(!Array.isArray(colors)||![2,3,6].includes(colors.length))return null;
+  let amount=0;
+  for(const color of colors){
+    const target=color?.prices?.[slot];
+    if(!Number.isFinite(target)||target<=0)return null;
+    amount+=Math.round(regular(target,dec)*scale);
+  }
+  return amount/scale;
+}
+
+// This listener never clicks a heart, posts a vote or shares the bag between
+// tabs. Read the latest value again in case several writes arrived together.
+function watchLocalSaves({wishKey,saved,normalizeId,byId,list,panel,dialog,wish}){
+  const refresh=()=>{
+    let ids;
+    try{ids=JSON.parse(localStorage.getItem(wishKey)||"[]")}catch{return}
+    if(!Array.isArray(ids))return;
+    const next=new Set(ids.filter(id=>typeof id==="string").map(normalizeId).filter(id=>byId.has(id)));
+    if(next.size===saved.size&&[...saved].every(id=>next.has(id)))return;
+    saved.clear();for(const id of next)saved.add(id);
+    const focus=document.activeElement;
+    const controls=["wish","filter","detail","packOption","add","browse"];
+    const key=controls.find(prop=>focus?.dataset?.[prop]);
+    const value=key&&focus.dataset[key];
+    list();
+    // Leave the open dialog, zoom, selected options and any inputs in place.
+    if(dialog.open){
+      for(const button of panel.querySelectorAll("button[data-wish]")){
+        const item=byId.get(button.dataset.wish);
+        if(!item)continue;
+        const temp=document.createElement("div");temp.innerHTML=wish(item);
+        const source=temp.firstElementChild;
+        for(const name of ["aria-pressed","aria-label"])button.setAttribute(name,source.getAttribute(name));
+        button.replaceChildren(...source.childNodes);
+      }
+    }
+    if(key&&focus&&!focus.isConnected)requestAnimationFrame(()=>{
+      if(document.activeElement!==document.body||dialog.open)return;
+      const match=[...document.querySelectorAll("#grid button,#filters button,#shop-lead button,#shop-lead a")]
+        .find(node=>node.dataset[key]===value);
+      (match||document.querySelector('#filters [aria-pressed="true"]'))?.focus({preventScroll:true});
+    });
+  };
+  window.addEventListener("storage",event=>{
+    if(event.key===wishKey||event.key===null)refresh();
+  });
+  window.addEventListener("pageshow",event=>{if(event.persisted)refresh()});
+}
+
+// Work with trusted source in the same way as routedController. Only replace
+// complete, unique anchors. Never feed query strings or shopper data to this.
+// Missing anchors keep the legacy implementation and fail the release tests.
+function adaptCatalog(start) {
+  const parts=[
+    ['canonical&&filter==="figures"&&baseActive===packs?',
+     'canonical&&(filter==="figures"||filter==="all")&&baseActive===packs?'],
+    ["const reg=guestCampaignRegular(target,precision[m]);",
+     `const reg=(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
+    ['const caption=p.diagram?',
+     'const caption=p===packs&&activeImage===0&&["2","3"].includes(option.code)?tr("1 of "+option.count+" shown","1 de "+option.count+" en foto"):p.diagram?'],
+    ["if(a.detail){opener=a.detail;detail(byId.get(a.detail))}",
+     `if(a.packOption&&packs&&choice(packs,a.packOption)&&lineLimit(packs,a.packOption)){
+        sizes.set(packs.id,a.packOption);opener=null;detail(packs);return;
+      }
+      if(a.detail){opener=a.detail;detail(byId.get(a.detail))}`],
+    ['render();locationChanged();window.addEventListener("hashchange",locationChanged);',
+     `(${watchLocalSaves})({wishKey,saved,normalizeId,byId,list,panel,dialog,wish});
+      render();locationChanged();window.addEventListener("hashchange",locationChanged);`]
+  ];
+  let text=String(start);
+  for(const [anchor,replacement] of parts){
+    if(text.split(anchor).length!==2)return String(start);
+    text=text.replace(anchor,()=>replacement);
+  }
+  return text;
+}
+
 export function withShopPages(overlay,features={}) {
   if (!overlay?.setup?.canonical || overlay.setup.publicStore) return overlay;
   // Compose trusted functions only. The renderer serializes catalog data
@@ -187,7 +269,7 @@ export function withShopPages(overlay,features={}) {
   const addons=`communityPicks:${features.picks?`(${communityPicks})`:"null"},clipLesson:(${clipLesson}),clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
   const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,illustrate:(${armorStudy})}),tools=>(${customerTools})({...tools,${addons}}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
-  return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
+  return withShopHelp({...overlay, client, adaptCatalog, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
 }
 
 // The shared sign-in handler supplies fields and OAuth. Only the explanatory
@@ -720,6 +802,12 @@ function shopPages(api, core, startMotion, createTools) {
     const row=section.querySelector(".shelf-items");
     row.append(...cards);
     grid.append(section);
+    if(id==="packs"&&cards.some(c=>c.dataset.packOption)){
+      const browse=document.createElement("a");
+      browse.href=categoryHref("packs");browse.dataset.browse="packs";browse.className="all-packs";
+      browse.textContent=tr("All sets","Todos los packs");
+      section.querySelector(".shelf-heading h2").after(browse);
+    }
     row.addEventListener("scroll",()=>measureShelf(row),{passive:true});
     row.addEventListener("keydown",e=>{
       if(e.target!==row||!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
@@ -732,20 +820,66 @@ function shopPages(api, core, startMotion, createTools) {
     measureShelf(row);
     shelfObserver?.observe(row);
   }
-  function packShortcut(){
+  function packOptions(compact){
     const packs=api.byId.get("new-multicolor");
-    if(!packs||!api.lineLimit(packs)||!enabledFilter("packs"))return;
-    const options=packs.choices.filter(v=>v.count&&api.lineLimit(packs,v.code));
-    const sizes=[...new Set(options.map(v=>v.count))].sort((a,b)=>a-b);
-    if(!sizes.length)return;
-    const label=sizes.join(" / ")+tr(" figures"," figuras");
-    const a=document.createElement("a");
-    a.className="bundle-door";a.href=categoryHref("packs");a.dataset.browse="packs";
-    a.innerHTML=`<div class="bundle-thumbnail">${["red","blue","white"].map(c=>`<img width="160" height="180" src="/assets/squad-${c}.jpg" loading="lazy" alt="">`).join("")}</div>
-      <div class="bundle-info"><small>BASE 13</small><strong>${label}</strong><span>${tr("Compare sets and see which colors are included.","Compara los packs y revisa qué colores incluye cada uno.")}</span></div>
-      <b>${tr("Explore bundles","Ver packs")} ${glyph("next")}</b>`;
-    return a;
+    if(!packs||!enabledFilter("packs"))return [];
+    const options=packs.choices.filter(v=>v.count&&v.photo&&api.lineLimit(packs,v.code))
+      .sort((a,b)=>a.count-b.count);
+    const [fee,threshold,dec]=setup.rates[currency()],scale=10**dec,seen=new Set();
+    const result=[];
+    for(const v of options){
+      if(compact&&seen.has(v.count))continue;
+      seen.add(v.count);
+      const q=api.quoteItem(packs,v.code);
+      const ship=Math.round(q.finalPrice*scale)<Math.round(threshold*scale)?fee:0;
+      const shipText=ship?tr("Est. shipping +","Envío est. +")+api.money(ship):tr("Est. free shipping","Envío gratis estimado");
+      const button=document.createElement("button");
+      button.type="button";button.className="bundle-option";button.dataset.packOption=v.code;
+      const description=v.description?.[lang()]||"";
+      const formats=tr(" kits to build"," kits para armar");
+      const palette={"2":["clear","ice"],"3":["red","black","glow"],mono:["black","white","gray"],mix:["split","red","white"]}[v.code];
+      const dots=palette?`<i class="bundle-colors" aria-hidden="true">${palette.map(hue=>`<i class="sw-${hue}"></i>`).join("")}</i>`:"";
+      const sample=["2","3"].includes(v.code)?`<span class="one-shown">${tr("1 of "+v.count+" shown","1 de "+v.count+" en foto")}</span>`:"";
+      const price=api.money(q.finalPrice);
+      button.innerHTML=`<span class="bundle-visual"><img width="320" height="320" src="${escape(v.photo)}" alt="" loading="lazy" decoding="async">
+        <span aria-hidden="true">×${v.count}</span></span>
+        <span class="bundle-info">
+          <small>${v.count}${formats}</small><strong>${escape(v.label[lang()])}</strong>
+          ${dots}<span>${escape(description)}</span>${sample}
+        </span>
+        <span class="bundle-bill"><span class="bundle-price">${price}${q.regular>q.finalPrice?`<s>${api.money(q.regular)}</s>`:""}</span>
+          <span>${shipText}</span></span>
+        <b>${tr("View set","Ver pack")} ${glyph("next")}</b>`;
+      result.push(button);
+    }
+    return result;
   }
+  let lastPack="",returnPack=0;
+  grid.addEventListener("click",event=>{
+    const option=event.target.closest?.("button[data-pack-option]");
+    if(option)lastPack=option.dataset.packOption;
+  });
+  // The catalog can rebuild between close, popstate and the native hash jump.
+  // Give those handlers one frame, then restore the specific tile once.
+  function restorePackFocus(){
+    if(!lastPack||dialog.open)return;
+    cancelAnimationFrame(returnPack);
+    returnPack=requestAnimationFrame(()=>{returnPack=requestAnimationFrame(()=>{
+      if(dialog.open||!lastPack||history.state?.dropPanel)return;
+      const code=lastPack;
+      lastPack="";
+      if(current!=="shop")return;
+      const pack=[...grid.querySelectorAll("[data-pack-option]")].find(el=>el.dataset.packOption===code);
+      const focus=document.activeElement;
+      if(!pack||![document.body,catalog,pack].includes(focus))return;
+      pack.focus({preventScroll:true});
+      const rect=pack.getBoundingClientRect();
+      const edge=header.getBoundingClientRect().bottom+10;
+      if(rect.top<edge||rect.top>innerHeight-56)window.scrollBy({top:rect.top-edge,behavior:"instant"});
+    })});
+  }
+  dialog.addEventListener("close",restorePackFocus);
+  window.addEventListener("hashchange",restorePackFocus);
   function presentFirst(cards,browsing){
     const first=browsing?cards.find(c=>c.id===setup.baseId)||cards.find(c=>c.id==="new-figure-kit"||c.id==="new-multicolor"):null;
     const anchor=first?.id;
@@ -824,7 +958,19 @@ function shopPages(api, core, startMotion, createTools) {
     }
     presentFirst(cards,browsing);
     services.picks?.redraw();
-    if(!browsing)return;
+    if(!browsing){
+      const bundle=cards.find(c=>c.id==="new-multicolor");
+      if(currentFilter==="packs"&&!core.isDebug()&&bundle){
+        const options=packOptions(false);
+        if(options.length){
+          bundle.replaceWith(...options);
+          const count=$("#heading h2 sup");
+          if(count)count.textContent=String(cards.length-1+options.length);
+          catalogUpdates.takeRecords();
+        }
+      }
+      return;
+    }
     const focused=grid.contains(document.activeElement)?document.activeElement:null;
     const grouped={featured:[],anime:[],packs:[],shadow:[],gear:[]};
     for(const card of cards){
@@ -833,10 +979,7 @@ function shopPages(api, core, startMotion, createTools) {
         ["new-cloak","new-silver-knight","new-filo-oscuro","new-spider-mech"].includes(card.id)?"shadow":"featured";
       grouped[key].push(card);
     }
-    if(!cards.some(c=>c.id==="new-multicolor")){
-      const door=packShortcut();
-      if(door)grouped.packs.unshift(door);
-    }
+    if(!cards.some(c=>c.id==="new-multicolor"))grouped.packs.unshift(...packOptions(true));
     for(const [id,row] of Object.entries(grouped))if(row.length)fillShelf(id,row);
     // Do not process our own card moves as a new list. This also handles a
     // region with a single available figure and no remaining horizontal rows.

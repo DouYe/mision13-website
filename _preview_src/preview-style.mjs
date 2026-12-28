@@ -442,15 +442,41 @@ body[data-page=shop] .shelf-items .wish{min-width:44px;min-height:44px}
 body[data-page=shop] .shelf-items .card{min-width:0;text-align:left}
 body[data-page=shop] .shelf-items .card .desc{width:100%}
 body[data-page=shop] .shelf-items .card .desc :is(small,strong,span){overflow-wrap:anywhere;height:auto;white-space:normal}
-body[data-page=shop] .bundle-door{display:flex;flex-direction:column;gap:14px;justify-content:center;padding:15px;text-decoration:none;border:1px solid var(--border-hi);border-radius:17px;overflow:hidden;color:var(--text);background:var(--surface)}
-body[data-page=shop] .bundle-door:hover{border-color:var(--red-hi)}
-body[data-page=shop] .bundle-thumbnail{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-body[data-page=shop] .bundle-thumbnail img{display:block;width:100%;height:100%;min-width:0;object-fit:cover;border-radius:9px}
-body[data-page=shop] .bundle-info{display:grid;gap:5px}
-body[data-page=shop] .bundle-info small{font-size:11px;color:var(--hot);font-weight:750;letter-spacing:.11em}
-body[data-page=shop] .bundle-info strong{font:700 clamp(18px,1.7vw,24px)/1.15 Chakra,Inter,sans-serif;letter-spacing:-.03em}
-body[data-page=shop] .bundle-info span{color:var(--muted);font:500 14px/1.45 Inter,sans-serif}
-body[data-page=shop] .bundle-door b{display:flex;align-items:center;justify-content:space-between;font-size:14px}
+body[data-page=shop] .all-packs{display:inline-flex;align-items:center;justify-content:center;padding:3px 5px;min-height:44px;text-decoration:underline;text-underline-offset:4px;font-size:13px;color:var(--text)}
+body[data-page=shop] .bundle-option{
+ display:flex;flex-direction:column;gap:12px;padding:0 0 14px;
+ text-align:start;text-decoration:none;border:1px solid var(--border-hi);border-radius:17px;overflow:hidden;
+ color:var(--text);background:var(--surface);min-width:0;white-space:normal;transition:border-color .15s
+}
+body[data-page=shop] .bundle-option:is(:hover,:focus-visible){border-color:var(--red-hi)}
+body[data-page=shop] .bundle-visual{position:relative;display:block;width:100%;background:#101116;overflow:hidden;aspect-ratio:1}
+body[data-page=shop] .bundle-visual img{display:block;width:100%;height:100%;object-fit:contain}
+body[data-page=shop] .bundle-visual span{position:absolute;top:10px;right:10px;display:grid;place-items:center;min-width:38px;height:33px;padding:0 8px;border-radius:10px;background:#11131ded;color:white;font:750 18px/1 Chakra,Inter,sans-serif}
+body[data-page=shop] .bundle-info,body[data-page=shop] .bundle-bill{display:grid;gap:4px;padding-inline:14px;overflow-wrap:anywhere}
+body[data-page=shop] .bundle-info small{font:720 11px/1.4 Inter,sans-serif;text-transform:uppercase;color:var(--hot);letter-spacing:.09em}
+body[data-page=shop] .bundle-info strong{font:700 clamp(19px,1.72vw,25px)/1.15 Chakra,Inter,sans-serif;letter-spacing:-.03em}
+body[data-page=shop] .bundle-info span,body[data-page=shop] .bundle-bill>span:last-child{color:var(--muted);font:500 13px/1.4 Inter,sans-serif}
+body[data-page=shop] .bundle-info .one-shown{font-size:12px}
+body[data-page=shop] .bundle-colors{display:flex;gap:4px;padding-block:2px}
+.bundle-colors>i{border-radius:50%;width:15px;height:15px;border:1px solid #969aa5}
+.bundle-colors .sw-clear{background:linear-gradient(130deg,#d2e0e4,white 53%,#bfced5)}
+.bundle-colors .sw-ice{background:linear-gradient(135deg,#cee3fe,#53b0e5)}
+.bundle-colors .sw-red{background:#ef2432}
+.bundle-colors .sw-black{background:#11131c}
+.bundle-colors .sw-white{background:#fff}
+.bundle-colors .sw-gray{background:#82838b}
+.bundle-colors .sw-glow{background:#45dcfb}
+.bundle-colors .sw-split{background:linear-gradient(118deg,#1b68ef 50%,#f98612 50%)}
+body[data-page=shop] .bundle-bill{margin-top:auto}
+body[data-page=shop] .bundle-price{display:flex;gap:4px 9px;align-items:baseline;flex-wrap:wrap;font:720 clamp(20px,1.6vw,24px)/1.15 Chakra,Inter,sans-serif;letter-spacing:-.025em;color:#52d78c}
+html[data-theme=light] body[data-page=shop] .bundle-price{color:#12673f}
+body[data-page=shop] .bundle-price s{font:500 13px/1.4 Inter,sans-serif;color:var(--muted)}
+body[data-page=shop] .bundle-option b{display:flex;align-items:center;justify-content:space-between;font:680 14px/1.2 Inter,sans-serif;margin:0 13px;background:var(--bg);padding:10px 12px;border-radius:10px;min-height:44px;border:1px solid var(--border-hi)}
+body[data-page=shop] .bundle-option b svg{width:18px;height:18px}
+body[data-page=shop] .bundle-option:is(:hover,:focus-visible) b{color:white;background:#bd142b}
+body[data-page=shop] #grid:not(.shelves):has(.bundle-option){grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr))}
+@media(max-width:380px){body[data-page=shop] .all-packs{font-size:11px;padding-inline:0}body[data-page=shop] [data-shelf=packs] .shelf-heading{gap:4px}}
+@media(prefers-reduced-motion:reduce){body[data-page=shop] .bundle-option{transition:none}}
 @media(min-width:1050px) and (max-width:1399px){
  body[data-page=shop] .shelf-items{--tile-count:3}
  body[data-page=shop]:has(#sticky-cart .side-lines) .shelf-items{--tile-count:2.75}
@@ -459,10 +485,13 @@ body[data-page=shop] .bundle-door b{display:flex;align-items:center;justify-cont
 @media(max-width:740px){
  body[data-page=shop] .shelf-items{--rail-gap:12px;grid-auto-columns:clamp(218px,65.8vw,287px);padding-bottom:7px}
  body[data-page=shop] .shelf-items:has(>:only-child){grid-auto-columns:min(100%,340px)}
- body[data-page=shop] .shelf-items .bundle-door:only-child{display:grid;grid-template-columns:31% 1fr;gap:12px}
- body[data-page=shop] .shelf-items .bundle-door:only-child b{grid-column:1/-1}
- body[data-page=shop] .shelf-items .bundle-door:only-child .bundle-thumbnail{gap:2px;height:92px}
- body[data-page=shop] .shelf-items .bundle-door:only-child img{height:100%;max-height:92px}
+ body[data-page=shop] #grid:not(.shelves)>.bundle-option{display:grid;grid-template-columns:32% minmax(0,1fr);padding:10px;gap:8px 12px;align-items:start}
+ body[data-page=shop] #grid:not(.shelves) .bundle-visual{grid-row:span 2;border-radius:9px}
+ body[data-page=shop] #grid:not(.shelves) .bundle-visual span{top:auto;right:3px;bottom:3px;font-size:14px;min-width:28px;height:24px;padding:0 5px}
+ body[data-page=shop] #grid:not(.shelves) :is(.bundle-info,.bundle-bill){padding:0}
+ body[data-page=shop] #grid:not(.shelves) .bundle-option b{grid-column:1/-1;margin:0}
+ body[data-page=shop] #grid:not(.shelves) .bundle-option .bundle-info strong{font-size:18px}
+ body[data-page=shop] #grid:not(.shelves):has(.bundle-option){grid-template-columns:repeat(auto-fit,minmax(min(304px,100%),1fr))}
  body[data-page=shop] #filters button{font-size:12.5px;padding-inline:13px}
  body[data-page=shop] #grid.shelves{gap:18px}
  body[data-page=shop] .shelf-heading{margin-bottom:4px}

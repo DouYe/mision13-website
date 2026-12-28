@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
-import {renderFirstDrop,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
+import {renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -548,6 +548,71 @@ test("Help uses actual Shopify policy links and separates the shop sign-in from 
   for(const link of ["shipping-policy","refund-policy"])assert.ok(html.includes("https://nmx7ht-xp.myshopify.com/policies/"+link));
   for(const copy of ["unopened items","sin abrir en su empaque original","30 days","30 días","1 answer","1 respuesta","verifica tu identidad por separado","Shopify verifies your identity separately"])assert.ok(html.includes(copy),copy);
   assert.ok(!html.includes("90-day money back")&&!html.includes("100% safe material"));
+});
+
+test("Build-your-own estimates use Shopify components in every market, keeping presets as one variant",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {setup,markets}=unpack(doc),{runInNewContext}=await import("node:vm");
+  assert.ok(doc.includes("function componentRegular("));
+  const source=doc.slice(doc.indexOf("function quoteItem("),doc.indexOf("const badge=(text,kind"));
+  const single=setup.baseFormats.find(p=>p.id==="new-figure-kit");
+  const preset=setup.baseFormats.find(p=>p.id==="new-multicolor");
+  const colors=single.choices.filter(c=>!c.count&&c.limit);
+  assert.ok(colors.length>=2);
+  let total=0;
+  for(const [index,m] of markets.entries()){
+    const dec=setup.rates[m][2],scale=10**dec;
+    for(const identity of ["signed_out","qualifying"]){
+      const f=runInNewContext("("+source.trim()+")",{
+        setup,single,markets,canonical:true,events:setup.promoEvents,retail:true,m,
+        quote:quoteUnit,guestCampaignRegular,precision:{[m]:dec},
+        promoData:{markets:{[m]:{dec}},emailSignupPct:5,shopifyFloor:true},
+        trio:(p,code)=>code.startsWith("pick."),packCount:(p,code)=>code.split(".").length-1,
+        choice:(p,code)=>p.choices.find(c=>c.code===code),
+        selectedUnits:(p,code)=>code.startsWith("pick.")?code.split(".").slice(1).map(color=>colors.find(c=>c.code===color)):null,
+        promoMode:()=>true,pricingEvents:()=>[{pct:15},{pct:10}],pricingIdentity:()=>identity
+      });
+      for(const count of [2,3,6]){
+        const picks=Array.from({length:count},(_,i)=>colors[i%2]);
+        const result=f(single,"pick."+picks.map(c=>c.code).join("."));
+        const sum=picks.reduce((v,c)=>v+Math.round(f(single,c.code).regular*scale),0);
+        const off=[15,10,identity==="qualifying"?5:0].reduce((v,pct)=>v+Math.floor(sum*pct/100),0);
+        assert.equal(result.regular,sum/scale);
+        assert.equal(result.finalPrice,(sum-off)/scale);
+        if(count===2&&m==="USD")assert.equal(result.finalPrice,identity==="qualifying"?37.11:39.75);
+        total++;
+      }
+      for(const option of preset.choices){
+        assert.equal(f(preset,option.code).regular,guestCampaignRegular(option.prices[index],dec));
+      }
+    }
+  }
+  assert.equal(total,30);
+});
+
+test("Only the routed preview synchronizes saves and compares actual preset offers",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  for(const anchor of ["watchLocalSaves","componentRegular","a.packOption","bundle-option","packOptions(false)","bundle-colors","one-shown",'"1 of "+option.count+" shown"','"1 de "+option.count+" en foto"']){
+    assert.ok(doc.includes(anchor),anchor);
+    assert.ok(!prod.includes(anchor),anchor);
+  }
+  assert.ok(doc.includes("api.quoteItem(packs,v.code)"));
+  assert.ok(doc.includes("api.lineLimit(packs,v.code)"));
+  assert.ok(doc.includes("shipText"));
+  assert.ok(!doc.includes("bundle-door"));
+  const {runInNewContext}=await import("node:vm");
+  const observer=doc.match(/function watchLocalSaves\([^]*?\r?\n\}/)[0];
+  assert.doesNotMatch(observer,/fetch\(|setItem|\.click\(|shopEvent/);
+  let text=null,updates=0;
+  const listeners={},saved=new Set(["red"]);
+  const install=runInNewContext("("+observer+")",{window:{addEventListener:(t,f)=>listeners[t]=f},document:{activeElement:null},localStorage:{getItem:()=>text}});
+  install({wishKey:"w",saved,normalizeId:v=>v,byId:new Map([["red",{}],["blue",{}]]),list:()=>updates++,dialog:{open:false}});
+  text='["blue","blue","fake",123]';listeners.storage({key:"other"});assert.equal(updates,0);
+  listeners.storage({key:"w"});assert.deepEqual([...saved],["blue"]);
+  listeners.storage({key:"w"});assert.equal(updates,1);
+  text="invalid";listeners.storage({key:"w"});assert.equal(updates,1);
+  text=null;listeners.pageshow({persisted:true});assert.equal(saved.size,0);assert.equal(updates,2);
 });
 
 test("Shop shelves use the actual catalog and exclude the prototype panels",async()=>{

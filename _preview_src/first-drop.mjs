@@ -299,6 +299,8 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
   const activeEvents=isCanonical?(addon?.setup?.promoEvents||[]):addon?.setup?.pricing?[]:offerEvents;
   const data=JSON.stringify({items:isCanonical?[]:retailCatalog(dropCards(items),addon?.setup),markets,currency,lang:initial,events:activeEvents,setup:addon?.setup}).replaceAll("<","\\u003c");
   const heroSrc=isCanonical&&addon?.setup?.heroImage?addon.setup.heroImage:prefix+'assets/drop-photo-team.webp';
+  // Never serialize review-only integrations into the public service or the legacy catalog.
+  const controller=!publicStore&&isCanonical&&addon.adaptCatalog?addon.adaptCatalog(start):start.toString();
   return '<!doctype html><html lang="'+initial+'" data-version="first" data-market="'+currency+'"><head>'+
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     (publicStore?'':'<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">')+'<meta name="theme-color" content="#0a0b0d">'+
@@ -318,7 +320,7 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
     '<dialog id="viewer" aria-label="Zoom"></dialog>'+
     '<div role="status" id="status" aria-live="polite"></div><noscript>Activa JavaScript para ver la colección. Enable JavaScript to preview the collection.</noscript>'+
     '<script type="application/json" nonce="'+nonce+'" id="drop-data">'+data+'</script>'+
-    '<script nonce="'+nonce+'">('+start.toString()+')('+quoteUnit.toString()+','+promoRegular.toString()+','+guestCampaignRegular.toString()+','+trioPicks.toString()+','+canonicalDrop.toString()+','+(addon?addon.client.toString():'null')+')</script></body></html>';
+    '<script nonce="'+nonce+'">('+controller+')('+quoteUnit.toString()+','+promoRegular.toString()+','+guestCampaignRegular.toString()+','+trioPicks.toString()+','+canonicalDrop.toString()+','+(addon?addon.client.toString():'null')+')</script></body></html>';
 }
 
 
