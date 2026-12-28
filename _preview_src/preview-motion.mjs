@@ -2,15 +2,14 @@
 // the studio's Arena prototype. No demo inventory, prices or order handlers.
 // Everything below is scoped to the rendered page, with no external requests.
 export function motion({api,hero,main,catalog}) {
-  const {tr,lang,dialog,byId,setup,lineLimit}=api;
+  const {tr,lang,dialog}=api;
   const systemMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
   const reduced=()=>systemMotion.matches;
   const state={locale:"",page:"",manual:false};
   const active=()=>state.page==="shop"&&!document.hidden&&!dialog.open;
   const palette={
     hero:{c1:[225,29,40], c2:[95,145,226], energy:1},
-    catalog:{c1:[210,36,55], c2:[148,163,184], energy:.58},
-    clash:{c1:[239,35,60], c2:[245,158,11], energy:1.18}
+    catalog:{c1:[210,36,55], c2:[148,163,184], energy:.50}
   };
   const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -204,237 +203,13 @@ export function motion({api,hero,main,catalog}) {
   inspect.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span></span>';
   inspect.setAttribute("aria-pressed","false");
   hero.append(stage,inspect);
-  // Decorative footage is optional. Keep the original JPEG visible until
-  // playback actually starts, including when a browser declines autoplay.
-  function installFilm(){
-    const film=document.createElement("video");
-    if(!film.canPlayType?.("video/mp4"))return ()=>{};
-    film.className="m13-film";
-    film.muted=film.defaultMuted=film.playsInline=film.loop=true;
-    film.preload="none";
-    film.disablePictureInPicture=true;
-    film.setAttribute("aria-hidden","true");
-    const toggle=document.createElement("button");
-    toggle.type="button";toggle.className="m13-film-toggle";
-    toggle.innerHTML='<svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="pause" d="M4 3h4v14H4zM12 3h4v14h-4z"/><path class="play" d="M5 2 18 10 5 18Z"/></svg>';
-    hero.insertBefore(film,stage);
-    hero.append(toggle);
-    const connection=navigator.connection;
-    let visible=!("IntersectionObserver" in window), obscured=false;
-    let manual=null, failed=false, requested=false,playId=0;
-    function label(){
-      const playing=requested&&!film.paused;
-      const text=playing?tr("Pause the duel","Pausar el duelo"):tr("Play the duel","Reproducir el duelo");
-      toggle.setAttribute("aria-label",text);
-      toggle.title=text;
-      toggle.classList.toggle("is-playing",playing);
-    }
-    function stop(){
-      playId++;
-      requested=false;
-      film.pause();
-      label();
-    }
-    function sync(hiddenByRig=obscured){
-      obscured=hiddenByRig;
-      toggle.hidden=obscured||state.manual||failed;
-      const enabled=manual??(!reduced()&&!connection?.saveData);
-      if(toggle.hidden||!active()||!visible||!enabled){
-        if(requested)stop();else label();
-        return;
-      }
-      if(!requested){
-        requested=true;
-        const token=++playId;
-        if(!film.hasAttribute("src"))film.src="/assets/hero-duel.mp4";
-        film.play().catch(()=>{
-          if(!requested||token!==playId)return;
-          manual=false;stop();
-        });
-      }
-      label();
-    }
-    function preference(){
-      if(reduced()||connection?.saveData){
-        if(manual===true)manual=null;
-        hero.classList.remove("m13-running");
-      }
-      sync();
-    }
-    film.addEventListener("playing",()=>{
-      if(!requested){film.pause();return;}
-      hero.classList.add("m13-running");
-      label();
-    });
-    film.addEventListener("pause",()=>{
-      if(requested&&film.paused)requested=false;
-      label();
-    });
-    film.addEventListener("error",()=>{
-      failed=true;
-      hero.classList.remove("m13-running");
-      sync();
-    },{once:true});
-    toggle.addEventListener("click",()=>{
-      manual=film.paused;
-      sync();
-    });
-    if(!visible){
-      new IntersectionObserver(entries=>{
-        visible=entries[entries.length-1].isIntersecting;
-        sync();
-      }).observe(hero);
-    }
-    systemMotion.addEventListener?.("change",preference);
-    connection?.addEventListener?.("change",preference);
-    window.addEventListener("pagehide",stop);
-    return sync;
-  }
-  const filmState=installFilm();
-  let rigCoversFilm=false;
-  const clash=document.createElement("section");
-  clash.setAttribute("aria-labelledby","arena-heading");clash.className="m13-clash";
-  clash.innerHTML=`<div class="m13-clash-copy">
-      <p class="pages-eyebrow"></p><h2 id="arena-heading"></h2>
-      <p class="m13-scene-help"></p>
-      <div class="m13-scene-actions">
-        <button type="button" class="m13-replay"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.5 9M3 4v6h6"/></svg><span></span></button>
-        <button type="button" class="m13-open-base" hidden></button>
-      </div>
-    </div>
-    <div class="m13-scene-view">
-      <div class="m13-clash-stage" aria-hidden="true">
-      <div class="m13-clash-camera">
-      <div class="m13-clash-floor"></div>
-      <svg class="m13-clash-svg" focusable="false" aria-hidden="true" viewBox="0 0 1000 440" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-      <linearGradient id="m13ClashRed" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ff5c66" />
-      <stop offset="55%" stop-color="#e11d28" />
-      <stop offset="100%" stop-color="#890d15" />
-      </linearGradient>
-      <linearGradient id="arena-rival-blade" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="var(--rival-accent)" />
-      <stop offset="100%" stop-color="#11131d" />
-      </linearGradient>
-
-      <radialGradient id="arena-impact-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="28%" stop-color="#fbbf24" />
-      <stop offset="62%" stop-color="rgba(225,29,40,0.45)" />
-      <stop offset="100%" stop-color="rgba(225,29,40,0)" />
-      </radialGradient>
-      </defs>
-
-        <!-- Left Fighter: Rojo (Base 13) Lunge -->
-      <g transform="translate(360 232)">
-      <g class="m13-fighter-left">
-      <!-- Dynamic motion arc -->
-      <path d="M-90 -115 Q38 -92 142 -26" fill="none" stroke="rgba(255,92,102,0.4)" stroke-width="5" stroke-linecap="round" />
-      <!-- Forward Katana Strike -->
-      <polygon points="56,-22 178,-62 170,-46 58,-8" fill="#181c28" stroke="#ff5c66" stroke-width="2" />
-      <!-- Legs -->
-      <path d="M-12 20 L-58 76 L-82 134 L-52 138 L-34 86 L6 34 Z" fill="url(#m13ClashRed)" stroke="#ff828a" stroke-width="1.6" />
-      <path d="M12 20 L48 68 L62 132 L36 136 L22 80 L-2 32 Z" fill="url(#m13ClashRed)" stroke="#ff828a" stroke-width="1.6" />
-      <!-- Torso leaning forward -->
-      <polygon points="-24,-62 28,-54 18,22 -20,20" fill="url(#m13ClashRed)" stroke="#ff828a" stroke-width="1.8" />
-      <text x="2" y="-14" text-anchor="middle" fill="rgba(255,255,255,0.65)" font-size="18" font-weight="800" font-family="Chakra, sans-serif">13</text>
-      <!-- Arms -->
-      <path d="M-22 -48 L-64 -26 L-50 8 L-32 0 L-42 -20 L-12 -32 Z" fill="url(#m13ClashRed)" stroke="#ff828a" stroke-width="1.5" />
-      <path d="M22 -46 L68 -36 L76 -12 L52 -8 L50 -22 L14 -30 Z" fill="url(#m13ClashRed)" stroke="#ff828a" stroke-width="1.5" />
-      <!-- Helmet -->
-      <polygon points="-10,-98 22,-94 26,-64 6,-54 -14,-66" fill="url(#m13ClashRed)" stroke="#ff828a" stroke-width="1.8" />
-      </g>
-      </g>
-
-        <!-- Right Fighter: Switchable Boss (Filo Oscuro / Unidad 9 / Aracno) -->
-      <g transform="translate(650 232)">
-      <g class="m13-fighter-right">
-      <g class="m13-rival-body">
-      <!-- Jagged Crimson/Obsidian Greatsword -->
-      <path d="M-48 -10 L-156 -88 L-144 -56 L-168 -44 L-126 -14 L-140 2 L-56 12 Z" fill="url(#arena-rival-blade)" stroke="#fbbf24" stroke-width="1.7" />
-      <line x1="-54" y1="-2" x2="-142" y2="-66" stroke="#ff5c66" stroke-width="2.5" opacity="0.85" />
-      <!-- Legs -->
-      <path d="M-12 16 L-46 74 L-58 136 L-28 138 L-16 82 L8 28 Z" fill="#14161f" stroke="#dc2626" stroke-width="1.7" />
-      <path d="M18 16 L52 74 L70 136 L42 138 L24 82 L4 28 Z" fill="#14161f" stroke="#dc2626" stroke-width="1.7" />
-      <!-- Knee Gold Trim -->
-      <polygon points="-44,68 -24,62 -22,82 -42,84" fill="#f59e0b" />
-      <polygon points="48,68 28,62 26,82 46,84" fill="#f59e0b" />
-      <!-- Torso & Shoulder Pauldrons -->
-      <polygon points="-32,-68 34,-68 24,18 -20,18" fill="#151721" stroke="#dc2626" stroke-width="2" />
-      <polygon points="-18,-54 20,-54 12,-24 1,-16 -10,-24" fill="#dc2626" stroke="#fbbf24" stroke-width="1.6" />
-      <polygon points="-50,-66 -22,-74 -18,-42 -48,-40" fill="#dc2626" stroke="#fbbf24" stroke-width="1.6" />
-      <polygon points="54,-66 24,-74 20,-42 50,-40" fill="#dc2626" stroke="#fbbf24" stroke-width="1.6" />
-      <!-- Arms -->
-      <path d="M-28 -50 L-68 -24 L-54 14 L-34 6 L-44 -18 L-16 -36 Z" fill="#191b26" stroke="#fbbf24" stroke-width="1.4" />
-      <path d="M32 -50 L66 -16 L52 28 L34 20 L44 -12 L20 -36 Z" fill="#191b26" stroke="#fbbf24" stroke-width="1.4" />
-      <!-- Horned Samurai-Mech Helm -->
-      <polygon points="-16,-106 18,-106 24,-74 1,-62 -22,-74" fill="#151721" stroke="#dc2626" stroke-width="1.9" />
-      <polygon points="-14,-98 -54,-120 -18,-86" fill="#1a1c27" stroke="#dc2626" stroke-width="1.5" />
-      <polygon points="16,-98 56,-120 20,-86" fill="#1a1c27" stroke="#dc2626" stroke-width="1.5" />
-      <polygon points="1,-124 -9,-98 11,-98" fill="#dc2626" stroke="#fbbf24" stroke-width="1.3" />
-      <path d="M-13 -84 L1 -78 L15 -84 L10 -75 L1 -72 L-8 -75 Z" fill="#fbbf24" />
-      </g>
-</g>
-      </g>
-
-        <!-- Center Kinetic Impact Flash & Energy Shockwave Rings -->
-      <g transform="translate(500 186)">
-      <g class="m13-clash-impact">
-      <circle cx="0" cy="0" r="118" fill="url(#arena-impact-glow)" />
-      <circle cx="0" cy="0" r="78" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="14 10" opacity="0.85" />
-      <circle cx="0" cy="0" r="112" fill="none" stroke="var(--rival-accent)" stroke-width="1.6" opacity="0.65" />
-      <polygon points="0,-78 9,-12 72,0 9,12 0,78 -9,12 -72,0 -9,-12" fill="#ffffff" opacity="0.92" />
-      </g>
-      </g>
-      </svg>
-      </div>
-      </div>
-      <div class="m13-scrub">
-        <span aria-hidden="true">01</span>
-        <input type="range" min="1" max="24" step="1" value="1">
-        <span aria-hidden="true">24</span>
-      </div>
-    </div>`;
-  catalog.after(clash);
-  const scrub=clash.querySelector("input");
-  const replay=clash.querySelector(".m13-replay");
-  const baseButton=clash.querySelector(".m13-open-base");
-  const base=byId.get(setup.baseId);
-  // The shared product dialog restores its grid card. For this second entry
-  // point that card can be several screens above the person using the keyboard.
-  baseButton.addEventListener("click",()=>{
-    if(baseButton.hidden||!baseButton.dataset.detail)return;
-    dialog.addEventListener("close",()=>{
-      if(!dialog.open&&state.page==="shop"&&!baseButton.hidden){
-        baseButton.focus({preventScroll:true});
-      }
-    },{once:true});
-  });
-  function refreshBase(){
-    // Hand off to the same delegated detail action as a real product card.
-    // If the anchor product isn't saleable in this market, omit the action.
-    const available=base && !base.conceptOnly && !base.separateTab && base.group!=="drafts" && lineLimit(base)>0;
-    baseButton.hidden=!available;
-    if(available){
-      baseButton.dataset.detail=base.id;
-      baseButton.textContent=tr("Explore ","Ver ")+base.title[lang()]+" ↗";
-    }else delete baseButton.dataset.detail;
-  }
   function localize(){
     const label=tr("Exploded view","Vista por piezas");
     const action=state.manual?tr("Reassemble","Armar"):label;
     inspect.setAttribute("aria-label",action);
     inspect.title=action;
     inspect.querySelector("span").textContent=action;
-    stage.querySelector(".m13-caption").textContent=tr("Design study","Diseño conceptual");
-    clash.querySelector(".pages-eyebrow").textContent=tr("Stop motion / 24 frames","Stop motion / 24 cuadros");
-    clash.querySelector("h2").textContent=tr("Freeze the action","Congela la acción");
-    clash.querySelector(".m13-scene-help").textContent=tr("Drag the slider to find a pose for your next scene.","Mueve el control para elegir una pose para tu próxima escena.");
-    replay.querySelector("span").textContent=tr("Replay","Repetir");
-    replay.hidden=reduced();
-    scrub.setAttribute("aria-label",tr("Duel frame","Cuadro del duelo"));
-    refreshBase();
+    stage.querySelector(".m13-caption").textContent="01 / BASE 13";
   }
 
   // Render at most 30 background frames/s while the pointer or scroll is
@@ -504,8 +279,6 @@ export function motion({api,hero,main,catalog}) {
       rootStyle.setProperty("--m13-py", pointer.y.toFixed(3));
       stage.style.setProperty("--m13-tilt-x", ((0.5 - pointer.y) * 7.5).toFixed(2) + "deg");
       stage.style.setProperty("--m13-tilt-y", ((pointer.x - 0.5) * 9.5).toFixed(2) + "deg");
-      clash.style.setProperty("--m13-tilt-x",stage.style.getPropertyValue("--m13-tilt-x"));
-      clash.style.setProperty("--m13-tilt-y",stage.style.getPropertyValue("--m13-tilt-y"));
       rootStyle.setProperty("--m13-mood-rgb", mood.c1.map(Math.round).join(", "));
       rootStyle.setProperty("--m13-mood-2-rgb", mood.c2.map(Math.round).join(", "));
 
@@ -768,88 +541,23 @@ export function motion({api,hero,main,catalog}) {
     }
     return {pose:applyProgress,requestAssembly};
   }
-  function duel(root) {
-    const camera = root.querySelector(".m13-clash-camera");
-    const left = root.querySelector(".m13-fighter-left");
-    const right = root.querySelector(".m13-fighter-right");
-    const impact = root.querySelector(".m13-clash-impact");
-    let clashPulsed = false;
-
-    function applyClash(c) {
-      // Standoff (0..0.32) -> Clash lunge (0.32..0.56) -> Freeze spotlight (0.56..1.0)
-      const lunge = smoothstep(0.10, 0.54, c);
-      const settle = smoothstep(0.56, 0.95, c);
-      const impactEnv = smoothstep(0.40, 0.54, c) * (1 - smoothstep(0.76, 1.0, c) * 0.42);
-
-      const zoom = 0.96 + lunge * 0.10 - settle * 0.03;
-      const flX = lerp(-140, -12, lunge) - settle * 8;
-      const frX = lerp(140, 12, lunge) + settle * 8;
-      const flY = Math.sin(lunge * Math.PI) * -14;
-      const frY = Math.sin(lunge * Math.PI) * -10;
-      const flRot = lerp(-9, 6, lunge);
-      const frRot = lerp(9, -6, lunge);
-
-      if (camera) camera.style.setProperty("--clash-zoom", zoom.toFixed(3));
-      if (left) {
-        left.style.setProperty("--fl-x", flX.toFixed(1) + "px");
-        left.style.setProperty("--fl-y", flY.toFixed(1) + "px");
-        left.style.setProperty("--fl-rot", flRot.toFixed(2) + "deg");
-      }
-      if (right) {
-        right.style.setProperty("--fr-x", frX.toFixed(1) + "px");
-        right.style.setProperty("--fr-y", frY.toFixed(1) + "px");
-        right.style.setProperty("--fr-rot", frRot.toFixed(2) + "deg");
-      }
-      if (impact) {
-        impact.style.setProperty("--impact-op", impactEnv.toFixed(3));
-        impact.style.setProperty("--impact-sc", (0.45 + impactEnv * 0.72).toFixed(3));
-        impact.style.setProperty("--impact-rot", (c * 34).toFixed(1) + "deg");
-      }
-
-      if (c >= 0.48 && c <= 0.62 && !clashPulsed) {
-        clashPulsed = true;
-        if(!reduced())arena?.pulse(.67,.52,.82);
-      } else if (c < 0.36) {
-        clashPulsed = false;
-      }
-    }
-    return applyClash;
-  }
-  const {pose,requestAssembly}=rig(stage),fight=duel(clash);
-  let lastPose=-1,lastFrame=-1,manualFrame=false,raf=0,tween=0,playId=0;
-  function setProgress(p){
+  const {pose,requestAssembly}=rig(stage);
+  let lastPose=-1,raf=0,tween=0,gridMode="";
+  const setProgress=p=>{
     if(p===lastPose)return;
     lastPose=p;
-    const opacity=smoothstep(.025,.135,p)*(1-smoothstep(.905,1,p));
-    if((opacity>.5)!==rigCoversFilm){
-      rigCoversFilm=opacity>.5;
-      filmState(rigCoversFilm);
-    }
-    hero.style.setProperty("--rig-alpha",opacity.toFixed(3));
     pose(p);
-  }
-  function setFrame(n){
-    const num=Math.round(clamp(n,1,24));
-    if(lastFrame===num)return;
-    lastFrame=num;
-    scrub.value=String(num);
-    scrub.setAttribute("aria-valuetext",tr("Frame ","Cuadro ")+num+tr(" of 24"," de 24"));
-    scrub.style.setProperty("--played",((num-1)*100/23).toFixed(2)+"%");
-    fight((num-1)/23);
-  }
-  let gridMode="";
-  const scrollFraction=r=>clamp((window.scrollY-32)/Math.max(140,Math.min(310,r.height*.72)),0,1);
+  };
   function track(){
     raf=0;
     if(!active())return;
-    const top=hero.getBoundingClientRect(),bottom=clash.getBoundingClientRect();
-    const height=window.innerHeight;
-    if(!state.manual&&!tween)setProgress(reduced()?0:scrollFraction(top));
-    if(!manualFrame&&!playId){
-      const p=reduced() ? .56 : clamp((height-bottom.top)/Math.max(185,Math.min(bottom.height*1.05,height*.65)),0,1);
-      setFrame(1+p*23);
+    const top=hero.getBoundingClientRect();
+    if(!state.manual&&!tween){
+      // Finish reassembly with the figure still in view, even on short phones.
+      const distance=Math.max(120,Math.min(290,top.height*.61+15));
+      setProgress(reduced()?0:clamp((window.scrollY-8)/distance,0,1));
     }
-    const mode=bottom.top<height*.76?"clash":top.bottom>100?"hero":"catalog";
+    const mode=top.bottom>100?"hero":"catalog";
     if(mode!==gridMode){gridMode=mode;arena?.setMood(mode);}
   }
   function schedule(){
@@ -859,7 +567,6 @@ export function motion({api,hero,main,catalog}) {
   }
   function toggleStudy(){
     state.manual=!state.manual;
-    filmState();
     inspect.setAttribute("aria-pressed",String(state.manual));
     localize();
     cancelAnimationFrame(tween); tween=0;
@@ -874,26 +581,6 @@ export function motion({api,hero,main,catalog}) {
     animate(start);
   }
   inspect.addEventListener("click",toggleStudy);
-  function cancelReplay(){
-    cancelAnimationFrame(playId);playId=0;
-  }
-  replay.addEventListener("click",()=>{
-    if(!active()||reduced())return;
-    cancelReplay();
-    manualFrame=true;
-    const start=performance.now();
-    const play=now=>{
-      if(!active()||reduced()){playId=0;return;}
-      const n=1+Math.floor((now-start)*.013);
-      setFrame(n);
-      playId=n<24?requestAnimationFrame(play):0;
-    };
-    play(start);
-  });
-  scrub.addEventListener("input",()=>{
-    cancelReplay();manualFrame=true;
-    setFrame(Number(scrub.value));
-  });
   const grid=catalog.querySelector("#grid");
   let focusCard;
   function clearCard(){
@@ -916,13 +603,10 @@ export function motion({api,hero,main,catalog}) {
   grid.addEventListener("pointerleave",clearCard);
   function update(){
     clearCard();
-    cancelReplay();
     cancelAnimationFrame(raf);raf=0;
     cancelAnimationFrame(tween);tween=0;
     arena?.stop();
     const on=state.page==="shop";
-    filmState();
-    clash.hidden=!on;
     layer.hidden=!on||reduced();
     if(!on)return;
     localize();
@@ -932,9 +616,7 @@ export function motion({api,hero,main,catalog}) {
       if(arena===undefined)arena=arenaLayer(canvas);
       arena?.resize();
     }
-    lastFrame=-1;
     setProgress(state.manual ? .54 : 0);
-    if(manualFrame)setFrame(Number(scrub.value));
     track();
   }
   document.addEventListener("m13:page",({detail})=>{
@@ -953,7 +635,6 @@ export function motion({api,hero,main,catalog}) {
   },{passive:true});
   systemMotion.addEventListener?.("change",update);
   new MutationObserver(update).observe(dialog,{attributes:true,attributeFilter:["open"]});
-  new MutationObserver(refreshBase).observe(grid,{childList:true});
   return state;
 }
 
@@ -966,17 +647,24 @@ body[data-page] .m13-arena-layer{position:fixed;inset:0;overflow:hidden;z-index:
 html[data-theme=light] .m13-arena-atmosphere{opacity:.32}
 body[data-page=shop] #grid .card[data-sheen]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(175px at var(--sheen-x) var(--sheen-y),#fff1,transparent);z-index:1}
 body[data-page=shop] #grid .card{position:relative}
+body[data-page=shop] .brand-hero{
+  isolation:isolate;overflow:hidden;box-shadow:none;position:relative;border:0;border-radius:0;margin-inline:0;
+  background:radial-gradient(ellipse 47% 92% at 74% 45%,#8d2d3755,transparent 80%),linear-gradient(96deg,#11121a00,#160f1736);
+}
+body[data-page=shop] .brand-hero::before,body[data-page=shop] .brand-hero>img{display:none}
+body[data-page=shop] .brand-hero #intro{z-index:1;position:relative;margin-left:1%;max-width:52%}
 .m13-rig-stage{
   --fig-primary:#e11d28;--fig-hi:#ff5861;--fig-dark:#870811;--fig-glow:rgba(225,29,40,.45);
-  --m13-tilt-x:0deg;--m13-tilt-y:0deg;position:absolute;right:0;inset-block:0;width:60%;z-index:0;
-  display:grid;place-items:center;pointer-events:none;perspective:900px;opacity:var(--rig-alpha,0);
-  background:radial-gradient(ellipse at 51% 60%,#75132166,transparent 62%),linear-gradient(90deg,transparent 0%,#0b0a10 20%,#0b0a10 100%)
+  --m13-tilt-x:0deg;--m13-tilt-y:0deg;position:absolute;right:0;inset-block:0;width:51%;z-index:0;
+  display:grid;place-items:center;pointer-events:none;perspective:900px;
 }
-.m13-rig-stage::before{content:"";position:absolute;inset:0;opacity:.3;
+.m13-rig-stage::before{content:"";position:absolute;inset:0;opacity:.5;
   background:linear-gradient(90deg,#94555f55 1px,transparent 1px) center/32px 32px,linear-gradient(180deg,#94555f55 1px,transparent 1px) center/32px 32px;
-  mask-image:radial-gradient(ellipse at center,black 18%,transparent 70%)}
-body[data-page=shop] .brand-hero #intro{z-index:1;position:relative;}
-body[data-page=shop] .brand-hero>img{opacity:calc(1 - var(--rig-alpha,0));transform:scale(calc(1 + .06 * var(--rig-alpha,0)))}
+  mask-image:radial-gradient(ellipse at center,black 18%,transparent 72%)}
+html[data-theme=light] body[data-page=shop] .brand-hero{background:radial-gradient(ellipse 48% 75% at 74% 45%,#ff969e36,transparent 86%)}
+html[data-theme=light] body[data-page=shop] .brand-hero #intro :is(h1,.hero-lead){color:var(--text)}
+html[data-theme=light] body[data-page=shop] .brand-hero #intro :is(small,h1 em,h1 b){color:#af1022}
+html[data-theme=light] body[data-page=shop] .brand-hero .hero-ctas a:not(.cta){background:#fff;color:#161823;border-color:#9299a6}
 .m13-rig-camera{position:absolute;inset-block:0;left:50%;height:100%;width:auto;aspect-ratio:6/7;translate:-50% 0;transform-style:preserve-3d;
   transform:scale(var(--cam-zoom,1)) translate3d(var(--cam-x,0px),var(--cam-y,0px),0) rotateX(calc(var(--cam-rx,0deg) + var(--m13-tilt-x))) rotateY(calc(var(--cam-ry,0deg) + var(--m13-tilt-y)))}
 .m13-rig-svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 6px 8px #0006)}
@@ -986,132 +674,32 @@ body[data-page=shop] .brand-hero>img{opacity:calc(1 - var(--rig-alpha,0));transf
   transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0) rotate(var(--rot, 0deg)) scale(var(--sc, 1));
   opacity: var(--op, 1);
 }
-.m13-caption{position:absolute;top:18px;right:18px;text-transform:uppercase;letter-spacing:.12em;font-size:9px;color:#e4cfda}
-body[data-page] .m13-explore,body[data-page] .m13-scene-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 13px/1.25 Inter,system-ui,sans-serif;min-height:44px;padding:10px 15px;background:#12141bee;color:#fff;border:1px solid #ffffff42;border-radius:12px;cursor:pointer}
-body[data-page] .m13-explore{position:absolute;right:19px;bottom:19px;z-index:2;background:#0a0b10c9;backdrop-filter:blur(10px)}
-body[data-page] .m13-explore:hover,body[data-page] .m13-explore[aria-pressed=true],body[data-page] .m13-replay:hover{background:#30252d;border-color:#ff797c}
-body[data-page] .m13-explore svg{color:#ff737b}
-.m13-clash{--m13-tilt-x:0deg;--m13-tilt-y:0deg;--rival-glow:#70400050;--rival-accent:#ffad57;
-  margin:clamp(30px,5vw,70px) 0 0;display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:14px;
-  border:1px solid #31313d;border-radius:20px;overflow:hidden;color:white;background:linear-gradient(115deg,#10111bfa,#120e13e5)}
-.m13-clash-copy{padding:clamp(20px,3.5vw,48px) 0 clamp(20px,3.5vw,48px) clamp(20px,3.5vw,48px)}
-.m13-clash .pages-eyebrow{color:#ff777d}
-body[data-page] .m13-clash h2{margin:14px 0;color:#fff;font:750 clamp(32px,3vw,48px)/.99 Chakra,Inter,system-ui,sans-serif;letter-spacing:-.045em;text-transform:uppercase;text-wrap:balance}
-.m13-scene-help{max-width:35ch;font-size:15px;color:#c2c6d6;line-height:1.5;margin:0}
-.m13-scene-actions{display:flex;flex-wrap:wrap;gap:8px;margin:21px 0 0}
-body[data-page] .m13-scene-actions .m13-open-base{color:#0b0d11;background:#fff;border-color:white}
-body[data-page] .m13-scene-actions .m13-open-base:hover{background:#ffdcd9}
-.m13-scene-view{position:relative;min-width:0;padding:0 0 8px}
-.m13-clash-stage{position:relative;overflow:hidden;perspective:1200px;pointer-events:none;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
-.m13-clash-camera{position:relative;isolation:isolate;aspect-ratio:1000/440;
-  background:radial-gradient(ellipse at 29% 50%,#ed132a30,transparent 56%),radial-gradient(ellipse at 70% 55%,var(--rival-glow),transparent 58%);
-  transform:scale(var(--clash-zoom,1)) rotateX(calc(var(--m13-tilt-x)*.55)) rotateY(calc(var(--m13-tilt-y)*.55))}
-.m13-clash-floor {
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  bottom: -24%;
-  height: 58%;
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 44px),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 28px);
-  transform: perspective(420px) rotateX(68deg);
-  mask-image: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.9) 45%, transparent);
-  -webkit-mask-image: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.9) 45%, transparent);
-}
-
-.m13-clash-svg {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.m13-fighter-left {
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: translate3d(var(--fl-x, -120px), var(--fl-y, 0px), 0) rotate(var(--fl-rot, -4deg)) scale(var(--fl-sc, 1));
-}
-
-.m13-fighter-right {
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: translate3d(var(--fr-x, 120px), var(--fr-y, 0px), 0) rotate(var(--fr-rot, 4deg)) scale(var(--fr-sc, 1));
-}
-
-.m13-clash-impact {
-  transform-box: fill-box;
-  transform-origin: center;
-  opacity: var(--impact-op, 0);
-  transform: scale(var(--impact-sc, 0.4)) rotate(var(--impact-rot, 0deg));
-}
-.m13-scrub{display:flex;align-items:center;gap:14px;max-width:80%;margin:-8px auto 0;position:relative;font:600 11px/1.1 Inter,system-ui;color:#cccdd8;font-variant-numeric:tabular-nums}
-.m13-scrub input[type=range]{appearance:none;min-width:0;flex:1;height:44px;background:transparent;cursor:ew-resize;padding:0;accent-color:#ff4a51;border:none;box-shadow:none;touch-action:pan-y}
-.m13-scrub input::-webkit-slider-runnable-track{height:4px;border-radius:3px;background:linear-gradient(90deg,#ff5861 var(--played,0%),#514b55 var(--played,0%))}
-.m13-scrub input::-webkit-slider-thumb{appearance:none;border:none;background:#fff;box-shadow:0 0 0 4px #e3354466;border-radius:50%;height:14px;width:14px;margin-top:-5px}
-.m13-scrub input::-moz-range-track{height:4px;border-radius:3px;background:#514b55}
-.m13-scrub input::-moz-range-thumb{border:none;background:#fff;box-shadow:0 0 0 4px #e3354466;border-radius:50%;width:14px;height:14px}
-@media(max-width:1079px){
-  .m13-rig-stage{width:51%}
-  .m13-caption{display:none}
-  body[data-page] .m13-explore{right:10px;bottom:10px;min-height:40px;padding:8px 10px;font-size:12px}
-}
-@media(max-width:820px){
-  .m13-clash{grid-template-columns:1fr;gap:0}
-  .m13-clash-copy{padding:25px 22px 0}
-  .m13-clash .m13-scene-help{max-width:none;font-size:14px}
-  .m13-clash .m13-clash-stage{max-width:540px;margin:auto}
-  .m13-clash .m13-scene-actions{margin-top:16px}
+body[data-page=shop] .m13-caption{position:absolute;top:14px;right:1%;font:700 11px/1.2 Chakra,sans-serif;letter-spacing:.1em;color:var(--muted)}
+body[data-page=shop] .m13-explore{
+ position:absolute;right:1%;bottom:16px;z-index:2;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-height:44px;min-width:44px;border-radius:14px;border:1px solid #f2c8d13d;background:#170e16ec;color:#fff;cursor:pointer;
+ font:700 12px/1.25 Inter,sans-serif;padding:0 14px}
+body[data-page=shop] .m13-explore:hover,body[data-page=shop] .m13-explore[aria-pressed=true]{background:#53212d;border-color:#ff727f}
+body[data-page=shop] .m13-explore svg{color:#ff8991}
+@media(max-width:960px){
+ body[data-page=shop] .m13-explore{padding:0;bottom:12px}
+ body[data-page=shop] .m13-explore span{display:none}
 }
 @media(max-width:740px){
-  body[data-page] .m13-explore{top:7px;bottom:auto;right:7px;min-width:42px;min-height:42px;padding:9px}
-  body[data-page] .m13-explore span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-  .m13-rig-stage{inset:0;width:100%;background:radial-gradient(ellipse,#601321a3,transparent 70%),#0b0b11}
-  .m13-rig-camera{height:78%;top:-1%}
-  body[data-page=shop] .brand-hero #intro :is(h1,small,.hero-lead){opacity:calc(1 - var(--rig-alpha,0))}
-  body[data-page=shop] .brand-hero #intro{position:static}
-  body[data-page=shop] .brand-hero .hero-ctas{position:relative;translate:0 calc(15px * var(--rig-alpha,0))}
-  body[data-page] .m13-scene-actions button{font-size:12px;padding:10px}
+ body[data-page=shop] .brand-hero{min-height:220px;margin-bottom:12px;padding:14px 0 62px!important;align-items:center;display:flex}
+ body[data-page=shop] .brand-hero #intro{position:static;max-width:64%;margin:0}
+ body[data-page=shop] .brand-hero #intro small{font-size:9px;line-height:1.4;letter-spacing:.055em}
+ body[data-page=shop] .brand-hero #intro h1{font-size:clamp(20px,6.3vw,43px);line-height:1.02;margin:9px 0 2px;text-wrap:balance}
+ body[data-page=shop] .brand-hero .hero-ctas{position:absolute;bottom:7px;left:0;gap:7px;margin:0;z-index:2;right:52px;flex-wrap:nowrap}
+ body[data-page=shop] .brand-hero .hero-ctas a{min-height:44px;white-space:nowrap;font-size:12px;padding:8px 10px}
+ body[data-page=shop] .m13-rig-stage{right:-3%;width:49%;height:100%}
+ body[data-page=shop] .m13-rig-camera{height:73%;top:0}
+ body[data-page=shop] .m13-explore{bottom:7px;right:0}
+ body[data-page=shop] .m13-caption{display:none}
 }
-/* Separate the moving subjects from the headline and preserve all hit targets. */
-body[data-page] .m13-film{
-  position:absolute;top:0;right:0;width:52%;height:100%;pointer-events:none;
-  z-index:-2;object-fit:cover;object-position:50% 47%;opacity:0;
-  mask-image:linear-gradient(to right,transparent 5%,#0002 12%,#000 23%);
-}
-body[data-page] .brand-hero.m13-running>img{opacity:0}
-body[data-page] .m13-running>.m13-film{opacity:calc(1 - var(--rig-alpha,0))}
-body[data-page] .m13-running::before{background:linear-gradient(90deg,#08090c 38%,#08090cc7 51%,transparent 62%),linear-gradient(0deg,#07070a55,transparent 25%)}
-body[data-page] .m13-film-toggle{
-  position:absolute;right:19px;top:19px;z-index:2;width:44px;height:44px;display:grid;place-items:center;
-  color:#fff;border:1px solid #ffffff42;background:#0a0b10cf;backdrop-filter:blur(10px);cursor:pointer;border-radius:50%;padding:0
-}
-body[data-page] .m13-film-toggle:is(:hover,:focus-visible){background:#34232a;border-color:#ff797c}
-body[data-page] .m13-film-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.m13-film-toggle.is-playing .play,.m13-film-toggle:not(.is-playing) .pause{display:none}
-@media(max-width:1079px){
-  body[data-page] .m13-film-toggle{right:10px;top:10px;width:42px;height:42px}
-  body[data-page] .m13-film{width:54%}
-  body[data-page] .m13-running::before{background:linear-gradient(90deg,#08090c 36%,#08090cb0 48%,transparent 66%)}
-}
-@media(max-width:740px){
-  body[data-page] .m13-film-toggle{top:auto;right:7px;bottom:7px}
-  body[data-page] .m13-film{width:65%;right:-4%;object-position:40% 46%}
-  body[data-page] .m13-running::before{background:linear-gradient(90deg,#08090c 35%,#08090cbb 44%,transparent 61%),linear-gradient(0deg,#08090cd6,transparent 35%)}
-  body[data-page] .brand-hero #intro h1{max-width:46vw;font-size:clamp(23px,6.75vw,36px);margin:13px 0 16px}
-  body[data-page] .brand-hero #intro{width:94%;margin-right:0}
-  body[data-page] .brand-hero .hero-ctas{padding-right:50px}
-}
-@media(max-width:410px){
-  body[data-page] .brand-hero #intro h1{max-width:44vw}
-  body[data-page] .brand-hero #intro .hero-ctas a{padding-inline:9px;font-size:11.75px}
-}
-@media(max-width:355px){
-  body[data-page] .brand-hero #intro .hero-ctas{padding-right:43px;gap:5px}
-  body[data-page] .brand-hero #intro .hero-ctas a{padding-inline:6px;font-size:11px;letter-spacing:-.025em}
-  body[data-page] .brand-hero #intro h1{margin-top:12px;margin-bottom:20px}
-  body[data-page] .m13-film{object-position:28% 46%}
+@media(max-width:360px){
+ body[data-page=shop] .brand-hero .hero-ctas a{font-size:11px;padding-inline:8px}
+ body[data-page=shop] .brand-hero #intro h1{font-size:clamp(20px,6.15vw,25px)}
 }
 /* The assembly is drawn one tile at a time with no decoder or WebGL loop. */
 .m13-rig-stage.has-assembly .m13-rig-camera{display:none}
@@ -1119,14 +707,14 @@ body[data-page] .m13-film-toggle:focus-visible{outline:2px solid #fff;outline-of
   z-index:1;filter:drop-shadow(0 8px 9px #0009)}
 .m13-rig-stage.has-assembly::before{
   background:radial-gradient(closest-side,#8f9ab744,transparent 74%),
-    repeating-radial-gradient(circle at 50% 51%,transparent 0 32px,#fe6b6440 32px 33px,transparent 33px 55px),
+    repeating-radial-gradient(circle at 50% 51%,transparent 0 32px,#fe6b6422 32px 33px,transparent 33px 55px),
     linear-gradient(90deg,#ea7d773b 1px,transparent 1px) center/28px 28px,linear-gradient(0deg,#ea7d773b 1px,transparent 1px) center/28px 28px;
   opacity:.78
 }
 .m13-rig-stage.has-assembly::after{
   content:"";position:absolute;top:50%;left:50%;height:95%;aspect-ratio:1;translate:-50% -50%;
   transform:rotate(calc(var(--m13-story-p,0)*120deg));
-  background:repeating-conic-gradient(#e7c8bda8 0 .6deg,transparent .6deg 5deg);
+  background:repeating-conic-gradient(#da939150 0 .6deg,transparent .6deg 5deg);
   mask-image:radial-gradient(circle closest-side,transparent 94%,#000 95% 99%,transparent 100%)
 }
 @media(max-width:740px){
@@ -1134,18 +722,8 @@ body[data-page] .m13-film-toggle:focus-visible{outline:2px solid #fff;outline-of
   .m13-rig-stage.has-assembly::after{height:75%;top:38%}
 }
 @media(prefers-reduced-motion:no-preference){
-  @keyframes m13-arrive{from{opacity:.68;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
-  @keyframes m13-wave{from{transform:translateX(-105%) skew(-19deg)}to{transform:translateX(105%) skew(-19deg)}}
   @keyframes m13-travel{from{scale:0 1}to{scale:1 1}}
   @supports(animation-timeline:view()){
-    body[data-page=shop] #grid>article .picture{
-      animation:m13-arrive linear both;animation-timeline:view();animation-range:entry 0% entry 38%
-    }
-    body[data-page=shop] #grid>article .picture::after{
-      content:"";position:absolute;inset:0;pointer-events:none;
-      background:linear-gradient(to right,transparent 30%,#ffffff20 50%,transparent 68%);
-      animation:m13-wave linear both;animation-timeline:view();animation-range:entry 0% entry 80%
-    }
     body[data-page=shop] header::after{
       content:"";position:absolute;bottom:0;left:0;width:100%;height:2px;pointer-events:none;
       background:linear-gradient(90deg,#b81c27,#ff555a 80%,#ffc388);transform-origin:left;
@@ -1155,7 +733,7 @@ body[data-page] .m13-film-toggle:focus-visible{outline:2px solid #fff;outline-of
 }
 @media(prefers-reduced-motion:reduce){
   .m13-arena-layer{display:none}
-  .m13-rig-camera,.m13-clash-camera{--m13-tilt-x:0deg!important;--m13-tilt-y:0deg!important}
+  .m13-rig-camera{--m13-tilt-x:0deg!important;--m13-tilt-y:0deg!important}
   body[data-page] .card::after{display:none}
   body[data-page] *,body[data-page] *::before,body[data-page] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

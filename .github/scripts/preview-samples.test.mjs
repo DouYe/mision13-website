@@ -366,7 +366,7 @@ test("Each English and Spanish review page returns the same real catalog, accoun
   for(const [lang,currency] of [["en","USD"],["es","MXN"]]){
     const entry=root+"?lang="+lang+"&currency="+currency;
     const original=unpack(await (await get(canonicalWorker,entry)).text());
-    for(const page of ["shop","videos","game","fan-clips","faq","feedback","account"]){
+    for(const page of ["shop","videos","game","free-figures","fan-clips","faq","feedback","account"]){
       const response=await get(canonicalWorker,entry+"&page="+page);
       assert.equal(response.status,200);
       const html=await response.text(), pageData=unpack(html);
@@ -410,7 +410,7 @@ test("Help has a localized account link and one public mailbox with no order or 
     assert.ok(card.includes(tr("Track my order","Rastrear mi pedido")));
     assert.ok(card.includes(tr("Email us","Escríbenos por correo")));
     assert.match(card,/role="status" aria-live="polite"/);
-    assert.match(html,/<details class="help-practice"><summary>/);
+    assert.doesNotMatch(html.slice(html.indexOf("function shopPages("),html.indexOf("function motion(")),/<details class="help-practice"|data-local-form|data-local-submit>Test message/);
     const status={},address={},result={querySelector:q=>q===".help-result"?status:address};
     const event={target:{closest:()=>({closest:()=>result})}};
     let copy,selected;
@@ -440,7 +440,7 @@ test("The preview Game reward is a bilingual plan with no claim, tracking or rem
 });
 
 test("Review-only pages, tooling and motion never enter storefront service responses",async()=>{
-  for(const page of ["shop","videos","game","fan-clips","faq","feedback","account"]){
+  for(const page of ["shop","videos","game","free-figures","fan-clips","faq","feedback","account"]){
     const r=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page="+page),{},{});
     assert.equal(r.status,200);
     const html=await r.text();
@@ -450,34 +450,32 @@ test("Review-only pages, tooling and motion never enter storefront service respo
   }
 });
 
-test("The pack sample labels the actual one-item selection only while open",()=>{
-  const source=read("preview-pages.mjs");
-  const lab=source.slice(source.indexOf("function labPanel("),source.indexOf("const mountPackLadder=labPanel"));
-  for(const locale of ["en","es"]){
-    let line,wrap;
-    const initial=locale==="en"?"product-info":null;
-    const attributes=new Map(initial?[["aria-describedby",initial]]:[]);
-    const add={getAttribute:k=>attributes.get(k)??null,setAttribute:(k,v)=>attributes.set(k,v),removeAttribute:k=>attributes.delete(k)};
-    const actions={querySelector:s=>s==="button[data-add]"?add:null,prepend:node=>{line=node}};
-    const element=()=>({append(...children){this.children=children},remove(){line=null},addEventListener(event,handler){this[event]=handler}});
-    const document={createElement:element,createTextNode:v=>v};
-    const total={before(node){this.label=node},setAttribute(key,value){this[key]=value}};
-    const panel={before(node){wrap=node},querySelector:s=>s===".ladder-total"?total:null};
-    const host={querySelector:s=>s===".pack-ladder"?panel:s===".actions"?actions:
-      s==='.sizes button[data-size][aria-pressed="true"]'?{textContent:locale==="en"?"Blue":"Azul"}:null};
-    const build=new Function("document","lang","tr",lab+"\nreturn labPanel;")(document,()=>locale,(en,es)=>locale==="en"?en:es);
-    build(()=>{},".pack-ladder",()=>"USD",()=>"")({title:{en:"Base 13",es:"Base 13"}},host);
-    assert.equal(total.label.textContent,locale==="en"?"Sample total (USD)":"Total de prueba (USD)");
-    assert.equal(total["aria-labelledby"],total.label.id);
-    assert.equal(line,undefined);
-    wrap.open=true;wrap.toggle();
-    assert.equal(line?.id,"pack-bag-note");
-    assert.deepEqual(line.children.map(el=>el.textContent),locale==="en"?["Test pack","Adds 1 Base 13 · Blue"]:["Pack de prueba","Agregas 1 Base 13 · Azul"]);
-    assert.equal(add.getAttribute("aria-describedby"),[initial,line.id].filter(Boolean).join(" "));
-    wrap.open=false;wrap.toggle();
-    assert.equal(line,null);
-    assert.equal(add.getAttribute("aria-describedby"),initial);
-  }
+test("Help uses actual Shopify policy links and separates the shop sign-in from order identity",async()=>{
+  const r=await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1&page=faq");
+  const html=await r.text();
+  for(const link of ["shipping-policy","refund-policy"])assert.ok(html.includes("https://nmx7ht-xp.myshopify.com/policies/"+link));
+  for(const copy of ["unopened items","sin abrir en su empaque original","30 days","30 días","1 answer","1 respuesta","verifica tu identidad por separado","Shopify verifies your identity separately"])assert.ok(html.includes(copy),copy);
+  assert.ok(!html.includes("90-day money back")&&!html.includes("100% safe material"));
+});
+
+test("Shop shelves use the actual catalog and exclude the prototype panels",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const entry=doc.slice(doc.indexOf("function shopPages("),doc.indexOf("function motion("));
+  assert.match(entry,/catalog-toggle/);
+  assert.match(entry,/api\.lineLimit\(packs,v\.code\)/);
+  assert.match(entry,/row\.append\(\.\.\.cards\)/);
+  assert.match(entry,/mountPackLadder:null,mountReviews:null/);
+  assert.doesNotMatch(entry,/labPanel|class="test-panel"|Test complete|preview only|sample prices|data-local-form/i);
+  assert.match(entry,/new-multicolor/);
+  assert.match(entry,/groupLabel\("anime"\)/);
+  assert.match(entry,/Featured/);
+  assert.match(entry,/Destacados/);
+  assert.match(entry,/Saved/);
+  assert.ok(doc.includes('scroll-snap-type:x mandatory'));
+  assert.ok(doc.includes('aria-controls="catalog-links"'));
+  assert.ok(doc.includes('data-answer='));
+  assert.ok(doc.includes('free-figures'));
+  assert.doesNotMatch(entry,/Best Sellers|Más vendidos|90.day|100% safe/i);
 });
 
 test("Preview navigation keeps a single row, centered options and scrollable phone menus",async()=>{
@@ -497,16 +495,15 @@ test("Preview navigation keeps a single row, centered options and scrollable pho
   assert.match(open,/overscroll-behavior-y:contain/);
 });
 
-test("Silent duel and assembly assets stay in the canonical review UI",async()=>{
+test("The redesigned shop uses the scroll assembly, with no active duel or static face-off",async()=>{
   const resp=await get(canonicalWorker,root+"?lang=es&currency=MXN");
   const html=await resp.text();
   const sources=r=>r.headers.get("content-security-policy").split(";").map(x=>x.trim()).filter(x=>x.startsWith("media-src "));
   assert.deepEqual(sources(resp),["media-src "+url+"/assets/hero-duel.mp4"]);
-  assert.match(html,/Pausar el duelo/);
-  assert.match(html,/Play the duel/);
+  assert.doesNotMatch(html,/Pausar el duelo|Play the duel|m13-clash-camera|m13-film-toggle|hero-clash\.jpg|hero-duel\.mp4/);
   assert.match(html,/hero-assembly\.webp/);
-  assert.match(html,/film\.preload="none"/);
-  assert.match(html,/film\.muted=film\.defaultMuted=film\.playsInline=film\.loop=true/);
+  assert.match(html,/navigator\.connection\?\.saveData/);
+  assert.match(html,/toggleStudy/);
   assert.match(html,/prefers-reduced-motion: reduce/);
   const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
   assert.deepEqual(sources(live),[]);
@@ -607,9 +604,9 @@ test("The public asset proxy cannot serve the two motion assets or game gallery 
 
 test("Arena artwork has no alternative product mappings, network calls, or pricing logic",()=>{
   const source=read("preview-motion.mjs");
-  assert.match(source,/byId\.get\(setup\.baseId\)/);
-  assert.match(source,/lineLimit\(base\)>0/);
-  assert.match(source,/dataset\.detail=base\.id/);
+  // There is no longer a duplicate product CTA beneath the catalog.
+  assert.doesNotMatch(source,/dataset\.detail|data-detail|data-add|m13-open-base|m13-clash|m13-film/);
+  assert.match(source,/requestAssembly/);
   assert.match(source,/prefers-reduced-motion: reduce/);
   assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|sendBeacon|\.postMessage\(|new WebSocket|localStorage|sessionStorage|data-add=|try\/shopify|sku=|data-sku|discount=|price\s*[:=]|[2-9]\d\dv[hwb]/i);
   const references=[...source.matchAll(/url\(#([a-z\d-]+)\)/gi)];
@@ -617,7 +614,7 @@ test("Arena artwork has no alternative product mappings, network calls, or prici
   for(const [,id] of references)assert.ok(source.includes('id="'+id+'"'),"Missing paint "+id);
 });
 
-test("Canonical customer mode shows ONE Base 13, ONE Clone 8, licensed anime, and zero sourcing or admin leaks",async()=>{
+test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, and zero sourcing or admin leaks",async()=>{
   const r=await get(canonicalWorker,root+"?lang=en&currency=USD");
   assert.equal(r.status,200);
   const doc=await r.text();
@@ -766,7 +763,7 @@ test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guar
   const doc=await r.text(),{setup}=unpack(doc);
   assert.equal(setup.shopifyPromoSynced,true);
   assert.equal(setup.accountBase,"https://nmx7ht-xp.myshopify.com");
-  assert.equal(setup.heroImage,"/assets/hero-clash.jpg");
+  assert.equal(setup.heroImage,"/assets/squad-red.jpg");
   assert.equal(setup.brand.socials.length,3);
   assert.equal(setup.brand.episodes.length,3);
   assert.equal(setup.brand.squad.length,6);

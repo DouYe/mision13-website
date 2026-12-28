@@ -166,9 +166,24 @@ export function withShopPages(overlay) {
   if (!overlay?.setup?.canonical || overlay.setup.publicStore) return overlay;
   // Compose trusted functions only. The renderer serializes catalog data
   // separately as escaped JSON. No customer or query values enter script source.
-  const client = `api=>{const base=(${overlay.client})(api);return (${shopPages})(api,base,(${motion}));}`;
+  const client = `api=>{const base=(${overlay.client})((${memberView})(api));return (${shopPages})(api,base,(${motion}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
-  return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,brand}});
+  return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,heroImage:"/assets/squad-red.jpg",brand}});
+}
+
+// The shared sign-in handler supplies fields and OAuth. Only the explanatory
+// copy differs here. Never infer a verified shopper identity from a password.
+function memberView(api) {
+  const {panel,tr}=api;
+  return {...api, show(html){
+    api.show(html);
+    const form=panel.querySelector(".member-panel:has(#member-email)");
+    if(!form)return;
+    form.querySelector("small").textContent=tr("MISIÓN13 · MEMBER ACCOUNT","MISIÓN13 · CUENTA DE MIEMBRO");
+    form.querySelector("h2 + p").textContent=tr("Sign in here or shop as a guest. Shopify verifies your identity separately before displaying orders.","Inicia sesión aquí o compra como invitado. Shopify verifica tu identidad por separado antes de mostrar tus pedidos.");
+    const note=form.querySelector("p.fine:last-child");
+    if(note)note.innerHTML=tr("Use a unique password. Creating a password does not verify your email. ","Usa una contraseña única. Crear una contraseña no verifica tu correo. ")+'<a href="https://mision13.com/privacy/" target="_blank" rel="noopener noreferrer">'+tr("Privacy policy","Política de privacidad")+'</a>';
+  }};
 }
 
 function shopPages(api, core, startMotion) {
@@ -195,11 +210,41 @@ function shopPages(api, core, startMotion) {
   const footerNav = document.createElement("nav");
   footerNav.className = "pages-footer";
   footer.prepend(footerNav);
-  const destinations = ["shop","videos","game","fan-clips","faq","feedback","account"];
+  const destinations = ["shop","videos","game","fan-clips","free-figures","faq","feedback","account"];
   const names=()=>({
     shop:tr("Shop","Tienda"),videos:"Videos",game:tr("Game","Juego"),faq:tr("FAQ","Preguntas"),
-    "fan-clips":tr("Fan clips","Clips de fans"),feedback:tr("Feedback & contact","Contacto y opiniones"),account:tr("Account","Cuenta")
+    "free-figures":tr("Free figures","Figuras gratis"),"fan-clips":tr("Fan clips","Clips de fans"),
+    feedback:tr("Contact","Contacto"),account:tr("Account","Cuenta")
   });
+  const paths={
+    shop:"M3 10h18L19 4H5l-2 6Zm2 0v10h14V10m-9 10v-6h4v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0",
+    catalog:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+    videos:"M3 5h18v14H3zM10 9l5 3-5 3z",
+    game:"M7 6h10c3 0 4 5 5 10 0 3-3 4-5 1l-2-2H9l-2 2c-2 3-5 2-5-1 1-5 2-10 5-10ZM6 11h4m-2-2v4m7-1h.1M18 10h.1",
+    "fan-clips":"M3 7h12v12H3zM15 11l6-3v10l-6-3M5 3h8",
+    "free-figures":"M3 8h18v4H3zM5 12v9h14v-9m-7-4v13m0-13C2 8 5-2 10 4l2 4c10 0 7-10 2-4z",
+    faq:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.6 2.5c-1.1.7-1.6 1-1.6 2.5M12 17h.1",
+    feedback:"M3 4h18v13H9l-5 4v-4H3zM7 9h10m-10 4h6",
+    account:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 1 1 16 0",
+    down:"m6 9 6 6 6-6",next:"m9 5 7 7-7 7",prev:"m15 5-7 7 7 7",
+    saved:"M12 21 4 13C-3 6 6-1 12 6c6-7 15 0 8 7Z",
+    find:"M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5",
+    box:"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M8 5l9 4v4",
+    truck:"M2 5h12v12H8m-4 0H2V5m12 4h4l4 5v3h-2m-4 0h-2M8 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+    moon:"M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z",
+    bolt:"M14 2 4 14h7l-1 8 10-12h-7z"
+  };
+  const glyph=key=>`<svg class="page-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
+  const catalogMenu=()=>`<div class="nav-catalog"><button class="catalog-toggle" type="button" aria-expanded="false" aria-controls="catalog-links">${glyph("catalog")}${tr("Catalog","Catálogo")}${glyph("down")}</button><div id="catalog-links" hidden></div></div>`;
+  function showCatalog(open,refocus=false){
+    const trigger=nav.querySelector(".catalog-toggle"),box=nav.querySelector("#catalog-links");
+    if(!trigger||!box)return;
+    trigger.setAttribute("aria-expanded",String(open));box.hidden=!open;
+    if(refocus)trigger.focus({preventScroll:true});
+  }
+  function hideCatalogOutside(target){
+    if(!target.closest?.(".nav-catalog"))showCatalog(false);
+  }
   const external=' target="_blank" rel="noopener noreferrer"';
   const titleFor = p=>p==="shop"?tr("Official Store","Tienda oficial"):names()[p];
   const href = (key,hash="")=>{
@@ -233,18 +278,29 @@ function shopPages(api, core, startMotion) {
   }
   function themeLabel(){
     const choice=nav.querySelector("[data-appearance]");
-    if(choice)choice.textContent=document.documentElement.dataset.theme==="light"?tr("Dark mode","Modo oscuro"):tr("Light mode","Modo claro");
+    if(choice)choice.innerHTML=glyph("moon")+(document.documentElement.dataset.theme==="light"?tr("Dark mode","Modo oscuro"):tr("Light mode","Modo claro"));
   }
   new MutationObserver(themeLabel).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
   function toggleMenu(open,refocus=false) {
-    closeOptions();
+    closeOptions();showCatalog(false);
     menu.setAttribute("aria-expanded",String(open));
     menu.setAttribute("aria-label",open?tr("Close menu","Cerrar menú"):tr("Open menu","Abrir menú"));
+    menu.querySelector("path").setAttribute("d",open?"M5 5l14 14M19 5 5 19":"M3 5h18M3 12h18M3 19h18");
     header.classList.toggle("pages-open",open);
     if(refocus)menu.focus({preventScroll:true});
   }
-  menu.addEventListener("click",()=>toggleMenu(!header.classList.contains("pages-open")));
+  menu.addEventListener("click",()=>{
+    const open=!header.classList.contains("pages-open");
+    toggleMenu(open);
+    if(open){nav.scrollTop=0;nav.querySelector("a")?.focus({preventScroll:true});}
+  });
   nav.addEventListener("click",e=>{
+    const trigger=e.target.closest(".catalog-toggle");
+    if(trigger){
+      closeOptions();
+      showCatalog(trigger.getAttribute("aria-expanded")!=="true");
+      return;
+    }
     const more=e.target.closest("[data-more]");
     if(more){
       more.setAttribute("aria-expanded",String(more.getAttribute("aria-expanded")!=="true"));
@@ -256,12 +312,21 @@ function shopPages(api, core, startMotion) {
     }else if(e.target.closest("[data-debug-toggle],a"))toggleMenu(false);
   });
   document.addEventListener("keydown",e=>{
+    const disclosure=nav.querySelector('.catalog-toggle[aria-expanded="true"]');
+    if(disclosure&&e.key==="Escape"){e.preventDefault();showCatalog(false,true);return;}
+    if(e.key==="ArrowDown"&&e.target.matches?.(".catalog-toggle")){
+      e.preventDefault();showCatalog(true);nav.querySelector("#catalog-links a")?.focus();return;
+    }
     const more=nav.querySelector('[data-more][aria-expanded="true"]');
     if(e.key==="Escape"&&more){e.preventDefault();closeOptions();more.focus({preventScroll:true});return;}
     if(e.key==="Escape"&&header.classList.contains("pages-open")){e.preventDefault();toggleMenu(false,true);}
   });
-  document.addEventListener("pointerdown",e=>{if(!nav.contains(e.target)&&!menu.contains(e.target))toggleMenu(false);});
+  document.addEventListener("pointerdown",e=>{
+    hideCatalogOutside(e.target);
+    if(!nav.contains(e.target)&&!menu.contains(e.target))toggleMenu(false);
+  });
   document.addEventListener("focusin",e=>{
+    hideCatalogOutside(e.target);
     if(!header.contains(e.target))toggleMenu(false);
     else if(!e.target.closest(".nav-options"))closeOptions();
   });
@@ -335,7 +400,7 @@ function shopPages(api, core, startMotion) {
       $("#status").textContent=tr("Signed out","Sesión cerrada");
     });
     if(account){
-      account.onclick=null;account.href=href("account");account.dataset.pageLink="account";
+      account.onclick=null;account.removeAttribute("target");account.href=href("account");account.dataset.pageLink="account";
       account.setAttribute("aria-label",tr("Account and orders","Cuenta y pedidos"));
       account.querySelector(".acc-txt").textContent=names().account;
     }
@@ -345,16 +410,21 @@ function shopPages(api, core, startMotion) {
     const mark=header.querySelector(".mark");
     mark.href=href("shop");mark.dataset.pageLink="shop";
     nav.setAttribute("aria-label",tr("Main","Principal"));
-    nav.innerHTML=destinations.map(p=>link(p,p==="feedback"?tr("Contact","Contacto"):names()[p],p==="account"?"nav-account":"")).join("")+
+    nav.innerHTML=destinations.map(p=>link(p,glyph(p)+names()[p],p==="account"?"nav-account":"")+(p==="shop"?catalogMenu():"")).join("")+
       '<button type="button" data-appearance></button>'+
       (setup.debugAvailable?'<div class="nav-options"><button type="button" data-more aria-expanded="false" aria-controls="nav-debug" aria-label="'+
         tr("More options","Más opciones")+'"><svg width="22" height="6" viewBox="0 0 22 6" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="2"/><circle cx="11" cy="3" r="2"/><circle cx="19" cy="3" r="2"/></svg></button>'+
         '<button type="button" id="nav-debug" data-debug-toggle>Debug</button></div>':"");
     themeLabel();
     footerNav.setAttribute("aria-label",tr("More at MISIÓN13","Más de MISIÓN13"));
-    footerNav.innerHTML=destinations.map(p=>link(p)).join("");
-    channels();toggleMenu(false);
+    footerNav.innerHTML=destinations.map(p=>link(p)).join("")+policyLinks();
+    channels();toggleMenu(false);syncCatalogLinks();
   }
+  const policyLinks=()=>[
+    ["https://nmx7ht-xp.myshopify.com/policies/shipping-policy",tr("Shipping","Envíos")],
+    ["https://nmx7ht-xp.myshopify.com/policies/refund-policy",tr("Returns","Devoluciones")],
+    ["https://mision13.com/privacy/",tr("Privacy","Privacidad")]
+  ].map(([url,text])=>'<a href="'+url+'"'+external+'>'+text+'</a>').join("");
   const kicker = label=>`<p class="pages-eyebrow">${label}</p>`;
   const lead = (title,sub,section="MISIÓN13")=>`<div class="pages-lead">${kicker(section)}<h1>${title}</h1>${sub?'<p>'+sub+'</p>':""}</div>`;
   function videos() {
@@ -407,43 +477,70 @@ function shopPages(api, core, startMotion) {
       <p class="game-credit">${tr("An independent game by MISIÓN13. We adapted the model, colors and animations of","Juego independiente de MISIÓN13. Adaptamos el modelo, los colores y las animaciones de")} <a href="https://www.lucky13toys.com/"${external}>Dummy 13 v1.0 © 2024 Gabriel Rosiak (soozafone), Lucky 13 Toys</a> · <a href="https://creativecommons.org/licenses/by/4.0/"${external}>CC BY 4.0</a>. ${tr("MISIÓN13 is not affiliated with or endorsed by Lucky 13 Toys.","Lucky 13 Toys no participa en el desarrollo ni patrocina este juego.")}</p>`;
   }
   function faq() {
+    const groups=[tr("Ordering","Compras"),tr("Delivery","Envíos"),tr("After delivery","Después de la entrega"),tr("Figures","Figuras")];
     const answers=[
-      [tr("What comes with Base 13?","¿Qué incluye Base 13?"),
-       tr("The assembled figure comes without a stand. The DIY kit needs assembly and includes a stand and spare hands. Open a pack to see its exact contents.","La figura armada viene lista para posar y no incluye soporte. El kit para armar incluye soporte y manos adicionales. Abre cada paquete para ver su contenido.")],
-      [tr("How does the 5% member discount work?","¿Cómo funciona el 5 % de descuento para miembros?"),
-       tr("Member prices are estimates. Sign in with your eligible Shopify account at checkout to confirm the 5% discount. Seasonal offers have their own end dates.","Los precios para miembros son estimados. Inicia sesión con tu cuenta elegible de Shopify al pagar para confirmar el 5 % de descuento. Las ofertas de temporada tienen su propia fecha de cierre.")],
-      [tr("Can I change my language or currency?","¿Puedo cambiar el idioma o la moneda?"),
-       tr("Open ","Entra en ")+link("account")+tr(" to choose English or Spanish and USD, MXN, EUR, CLP or PEN. You can do this without signing in."," para elegir español o inglés y USD, MXN, EUR, CLP o PEN. Puedes hacerlo sin iniciar sesión.")],
-      [tr("How much will shipping cost?","¿Cuánto cuesta el envío?"),
-       tr("Your cart shows the current free shipping threshold. Shopify confirms the shipping cost, taxes and currency for your address before you pay.","El carrito indica cuánto necesitas para obtener envío gratis. Antes de pagar, Shopify confirma el costo de envío, los impuestos y la moneda según tu dirección.")],
-      [tr("Where can I track an order?","¿Dónde puedo rastrear un pedido?"),
-       tr("Go to ","Ve a ")+link("account")+tr(" and select Order history. Shopify may ask you to sign in with the email used at checkout."," y selecciona Historial de pedidos. Shopify puede pedirte que inicies sesión con el correo que usaste al pagar.")],
-      [tr("Where are my saved figures?","¿Dónde están mis figuras guardadas?"),
-       tr("Open the shop and choose the heart filter. Favorites stay in this browser on this device.","Entra en la tienda y elige el filtro del corazón. Tus favoritos se guardan en este navegador y dispositivo.")]
+      [1,tr("How can I track my order?","¿Cómo rastreo mi pedido?"),
+       tr("Open ","Abre ")+link("account")+tr(" and choose View orders on Shopify. Sign in with the email used at checkout. Select the order to see its status and tracking when the carrier provides it."," y elige Ver pedidos en Shopify. Entra con el correo que usaste al pagar. Elige tu pedido para ver el estado y el rastreo cuando la paquetería lo proporcione.")],
+      [1,tr("How much will shipping cost?","¿Cuánto cuesta el envío?"),
+       tr("Check the estimate in your bag. Enter your delivery address in Shopify for shipping options, rates and taxes before paying. Some international carriers collect import charges separately.","Revisa la estimación en el carrito. Ingresa tu dirección de entrega en Shopify para ver las opciones de envío, los costos y los impuestos antes de pagar. Algunas paqueterías internacionales cobran los gastos de importación por separado.")],
+      [1,tr("When will my figures arrive?","¿Cuándo llegarán mis figuras?"),
+       tr("Timing depends on the item, destination and carrier. Check the delivery estimate at checkout when one is shown. After shipping, use the tracking link in your shipping email or Shopify order. If there is no update, ","El plazo depende del producto, el destino y la paquetería. Revisa la fecha estimada al pagar si aparece. Después del envío, consulta el enlace de rastreo en tu correo o pedido de Shopify. Si no hay novedades, ")+link("feedback",tr("contact us","contáctanos"))+"."],
+      [1,tr("Why is an item missing after I switch markets?","¿Por qué desapareció una figura al cambiar de mercado?"),
+       tr("Some variants can only ship to certain destinations. Check the selected currency and your delivery address. The cart flags items that can’t be checked out so you can still buy available items.","Algunas variantes solo se envían a ciertos destinos. Revisa la moneda y tu dirección de entrega. El carrito señala los artículos no disponibles para que puedas comprar los demás.")],
+      [0,tr("Can I change or cancel my order?","¿Puedo cambiar o cancelar mi pedido?"),
+       tr("Contact us as soon as possible with your order number and the change you need. We’ll check its status. Changes may no longer be possible once preparation or shipping has started.","Escríbenos cuanto antes con el número de pedido y el cambio que necesitas. Revisaremos el estado. Una vez que empiece la preparación o el envío, quizá ya no podamos hacer cambios.")],
+      [0,tr("How does the 5% member discount work?","¿Cómo funciona el descuento del 5 % para miembros?"),
+       tr("The shop displays an estimate. Sign in to the eligible Shopify account at checkout and check the final discount before paying. Seasonal offers have separate end dates.","La tienda muestra una estimación. Al pagar, inicia sesión en la cuenta de Shopify que cumple los requisitos y comprueba el descuento final. Las promociones de temporada tienen sus propias fechas de término.")],
+      [0,tr("Can I choose my currency and language?","¿Puedo elegir la moneda y el idioma?"),
+       tr("Open ","Abre ")+link("account")+tr(" to select English or Spanish and USD, MXN, EUR, CLP or PEN. You can change both while signed out. Shopify uses the delivery address to confirm the market."," para elegir español o inglés y USD, MXN, EUR, CLP o PEN. Puedes cambiar ambos sin iniciar sesión. Shopify confirma el mercado según tu dirección de entrega.")],
+      [0,tr("Where are my saved figures?","¿Dónde veo mis figuras guardadas?"),
+       tr("Tap a heart to save a figure in this browser. Find your list under Catalog → Saved. Clearing site data can erase it.","Toca el corazón para guardar una figura en este navegador. Abre Catálogo → Guardados para ver tu lista. Si borras los datos del sitio, se puede perder.")],
+      [2,tr("What if a figure arrives damaged or a part is missing?","¿Qué hago si la figura llega dañada o le falta una pieza?"),
+       tr("For damage, defects or missing items, ","Si hay daños, defectos o artículos faltantes, ")+link("feedback",tr("contact us","escríbenos"))+tr(" within 30 days of delivery to request a free replacement or full refund. Include the order number and a photo or short video of the issue. Keep faces, addresses and payment details out of the image."," dentro de los 30 días posteriores a la entrega para solicitar un reemplazo sin costo o un reembolso completo. Incluye el número de pedido y una foto o video corto del problema, sin rostros, direcciones ni datos de pago.")],
+      [2,tr("Can I return a figure if I change my mind?","¿Puedo devolver una figura si cambio de opinión?"),
+       tr("Yes. You can return unopened items in their original packaging within 30 days of delivery. Contact us for instructions before shipping anything back. Approved refunds go to your original payment method and usually take 5–10 business days.","Sí. Puedes devolver los artículos sin abrir en su empaque original dentro de los 30 días posteriores a la entrega. Pídenos instrucciones antes de enviarlos. El reembolso aprobado se realiza al método de pago original y suele tardar de 5 a 10 días hábiles.")],
+      [3,tr("Does Base 13 come assembled?","¿Base 13 viene armada?"),
+       tr("The assembled figure comes without a stand. The DIY kit needs assembly and includes a stand and extra hands. Check the selected format and contents before adding it to your bag.","La figura armada está lista para posar y viene sin soporte. El kit para armar incluye soporte y manos adicionales. Revisa la presentación y el contenido antes de agregarla a tu bolsa.")],
+      [3,tr("Can I choose the colors in a bundle?","¿Puedo elegir los colores de un pack?"),
+       tr("Preset packs contain the colors shown in their description. Where a kit lets you mix colors, choose each slot and review the list and total before adding it. Each custom kit is priced individually.","Los packs prediseñados traen los colores de la descripción. Cuando un kit permita combinar colores, elige cada espacio y revisa la lista y el total antes de agregarlo. Cada kit personalizado se cobra por separado.")],
+      [3,tr("How should I pose and care for a figure?","¿Cómo cuido y coloco la figura?"),
+       tr("Hold the parts on both sides of a joint and move it gently. Stop if it resists. Follow the assembly guide, wipe with a soft cloth and keep loose pieces together.","Sujeta las piezas a ambos lados de la articulación y muévela con cuidado. Si se atora, no la fuerces. Sigue la guía de armado, limpia con un paño suave y guarda las piezas sueltas juntas.")],
+      [3,tr("What age is each figure for?","¿Para qué edad es cada figura?"),
+       tr("Check the exact item and the warnings on its packaging with an adult. Age guidance varies by model. Keep small parts away from young children.","Revisa con un adulto el producto y las advertencias del empaque. La edad recomendada varía según el modelo. Mantén las piezas pequeñas fuera del alcance de los niños pequeños.")]
     ];
     return lead(tr("Frequently asked questions","Preguntas frecuentes"),"",tr("Shop help","Ayuda de la tienda"))+
-      '<div class="pages-faq">'+answers.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join("")+'</div>'+
+      `<div class="answer-tools"><label>${glyph("find")}<input type="search" id="answer-search" autocomplete="off" maxlength="80" aria-label="${tr("Search answers","Buscar respuestas")}" placeholder="${tr("Search shipping, returns, colors…","Busca envíos, cambios, colores…")}"></label>
+        <div role="group" aria-label="${tr("Topics","Temas")}">${[tr("All","Todo"),...groups].map((name,i)=>`<button type="button" data-topic="${i-1}" aria-pressed="${!i}">${name}</button>`).join("")}</div>
+        <p class="answer-count" role="status" aria-live="polite"></p></div>
+      <div class="pages-faq">${answers.map(([id,q,a])=>`<details data-answer="${id}"><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>`+
       link("feedback",tr("Still need help? Contact us","¿Necesitas ayuda? Contáctanos")+' →',"pages-more");
   }
-  function contact(clips) {
-    const info = clips ?
-      lead(tr("Fan clips","Clips de fans"),tr("Try out a stop-motion clip from your camera roll. This is a practice form. Entries are closed and no rights are transferred.","Prueba un clip de stop motion de tu galería. Es un formulario de prueba. La convocatoria está cerrada y no cedes ningún derecho."),tr("Community","Comunidad"))+
-      `<div class="pages-aside"><h2>${tr("Need a starting point?","¿Buscas inspiración?")}</h2><p>${tr("Set your phone down, keep the light steady and move one joint a little between frames.","Fija tu teléfono, mantén la luz constante y mueve una articulación un poco entre cada foto.")}</p>${link("videos",tr("Watch the series","Ver la serie")+" →")}</div>`:
-      lead(tr("Help & contact","Ayuda y contacto"),"",tr("Customer support","Atención al cliente"))+api.help.actions();
-    const fields=clips?
-      `<label>${tr("Clip title","Título del clip")}<input autocomplete="off" required maxlength="100" placeholder="${tr("My first stop motion","Mi primer stop motion")}"></label>
-       <label>${tr("Choose a video","Elige un video")}<input type="file" required accept="video/*"></label>
-       <label class="check-row"><input type="checkbox" required>${tr("I own this clip or have permission to use everything in it, including music and the people shown.","El clip es mío o tengo permiso para usar su contenido, incluida la música y la imagen de las personas que aparecen.")}</label>
-       <label class="check-row"><input type="checkbox" required>${tr("I understand this is a test. Any future use of my clip would require separate permission.","Entiendo que es una prueba. Cualquier uso futuro de mi clip requeriría un permiso aparte.")}</label>`:
-      `<label>${tr("Topic","Tema")}<select>${[tr("Store feedback","Opinión sobre la tienda"),tr("Figure suggestion","Sugerencia de figura"),tr("Game feedback","Opinión del juego")].map(t=>'<option>'+t+'</option>').join("")}</select></label>
-       <label>${tr("Message","Mensaje")}<textarea required autocomplete="off" maxlength="1000" rows="5" placeholder="${tr("Use sample text only","Usa solo texto de ejemplo")}"></textarea></label>`;
-    const practice=`<div class="pages-test" role="group" data-local-form aria-labelledby="demo-heading">
-      <h2 id="demo-heading">${tr("Preview only","Solo prueba")}</h2>
-      <p>${tr("Nothing is uploaded, sent or saved. Leave out personal details.","No se sube, envía ni guarda nada. No incluyas datos personales.")}</p>
-      ${fields}<button class="cta" data-local-submit type="button">${clips?tr("Test clip","Probar clip"):tr("Test message","Probar mensaje")}</button>
-      <output aria-live="polite"></output></div>`;
-    if(clips)return `<div class="pages-columns"><div>${info}</div>${practice}</div>`;
-    return `<div class="help-contact">${info}<details class="help-practice"><summary>${tr("Try the feedback form · Preview only","Probar el formulario de opiniones · Solo prueba")}</summary>${practice}</details></div>`;
+  function findAnswers(topic){
+    const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const field=$("#answer-search");
+    if(!field)return;
+    const words=norm(field.value).trim().split(/\s+/),selected=topic?.dataset.topic??$(".answer-tools [aria-pressed=true]")?.dataset.topic;
+    let n=0;
+    for(const chip of content.querySelectorAll("[data-topic]"))chip.setAttribute("aria-pressed",String(chip.dataset.topic===selected));
+    for(const el of content.querySelectorAll("details[data-answer]")){
+      const text=norm(el.textContent);
+      el.hidden=(selected!=="-1"&&selected!==el.dataset.answer)||!words.every(w=>text.includes(w));
+      if(!el.hidden)n++;
+    }
+    $(".answer-count").textContent=n===1?tr("1 answer","1 respuesta"):n?tr(n+" answers",n+" respuestas"):tr("No match. Try another word or contact us below.","Sin resultados. Prueba otra palabra o escríbenos aquí abajo.");
+  }
+  content.addEventListener("input",e=>{if(e.target.id==="answer-search")findAnswers()});
+  function contact(clips){
+    if(!clips)return '<div class="help-contact">'+lead(tr("Help & contact","Ayuda y contacto"),"",tr("Customer support","Atención al cliente"))+api.help.actions()+'</div>';
+    return lead(tr("Fan clips","Clips de fans"),tr("Clip submissions are closed. You can still plan your next stop-motion scene.","Por ahora no recibimos clips. Mientras tanto, prepara tu próxima escena de stop motion."))+
+      `<div class="pages-aside"><h2>${tr("Start with one movement","Empieza con un movimiento")}</h2><p>${tr("Keep the phone still and move one joint a little between frames. Film only your figures and keep names, faces and personal details out of the shot.","Fija tu teléfono y mueve una articulación un poco entre cada foto. Graba solo tus figuras y evita mostrar nombres, rostros o datos personales.")}</p>${link("videos",tr("Watch episodes","Ver episodios")+' →',"pages-more")}</div>`;
+  }
+  function rewards(){
+    return lead(tr("Free figures","Figuras gratis"),tr("Redemption is closed. No gifts can be claimed here yet.","Los canjes están cerrados. Por ahora no puedes reclamar regalos aquí."))+
+      `<div class="pages-faq"><details><summary>${tr("Collectible cards","Tarjetas coleccionables")}</summary><p>${tr("Keep your original cards and codes private. The six-card collection is planned. Scanning a card does not reserve a figure.","Conserva tus tarjetas originales y no compartas los códigos. La colección de seis tarjetas está en preparación. Escanear una tarjeta no reserva una figura.")}</p></details>
+       <details><summary>${tr("A code from our team","Un código de nuestro equipo")}</summary><p>${tr("If you already received a code, reply to the same support conversation for help. Never post your code publicly.","Si ya recibiste un código, responde en la misma conversación con soporte. Nunca publiques tu código.")}</p></details>
+       <details><summary>${tr("Fan clips and game rewards","Clips de fans y recompensas del juego")}</summary><p>${tr("Both programs are in development. We’ll publish eligibility and shipping terms before they open.","Ambos programas están en preparación. Publicaremos los requisitos y condiciones de envío antes de abrirlos.")}</p></details></div>`+
+       link("feedback",tr("Get help","Recibir ayuda")+' →',"pages-more");
   }
   function account() {
     const select = (key,label,options,v)=>`<label>${label}<select id="member-${key}">${options.map(([k,text])=>`<option value="${escape(k)}"${v===k?" selected":""}>${escape(text)}</option>`).join("")}</select></label>`;
@@ -452,11 +549,11 @@ function shopPages(api, core, startMotion) {
       <div class="account-top"><div>${kicker(tr("MISIÓN13 account","Cuenta MISIÓN13"))}<h1 tabindex="-1">${memberName?escape(memberName):tr("Your account","Tu cuenta")}</h1></div>
       ${core.isMember()?`<button type="button" class="pages-quiet" data-member-logout>${tr("Sign out","Cerrar sesión")}</button>`:
         `<div class="account-actions"><button type="button" class="cta" data-member-mode="login">${tr("Sign in","Iniciar sesión")}</button><button class="pages-quiet" type="button" data-member-mode="register">${tr("Create account","Crear cuenta")}</button></div>`}</div>
-      <a class="account-orders" href="${escape(url)}"${external}><div><h2>${tr("Order history","Historial de pedidos")}</h2><p>${tr("View orders and tracking on Shopify","Ver pedidos y seguimiento en Shopify")}</p></div><span aria-hidden="true">↗</span></a>
+      <a class="account-orders" href="${escape(url)}"${external}><div><h2>${tr("Order history","Historial de pedidos")}</h2><p>${tr("View orders on Shopify","Ver pedidos en Shopify")}</p></div><span aria-hidden="true">↗</span></a>
       <div class="account-options">${select("language",tr("Language","Idioma"),[["en","English"],["es","Español"]],lang())}
       ${select("currency",tr("Currency","Moneda"),markets.map(c=>[c,c]),currency())}</div></div>`;
   }
-  const renderers={videos,game,faq,account,"fan-clips":()=>contact(true),feedback:()=>contact(false)};
+  const renderers={videos,game,faq,account,"free-figures":rewards,"fan-clips":()=>contact(true),feedback:()=>contact(false)};
   function announce(page){
     document.dispatchEvent(new CustomEvent("m13:page",{detail:{page,lang:lang()}}));
   }
@@ -474,10 +571,7 @@ function shopPages(api, core, startMotion) {
     if(url.href!==location.href)history.replaceState(history.state,"",url.pathname+url.search+url.hash);
     return page;
   }
-  // The catalog already owns #anime and the product fragments. Its other
-  // customer filters all emit #new, so remember just the visible shelf on
-  // those links. Do not persist owner-only filters or any saved item IDs.
-  const filters=$("#filters"),shelves=["figures","packs","gear","saved"];
+  const filters=$("#filters"),shelves=["figures","packs","gear","anime","saved"];
   // The shared grid uses the same placeholder for an empty wishlist and for
   // no stock. Only invite shoppers to save an item on the Saved tab.
   const grid=$("#grid");
@@ -510,25 +604,184 @@ function shopPages(api, core, startMotion) {
       if(box.top<header.getBoundingClientRect().bottom||box.bottom>window.innerHeight)target.scrollIntoView({block:"center",behavior:"instant"});
     });
   });
+  // Keep the existing catalog's orderability checks, options, prices and event
+  // delegation. Each real item appears once. The only extra tile links to the
+  // built-in preset pack picker and has no independent price or add action.
+  const rackPositions=new Map();
+  const shelfObserver=typeof ResizeObserver==="undefined"?null:new ResizeObserver(entries=>{
+    for(const {target} of entries)if(target.isConnected)measureShelf(target);
+  });
+  const groupLabel=key=>({
+    all:tr("All items","Todo"),featured:tr("Featured","Destacados"),figures:tr("Figures","Figuras"),
+    anime:tr("Legends","Leyendas"),packs:tr("Bundles","Packs"),gear:tr("Accessories","Accesorios"),
+    shadow:tr("Shadow squad","Escuadrón sombra"),saved:tr("Saved","Guardados")
+  })[key];
+  const enabledFilter=id=>Array.from(filters.querySelectorAll("button[data-filter]")).find(b=>b.dataset.filter===id);
+  const viewFor=slug=>slug==="anime"?"legends":slug;
+  const categoryHref=key=>{
+    const u=new URL(href("shop","new"),location.origin);
+    if(key!=="all")u.searchParams.set("collection",viewFor(key));
+    return u.pathname+u.search+u.hash;
+  };
+  let catalogMarkup="";
+  function syncCatalogLinks(){
+    const links=nav.querySelector("#catalog-links");
+    if(!links)return;
+    const items=["all","figures","packs","anime","gear","saved"].filter(id=>enabledFilter(id));
+    const next=items.map(id=>`<a href="${escape(categoryHref(id))}" data-browse="${id}">${groupLabel(id)}${glyph(id==="saved"?"saved":"next")}</a>`).join("");
+    if(next!==catalogMarkup||!links.firstChild){
+      links.innerHTML=next;
+      catalogMarkup=next;
+    }
+  }
+  function visitCategory(key){
+    if(!enabledFilter(key))key="all";
+    const url=categoryHref(key);
+    if(location.pathname+location.search+location.hash!==url){
+      history.replaceState({...history.state,pagesY:window.scrollY},"",location.href);
+      history.pushState({pagesY:0},"",url);
+    }
+    toggleMenu(false);renderPage();
+    catalog.focus({preventScroll:true});
+    catalog.scrollIntoView({block:"start",behavior:"instant"});
+  }
+  function measureShelf(row){
+    const area=row.closest(".catalog-group");
+    if(!area)return;
+    const max=row.scrollWidth-row.clientWidth,pos=row.scrollLeft;
+    area.querySelector("[data-slide=prev]").disabled=pos<2;
+    area.querySelector("[data-slide=next]").disabled=max-pos<2;
+    area.querySelector(".shelf-controls").hidden=max<2;
+    row.tabIndex=max>1?0:-1;
+    area.classList.toggle("has-more",max-pos>1);
+    area.classList.toggle("has-earlier",pos>1);
+    if(row.clientWidth)rackPositions.set(row.id,pos);
+  }
+  function jumpShelf(row,direction){
+    const stops=Array.from(row.children,card=>Math.round(card.getBoundingClientRect().left-row.getBoundingClientRect().left+row.scrollLeft));
+    const stop=direction>0?stops.find(x=>x>row.scrollLeft+4):stops.reverse().find(x=>x<row.scrollLeft-4);
+    row.scrollTo({left:stop??(direction>0?row.scrollWidth:0),behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  }
+  function fillShelf(id,cards){
+    const section=document.createElement("section"),name=groupLabel(id);
+    section.className="catalog-group";section.dataset.shelf=id;
+    const heading="shelf-title-"+id,rowId="shelf-"+id;
+    section.setAttribute("aria-labelledby",heading);
+    section.innerHTML=`<div class="shelf-heading"><h2 id="${heading}">${name}</h2>
+      <div class="shelf-controls" hidden>${["prev","next"].map(nav=>`<button type="button" aria-label="${name} · ${nav==="prev"?tr("Previous","Anterior"):tr("Next","Siguiente")}" aria-controls="${rowId}" data-slide="${nav}">${glyph(nav)}</button>`).join("")}</div></div>
+      <div id="${rowId}" role="group" aria-labelledby="${heading}" class="shelf-items"></div>`;
+    const row=section.querySelector(".shelf-items");
+    row.append(...cards);
+    grid.append(section);
+    row.addEventListener("scroll",()=>measureShelf(row),{passive:true});
+    row.addEventListener("keydown",e=>{
+      if(e.target!==row||!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+      e.preventDefault();
+      if(e.key==="Home"||e.key==="End")row.scrollLeft=e.key==="Home"?0:row.scrollWidth;
+      else jumpShelf(row,e.key==="ArrowRight"?1:-1);
+    });
+    section.querySelectorAll("[data-slide]").forEach(b=>b.addEventListener("click",()=>jumpShelf(row,b.dataset.slide==="next"?1:-1)));
+    row.scrollLeft=rackPositions.get(row.id)||0;
+    measureShelf(row);
+    shelfObserver?.observe(row);
+  }
+  function packShortcut(){
+    const packs=api.byId.get("new-multicolor");
+    if(!packs||!api.lineLimit(packs)||!enabledFilter("packs"))return;
+    const options=packs.choices.filter(v=>v.count&&api.lineLimit(packs,v.code));
+    const sizes=[...new Set(options.map(v=>v.count))].sort((a,b)=>a-b);
+    if(!sizes.length)return;
+    const label=sizes.join(" / ")+tr(" figures"," figuras");
+    const a=document.createElement("a");
+    a.className="bundle-door";a.href=categoryHref("packs");a.dataset.browse="packs";
+    a.innerHTML=`<div class="bundle-thumbnail">${["red","blue","white"].map(c=>`<img width="160" height="180" src="/assets/squad-${c}.jpg" loading="lazy" alt="">`).join("")}</div>
+      <div class="bundle-info"><small>BASE 13</small><strong>${label}</strong><span>${tr("Compare sets and see which colors are included.","Compara los packs y revisa qué colores incluye cada uno.")}</span></div>
+      <b>${tr("Explore bundles","Ver packs")} ${glyph("next")}</b>`;
+    return a;
+  }
+  function arrangeCatalog(){
+    if(grid.querySelector(":scope>.catalog-group"))return;
+    shelfObserver?.disconnect();
+    const active=filters.querySelector('[aria-pressed="true"]');
+    if(!active)return;
+    const currentFilter=active.dataset.filter;
+    const legend=enabledFilter("anime");
+    if(legend)legend.textContent=groupLabel("anime");
+    if(currentFilter==="anime"){
+      const label=$("#heading h2")?.firstChild;
+      if(label?.nodeType===3)label.textContent=groupLabel("anime")+" ";
+    }
+    syncCatalogLinks();
+    filters.setAttribute("aria-label",tr("Catalog filters","Filtros del catálogo"));
+    const cards=Array.from(grid.querySelectorAll(":scope>article"));
+    const browsing=currentFilter==="all"&&cards.length>0&&!core.isDebug();
+    grid.classList.toggle("shelves",browsing);
+    catalog.classList.toggle("catalog-home",browsing);
+    for(const card of cards){
+      const item=api.byId.get(card.id);
+      if(!item)continue;
+      const label=card.querySelector(".desc strong")?.textContent;
+      const add=card.querySelector("button[data-add]");
+      if(label&&add)add.setAttribute("aria-label",add.textContent.trim()+" · "+label+" · "+(card.querySelector(".desc>span")?.textContent||""));
+      if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";
+    }
+    if(!browsing)return;
+    const focused=grid.contains(document.activeElement)?document.activeElement:null;
+    const grouped={featured:[],anime:[],packs:[],shadow:[],gear:[]};
+    for(const card of cards){
+      const item=api.byId.get(card.id);
+      const key=item?.type==="anime"?"anime":item?.type==="packs"?"packs":item?.type==="gear"?"gear":
+        ["new-cloak","new-silver-knight","new-filo-oscuro","new-spider-mech"].includes(card.id)?"shadow":"featured";
+      grouped[key].push(card);
+    }
+    if(!cards.some(c=>c.id==="new-multicolor")){
+      const door=packShortcut();
+      if(door)grouped.packs.unshift(door);
+    }
+    for(const [id,row] of Object.entries(grouped))if(row.length)fillShelf(id,row);
+    if(focused&&focused.isConnected)focused.focus({preventScroll:true});
+  }
+  new MutationObserver(arrangeCatalog).observe(grid,{childList:true});
+  if(!shelfObserver)window.addEventListener("resize",()=>grid.querySelectorAll(".shelf-items").forEach(measureShelf));
+  document.addEventListener("click",e=>{
+    const link=e.target.closest?.("a[data-browse]");
+    if(!link||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+    e.preventDefault();visitCategory(link.dataset.browse);
+  });
+  // Preserve the section URL even when the underlying item renderer resets
+  // the fragment. Existing external #anime and #pack-builder links still work.
+  let restoring=false;
+  function centerFilter(active){
+    if(!active)return;
+    filters.scrollLeft=active.offsetLeft-(filters.clientWidth-active.offsetWidth)/2;
+  }
+  filters.addEventListener("click",e=>{
+    const filter=e.target.closest("button[data-filter]")?.dataset.filter;
+    if(restoring||!filter||!["all",...shelves].includes(filter))return;
+    const url=categoryHref(filter);
+    if(location.pathname+location.search+location.hash!==url){
+      history.replaceState({...history.state,pagesY:window.scrollY},"",location.href);
+      history.pushState({pagesY:window.scrollY},"",url);
+    }
+  });
   window.addEventListener("click",e=>{
     const filter=e.target.closest?.("button[data-filter]")?.dataset.filter;
-    if(!filter||!e.composedPath().includes(filters))return;
-    const url=new URL(location.href);
-    if(shelves.includes(filter))url.searchParams.set("collection",filter);
-    else url.searchParams.delete("collection");
-    if(url.href!==location.href)history.replaceState(history.state,"",url.href);
+    if(restoring||!filter||!e.composedPath().includes(filters)||!["all",...shelves].includes(filter))return;
+    const active=enabledFilter(filter);
+    centerFilter(active);
+    catalog.scrollIntoView({block:"start",behavior:"instant"});
+    history.replaceState({pagesY:window.scrollY},"",categoryHref(filter));
   });
   function restoreShelf(){
     const url=new URL(location.href),key=url.searchParams.get("collection");
     if(dialog.open||url.hash&&!/^#(?:new(?:-.*)?|collection|bag)$/.test(url.hash))return;
-    const target=shelves.includes(key)?key:"all";
-    const button=[...filters.querySelectorAll("button[data-filter]")].find(b=>b.dataset.filter===target);
+    const id=key==="legends"?"anime":key;
+    const target=shelves.includes(id)&&enabledFilter(id)?id:"all", button=enabledFilter(target);
     if(!button||button.getAttribute("aria-pressed")==="true")return;
-    // Reuse the catalog's filtering and stock rules. Preserve the original
-    // fragment and scroll entry when its click handler resets the product URL.
     const prior=history.state;
-    button.click();
-    history.replaceState(prior,"",url.href);
+    restoring=true;
+    try{button.click()}finally{restoring=false;history.replaceState(prior,"",url.href)}
+    centerFilter(enabledFilter(target));
   }
   function renderPage() {
     const page=readPage(), shopping=page==="shop";
@@ -557,7 +810,7 @@ function shopPages(api, core, startMotion) {
       else a.removeAttribute("aria-current");
     }
     const watch=hero.querySelector('a[href="#videos"]');
-    if(watch){watch.href=href("videos");watch.dataset.pageLink="videos";}
+    if(watch){watch.textContent="Videos";watch.href=href("videos");watch.dataset.pageLink="videos";}
     const browse=hero.querySelector('a[href="#new"],a[data-catalog-link]');
     if(browse){browse.href=href("shop","new");browse.dataset.catalogLink="";}
     const label=$("#preview-label");
@@ -566,7 +819,7 @@ function shopPages(api, core, startMotion) {
     const side=$("#sticky-cart");side.setAttribute("aria-label",tr("Shopping cart","Carrito"));
     if(changing)toggleMenu(false);
     current=page;
-    if(shopping&&(changing||!location.hash||location.hash==="#new"))restoreShelf();
+    if(shopping&&(changing||!location.hash||location.hash==="#new"||location.hash.startsWith("#new-")))restoreShelf();
     if(changing&&shopping)measureHeader();
     if(!mounted){mounted=true;fx=startMotion({api,hero,main,catalog,links});}
     if(changing||fx?.locale!==lang())announce(page);
@@ -607,10 +860,15 @@ function shopPages(api, core, startMotion) {
     // A product history transition is handled by the existing hash router.
     const old=current;
     renderPage();
-    if(old!==current){
-      const top=Number.isFinite(e.state?.pagesY)?e.state.pagesY:0;
+    if(old!==current||(!dialog.open&&current==="shop"&&location.hash==="#new")){
       const destination=current;
-      requestAnimationFrame(()=>{if(destination===current)window.scrollTo({top,behavior:"instant"});});
+      requestAnimationFrame(()=>{
+        if(destination!==current||dialog.open)return;
+        if(old===current&&location.hash==="#new")catalog.scrollIntoView({block:"start",behavior:"instant"});
+        else if(Number.isFinite(e.state?.pagesY))window.scrollTo({top:e.state.pagesY,behavior:"instant"});
+        else if(current==="shop"&&location.hash==="#new")catalog.scrollIntoView({block:"start",behavior:"instant"});
+        else window.scrollTo({top:0,behavior:"instant"});
+      });
     }
   });
   // A dialog opened locally pushes a history entry. Its stock close button
@@ -649,29 +907,8 @@ function shopPages(api, core, startMotion) {
       content.querySelectorAll("[data-scene]").forEach(b=>b.setAttribute("aria-pressed",String(b===scene)));
       content.querySelector("figcaption span").textContent=(frames.findIndex(f=>!f.hidden)+1)+" / "+frames.length;
     }
-    const group=e.target.closest("[data-local-submit]")?.closest("[data-local-form]");
-    if(!group)return;
-    e.preventDefault();
-    const fields=[...group.querySelectorAll("input,textarea,select")], output=group.querySelector("output");
-    output.textContent="";
-    for(const el of fields){
-      el.setCustomValidity("");
-      if(el.required && (el.type==="text"||el.type==="textarea")&&!el.value.trim())el.setCustomValidity(tr("Enter some text.","Escribe algo."));
-      if(el.type==="file"&&el.files.length&&!el.files[0].type.startsWith("video/"))el.setCustomValidity(tr("Choose a video.","Elige un video."));
-      if(!el.reportValidity())return;
-    }
-    for(const el of fields) {
-      if(el.type==="checkbox")el.checked=false;
-      else if(el.tagName==="SELECT")el.selectedIndex=0;
-      else el.value="";
-    }
-    output.textContent=tr("Test complete. Nothing was sent or saved.","Prueba completa. No se envió ni guardó nada.");
-  });
-  content.addEventListener("input",e=>{
-    if(e.target.closest("[data-local-form]")){
-      e.target.setCustomValidity("");
-      content.querySelector("output").textContent="";
-    }
+    const topic=e.target.closest("button[data-topic]");
+    if(topic)findAnswers(topic);
   });
   content.addEventListener("change",e=>{
     if(["member-language","member-currency"].includes(e.target.id)){
@@ -679,72 +916,7 @@ function shopPages(api, core, startMotion) {
       requestAnimationFrame(()=>document.getElementById(id)?.focus({preventScroll:true}));
     }
   });
-  // These two prototypes are intentionally separate from purchasable formats.
-  // Selecting a proposed pack must never look like configuring the live line.
-  function labPanel(render, selector, title, description) {
-    return (item,host)=>{
-      render(item,host);
-      const section=host?.querySelector(selector);
-      if(!section)return;
-      const wrap=document.createElement("details"),heading=document.createElement("summary");
-      wrap.className="test-panel";
-      const badge=document.createElement("span");
-      badge.textContent=tr("Test only","Solo prueba");
-      heading.append(badge,document.createTextNode(title()));
-      section.before(wrap);wrap.append(heading,section);
-      const note=section.querySelector(".community-note");
-      if(note)note.textContent=description();
-      // The sample total can scroll right up to the sticky, single-item CTA.
-      // Describe the actual product selection, never the sample's color list.
-      if(selector===".pack-ladder"){
-        const total=section.querySelector(".ladder-total");
-        if(total){
-          const label=document.createElement("strong");
-          label.id="pack-sample-currency";
-          label.textContent=tr("Sample total (USD)","Total de prueba (USD)");
-          total.before(label);
-          total.setAttribute("aria-labelledby",label.id);
-        }
-        const actions=host.querySelector(".actions"),add=actions?.querySelector("button[data-add]");
-        if(add){
-          const prior=add.getAttribute("aria-describedby");
-          const line=document.createElement("div"),tag=document.createElement("b"),selection=document.createElement("span");
-          line.id="pack-bag-note";
-          tag.textContent=tr("Test pack","Pack de prueba");
-          line.append(tag,selection);
-          wrap.addEventListener("toggle",()=>{
-            if(!wrap.open){
-              line.remove();
-              if(prior===null)add.removeAttribute("aria-describedby");
-              else add.setAttribute("aria-describedby",prior);
-              return;
-            }
-            const color=host.querySelector('.sizes button[data-size][aria-pressed="true"]')?.textContent.trim();
-            selection.textContent=tr("Adds 1 ","Agregas 1 ")+item.title[lang()]+(color?" · "+color:"");
-            actions.prepend(line);
-            add.setAttribute("aria-describedby",[prior,line.id].filter(Boolean).join(" "));
-          });
-        }
-      }
-      const text=section.querySelector("textarea");
-      if(text){
-        text.autocomplete="off";
-        text.addEventListener("input",()=>text.setCustomValidity(""));
-        section.addEventListener("click",e=>{
-          if(e.target.closest("[data-local-submit]")&&!text.value.trim()){
-            text.setCustomValidity(tr("Write a test review first.","Escribe una reseña de prueba."));
-          }
-        },true);
-      }
-    };
-  }
-  const mountPackLadder=labPanel(core.mountPackLadder,".pack-ladder",
-    ()=>tr("Try a pack idea (USD)","Prueba un pack (USD)"),
-    ()=>tr("Sample prices in USD. Your choices here do not affect your bag, member discount or checkout.",
-      "Precios de ejemplo en USD. Lo que elijas aquí no cambia tu carrito, descuento de miembro ni total a pagar."));
-  const mountReviews=labPanel(core.mountReviews,".review-preview",
-    ()=>tr("Try a review","Prueba una reseña"),
-    ()=>tr("The example below is fictional. Your test text stays in this browser. Photos are temporary. Leave out personal information.",
-      "El ejemplo de abajo es ficticio. El texto de prueba se guarda en este navegador. Las fotos son temporales. No incluyas datos personales."));
-  return {...core,mountHeader,mountPackLadder,mountReviews,renderBrand(){},renderAccountPage:renderPage};
+  // Only supported formats use the purchase dialog. The old sample review
+  // editor and simulated price ladder have no place in a shopping flow.
+  return {...core,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
 }
