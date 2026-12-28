@@ -4,6 +4,7 @@ import {pageStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy} from "./preview-motion.mjs";
 import {customerTools} from "./shop-client.mjs";
 import {clipLesson,clipIntake} from "./shop-clips-ui.mjs";
+import {cardGallery,redemption} from "./shop-rewards-ui.mjs";
 
 // Only the static contact controls and styles are shared. The preview renderer,
 // experiments and order data never become part of the public help component.
@@ -182,7 +183,8 @@ export function withShopPages(overlay,features={}) {
   if (!overlay?.setup?.canonical || overlay.setup.publicStore) return overlay;
   // Compose trusted functions only. The renderer serializes catalog data
   // separately as escaped JSON. No customer or query values enter script source.
-  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,illustrate:(${armorStudy})}),tools=>(${customerTools})({...tools,clipLesson:(${clipLesson}),clipIntake:${features.clips?`(${clipIntake})`:"null"}}));}`;
+  const addons=`clipLesson:(${clipLesson}),clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
+  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,illustrate:(${armorStudy})}),tools=>(${customerTools})({...tools,${addons}}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
 }
@@ -557,13 +559,7 @@ function shopPages(api, core, startMotion, createTools) {
     if(!clips)return '<div class="help-contact">'+lead(tr("Help & contact","Ayuda y contacto"),"",tr("Customer support","Atención al cliente"))+services.composer()+api.help.actions()+'</div>';
     return services.lesson(link,lead);
   }
-  function rewards(){
-    return lead(tr("Free figures","Figuras gratis"),tr("Redemption is closed. No gifts can be claimed here yet.","Los canjes están cerrados. Por ahora no puedes reclamar regalos aquí."))+
-      `<div class="pages-faq"><details><summary>${tr("Collectible cards","Tarjetas coleccionables")}</summary><p>${tr("Keep your original cards and codes private. The six-card collection is planned. Scanning a card does not reserve a figure.","Conserva tus tarjetas originales y no compartas los códigos. La colección de seis tarjetas está en preparación. Escanear una tarjeta no reserva una figura.")}</p></details>
-       <details><summary>${tr("A code from our team","Un código de nuestro equipo")}</summary><p>${tr("If you already received a code, reply to the same support conversation for help. Never post your code publicly.","Si ya recibiste un código, responde en la misma conversación con soporte. Nunca publiques tu código.")}</p></details>
-       <details><summary>${tr("Fan clips and game rewards","Clips de fans y recompensas del juego")}</summary><p>${tr("Both programs are in development. We’ll publish eligibility and shipping terms before they open.","Ambos programas están en preparación. Publicaremos los requisitos y condiciones de envío antes de abrirlos.")}</p></details></div>`+
-       link("feedback",tr("Get help","Recibir ayuda")+' →',"pages-more");
-  }
+  const rewards=()=>services.rewards(link,lead);
   function account() {
     const select = (key,label,options,v)=>`<label>${label}<select id="member-${key}">${options.map(([k,text])=>`<option value="${escape(k)}"${v===k?" selected":""}>${escape(text)}</option>`).join("")}</select></label>`;
     const url=setup.accountBase+"/"+lang()+"/account";
@@ -860,7 +856,7 @@ function shopPages(api, core, startMotion, createTools) {
   }
   function renderPage() {
     const page=readPage(), shopping=page==="shop";
-    const key=JSON.stringify([page,lang(),currency(),page==="account"||page==="fan-clips"?memberName:""]);
+    const key=JSON.stringify([page,lang(),currency(),page==="account"||page==="fan-clips"||page==="free-figures"?memberName:""]);
     const changing=current!==page;
     // The base sign-in dialog may have just finished returning to #account.
     // Normalize its temporary account view before displaying our own page.

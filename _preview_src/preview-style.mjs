@@ -248,6 +248,29 @@ body[data-page] dialog:has(#panel .product) :is(#close,.actions .wish){min-width
 .pages-aside h2{font-size:18px}
 .pages-aside p{margin:7px 0 12px;font-size:14px}
 .pages-aside a{font-size:14px;line-height:1.6}
+.card-album{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(350px,1fr);align-items:center;gap:clamp(20px,4vw,56px);max-width:1130px;margin:0 0 32px}
+.album-print{isolation:isolate;position:relative;margin:0;min-width:0;touch-action:pan-y pinch-zoom}
+.album-print img,.album-choices img{display:block;aspect-ratio:5/3;width:100%;height:auto;object-fit:contain}
+.album-face{box-shadow:0 12px 25px #0002;border-radius:clamp(12px,2vw,19px);background:#1e1e1d}
+.album-print figcaption{margin-top:16px;display:flex;align-items:center;gap:13px}
+.album-print figcaption span{font:650 13px/1.4 ui-monospace,monospace;letter-spacing:.04em;color:var(--muted)}
+.album-print figcaption strong{font:740 21px/1.25 Chakra,Inter,sans-serif}
+.album-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px;margin:18px 0 0}
+.album-choices button{border:0;min-width:0;background:transparent;padding:0;display:grid;color:var(--ink);align-content:start;gap:9px;cursor:pointer}
+.album-choices button img{border-radius:9px;outline:2px solid transparent;outline-offset:2px;transition:outline-color .14s ease,transform .15s ease}
+.album-choices button:focus-visible{border-radius:8px;outline-offset:6px}
+.album-choices button[aria-pressed=true] img{outline-color:var(--hot)}
+.album-choices button[aria-pressed=true]{color:var(--hot)}
+.album-choices span{font:650 clamp(12px,1vw,14px)/1.4 Inter,system-ui,sans-serif;text-align:center}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){.album-choices button:hover img{transform:translateY(-3px)}}
+.card-rules{margin-bottom:24px;max-width:940px}
+.card-rules p a{white-space:nowrap}
+.gift-panel{margin:32px 0}
+.gift-panel .service-form{margin-top:16px;max-width:620px}
+.gift-panel p,.gift-panel ul{max-width:62ch}
+.gift-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.gift-grid label:only-child{grid-column:1/-1}
+@media(max-width:820px){.card-album{grid-template-columns:minmax(0,1fr);gap:24px;max-width:580px}.album-choices{gap:15px 12px;margin-top:14px}.album-print figcaption{margin-top:10px}.page-sheet .album-side h2{font-size:16px}.album-print figcaption strong{font-size:19px}.gift-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lesson-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);gap:clamp(28px,5vw,72px);align-items:center;max-width:1050px}
 .pose-book{background:radial-gradient(ellipse at 60% 100%,#35252f 0,transparent 80%),#121319;color:#f8fbff;min-width:0;border:1px solid #ffffff25;border-radius:20px;overflow:hidden;padding:clamp(15px,2.6vw,28px);box-shadow:0 12px 30px #0001}
 .pose-top,.pose-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}

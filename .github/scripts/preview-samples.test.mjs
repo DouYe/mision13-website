@@ -402,6 +402,33 @@ test("Clip permissions, picker and uploads require a configured non-QA preview",
   }
 });
 
+test("Six genuine fronts are preview-only. Redemption controls need configuration and a non-QA visit",async()=>{
+  const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),
+    SHOPIFY_CUSTOMER_CLIENT_ID:"local-registered-value",SHOP_REWARD_TERMS:"figures-20261228-1",
+    SHOP_CARD_POLICY:"six-units-delivery-included",SHOP_CREDIT_POLICY:"individual-confirmed-terms"};
+  for(const lang of ["en","es"]){
+    const path=url+root+"?lang="+lang+"&page=free-figures";
+    for(const [address,config,controls] of [[path,env,true],[path+"&qa=1",env,false],[path,{},false],
+      ["https://m13-storefront.internal/?lang="+lang,env,false]]){
+      const html=await (await canonicalWorker.fetch(new Request(address),config,{})).text();
+      const front=address.startsWith(url);
+      assert.equal(new Set([...html.matchAll(/\/assets\/collection-0[1-6]\.webp/g)].map(a=>a[0])).size,front?6:0);
+      const features=unpack(html).setup.services||{};
+      for(const key of ["cards","credit"])assert.equal(!!features[key],controls);
+      for(const marker of ["<div hidden data-reward-zone>","rewards/reserve","rewards/status"])assert.equal(html.includes(marker),controls);
+      if(controls){
+        assert.ok(html.includes(lang==="en"?"Reserve with six cards":"Reservar con seis tarjetas"));
+        assert.ok(html.includes(lang==="en"?"Reserve with a gift code":"Reservar con un código de regalo"));
+        assert.match(html,/aria-labelledby="gift-/);
+      }
+      if(front&&!controls)assert.ok(html.includes(lang==="en"?"Redemption is closed":"Los canjes están cerrados"));
+      assert.doesNotMatch(html,/shop_reward_(?:sources|slots|adults)|SHOP_REWARD_TERMS|SHOP_SERVICE_KEY|\/qr\/[1-6]\b/);
+      assert.ok(!html.includes(env.SHOP_SERVICE_KEY));
+      for(const [,source] of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))assert.doesNotThrow(()=>new Function(source));
+    }
+  }
+});
+
 test("Each English and Spanish review page returns the same real catalog, account and checkout contracts",async()=>{
   for(const [lang,currency] of [["en","USD"],["es","MXN"]]){
     const entry=root+"?lang="+lang+"&currency="+currency;
@@ -635,7 +662,7 @@ test("The preview duel supports phone playback probes and seeking, without expos
   assert.equal(reads,before);
 });
 
-test("The public asset proxy cannot serve the two motion assets or game gallery images",async()=>{
+test("Public asset proxy excludes motion, game gallery and collection card fronts",async()=>{
   const seen=[];
   const env={ASSETS:{async fetch(req){
     seen.push([new URL(req.url).pathname,req.method]);
@@ -643,7 +670,8 @@ test("The public asset proxy cannot serve the two motion assets or game gallery 
   }}};
   const readAsset=(origin,path,method)=>canonicalWorker.fetch(new Request(origin+path,{method}),env,{});
   const proxy="https://m13-storefront.internal",review="https://preview.mision13.com";
-  for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp","/assets/hero-assembly-start.webp","/assets/gray-assembly.webp"]){
+  for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp","/assets/hero-assembly-start.webp","/assets/gray-assembly.webp",
+    ...[1,2,3,4,5,6].map(i=>"/assets/collection-0"+i+".webp")]){
     for(const method of ["GET","HEAD"]){
       const before=seen.length;
       const publicAsset=await readAsset(proxy,path+"?v=1",method);

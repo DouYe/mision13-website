@@ -24,8 +24,8 @@ from pathlib import Path
 MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
 # Private server modules. Never serve these as static files or bind to main.
-REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs")
-SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs")
+REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs")
+SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
 COMPATIBILITY_DATE = "2026-12-14"
 
@@ -101,7 +101,7 @@ MEDIA_REF = re.compile(r"\b(?:catalog/)?assets/[\w./-]+\.(?:ico|png|jpe?g|webp|s
 CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 
 
-def check_copy(raw, opening=False, *, review_worker=False, support=False, clips=False):
+def check_copy(raw, opening=False, *, review_worker=False, support=False, clips=False, rewards=False):
     text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
     for address in CONTACT.findall(text.lower()):
         if not (address == "mision13store@outlook.com" or address.endswith("@mision13.com")):
@@ -146,6 +146,12 @@ def check_copy(raw, opening=False, *, review_worker=False, support=False, clips=
             if text.count(tag) != 1:
                 raise ValueError("Review clip upload controls")
             text = text.replace(tag, "")
+    # Only this gated form can submit private codes via same-origin POST.
+    if rewards:
+        tag = '<form method="post" class="service-form gift-claim" data-reward="${pool}" aria-labelledby="gift-${pool}-title" autocomplete="off">'
+        if text.count(tag) != 1:
+            raise ValueError("Review reward form")
+        text = text.replace(tag, "")
     if re.search(r"""(?ix)
         <\s*form\b | contact\[email\] | \btype\s*=\s*['"]?email\b
         | /discount/ | [?&]discount= | \bM13[A-Z0-9]{10,22}\b
@@ -231,7 +237,7 @@ def collect_assets(root: Path, skip_dirs):
                 raise ValueError("Unexpected preview media location")
             referenced.add(asset)
         for module_name in REVIEW_UI:
-            for asset in MEDIA_REF.findall(check_copy(checked_file(root, root / module_name), support=module_name=="shop-client.mjs", clips=module_name=="shop-clips-ui.mjs")):
+            for asset in MEDIA_REF.findall(check_copy(checked_file(root, root / module_name), support=module_name=="shop-client.mjs", clips=module_name=="shop-clips-ui.mjs", rewards=module_name=="shop-rewards-ui.mjs")):
                 if not asset.startswith("assets/"):
                     raise ValueError("Unexpected presentation media location")
                 referenced.add(asset)

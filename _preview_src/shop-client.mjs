@@ -1,7 +1,7 @@
 // This is serialized into the preview client. Only allowlisted capability
 // flags arrive from the server. Never store an order, clip or support request
 // in browser storage, navigation state, telemetry or the page URL.
-export function customerTools({api,core,content,escape,clipLesson,clipIntake}){
+export function customerTools({api,core,content,escape,clipLesson,clipIntake,cardGallery,redemption}){
   const {tr,lang,currency,setup}=api;
   const flags=setup.services||{},isQA=()=>new URLSearchParams(location.search).has("qa");
   const allowed=key=>flags[key]===true&&!isQA()&&!core.isDebug();
@@ -17,7 +17,12 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake}){
     return payload;
   };
   const intake=allowed("clips")&&clipIntake?clipIntake({tr,lang,content,core,post,currentSignal:()=>controller.signal}):null;
-  let book,stopLesson;
+  const gift=redemption&&(allowed("cards")||allowed("credit"))?redemption({tr,lang,content,core,flags,post,currentSignal:()=>controller.signal}):null;
+  let book,stopLesson,album;
+  function rewards(link,lead){
+    album=cardGallery({tr,link,lead,content,rewardPanel:gift,flags:gift?flags:{}});
+    return album.html();
+  }
   function lesson(link,lead){
     book=clipLesson({tr,link,lead,content,drawIntake:intake?.render});
     return book.html();
@@ -174,10 +179,10 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake}){
     });
   }
   function close(){
-    generation++;controller?.abort();cleanOrders();intake?.clear();stopLesson?.();stopLesson=null;
+    generation++;controller?.abort();cleanOrders();intake?.clear();gift?.clear();stopLesson?.();stopLesson=null;
   }
   function mount(){
-    controller=new AbortController();stopLesson=book?.mount();intake?.mount();
+    controller=new AbortController();stopLesson=book?.mount();intake?.mount();album?.mount();gift?.mount();
     const box=content.querySelector(".order-list");
     if(box)openOrders(box,generation);
     const form=content.querySelector("#support-form");
@@ -190,13 +195,17 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake}){
   window.addEventListener("pageshow",e=>{
     if(e.persisted){
       controller=new AbortController();
-      stopLesson=book?.mount();intake?.mount();
+      stopLesson=book?.mount();intake?.mount();gift?.mount();
       const verify=content.querySelector("[data-order-start]");
       if(verify)verify.disabled=false;
     }
   });
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden&&content.querySelector(".order-list")){generation++;cleanOrders()}
+    if(gift&&content.querySelector("[data-reward-zone]")){
+      if(document.hidden){controller?.abort();gift.clear()}
+      else if(controller?.signal.aborted){controller=new AbortController();gift.mount()}
+    }
   });
-  return {orderPanel,lesson,composer,mount,close};
+  return {orderPanel,lesson,rewards,composer,mount,close};
 }

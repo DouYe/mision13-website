@@ -4,10 +4,11 @@ import {allowedWrite,input,servicesEnabled,failure} from "./shop-core.mjs";
 import {orderReady,orders,finishOrderFlow} from "./shop-orders.mjs";
 import {supportReady,support} from "./shop-support.mjs";
 import {clipsReady,clips} from "./shop-clips.mjs";
+import {rewardModes,rewards} from "./shop-rewards.mjs";
 export const servicePrefix="/api/preview-member/shop/";
 export function shopFeatures(env){
   if(!servicesEnabled(env))return {};
-  return {...(orderReady(env)?{orders:true}:{}),...(supportReady(env)?{contact:true}:{}),...(clipsReady(env)?{clips:true}:{})};
+  return {...(orderReady(env)?{orders:true}:{}),...(supportReady(env)?{contact:true}:{}),...(clipsReady(env)?{clips:true}:{}),...rewardModes(env)};
 }
 export async function shopServices(req,env,ctx){
   try{
@@ -18,6 +19,7 @@ export async function shopServices(req,env,ctx){
     const file=action==="clips/upload";
     if(url.search||!allowedWrite(req,ctx.origin,file?"video/mp4":"application/json"))return failure(403,"origin");
     if(features.clips&&(file||action==="clips/access"||action==="clips/consent"))return await clips(req,env,scope,action);
+    if((features.cards||features.credit)&&["rewards/reserve","rewards/status"].includes(action))return await rewards(req,env,scope,action);
     if(features.orders&&["orders/start","orders/recent","orders/hide"].includes(action)){
       return await orders(req,env,scope,action,await input(req));
     }
