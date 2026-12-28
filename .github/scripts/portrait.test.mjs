@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {motion} from "../../_preview_src/preview-motion.mjs";
+import {motion,motionStyle} from "../../_preview_src/preview-motion.mjs";
 
 // Drive the same entry point as the serialized storefront client. No pixels,
 // timers, server calls, or shopper data are necessary to verify the timeline.
@@ -35,13 +35,26 @@ function fixture({reduce=false,lite=false,red=true}={}){
   const flush=()=>{for(const [k,fn] of pending){pending.delete(k);fn()}};
   const page=page=>handlers["m13:page"]({detail:{page,lang:"en"}});
   page("shop");flush();
-  return {draw,loads,run,media,handlers,dialog,page,img,visible:()=>!!visual&&!visual.hidden,
+  return {draw,loads,run,hinge,media,handlers,dialog,page,img,visible:()=>!!visual&&!visual.hidden,
     match:v=>{red=v;leadCard.mutated();flush()},
     load:()=>{Object.assign(loads[1],{naturalWidth:3072,naturalHeight:2880}).onload();flush()},
     scroll:y=>{win.scrollY=y;handlers.scroll();flush();return Number(hinge.style.getPropertyValue("--built"))},
     flush};
 }
 
+test("The very first pose is available without a request and survives a poster failure",()=>{
+  const t=fixture(), bytes=Buffer.from(motionStyle.match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/)[1],"base64");
+  assert.equal(bytes.toString("ascii",8,12),"WEBP");
+  assert.ok(bytes.length>1000&&bytes.length<4800);
+  assert.ok(t.hinge.classList.contains("is-waiting"));
+  t.loads[0].onerror();t.flush();
+  assert.ok(t.hinge.classList.contains("is-waiting"));
+  t.scroll(220);
+  assert.ok(!t.hinge.classList.contains("is-waiting")&&!t.visible());
+  t.load();assert.ok(!t.visible());
+  t.scroll(0);assert.ok(t.visible());
+  assert.ok(!t.hinge.classList.contains("is-waiting"));
+});
 test("Natural scrolling advances independent poses then shows the actual still and reverses",()=>{
   const t=fixture();
   assert.equal(t.loads.filter(a=>a.src).length,2);

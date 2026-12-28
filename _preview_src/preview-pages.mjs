@@ -863,6 +863,8 @@ function shopPages(api, core, startMotion, createTools) {
       if(mounted&&changing && !dialog.open)main.focus({preventScroll:true});
     }
     document.title="MISIÓN13 · "+titleFor(page);
+    const credit=$("#credit"),note=tr("MISIÓN13 adapted the pose, colors and animation of the Base 13 model.","MISIÓN13 adaptó la pose, los colores y la animación del modelo Base 13.");
+    if(credit&&credit.textContent!==note)credit.textContent=note;
     for(const a of document.querySelectorAll("[data-page-link]")){
       a.href=href(a.dataset.pageLink);
       if(a.dataset.pageLink===page&&!a.classList.contains("mark"))a.setAttribute("aria-current","page");
