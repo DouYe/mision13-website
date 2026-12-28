@@ -2,6 +2,7 @@
 // The contact adapter below also works without the preview router.
 import {pageStyle} from "./preview-style.mjs";
 import {motion, motionStyle} from "./preview-motion.mjs";
+import {customerTools} from "./shop-client.mjs";
 
 // Only the static contact controls and styles are shared. The preview renderer,
 // experiments and order data never become part of the public help component.
@@ -161,13 +162,13 @@ const profiles = [
   {id:"instagram", name:"Instagram", count:["115K","115 mil"], handle:"@mision13oficial", href:"https://www.instagram.com/mision13oficial/"}
 ];
 
-export function withShopPages(overlay) {
+export function withShopPages(overlay,features={}) {
   if (!overlay?.setup?.canonical || overlay.setup.publicStore) return overlay;
   // Compose trusted functions only. The renderer serializes catalog data
   // separately as escaped JSON. No customer or query values enter script source.
-  const client = `api=>{const base=(${overlay.client})((${memberView})(api));return (${shopPages})(api,base,(${motion}));}`;
+  const client = `api=>{const base=(${overlay.client})((${memberView})(api));return (${shopPages})(api,base,(${motion}),(${customerTools}));}`;
   const brand = {...overlay.setup.brand, socials:profiles};
-  return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,heroImage:"/assets/squad-red.jpg",brand}});
+  return withShopHelp({...overlay, client, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
 }
 
 // The shared sign-in handler supplies fields and OAuth. Only the explanatory
@@ -185,13 +186,14 @@ function memberView(api) {
   }};
 }
 
-function shopPages(api, core, startMotion) {
+function shopPages(api, core, startMotion, createTools) {
   const {$,tr,setup,lang,currency,markets,dialog} = api;
   if (setup.publicStore || !setup.canonical) return core;
   const escape = value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;")
     .replaceAll(">","&gt;").replaceAll('"',"&quot;");
   const main = $("main#top"), hero = $(".brand-hero"), catalog = $("#new"), content = $("#brand-sections");
   const header = $("header"),nav = $("#top-nav"),tools = $(".tools"),footer = $("main footer");
+  const services=createTools({api,core,content,escape});
   const links = document.createElement("aside");
   links.className = "channel-ribbon";
   main.insertBefore(links,hero);
@@ -530,7 +532,7 @@ function shopPages(api, core, startMotion) {
   }
   content.addEventListener("input",e=>{if(e.target.id==="answer-search")findAnswers()});
   function contact(clips){
-    if(!clips)return '<div class="help-contact">'+lead(tr("Help & contact","Ayuda y contacto"),"",tr("Customer support","Atención al cliente"))+api.help.actions()+'</div>';
+    if(!clips)return '<div class="help-contact">'+lead(tr("Help & contact","Ayuda y contacto"),"",tr("Customer support","Atención al cliente"))+services.composer()+api.help.actions()+'</div>';
     return lead(tr("Fan clips","Clips de fans"),tr("Clip submissions are closed. You can still plan your next stop-motion scene.","Por ahora no recibimos clips. Mientras tanto, prepara tu próxima escena de stop motion."))+
       `<div class="pages-aside"><h2>${tr("Start with one movement","Empieza con un movimiento")}</h2><p>${tr("Keep the phone still and move one joint a little between frames. Film only your figures and keep names, faces and personal details out of the shot.","Fija tu teléfono y mueve una articulación un poco entre cada foto. Graba solo tus figuras y evita mostrar nombres, rostros o datos personales.")}</p>${link("videos",tr("Watch episodes","Ver episodios")+' →',"pages-more")}</div>`;
   }
@@ -548,6 +550,7 @@ function shopPages(api, core, startMotion) {
       <div class="account-top"><div>${kicker(tr("MISIÓN13 account","Cuenta MISIÓN13"))}<h1 tabindex="-1">${memberName?escape(memberName):tr("Your account","Tu cuenta")}</h1></div>
       ${core.isMember()?`<button type="button" class="pages-quiet" data-member-logout>${tr("Sign out","Cerrar sesión")}</button>`:
         `<div class="account-actions"><button type="button" class="cta" data-member-mode="login">${tr("Sign in","Iniciar sesión")}</button><button class="pages-quiet" type="button" data-member-mode="register">${tr("Create account","Crear cuenta")}</button></div>`}</div>
+      ${services.orderPanel()}
       <a class="account-orders" href="${escape(url)}"${external}><div><h2>${tr("Order history","Historial de pedidos")}</h2><p>${tr("View orders on Shopify","Ver pedidos en Shopify")}</p></div><span aria-hidden="true">↗</span></a>
       <div class="account-options">${select("language",tr("Language","Idioma"),[["en","English"],["es","Español"]],lang())}
       ${select("currency",tr("Currency","Moneda"),markets.map(c=>[c,c]),currency())}</div></div>`;
@@ -797,9 +800,10 @@ function shopPages(api, core, startMotion) {
       $("#sticky-cart").hidden=$("#mobile-cart").hidden=!shopping;
     }
     if(key!==stamp || legacy){
+      services.close();
       if(shopping)content.replaceChildren();
       else content.innerHTML=`<section class="page-sheet page-${page}" aria-label="${escape(names()[page])}">${renderers[page]()}</section>`;
-      stamp=key;
+      stamp=key;services.mount();
       if(mounted&&changing && !dialog.open)main.focus({preventScroll:true});
     }
     document.title="MISIÓN13 · "+titleFor(page);

@@ -24,7 +24,8 @@ from pathlib import Path
 MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
 # Private server modules. Never serve these as static files or bind to main.
-REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs")
+REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs")
+SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
 COMPATIBILITY_DATE = "2026-12-14"
 
@@ -100,7 +101,7 @@ MEDIA_REF = re.compile(r"\b(?:catalog/)?assets/[\w./-]+\.(?:ico|png|jpe?g|webp|s
 CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 
 
-def check_copy(raw, opening=False, *, review_worker=False):
+def check_copy(raw, opening=False, *, review_worker=False, support=False):
     text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
     for address in CONTACT.findall(text.lower()):
         if not (address == "mision13store@outlook.com" or address.endswith("@mision13.com")):
@@ -128,6 +129,14 @@ def check_copy(raw, opening=False, *, review_worker=False):
                     '<input type="email" id="notice-email" inputmode="email" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="email" required aria-describedby="signup-message">'):
             if text.count(tag) != 1:
                 raise ValueError("Review the opening opt-in")
+            text = text.replace(tag, "")
+    # The reviewed contact UI lives only in the preview module. Keep native
+    # submission disabled by CSP; the service enforces a single fixed recipient.
+    if support:
+        for tag in ('<form id="support-form" method="post" class="service-form" autocomplete="off" aria-labelledby="support-heading" novalidate>',
+                    '<input type="email" name="reply" maxlength="254" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required>'):
+            if text.count(tag) != 1:
+                raise ValueError("Review contact field or destination")
             text = text.replace(tag, "")
     if re.search(r"""(?ix)
         <\s*form\b | contact\[email\] | \btype\s*=\s*['"]?email\b
@@ -214,7 +223,7 @@ def collect_assets(root: Path, skip_dirs):
                 raise ValueError("Unexpected preview media location")
             referenced.add(asset)
         for module_name in REVIEW_UI:
-            for asset in MEDIA_REF.findall(check_copy(checked_file(root, root / module_name))):
+            for asset in MEDIA_REF.findall(check_copy(checked_file(root, root / module_name), support=module_name=="shop-client.mjs")):
                 if not asset.startswith("assets/"):
                     raise ValueError("Unexpected presentation media location")
                 referenced.add(asset)
@@ -474,10 +483,11 @@ def prepare_sites(root):
         }
         if preview:
             modules["member-preview.mjs"]=modules["member-preview.mjs"].replace(b"../.github/auth/google-jose.mjs",b"./google-jose.mjs")
-            for name in REVIEW_UI:
+            for name in (*REVIEW_UI, *SHOP_SERVICES):
                 if "/"+name in manifest:
                     raise ValueError("Preview modules must stay server-side")
                 modules[name] = checked_file(src, src/name)
+            modules["shop-orders.mjs"]=modules["shop-orders.mjs"].replace(b"../.github/auth/google-jose.mjs",b"./google-jose.mjs")
         for name in public_modules:
             check_copy(modules[name if preview else "_preview_src/" + name])
         if not preview:

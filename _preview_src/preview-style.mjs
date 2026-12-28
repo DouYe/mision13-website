@@ -248,20 +248,37 @@ body[data-page] dialog:has(#panel .product) :is(#close,.actions .wish){min-width
 .pages-aside h2{font-size:18px}
 .pages-aside p{margin:7px 0 12px;font-size:14px}
 .pages-aside a{font-size:14px;line-height:1.6}
-.pages-test,.account-box{background:var(--surface);border:1px solid var(--border-hi);border-radius:18px;padding:clamp(18px,2.6vw,32px);display:grid;gap:16px;min-width:0}
-.pages-test p,.account-orders p{font-size:14px}
-.pages-test p{margin-top:-8px}
-.pages-test label,.account-options label{display:grid;gap:7px;min-width:0;font-size:14px;font-weight:660;color:var(--ink)}
-.pages-test label.check-row{display:grid;grid-template-columns:20px 1fr;align-items:start;gap:8px;cursor:pointer;line-height:1.5;font-size:13px;color:var(--text);font-weight:470}
-.pages-test input[type=checkbox]{margin:1px 0;accent-color:var(--red);width:18px;height:18px}
-.pages-test :is(input:not([type=checkbox]),textarea,select),.account-options select{
+.service-form,.account-box{background:var(--surface);border:1px solid var(--border-hi);border-radius:18px;padding:clamp(18px,2.6vw,32px);display:grid;gap:16px;min-width:0}
+.service-form p,.account-orders p{font-size:14px}
+.service-form p{margin-top:-8px}
+.service-form label,.account-options label{display:grid;gap:7px;min-width:0;font-size:14px;font-weight:660;color:var(--ink)}
+.service-form label.check-row{display:grid;grid-template-columns:20px 1fr;align-items:start;gap:8px;cursor:pointer;line-height:1.5;font-size:13px;color:var(--text);font-weight:470}
+.service-form input[type=checkbox]{margin:1px 0;accent-color:var(--red);width:18px;height:18px}
+.service-form :is(input:not([type=checkbox]),textarea,select),.account-options select{
   border-radius:10px;background:var(--bg);color:var(--text);min-height:48px;padding:11px;border:1px solid var(--border-hi);
   width:100%;min-width:0;font:470 16px/1.4 Inter,system-ui,sans-serif}
-.pages-test input[type=file]{font-size:13px;padding:6px}
-.pages-test ::file-selector-button{font:650 13px Inter,system-ui,sans-serif;padding:10px 12px;color:var(--ink);background:var(--surface-2);border:1px solid var(--border);border-radius:7px;cursor:pointer}
-.pages-test textarea{resize:vertical}
-.pages-test output{font-size:14px;line-height:1.45;color:var(--green)}
-.pages-test output:empty{display:none}
+.service-form input[type=file]{font-size:13px;padding:6px}
+.service-form ::file-selector-button{font:650 13px Inter,system-ui,sans-serif;padding:10px 12px;color:var(--ink);background:var(--surface-2);border:1px solid var(--border);border-radius:7px;cursor:pointer}
+.service-form textarea{resize:vertical}
+.service-form output{font-size:14px;line-height:1.45;color:var(--green)}
+.service-form output:empty{display:none}
+.service-form [hidden],.order-list [hidden]{display:none!important}
+.service-form [aria-invalid=true]{border-color:var(--hot)!important}
+.service-form p:empty,.order-list p:empty{display:none}
+.service-form a:not(.pages-quiet){color:inherit;text-decoration:underline}
+.service-form [role=status]{font-weight:600;color:var(--ink);margin:0}
+.service-form #contact-error{color:var(--ink);font-weight:650;font-size:14px;line-height:1.5;border-inline-start:3px solid var(--hot);padding-inline-start:9px}
+.service-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.service-actions .pages-quiet{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:10px 15px}
+.service-pair{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;min-width:0}
+.page-feedback{max-width:840px}
+.help-contact .help-actions{margin-top:18px}
+.order-list{display:grid;gap:12px}
+.order-list ol{padding:0;margin:0;list-style:none}
+.order-list li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-block:13px;border-bottom:1px solid var(--border);font-size:14px}
+.order-list li span{color:var(--muted)}
+@media(max-width:560px){.service-pair{grid-template-columns:minmax(0,1fr)}.service-actions>*{width:100%}.order-list li{display:grid}}
+
 .account-box{margin:auto;gap:24px}
 .account-top,.account-actions,.account-orders{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .account-top h1{font:740 clamp(24px,3.4vw,36px)/1.16 Inter,system-ui,sans-serif;letter-spacing:-.04em;text-transform:none;margin:8px 0 0}
