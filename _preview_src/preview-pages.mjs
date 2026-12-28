@@ -1586,7 +1586,7 @@ function shopPages(api, core, startMotion, createTools) {
           still.className="gray-final";still.alt="";still.loading="lazy";still.decoding="async";
           note.className="art-note";note.textContent=tr("3D illustration","Ilustración 3D");
           still.onerror=()=>{delete card.dataset.grayArt;still.remove();note.remove()};
-          still.src="/assets/assembly-gray-final.webp";
+          still.src="/assets/assembly-gray-final.webp?v=2";
           picture.append(still,note);
         }
       }

@@ -412,7 +412,7 @@ export function armorStudy({grid,enabled,schedule,locale}) {
       loaded=true;if(enabled()&&target&&near)schedule();
     };
     sheet.onerror=reject;
-    sheet.src="/assets/gray-assembly.webp?v=1";
+    sheet.src="/assets/gray-assembly.webp?v=2";
   }
   function build(){
     canvas=document.createElement("canvas");canvas.width=320;canvas.height=320;
@@ -438,7 +438,8 @@ export function armorStudy({grid,enabled,schedule,locale}) {
     if(p<.06)deferred=false;
     // When a direct jump opens the shelf, keep the photo. Never replace it
     // halfway through a pass. Scrolling back to the start resets the study.
-    if(p>=1||deferred||rect.top>=window.innerHeight){
+    const still=target.querySelector(".gray-final");
+    if((p>=1&&(!still||still.complete))||deferred||rect.top>=window.innerHeight){
       if(overlay)overlay.hidden=true;
       return;
     }
@@ -556,20 +557,20 @@ export function firstLook({api,leadCard,reduced}){
     if(!frameHeight){finish();return}
     const end=frameHeight/Math.min(1,pw/ph*1.25);
     const initial=Math.min(h*(orientation==="phone" ? .988 : .95),w*ph/pw);
-    const settle=smooth(.43,.915,p);
+    const settle=smooth(.405,.818,p);
     const liveHeight=initial+(end-initial)*settle;
     const liveWidth=liveHeight*pw/ph;
     const x=w*.5+(r.left+r.width*.5-w*.5)*settle;
-    const dest=r.top+r.height*.5-(len-y)*(1-smooth(.49,.89,p));
+    const dest=r.top+r.height*.5-(len-y)*(1-smooth(.41,.805,p));
     const cy=h*.5+(dest-h*.5)*settle;
     if(!complete&&p>.23)late=true;
     if(p<.018)late=false;
     const motion=complete&&!late&&!failed;
     const f=Math.round(Math.min(p/.855,1)*47);
     const finalPhoto=photo.complete&&photo.naturalWidth>0;
-    const mix=motion?Number(p>=.929):smooth(.27,.84,p);
+    const mix=motion?smooth(.883,.929,p):smooth(.27,.84,p);
     const blend=finalPhoto?mix:smooth(.96,1,p);
-    const crop=smooth(.53,.897,p);
+    const crop=smooth(.51,.775,p);
     const edgeX=Math.max(0,(liveWidth-liveHeight*.8)*.5)*crop;
     const edgeY=Math.max(0,(liveHeight-liveWidth*1.25)*.5)*crop;
     done=false;screen.hidden=false;
@@ -593,13 +594,15 @@ export function firstLook({api,leadCard,reduced}){
     host.style.transform="translate3d("+(x-liveWidth/2)+"px,"+(cy-liveHeight/2)+"px,0) scale("+(liveHeight/ph)+")";
     host.style.clipPath="inset("+(edgeY*ph/liveHeight)+"px "+(edgeX*pw/liveWidth)+"px)";
     host.style.opacity=String(1-blend);
-    screen.style.setProperty("--veil",String(1-smooth(.55,.961,p)));
+    // Resolve the framing before revealing any navigation over its edges.
+    // If the sequence could not load, fade the still and the cover together.
+    screen.style.setProperty("--veil",String(motion?1-smooth(.776,.883,p):1-blend));
     screen.style.setProperty("--fade",String(1-smooth(.035,.32,p)));
     screen.style.setProperty("--skip",String((1-.35*smooth(.05,.23,p))*(1-smooth(.52,.69,p))));
     enter.tabIndex=p>.69?-1:0;
     enter.style.pointerEvents=p>.69?"none":"auto";
     // Controls become operable when visible. Keep crossing gestures passive.
-    screen.classList.toggle("release",p>=.80);
+    screen.classList.toggle("release",motion?p>=.838:blend>.35);
   }
   function connect(next,page){
     if(ended)return;
@@ -786,7 +789,7 @@ body[data-page=shop] #shop-lead{position:relative;min-width:0;margin:0 0 clamp(2
 body[data-opening] .pages-skip:focus-visible{z-index:25}
 body[data-opening] .m13-arena-layer{visibility:hidden}
 #shop-lead .picture>.take-hidden{visibility:hidden!important}
-#shop-lead .rig-hinge .picture>img[data-final]{opacity:1;transition:none;filter:none}
+#shop-lead .rig-hinge .picture>img[data-final]{height:96%;max-width:96%;top:-2%;opacity:1;transition:none;filter:none}
 #shop-lead .rig-hinge .picture:has([data-final]):after{display:none}
 #grid [data-gray-art] .picture{position:relative}
 #grid [data-gray-art] .picture .gray-final{position:absolute;inset:0;width:100%;height:100%;max-height:none;margin:0;object-fit:contain;background:#070709;z-index:1;pointer-events:none;transition:none;transform:none}

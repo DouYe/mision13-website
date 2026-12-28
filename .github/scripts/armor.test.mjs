@@ -6,7 +6,9 @@ import {armorStudy} from "../../_preview_src/preview-motion.mjs";
 function fixture({eligible=true,enabled=true,off=false}={}){
   const calls=[],imgs=[];
   let cb,mutate,watching,layer=null,locale="en",top=930,scheduled=0;
+  const still={complete:true};
   const target={getBoundingClientRect:()=>({top,bottom:top+240,width:240,height:240,left:20,right:260}),
+    querySelector:selector=>selector===".gray-final"?still:null,
     append(node){layer=node}};
   const grid={querySelector:s=>s==='[data-gray-art] .card .picture'&&eligible?target:null};
   const win={innerWidth:390,innerHeight:850,scrollY:0};
@@ -21,7 +23,7 @@ function fixture({eligible=true,enabled=true,off=false}={}){
   const s=start({grid,enabled:()=>enabled,schedule:()=>scheduled++,locale:()=>locale});
   if(!s)return null;
   s.sync();
-  return {calls,loaded:()=>!!imgs[0]?.src,view:()=>layer,lang:l=>{locale=l;s.sync()},hooked:()=>!!watching,
+  return {calls,still,loaded:()=>!!imgs[0]?.src,view:()=>layer,lang:l=>{locale=l;s.sync()},hooked:()=>!!watching,
     show:value=>cb([{target,isIntersecting:value}]),
     visit:(y,t)=>{win.scrollY=y;top=t;s.draw()},
     active:v=>{enabled=v;s.sync()},sku:v=>{eligible=v;mutate()},
@@ -62,4 +64,11 @@ test("An invalid sheet or an image error leaves the original card untouched",()=
     if(mode==="fetch")t.error();else t.load(300);
     t.sku(true);assert.equal(t.view(),null);assert.equal(t.hooked(),false);
   }
+});
+test("A slow Clone 8 still keeps the same final frame until the card is ready",()=>{
+  const t=fixture();t.still.complete=false;t.show(true);
+  t.visit(200,837);t.load();t.visit(670,362);
+  assert.equal(t.calls.at(-1),39);assert.equal(t.view().hidden,false);
+  t.still.complete=true;t.visit(673,359);
+  assert.ok(t.view().hidden);
 });

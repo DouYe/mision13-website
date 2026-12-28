@@ -47,7 +47,7 @@ test("The opening joins the actual lead card at the same center and scale on bot
     [768,1024,3072,2880,384,480,"classic"],[1280,800,4032,3200,672,400,"wide"]]){
     const t=visit({width,height});t.load(w,h);
     assert.equal(t.stage.dataset.shape,mode);assert.equal(t.images.length,2);
-    for(const p of [.25,.5,.75,.925]){
+    for(const p of [.25,.5,.75,.88]){
       t.scroll(p);
       assert.equal(t.photo.classList.contains("take-hidden"),true);
       const frame=Math.round(Math.min(1,p/.855)*47),cols=w/fw;
@@ -58,6 +58,8 @@ test("The opening joins the actual lead card at the same center and scale on bot
     assert.ok(Math.abs(x+s*fw/2-r.left-r.width/2)<.1);
     assert.ok(Math.abs(y+s*fh/2-r.top-r.height/2)<.1);
     assert.ok(Math.abs(Math.min(s*fw,s*fh*.8)-r.width)<.1);
+    t.scroll(.906);assert.ok(Math.abs(+t.host.style.opacity-.5)<.001);
+    assert.equal(t.stage.style["--veil"],"0");assert.ok(!t.photo.classList.contains("take-hidden"));
     t.scroll(.94);assert.equal(t.host.style.opacity,"0");assert.ok(!t.photo.classList.contains("take-hidden"));
     t.scroll(1.3);assert.ok(t.stage.hidden);
     t.scroll(.20);assert.ok(!t.stage.hidden);assert.equal(t.host.style.opacity,"1");
@@ -68,6 +70,23 @@ test("Direct arrivals, data-saving mode and restored scroll skip all opening dow
   for(const opt of [{link:"#new"},{link:"#new-squad-base/blue"},{link:"#bag"},{link:"#help"},
     {link:"?page=account"},{link:"?collection=saved"},{initial:320},{reduce:true}]){
     const t=visit(opt);assert.equal(t.stage,undefined);assert.equal(t.images.length,0);
+  }
+});
+test("The phone menu only returns once the figure is inside its footprint",()=>{
+  for(const [width,height] of [[320,650],[360,800],[390,844],[430,932]]){
+    const t=visit({width,height});t.load();
+    t.scroll(.75);
+    assert.equal(t.stage.style["--veil"],"1");
+    assert.ok(!t.stage.classList.contains("release"));
+    t.scroll(.85);
+    assert.ok(+t.stage.style["--veil"]<.3&&+t.stage.style["--veil"]>.15);
+    assert.ok(t.stage.classList.contains("release"));
+    const [,y,s]=t.host.style.transform.match(/translate3d\([-\.\d]+px,([-.\d]+)px,0\) scale\(([.\d]+)\)/).map(Number);
+    assert.ok(Math.abs(y+s*105-t.photo.getBoundingClientRect().top)<.1);
+    t.scroll(.925);assert.equal(t.stage.style["--veil"],"0");
+    t.scroll(.25);assert.equal(t.stage.style["--veil"],"1");
+    const late=visit({width,height});late.scroll(.55);late.load();
+    assert.equal(late.stage.style["--veil"],late.host.style.opacity);
   }
 });
 test("Keyboard access, an explicit skip and an in-place product dialog preserve navigation",()=>{
