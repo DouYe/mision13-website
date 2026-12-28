@@ -529,8 +529,10 @@ test("The redesigned shop uses the scroll assembly, with no active duel or stati
   assert.deepEqual(sources(resp),["media-src "+url+"/assets/hero-duel.mp4"]);
   assert.doesNotMatch(html,/Pausar el duelo|Play the duel|m13-clash-camera|m13-film-toggle|hero-clash\.jpg|hero-duel\.mp4/);
   assert.match(html,/hero-assembly\.webp/);
+  assert.match(html,/hero-assembly-start\.webp/);
   assert.match(html,/navigator\.connection\?\.saveData/);
-  assert.match(html,/toggleStudy/);
+  assert.match(html,/function presentFirst\(cards,browsing\)/);
+  assert.doesNotMatch(html,/toggleStudy|m13-rig-stage|m13-rig-camera|m13-part\b/);
   assert.match(html,/prefers-reduced-motion: reduce/);
   const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
   assert.deepEqual(sources(live),[]);
@@ -543,9 +545,14 @@ test("The redesigned shop uses the scroll assembly, with no active duel or stati
   const tracks=mp4.subarray(0,mp4.indexOf("mdat"));
   assert.ok(tracks.includes("vide")&&!tracks.includes("soun"));
   assert.equal(atlas.toString("ascii",8,12),"WEBP");
-  assert.equal(atlas.toString("ascii",12,16),"VP8X");
-  assert.equal(atlas.readUIntLE(24,3)+1,7*360);
-  assert.equal(atlas.readUIntLE(27,3)+1,6*360);
+  // 48 separate 384 × 480 camera poses on an opaque backdrop.
+  assert.equal(atlas.toString("ascii",12,16),"VP8 ");
+  assert.equal(atlas.readUInt16LE(26)&0x3fff,8*384);
+  assert.equal(atlas.readUInt16LE(28)&0x3fff,6*480);
+  const poster=media("hero-assembly-start.webp");
+  assert.ok(poster.length<30000);
+  assert.equal(poster.readUInt16LE(26)&0x3fff,384);
+  assert.equal(poster.readUInt16LE(28)&0x3fff,480);
 });
 
 test("The preview duel supports phone playback probes and seeking, without exposing it on the shop",async()=>{
@@ -610,7 +617,7 @@ test("The public asset proxy cannot serve the two motion assets or game gallery 
   }}};
   const readAsset=(origin,path,method)=>canonicalWorker.fetch(new Request(origin+path,{method}),env,{});
   const proxy="https://m13-storefront.internal",review="https://preview.mision13.com";
-  for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp"]){
+  for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp","/assets/hero-assembly-start.webp"]){
     for(const method of ["GET","HEAD"]){
       const before=seen.length;
       const publicAsset=await readAsset(proxy,path+"?v=1",method);
@@ -636,9 +643,10 @@ test("Arena artwork has no alternative product mappings, network calls, or prici
   assert.match(source,/requestAssembly/);
   assert.match(source,/prefers-reduced-motion: reduce/);
   assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|sendBeacon|\.postMessage\(|new WebSocket|localStorage|sessionStorage|data-add=|try\/shopify|sku=|data-sku|discount=|price\s*[:=]|[2-9]\d\dv[hwb]/i);
-  const references=[...source.matchAll(/url\(#([a-z\d-]+)\)/gi)];
-  assert.ok(references.length>8);
-  for(const [,id] of references)assert.ok(source.includes('id="'+id+'"'),"Missing paint "+id);
+  assert.match(source,/photo\.complete&&photo\.naturalWidth>0/);
+  assert.match(source,/paint\.hidden=!art\|\|blend===1/);
+  assert.doesNotMatch(source,/addEventListener\(["'](?:wheel|touchmove)["']|preventDefault\(|scrollTo\(/);
+  assert.match(source,/getBoundingClientRect\(\)/);
 });
 
 test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, and zero sourcing or admin leaks",async()=>{

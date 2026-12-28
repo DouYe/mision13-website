@@ -1938,7 +1938,7 @@ export default {
     // The public shop forwards /shop-assets/ to this Worker's asset binding.
     if(url.pathname===heroFilm&&(url.origin!==reviewHost||!["GET","HEAD"].includes(req.method)))return denyReview();
     // Keep the new preview gallery out of that proxy, including direct URLs.
-    if(url.origin!==reviewHost&&/^\/assets\/(?:game-(?:action|figure|upgrades)\.png|hero-assembly\.webp)$/i.test(url.pathname))return denyReview();
+    if(url.origin!==reviewHost&&/^\/assets\/(?:game-(?:action|figure|upgrades)\.png|hero-assembly(?:-start)?\.webp)$/i.test(url.pathname))return denyReview();
     if(url.origin===publicShopOrigin)return publicShop(req,env,url);
     if(url.origin===reviewHost&&debugOps){
       if(url.pathname.startsWith(servicePrefix))return shopServices(req,env,{origin:reviewHost,path:reviewPath});

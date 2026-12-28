@@ -197,6 +197,11 @@ function shopPages(api, core, startMotion, createTools) {
   const links = document.createElement("aside");
   links.className = "channel-ribbon";
   main.insertBefore(links,hero);
+  // A single product entry. Its image, chosen option, price and cart controls
+  // come from the catalog renderer on every change of market or selection.
+  const leadCard=document.createElement("section");
+  leadCard.id="shop-lead";leadCard.hidden=true;
+  main.insertBefore(leadCard,catalog);
   main.tabIndex = -1;
   const menu = document.createElement("button");
   menu.id="pages-toggle"; menu.type="button";
@@ -347,6 +352,7 @@ function shopPages(api, core, startMotion, createTools) {
   }
   function measureHeader(){
     headerHeight=header.getBoundingClientRect().height;
+    leadCard.style.setProperty("--head-gap",Math.ceil(headerHeight)+"px");
     promoHeight=promo.getBoundingClientRect().height;
     dockCart();
   }
@@ -701,6 +707,51 @@ function shopPages(api, core, startMotion, createTools) {
       <b>${tr("Explore bundles","Ver packs")} ${glyph("next")}</b>`;
     return a;
   }
+  function presentFirst(cards,browsing){
+    const first=browsing?cards.find(c=>c.id===setup.baseId)||cards.find(c=>c.id==="new-figure-kit"||c.id==="new-multicolor"):null;
+    const anchor=first?.id;
+    const open=first&&first.querySelector("button.card[data-detail]");
+    const photo=open?.querySelector(".picture > img, .picture > .trio-pics");
+    const title=open?.querySelector(".desc strong");
+    const buy=first&&first.querySelector("button[data-add]:not(:disabled)");
+    const save=first&&first.querySelector("button[data-wish]");
+    const prev=leadCard.querySelector("button:focus,a:focus");
+    const focus=prev?.classList.contains("wish")?".wish":prev?.classList.contains("card")?".card":prev?.hasAttribute("data-add")?"[data-add]":prev?.classList.contains("lead-options")?".lead-options":null;
+    leadCard.replaceChildren();leadCard.hidden=true;
+    if(!photo||!title||!save||!buy||open.dataset.detail!==anchor||!buy.dataset.add.startsWith(anchor+"~"))return;
+    cards.splice(cards.indexOf(first),1);
+    const copy=open.querySelector(".desc"),tile=first.querySelector(".tile");
+    const heading=document.createElement("h1");
+    heading.id="lead-title";heading.textContent=title.textContent;
+    title.replaceWith(heading);
+    const selection=copy.querySelector(":scope > span")?.textContent||"";
+    const built=anchor===setup.baseId;
+    const scene=built&&buy.dataset.add===anchor+"~red"&&photo.getAttribute("src")==="/assets/squad-red.jpg";
+    const detail=copy.querySelector(":scope > span");
+    const contents=built?tr("No stand included","Sin soporte"):anchor==="new-figure-kit"?tr("Stand included","Con soporte"):"";
+    if(detail&&contents)detail.append(" · "+contents);
+    const details=anchor==="new-multicolor"?tr("Bundle options","Ver opciones"):tr("Details & colors","Detalles y colores");
+    open.setAttribute("aria-label",[details,heading.textContent,selection,contents].filter(Boolean).join(" · "));
+    if(photo.tagName==="IMG"){photo.loading="eager";photo.fetchPriority="high"}
+    const run=document.createElement("div");run.className="rig-run";
+    const mount=document.createElement("div");mount.className="rig-hinge";
+    const caption=document.createElement("div");caption.className="rig-caption";caption.setAttribute("aria-hidden","true");
+    caption.innerHTML=`<span>${tr("Scroll to assemble","Desliza para armar")} <i>↓</i></span><span>${tr("Product photo","Foto del producto")}</span><b></b>`;
+    mount.append(open,save,caption);run.append(mount);
+    const sheet=document.createElement("div");sheet.className="lead-offer";
+    const options=document.createElement("button");
+    options.type="button";options.className="lead-options";options.dataset.detail=anchor;
+    options.innerHTML=details+" "+glyph("next");
+    sheet.append(copy,options,tile);
+    first.replaceChildren(run,sheet);
+    const top=document.createElement("div");top.className="lead-jump";
+    top.innerHTML=`<b>${groupLabel("featured")}</b><a data-browse="all" href="${escape(categoryHref("all"))}">${tr("Browse all","Ver catálogo")} ${glyph("next")}</a>`;
+    leadCard.setAttribute("aria-labelledby","lead-title");
+    leadCard.append(top,first);
+    leadCard.hidden=false;
+    if(scene)run.dataset.portrait="base";
+    if(focus&&!dialog.open&&current==="shop")leadCard.querySelector(focus)?.focus({preventScroll:true});
+  }
   function arrangeCatalog(){
     if(grid.querySelector(":scope>.catalog-group"))return;
     shelfObserver?.disconnect();
@@ -727,6 +778,7 @@ function shopPages(api, core, startMotion, createTools) {
       if(label&&add)add.setAttribute("aria-label",add.textContent.trim()+" · "+label+" · "+(card.querySelector(".desc>span")?.textContent||""));
       if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";
     }
+    presentFirst(cards,browsing);
     if(!browsing)return;
     const focused=grid.contains(document.activeElement)?document.activeElement:null;
     const grouped={featured:[],anime:[],packs:[],shadow:[],gear:[]};
@@ -741,9 +793,13 @@ function shopPages(api, core, startMotion, createTools) {
       if(door)grouped.packs.unshift(door);
     }
     for(const [id,row] of Object.entries(grouped))if(row.length)fillShelf(id,row);
+    // Do not process our own card moves as a new list. This also handles a
+    // region with a single available figure and no remaining horizontal rows.
+    catalogUpdates.takeRecords();
     if(focused&&focused.isConnected)focused.focus({preventScroll:true});
   }
-  new MutationObserver(arrangeCatalog).observe(grid,{childList:true});
+  const catalogUpdates=new MutationObserver(arrangeCatalog);
+  catalogUpdates.observe(grid,{childList:true});
   if(!shelfObserver)window.addEventListener("resize",()=>grid.querySelectorAll(".shelf-items").forEach(measureShelf));
   document.addEventListener("click",e=>{
     const link=e.target.closest?.("a[data-browse]");
@@ -824,7 +880,7 @@ function shopPages(api, core, startMotion, createTools) {
     current=page;
     if(shopping&&(changing||!location.hash||location.hash==="#new"||location.hash.startsWith("#new-")))restoreShelf();
     if(changing&&shopping)measureHeader();
-    if(!mounted){mounted=true;fx=startMotion({api,hero,main,catalog,links});}
+    if(!mounted){mounted=true;fx=startMotion({api,main,leadCard});}
     if(changing||fx?.locale!==lang())announce(page);
     return false;
   }
