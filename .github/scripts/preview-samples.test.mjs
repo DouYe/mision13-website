@@ -362,6 +362,36 @@ const canonicalMod=await import(code(read("worker.js").replace("./first-drop.mjs
   .replace("/* DROP01_DEBUG_OPS */ null",JSON.stringify(dbgOpsFixture))
   .replace('/* DROP01_DEBUG_HASH */ ""',JSON.stringify(dbgHash))));
 const canonicalWorker=canonicalMod.default;
+test("Only the preview shopper shell negotiates automatic gzip for browsers that explicitly accept it",async()=>{
+  const path=url+root+"?lang=es&currency=MXN&qa=1";
+  const send=async(header,cf,method="GET",where=path)=>{
+    const req=new Request(where,{method,headers:header?{"Accept-Encoding":header}:{}});
+    if(cf!==undefined)Object.defineProperty(req,"cf",{value:{clientAcceptEncoding:cf}});
+    return canonicalWorker.fetch(req,{},{});
+  };
+  for(const field of ["gzip","GZip, deflate, br, zstd","br, gzip;q=0.6","gzip ; q=1.000"]){
+    const r=await send(field);
+    assert.equal(r.headers.get("Content-Encoding"),"gzip");
+    assert.equal(r.headers.get("Vary"),"Cookie, Accept-Encoding");
+    assert.match(r.headers.get("Cache-Control"),/private, no-store, no-transform/);
+    const body=await r.text();
+    assert.equal(unpack(body).currency,"MXN");
+    assert.equal(unpack(body).setup.owner,false);
+    assert.ok(r.headers.get("Content-Security-Policy").includes("'nonce-"+body.match(/<script nonce="([^"]+)"/)[1]+"'"));
+  }
+  for(const field of ["","br","identity","*","gzip;q=0","xgzip","gzip;q=0.000","gzip;q=2","gzip;q=0,gzip","gzip,"+"a".repeat(513)]){
+    const r=await send(field);
+    assert.equal(r.headers.get("Content-Encoding"),null,field);
+    assert.equal(r.headers.get("Vary"),"Cookie, Accept-Encoding");
+  }
+  assert.equal((await send("br,gzip","identity")).headers.get("Content-Encoding"),null);
+  assert.equal((await send("br,gzip","")).headers.get("Content-Encoding"),null);
+  assert.equal((await send("br","gzip")).headers.get("Content-Encoding"),"gzip");
+  for(const r of [await send("gzip",undefined,"HEAD"),await send("gzip",undefined,"GET","https://m13-storefront.internal/"),
+    await get(primary,"/",{"Accept-Encoding":"gzip"}),await get(canonicalWorker,root+"/try/debug-data",{"Accept-Encoding":"gzip"})]){
+    assert.equal(r.headers.get("Content-Encoding"),null);
+  }
+});
 
 test("Only prepared preview services get explicit capability flags. QA and live stay closed",async()=>{
   const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),

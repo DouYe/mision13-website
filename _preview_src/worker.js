@@ -1782,6 +1782,21 @@ async function previewFilm(req,env){
   headers.set("Content-Length",String(end-start+1));
   return new Response(new Uint8Array(data,start,end-start+1),{status:206,headers});
 }
+// Only the customer catalog shell is eligible. It contains escaped catalog
+// data and a fresh nonce. Account state is fetched separately. Use the actual
+// browser's encoding preference, not a normalized edge-to-origin header.
+// Workers encodes the uncompressed string on the way out. Keep no-transform
+// so intermediary rewrites cannot change scripts, links or styles.
+function catalogDelivery(req,setup){
+  if(!setup?.canonical||setup.owner||req.method!=="GET")return {};
+  const headers={Vary:"Cookie, Accept-Encoding"};
+  const accept=req.cf?.clientAcceptEncoding??req.headers.get("Accept-Encoding")??"";
+  if(accept.length>512)return headers;
+  const list=accept.split(",").map(v=>v.trim()).filter(v=>/^gzip\b/i.test(v));
+  if(list.length===1&&/^gzip(?:\s*;\s*q\s*=\s*(?:1(?:\.0{0,3})?|0\.(?=\d*[1-9])\d{1,3}))?$/i.test(list[0]))
+    headers["Content-Encoding"]="gzip";
+  return headers;
+}
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
@@ -1797,7 +1812,7 @@ async function previewHome(req,env,url) {
     const dbgBase=reviewHost+(reviewPath||"");
     const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":"")):"'none'";
     return new Response(html, {headers:{
-      ...reviewHeaders, "Content-Type":"text/html; charset=utf-8",
+      ...reviewHeaders,...catalogDelivery(req,pages?.setup), "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
       "Permissions-Policy":"geolocation=(), camera=(), microphone=()",
       "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data: "+shopBase+"/cdn/shop/files/; "+(overlay?.setup.canonical?"media-src "+reviewHost+heroFilm+"; ":"")+"font-src 'self'; connect-src "+connectSrc+"; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
