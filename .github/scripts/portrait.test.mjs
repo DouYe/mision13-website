@@ -1,94 +1,99 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import {motion,motionStyle} from "../../_preview_src/preview-motion.mjs";
+import {motion,motionStyle,firstLook} from "../../_preview_src/preview-motion.mjs";
 
-// Drive the same entry point as the serialized storefront client. No pixels,
-// timers, server calls, or shopper data are necessary to verify the timeline.
+// Run the same two serialized functions as the storefront. Both subscribe to
+// normal scroll events. Nothing in this fixture can access a shopper or network.
 function fixture({reduce=false,lite=false,red=true}={}){
-  const handlers={},loads=[],pending=new Map(),draw=[];
-  let n=0,visual=null;
-  const node=more=>{
-    const names=new Set(),style=new Map();
-    return {classList:{add:a=>names.add(a),remove:(...ns)=>ns.forEach(a=>names.delete(a)),toggle:(a,b)=>b?names.add(a):names.delete(a),contains:k=>names.has(k)},
-      style:{setProperty:(k,v)=>style.set(k,v),getPropertyValue:k=>style.get(k),removeProperty:k=>style.delete(k)},
-      addEventListener:(name,cb)=>{handlers[name]=cb},setAttribute(){},...more}
-  };
-  const media=node({matches:reduce});
-  const win=node({matchMedia:()=>media,scrollY:0});
-  const img=node({complete:true,naturalWidth:640});
-  const picture=node({querySelector:()=>img,append:x=>{visual=x}});
-  const hinge=node({offsetHeight:452,querySelector:()=>picture});
-  const run=node({querySelector:()=>hinge,getBoundingClientRect:()=>({top:206-win.scrollY,height:502,bottom:708-win.scrollY})});
+  const handlers=new Map(),images=[],pending=new Map(),draw=[];
+  let id=0,stage,space,canvas,hero,poster,focused;
+  function trigger(name,event={}){
+    for(const cb of [...(handlers.get(name)||[])])cb(event);
+  }
+  function node(extra={}){
+    const names=new Set(),attrs=new Map();
+    const el={
+      classList:{add:k=>names.add(k),remove:k=>names.delete(k),toggle:(k,b)=>b?names.add(k):names.delete(k),contains:k=>names.has(k)},
+      style:{setProperty(k,v){this[k]=v}},dataset:{},children:[],
+      addEventListener(name,fn){if(!handlers.has(name))handlers.set(name,new Set());handlers.get(name).add(fn)},
+      removeEventListener(name,fn){handlers.get(name)?.delete(fn)},
+      setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),hasAttribute:k=>attrs.has(k),
+      remove(){this.removed=true},focus(){focused=el},append(...a){this.children.push(...a)},prepend(a){this.firstChild=a},
+      querySelector:()=>({getContext:()=>null}),
+      getContext:()=>({canvas:el,fillRect(){},setTransform(){},globalAlpha:1,drawImage(img,...args){
+        if(el===canvas)draw.push([img===photo?"photo":img.src||"composite",...args]);
+      }}),...extra};
+    return el;
+  }
+  const promo=node({before(d,s){space=d;stage=s;space.offsetHeight=800;hero=s.children[0];canvas=hero.children[0]},scrollIntoView(){}});
+  const media=node({matches:reduce}),win=node({matchMedia:()=>media,scrollY:0,innerHeight:860});
+  const photo=node({complete:true,naturalWidth:640,dataset:{final:"red"},
+    after(layer){poster=layer},getBoundingClientRect:()=>({top:937-win.scrollY,width:352,height:440,left:16})});
+  const card=node({querySelector:()=>photo}),run=node({querySelector:()=>card});
   const leadCard=node({querySelector:()=>red?run:null});
-  leadCard.style.setProperty("--head-gap","56px");
-  const ctx={drawImage:(src,x,y,w,h)=>draw.push([src.src,x,y,w,h])};
-  const doc=node({createElement:name=>name==="canvas"?node({getContext:()=>ctx,remove:()=>{visual=null}}):node({querySelector:()=>({getContext:()=>null})})});
+  const doc=node({body:node(),documentElement:{clientWidth:384},getElementById:()=>promo,createElement:()=>node()});
   class Observer{constructor(fn){this.fn=fn}observe(el){el.mutated=this.fn}}
-  const dialog=node({open:false});
-  const main=node({before(){},querySelector:()=>node()});
-  const env={window:win,navigator:{connection:{saveData:lite}},document:doc,
-    Image:class{constructor(){loads.push(this)}},MutationObserver:Observer,
-    requestAnimationFrame:fn=>{pending.set(++n,fn);return n},cancelAnimationFrame:k=>pending.delete(k)};
-  const start=runInNewContext("("+motion.toString()+")",env);
-  start({api:{dialog},main,leadCard});
-  const flush=()=>{for(const [k,fn] of pending){pending.delete(k);fn()}};
-  const page=page=>handlers["m13:page"]({detail:{page,lang:"en"}});
-  page("shop");flush();
-  return {draw,loads,run,hinge,media,handlers,dialog,page,img,visible:()=>!!visual&&!visual.hidden,
+  const dialog=node({open:false}),main=node({before(){},querySelector:()=>node()});
+  const env={window:win,navigator:{connection:{saveData:lite}},document:doc,location:new URL("https://example.org/shop"),URL,atob,
+    Image:class{constructor(){this.style={};images.push(this)}remove(){}},MutationObserver:Observer,
+    requestAnimationFrame:fn=>{pending.set(++id,fn);return id},cancelAnimationFrame:k=>pending.delete(k)};
+  const start=runInNewContext("("+motion.toString()+")",env),opening=runInNewContext("("+firstLook.toString()+")",env);
+  start({api:{dialog,tr:s=>s},main,leadCard,opening});
+  const flush=()=>{for(const [k,fn] of [...pending]){pending.delete(k);fn()}};
+  const page=page=>{trigger("m13:page",{detail:{page,lang:"en"}});flush()};
+  page("shop");
+  return {draw,images,media,dialog,page,photo,stage,canvas,hero,flush,trigger,
+    expires:()=>!!stage?.removed,active:()=>doc.body.hasAttribute("data-opening"),held:()=>poster,focused:()=>focused,
     match:v=>{red=v;leadCard.mutated();flush()},
-    load:()=>{Object.assign(loads[1],{naturalWidth:3072,naturalHeight:2880}).onload();flush()},
-    scroll:y=>{win.scrollY=y;handlers.scroll();flush();return Number(hinge.style.getPropertyValue("--built"))},
-    flush};
+    load:()=>{Object.assign(images[1],{naturalWidth:2112,naturalHeight:1848}).onload();flush()},
+    scroll:y=>{win.scrollY=y;trigger("scroll");flush()}};
 }
 
-test("The very first pose is available without a request and survives a poster failure",()=>{
-  const t=fixture(), bytes=Buffer.from(motionStyle.match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/)[1],"base64");
-  assert.equal(bytes.toString("ascii",8,12),"WEBP");
-  assert.ok(bytes.length>1000&&bytes.length<4800);
-  assert.ok(t.hinge.classList.contains("is-waiting"));
-  t.loads[0].onerror();t.flush();
-  assert.ok(t.hinge.classList.contains("is-waiting"));
-  t.scroll(220);
-  assert.ok(!t.hinge.classList.contains("is-waiting")&&!t.visible());
-  t.load();assert.ok(!t.visible());
-  t.scroll(0);assert.ok(t.visible());
-  assert.ok(!t.hinge.classList.contains("is-waiting"));
-});
-test("Natural scrolling advances independent poses then shows the actual still and reverses",()=>{
+test("The first logo is embedded for each crop. A poster failure still permits assembly",()=>{
   const t=fixture();
-  assert.equal(t.loads.filter(a=>a.src).length,2);
-  t.loads[0].onload();t.flush();assert.ok(t.visible());
-  t.load();
-  for(const y of [0,50,100,150,200,400,80,0]){
-    assert.equal(t.scroll(y),Math.min(1,y/200));
-    assert.equal(t.visible(),y<200);
-    const f=Math.round(Math.min(1,y/172)*47);
-    assert.deepEqual(t.draw.at(-1).slice(1),[f%8*384,Math.floor(f/8)*480,384,480]);
+  for(const shape of ["phone","wide","classic"]){
+    const mark=motionStyle.slice(motionStyle.indexOf("#opening-stage[data-shape="+shape+"]"));
+    const bytes=Buffer.from(mark.match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/)[1],"base64");
+    assert.equal(bytes.toString("ascii",8,12),"WEBP");assert.ok(bytes.length>1000&&bytes.length<4800);
   }
-  t.match(false);assert.equal(t.visible(),false);
-  t.match(true);assert.ok(t.visible());
-  t.page("game");assert.ok(!t.visible());
-  t.page("shop");assert.ok(t.visible());
-  t.media.matches=true;t.handlers.change();assert.ok(!t.visible());
+  assert.ok(t.active()&&t.canvas.hidden);
+  t.images[0].onerror?.();t.flush();assert.ok(t.canvas.hidden);
+  t.load();assert.ok(!t.canvas.hidden);
+  assert.equal(t.draw.filter(d=>d[0]===t.images[1].src).length,53);
+});
+test("Natural scroll blends neighboring camera views. The real product remains the final frame",()=>{
+  const t=fixture();
+  assert.equal(t.images.length,2);t.images[0].onload();t.load();
+  t.scroll(380);assert.equal(t.draw.at(-1)[0],t.images[1].src); // exact camera key
+  t.scroll(381);assert.equal(t.draw.at(-1)[0],"composite");
+  t.scroll(690);assert.equal(t.draw.at(-1)[0],"photo");
+  t.scroll(709);assert.equal(t.hero.style.opacity,"0");assert.ok(!t.photo.classList.contains("take-hidden"));
+  t.scroll(850);assert.ok(!t.active());
+  t.scroll(300);assert.equal(t.draw.at(-1)[0],"composite");assert.ok(t.active());
+  t.scroll(0);assert.ok(!t.images[0].hidden);
+  t.match(false);assert.ok(t.expires()&&!t.active());
+  t.match(true);t.page("game");t.page("shop");assert.ok(!t.active());assert.equal(t.images.length,2);
 });
 test("Reduced motion, data saver and other colors never request either image",()=>{
   for(const opts of [{reduce:true},{lite:true},{red:false}]){
-    const t=fixture(opts);t.scroll(40);
-    assert.equal(t.loads.some(a=>a.src),false);
-    assert.ok(!t.visible()&&!t.run.classList.contains("assembling"));
+    const t=fixture(opts);t.scroll(40);assert.equal(t.images.length,0);
+    assert.ok(!t.stage&&!t.active());
   }
+  const t=fixture();t.load();t.media.matches=true;t.trigger("change");assert.ok(t.expires()&&!t.active());
 });
-test("Late loading does not rewind the photo and a missing sheet removes sticky space",()=>{
-  const t=fixture();
-  t.loads[0].onload();t.scroll(124);
-  assert.ok(!t.visible());t.load();assert.ok(!t.visible());
-  t.scroll(0);assert.ok(t.visible());
-  t.loads[1].onerror();t.flush();
-  assert.ok(!t.visible()&&!t.run.classList.contains("assembling"));
+test("Late and failed textures never rewind the shop or block access to the real card",()=>{
+  const t=fixture();t.images[0].onload();t.scroll(565);t.load();
+  assert.equal(t.hero.style.opacity,"0");assert.ok(!t.photo.classList.contains("take-hidden"));
+  t.scroll(0);assert.ok(!t.canvas.hidden);
+  const missing=fixture();missing.images[1].onerror();missing.scroll(650);
+  assert.equal(missing.hero.style.opacity,"0");assert.ok(!missing.photo.classList.contains("take-hidden"));
+  missing.trigger("keydown",{key:"Escape"});assert.ok(missing.focused()&&!missing.active());
 });
-test("The assembled frame remains when the actual photograph is still loading",()=>{
-  const t=fixture();
-  t.img.complete=false;t.load();t.scroll(206);assert.ok(t.visible());
-  t.img.complete=true;t.handlers.load();t.flush();assert.ok(!t.visible());
+test("The assembled render covers delayed catalog images until load, including on reverse scroll",()=>{
+  const t=fixture();t.photo.complete=false;t.load();t.scroll(760);
+  assert.ok(t.held()&&!t.held().removed);assert.equal(t.held().className,"arrival");
+  t.scroll(400);assert.ok(t.photo.classList.contains("take-hidden"));
+  t.scroll(800);t.photo.complete=true;t.trigger("load");t.flush();
+  assert.ok(t.held().removed&&!t.active());
 });

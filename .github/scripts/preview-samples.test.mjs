@@ -1152,7 +1152,7 @@ test("The Base 13 product dialog carries linked author, license and adaptation c
     for(const s of ["Dummy 13 by soozafone","Dummy 13 de soozafone","CC BY 4.0","MISIÓN13 adapted","MISIÓN13 adaptó"])assert.ok(body.includes(s),s);
   }
   const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
-  assert.doesNotMatch(await live.text(),/class="model-credit"|[?]v=orbit6/);
+  assert.doesNotMatch(await live.text(),/class="model-credit"|[?]v=(?:orbit6|crest7)/);
 });
 test("The redesigned shop uses the scroll assembly, with no active duel or static face-off",async()=>{
   const resp=await get(canonicalWorker,root+"?lang=es&currency=MXN");
@@ -1177,10 +1177,11 @@ test("The redesigned shop uses the scroll assembly, with no active duel or stati
   const tracks=mp4.subarray(0,mp4.indexOf("mdat"));
   assert.ok(tracks.includes("vide")&&!tracks.includes("soun"));
   assert.equal(atlas.toString("ascii",8,12),"WEBP");
-  // 48 separate 384 × 480 camera poses on an opaque backdrop.
-  assert.equal(atlas.toString("ascii",12,16),"VP8 ");
-  assert.equal(atlas.readUInt16LE(26)&0x3fff,8*384);
-  assert.equal(atlas.readUInt16LE(28)&0x3fff,6*480);
+  // The intermediate poses are independently composited from alpha cells.
+  assert.equal(atlas.toString("ascii",12,16),"VP8X");
+  assert.equal(atlas[20],16);
+  assert.equal(atlas.readUIntLE(24,3)+1,1792);
+  assert.equal(atlas.readUIntLE(27,3)+1,1988);
   const poster=media("hero-assembly-start.webp");
   assert.ok(poster.length<30000);
   assert.equal(poster.readUInt16LE(26)&0x3fff,384);
@@ -1192,27 +1193,14 @@ test("The redesigned shop uses the scroll assembly, with no active duel or stati
   assert.equal(gray.readUInt16LE(28)&0x3fff,5*320);
 });
 
-test("The photo and completed caption settle together even if a phone gesture stops just before the sticky edge",async()=>{
+test("The served customer script has a single reversible opening and a real final photo",async()=>{
   const html=await (await get(canonicalWorker,root+"?lang=en&currency=USD")).text();
-  const code=html.slice(html.indexOf("function motion("));
-  const maths=code.slice(code.indexOf("const clamp ="),code.indexOf("  };",code.indexOf("const smoothstep ="))+4);
-  const body=code.slice(code.indexOf("function track(){"),code.indexOf("function schedule(){",code.indexOf("function track(){")));
-  const draw=new Function("window","mount","photo","paint","ready",maths+';'+
-    'let raf,study,lastProgress,shown=-1,deferred=false,atlas,poster,posterReady=false;'+
-    'const leadCard={style:{getPropertyValue:()=>"57px"}},run={getBoundingClientRect:()=>({top:212-window.scrollY,height:547.5,bottom:759.5-window.scrollY})},ctx={drawImage(){}},active=()=>true,reduced=()=>false;'+body+';track();return shown');
-  const classes={},mount={offsetHeight:480,style:{setProperty(){}},classList:{toggle(name,on){classes[name]=on}}};
-  const paint={style:{}},photo={complete:true,naturalWidth:384};
-  for(const [y,frame,done] of [[0,0,false],[192,47,false],[219.2,47,true],[286,47,true],[150,37,false],[0,0,false]]){
-    assert.equal(draw({scrollY:y},mount,photo,paint,true),frame);
-    assert.equal(classes["is-photo"],done);
-    assert.equal(paint.hidden,done);
-  }
-  draw({scrollY:220},mount,{complete:false,naturalWidth:0},paint,true);
-  assert.equal(classes["is-photo"],false);
-  assert.equal(paint.hidden,false);
-  draw({scrollY:120},mount,photo,paint,false);
-  assert.equal(classes["is-photo"],true);
-  assert.match(html,/\.is-photo \.rig-caption b:after\{transform:scaleX\(1\)/);
+  assert.equal(html.split("function firstLook(").length,2);
+  assert.equal(html.split("function requestAssembly(").length,2);
+  assert.equal(html.match(/[?]v=crest7/g).length,6);
+  for(const fn of ["tracks","place","paintAt","holdLastFrame"])assert.ok(html.includes("function "+fn+"("),fn);
+  assert.match(html,/ctx\.drawImage\(photo,/);
+  assert.doesNotMatch(html,/shown===47|v=orbit6|f%8\)\*384/);
 });
 
 test("The preview duel supports phone playback probes and seeking, without exposing it on the shop",async()=>{
@@ -1304,9 +1292,12 @@ test("Arena artwork has no alternative product mappings, network calls, or prici
   assert.doesNotMatch(source,/dataset\.detail|data-detail|data-add|m13-open-base|m13-clash|m13-film|freeze the action|congela la acción|freeze-spotlight|scene-slider/i);
   assert.match(source,/requestAssembly/);
   assert.match(source,/prefers-reduced-motion: reduce/);
-  assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|sendBeacon|\.postMessage\(|new WebSocket|localStorage|sessionStorage|data-add=|try\/shopify|sku=|data-sku|discount=|price\s*[:=]|[2-9]\d\dv[hwb]/i);
+  assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|sendBeacon|\.postMessage\(|new WebSocket|localStorage|sessionStorage|data-add=|try\/shopify|sku=|data-sku|discount=|price\s*[:=]/i);
+  // Only complete CSS units count. Random fragments such as "799vwAA"
+  // in base64 camera data cannot set the height of the document.
+  assert.doesNotMatch(source,/[2-9]\d\d(?:\.\d+)?(?:s|l|d)?v(?:h|w|b|i|min|max)\b/i);
   assert.match(source,/photo\.complete&&photo\.naturalWidth>0/);
-  assert.match(source,/paint\.hidden=!art\|\|blend===1/);
+  assert.match(source,/canvas\.hidden=true/);
   assert.doesNotMatch(source,/addEventListener\(["'](?:wheel|touchmove)["']|preventDefault\(|scrollTo\(/);
   assert.match(source,/getBoundingClientRect\(\)/);
 });
