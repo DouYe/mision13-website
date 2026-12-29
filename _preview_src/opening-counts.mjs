@@ -1,6 +1,20 @@
 // A separate, optional counter. No contact samples, persistent visitor key,
 // customer identifiers or join with the customer or order database.
 import {instrumentOpening} from "./opening-client.mjs";
+import {receiveReason,purchaseQuestion,reasonSummary} from "./back-question.mjs";
+
+// Keep the pilot on the disposable measurement binding. It never reads the
+// account database or shares anything with the session counters above.
+export function previewQuestion(view,req,env,prefix,debug){
+  return !enabled(env)||blocked(req)?view:purchaseQuestion(view,req,prefix,debug);
+}
+export function previewReason(req,env){
+  return blocked(req)?response(403):receiveReason(req,enabled(env)?env.OPENING_DB:null);
+}
+export function previewReport(env){
+  return Promise.all([openingSummary(env),reasonSummary(enabled(env)?env.OPENING_DB:null)])
+    .then(([stats,answers])=>renderReport(stats,answers));
+}
 
 const minute=60000,dayMs=1440*minute,packetMs=10*minute;
 const limits=Object.freeze({shop:2500,qa:180,lab:180});
@@ -343,7 +357,7 @@ function shopReport(steps,items){
     <h2>款色表现</h2><p>可横向滑动。每款每项每次参与最多一次。曝光需商品卡至少一半可见且持续 0.8 秒。可售性按曝光当时的购买资格统计。详情和结账可以来自其他入口，转化比例只计同款先后发生的两步。正式站单款少于 10 次参与时隐藏。</p>${detail}`;
 }
 
-export function renderReport(summaries){
+export function renderReport(summaries,answers=""){
   const name={lab:"预览测试",qa:"正式站测试",shop:"正式站 · 自愿参与"};
   const body=summaries.map(({lane,days,counts,capped,steps,items})=>{
     const title=name[lane]+" · "+(days===1?"今天":"近 "+days+" 天");
@@ -363,7 +377,7 @@ export function renderReport(summaries){
     td,th{padding:8px 2px;border-top:1px solid #35363b;text-align:right}td,thead th{white-space:nowrap}tr>:first-child{text-align:left;font-weight:500}td:last-child{color:#a4ebca}
     </style><b>MISIÓN13</b><h1>开场动画与购物表现</h1>
     <p>按参与开始日统计，UTC 含今天。只包含主动加入的 30 分钟标签页会话，同一步最多计一次。参与者会重看开场，不能代表全站访客。测试完全分列。</p>
-    <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p><p><a style="color:#ff9ba4" href="opening-check">计数自检</a> · 仅使用隔离样本</p>${body}</html>`,{
+    <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p><p><a style="color:#ff9ba4" href="opening-check">计数自检</a> · 仅使用隔离样本</p>${answers}${body}</html>`,{
     headers:{"Cache-Control":"no-store, private","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",
       "X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"DENY",
       "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}

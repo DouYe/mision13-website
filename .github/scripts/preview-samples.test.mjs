@@ -362,6 +362,49 @@ const canonicalMod=await import(code(read("worker.js").replace("./first-drop.mjs
   .replace("/* DROP01_DEBUG_OPS */ null",JSON.stringify(dbgOpsFixture))
   .replace('/* DROP01_DEBUG_HASH */ ""',JSON.stringify(dbgHash))));
 const canonicalWorker=canonicalMod.default;
+test("Preview-only optional answer has a scoped CSP, isolated QA, unchanged shopping and a private summary",async()=>{
+  const {disposableDB}=await import("./preview-sqlite.mjs");
+  const db=disposableDB(),env={OPENING_DB:db},base=url+root;
+  const browser={"User-Agent":"Mozilla/5.0"};
+  const req=(path,headers={},options={})=>canonicalWorker.fetch(new Request(base+path,{headers:{...browser,...headers},...options}),env,{});
+  try{
+    const reason="/try/purchase-reason",defaultData=unpack(await (await req("?qa=1")).text()).setup.catalog;
+    for(const [path,mode,custom={}] of [["",1],["?lang=en&currency=USD",1],["?qa=1&surveyQA=1",2],
+        ["?qa=1&surveyQA=0",0],["?qa=1",0],["?surveyQA=1",0],["?qa=1&introQA=1",0],
+        ["",0,{DNT:"1"}],["",0,{"Sec-GPC":"1"}],["",0,{"User-Agent":"crawler"}],["",0,sessionCookie]]){
+      const r=await req(path,custom),body=await r.text();
+      assert.equal(r.headers.get("Content-Security-Policy").includes(base+reason),mode===1,path+" "+Object.keys(custom).join(","));
+      assert.equal(body.includes(base+reason)||body.includes(root+reason),mode===1);
+      assert.equal(body.includes("watchReturn"),mode!==0);
+      assert.equal(body.split("ext?.armReturnQuestion?.()").length,mode?2:1);
+      assert.equal(body.includes('q.set("surveyQA","1");'),mode===2);
+      if(!custom.Cookie)assert.deepEqual(unpack(body).setup.catalog,defaultData);
+      for(const script of body.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
+    }
+    for(const suffix of ["?lang=es&currency=MXN","?qa=1&surveyQA=1"]){
+      const r=await storefront("/"+suffix,{...browser,...edition},{},env);
+      assert.doesNotMatch(await r.text(),/purchase-reason|watchReturn|armReturnQuestion|m13-question/);
+      assert.doesNotMatch(r.headers.get("Content-Security-Policy"),/purchase-reason/);
+    }
+    const h={Origin:url,"Content-Type":"text/plain","Content-Length":"1","Sec-Fetch-Site":"same-origin",
+      "Sec-Fetch-Mode":"same-origin","Sec-Fetch-Dest":"empty","X-M13-Choice":"reason-v1"};
+    const send={method:"POST",body:"2"};
+    assert.equal((await req(reason)).status,404);
+    assert.equal((await req(reason+"?qa=1",h,send)).status,404);
+    assert.equal((await req(reason,{...h,Cookie:"x=1"},send)).status,403);
+    assert.equal((await req(reason,h,send)).status,204);
+    assert.equal(db.prepare("SELECT SUM(s) s FROM preview_purchase_reasons").first().s,1);
+    assert.equal((await storefront(reason,{...h,...edition},send,env)).status,405);
+    assert.equal(db.prepare("SELECT SUM(n) n FROM preview_purchase_reasons").first().n,1);
+    assert.equal((await req("/try/opening-report")).status,404);
+    const token=await req("/try/debug-auth",{"Content-Type":"application/json",Origin:url},{method:"POST",body:JSON.stringify({passcode:dbgPass})});
+    const Cookie=token.headers.get("Set-Cookie").split(";")[0];
+    const html=await (await req("/try/opening-report",{Cookie})).text();
+    assert.ok(html.includes("少于 10 份回答")&&html.includes("暂未购买的原因"));
+    assert.ok(!(await (await req("",{Cookie})).text()).includes("watchReturn"));
+    assert.ok((await (await req("?qa=1&surveyQA=1",{Cookie})).text()).includes("watchReturn"));
+  }finally{db.close()}
+});
 test("owner-only opening dashboard and deliberately enrolled QA use independent routes",async()=>{
   const {disposableDB}=await import("./preview-sqlite.mjs");
   const db=disposableDB(),env={OPENING_DB:db},base=url+root;
