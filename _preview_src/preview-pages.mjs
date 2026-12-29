@@ -753,6 +753,10 @@ function previewCatalog(start){
 function previewShelves(){
   const mount="presentFirst(cards,browsing);";
   return String(shopPages)
+    .replace("The DIY kit needs assembly and includes a stand and extra hands. Check the selected format and contents before adding it to your bag.",
+      "Both kits require assembly. Kit + stand includes a stand and extra hands. For the Single kit, the stand is sold separately.")
+    .replace("El kit para armar incluye soporte y manos adicionales. Revisa la presentación y el contenido antes de agregarla a tu bolsa.",
+      "Los dos kits requieren armado. El Kit con soporte incluye el soporte y manos adicionales. En el Kit individual, el soporte se vende por separado.")
     .replace("name=groupLabel(id);",'name=id==="arrivals"?extra.names().arrivals:groupLabel(id);')
     .replace(mount,()=>mount+`
     if(!core.isDebug()){

@@ -46,6 +46,19 @@ test("collection content is preview-only and independent of sellable offers",()=
   assert.doesNotMatch(JSON.stringify(arrivalCollection(en=>en)),/barcode|warehouse|inventory|fulfillment|price|checkout|variantId|sku\b/i);
 });
 
+test("only the preview FAQ distinguishes the loose single kit from the kit with a stand in both languages",()=>{
+  const build=publicStore=>withShopPages({setup:{canonical:true,publicStore,catalog:[]},
+    client:"api=>({})",styles:""},{},publicStore).client;
+  const answer=client=>client.split('tr("Does Base 13 come assembled?"')[1].split('tr("Can I choose the colors in a bundle?"')[0];
+  const before=answer(build(true)),after=answer(build(false));
+  assert.match(before,/The DIY kit needs assembly/);
+  assert.match(before,/El kit para armar incluye soporte/);
+  assert.doesNotMatch(before,/Single kit|Kit individual/);
+  assert.doesNotMatch(after,/The DIY kit needs assembly|El kit para armar incluye soporte/);
+  assert.match(after,/assembled figure comes without a stand.+Both kits require assembly.+Kit \+ stand.+Single kit, the stand is sold separately/);
+  assert.match(after,/armada está lista para posar y viene sin soporte.+dos kits requieren armado.+Kit con soporte.+Kit individual, el soporte se vende por separado/);
+});
+
 test("only matching formats show the current regular price, never a future discount",()=>{
   const api={currency:()=>"USD",money:String,quoteItem:(_p,k)=>({regular:k==="red"?40.99:13.29,finalPrice:1}),
     setup:{catalog:[{id:"new-dummy-9",choices:[{code:"red"}]},{id:"new-action-stand-13",choices:[]}]}};
