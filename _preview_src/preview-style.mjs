@@ -704,13 +704,8 @@ export const studioStyle=`
 
 /* Collection browsing has no product form, stock counter or payment actions. */
 body[data-page] #top-nav #catalog-links .arrival-link{color:var(--hot);font-weight:750}
-.arrival-strip[hidden]{display:none}
-.arrival-entry,.arrival-bottom a,.arrival-more{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:740}
-.arrival-entry{padding:10px 16px;margin:0 0 20px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:clamp(16px,2vw,20px);line-height:1.25}
-.arrival-entry small{display:block;text-transform:none;letter-spacing:0;font-size:12px;font-weight:520;color:var(--muted);margin-top:3px}
-.arrival-entry svg,.arrival-more svg,.arrival-bottom svg{color:var(--hot);flex:none}
-.arrival-thumbs{display:flex;flex:1;justify-content:flex-end}
-.arrival-thumbs img{width:clamp(36px,6vw,54px);height:auto;aspect-ratio:1;margin-left:-8px;border-radius:50%;object-fit:cover;border:2px solid var(--surface);background:#14151a}
+.arrival-bottom a,.arrival-more{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:740}
+.arrival-more svg,.arrival-bottom svg{color:var(--hot);flex:none}
 .page-arrivals .pages-lead{margin:0}
 .page-arrivals .pages-lead p:last-child{margin:10px 0 0;max-width:39em}
 .arrival-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;align-items:end;margin-bottom:22px}
@@ -718,6 +713,17 @@ body[data-page] #top-nav #catalog-links .arrival-link{color:var(--hot);font-weig
 .page-arrivals button{font:inherit;cursor:pointer;border:0;padding:0;background:none;color:inherit;box-shadow:none;min-width:0}
 .page-arrivals .arrival-filters button{font-size:14px;font-weight:680;padding:0 17px;border-radius:40px;min-height:42px;line-height:1.2;border:1px solid var(--line)}
 .page-arrivals .arrival-filters [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#new .kit-viewer{display:contents}
+#grid [data-catalog-kit]{min-width:0;padding:0;align-self:stretch}
+#grid [data-catalog-kit] .arrival-tile{height:100%}
+#grid [data-catalog-kit] .arrival-info h2{font-size:clamp(18px,1.6vw,23px);min-height:2.36em}
+#grid .kit-related{display:flex;align-items:center;justify-content:space-between;gap:4px;color:var(--ink);background:transparent;border:0;border-top:1px solid var(--line);margin:0 14px;text-align:left;font-family:inherit;font-size:13px;line-height:1.3;font-weight:650;min-height:44px;padding:9px 0;cursor:pointer}
+#grid .kit-related svg{flex:none;color:var(--hot)}
+#grid .kit-related:hover{color:var(--hot)}
+@media(max-width:540px){
+  #grid:not(.shelves) [data-catalog-kit] .arrival-info h2{font-size:clamp(16px,4.45vw,20px)}
+  #grid .kit-related{font-size:12px;margin:0 10px}
+}
 .arrival-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,24px);align-items:stretch}
 .page-arrivals .arrival-tile{padding:0;margin:0;position:relative;display:flex;min-width:0;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:18px}
 .arrival-tile>button[data-enlarge]{position:relative;display:block;flex:none;width:100%;aspect-ratio:1;border-radius:0;overflow:hidden;background:#111217}
@@ -760,18 +766,12 @@ html:has(.arrival-view[open]){overflow:hidden}
 .page-arrivals [data-arrival-close]{z-index:1;position:absolute;top:10px;right:10px;width:44px;height:44px;font:400 26px/1 system-ui;display:grid;place-items:center;border-radius:50%;background:#14151de6;border:1px solid #fff4;color:white}
 .arrival-detail .arrival-color{margin:3px 0;min-height:0}
 .arrival-detail strong{color:var(--ink);font-size:14px}
-.arrival-entry:hover,.arrival-tile:hover{border-color:var(--hot)}
-.page-arrivals :focus-visible,.arrival-entry:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
+.arrival-tile:hover{border-color:var(--hot)}
+.page-arrivals :focus-visible,.kit-related:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
 @media(max-width:880px){.arrival-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){
   .page-arrivals{padding-top:22px}
   .arrival-head{gap:16px;margin-bottom:16px}
-  .arrival-entry{padding:10px;gap:6px}
-  .arrival-entry small{font-size:11px}
-  .arrival-thumbs img{margin-left:-11px}
-  .arrival-thumbs{min-width:0}
-  .arrival-thumbs img:first-child{margin-left:0}
-  .arrival-entry svg{width:16px}
   .arrival-detail{display:block}
   .arrival-detail .arrival-image{width:min(41dvh,100%);margin-inline:auto}
   .arrival-detail .arrival-info{padding:18px}
@@ -792,7 +792,6 @@ html:has(.arrival-view[open]){overflow:hidden}
 }
 @media(max-width:365px){
   .arrival-finish [data-finish]{width:35px;height:40px}
-  .arrival-thumbs img:nth-child(n+4){display:none}
   .page-arrivals .arrival-filters button{font-size:12px;padding:0 10px}
 }
 @media(max-width:300px){.arrival-grid{grid-template-columns:minmax(0,1fr)}}

@@ -55,3 +55,39 @@ test("only matching formats show the current regular price, never a future disco
   assert.equal(arrivalListPrice(api,"unidad","gray"),"");
   assert.equal(arrivalListPrice({...api,currency:()=>"EUR"},"unidad","red"),"");
 });
+
+test("the shop itself includes the six groups without inventing purchasable variants",()=>{
+  const build=publicStore=>withShopPages({setup:{canonical:true,publicStore,catalog:[]},client:"api=>({})",styles:""},{},publicStore);
+  const live=build(true),preview=build(false);
+  assert.doesNotMatch(live.client+live.styles,/extra\.merchandise|kit-related|kit-title|data-catalog-kit/);
+  assert.doesNotMatch(preview.client+preview.styles,/arrival-strip/);
+  assert.match(preview.client,/extra\.merchandise\(currentFilter,browsing,grid,fillShelf\)/);
+  assert.match(preview.client,/name=id==="arrivals"\?extra\.names\(\).arrivals:groupLabel\(id\)/);
+  assert.match(preview.client,/data-related/);
+  assert.equal(arrivalCollection(a=>a).reduce((total,p)=>total+p.colors.length,0),19);
+  const source=preview.client.slice(preview.client.indexOf("function merchandise("),preview.client.indexOf("const credit=()=>",preview.client.indexOf("function merchandise(")));
+  for(const filter of ["all","figures","gear","saved","anime","packs"]){
+    for(const hasOriginal of [true,false]){
+      const rows=[],related=[],ids=[],count={textContent:"3"};
+      const document={createElement:()=>({dataset:{}})};
+      const home={querySelector:()=>count};
+      const grid={
+        querySelector:id=>hasOriginal&&id==="#new-clone-8"?{
+          querySelector:()=>null,insertAdjacentHTML:(_where,html)=>related.push(html)
+        }:null,append:(...items)=>rows.push(...items)
+      };
+      const shelf=(id,cards)=>{ids.push(id);rows.push(...cards)};
+      const mount=new Function("document","home","collection","tr","tile","kitType","availableLater","escape","arrow","pendingPhotos",source+";return merchandise")(
+        document,home,arrivalCollection,a=>a,p=>p.slug,()=>"Kit",()=>"Coming soon",s=>s,"",new Map()
+      );
+      mount(filter,filter==="all",grid,shelf);
+      const eligible=arrivalCollection(a=>a).filter(p=>filter==="all"||filter===p.category);
+      const keep=eligible.filter(p=>!(hasOriginal&&p.slug==="clone"));
+      assert.deepEqual(rows.map(w=>w.dataset.catalogKit),keep.map(p=>p.slug));
+      assert.equal(Number(count.textContent),3+keep.length);
+      assert.equal(related.length,eligible.length-keep.length);
+      if(related.length)assert.match(related[0],/data-related="clone".*Kit · 3 colors/);
+      assert.deepEqual(ids,filter==="all"?["arrivals"]:[]);
+    }
+  }
+});

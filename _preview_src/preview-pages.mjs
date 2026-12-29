@@ -732,6 +732,35 @@ function adaptCatalog(start) {
   return text;
 }
 
+// Apply these two changes while selecting the preview controller on the
+// server. Public pages keep the original controller, even on a shared Worker.
+export function previewOpening(){
+  const marker='if(!space||done||screen.contains(e.target)||dialog.open||e.target===document.body)return;';
+  return String(firstLook).replace(marker,()=>marker+`
+    // Once the header is interactive, focus must not remove its spacer between press and release.
+    if(screen.classList.contains("release"))return;`);
+}
+function previewCatalog(start){
+  const marker='$("#bag").ariaLabel=tr("Your bag","Tu bolsa")+" ("+count+")";';
+  // Always offer Accessories in the preview, including markets in which
+  // only the new stand can be viewed. The purchase filter remains intact.
+  return adaptCatalog(start).replace('const hasGear=canonical?buyablePool.some(p=>p.type==="gear"):true;', 'const hasGear=true;').replace(marker,()=>marker+`
+    if($("#bag").title)$("#bag").title=$("#bag").ariaLabel;`);
+}
+
+// The storefronts share a renderer. Keep even the existing public page
+// source unchanged until the catalog is ready for a separate migration.
+function previewShelves(){
+  const mount="presentFirst(cards,browsing);";
+  return String(shopPages)
+    .replace("name=groupLabel(id);",'name=id==="arrivals"?extra.names().arrivals:groupLabel(id);')
+    .replace(mount,()=>mount+`
+    if(!core.isDebug()){
+      extra.merchandise(currentFilter,browsing,grid,fillShelf);
+      catalogUpdates.takeRecords();
+    }`);
+}
+
 export function withShopPages(overlay,features={},publicPages=false) {
   if (!overlay?.setup?.canonical || !!overlay.setup.publicStore!==publicPages) return overlay;
   // Serialize only trusted functions selected on the server. An empty public
@@ -739,13 +768,13 @@ export function withShopPages(overlay,features={},publicPages=false) {
   const shared=`contactEditor:(${contactEditor}),clipLesson:(${clipLesson})`;
   const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
   const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:(${arrivalCollection}),listPrice:(slug,key)=>(${arrivalListPrice})(api,slug,key)})`;
-  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})}),tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
+  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${publicPages?shopPages:previewShelves()})(api,base,opts=>(${motion})({...opts,opening:(${publicPages?firstLook:previewOpening()}),illustrate:(${armorStudy})}),tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
   if(publicPages)delete setup.services;
   else if(Object.keys(features).length)setup.services=features;
   const styles=overlay.styles+motionStyle+pageStyle+(publicPages?"":studioStyle);
-  return withShopHelp({...overlay,client,publicPages,adaptCatalog,styles,setup});
+  return withShopHelp({...overlay,client,publicPages,adaptCatalog:publicPages?adaptCatalog:previewCatalog,styles,setup});
 }
 
 // The incoming Base and Clone kits are distinct from the assembled offers.
@@ -815,23 +844,29 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     if(document.body.dataset.page==="arrivals")box.firstElementChild.setAttribute("aria-current","page");
   }
   new MutationObserver(menuLink).observe(nav,{childList:true,subtree:true});
-  const strip=document.createElement("div");
-  strip.className="arrival-strip";
-  filters.after(strip);
-  function teaser(){
-    const active=filters.querySelector('[aria-pressed="true"]')?.dataset.filter;
-    strip.hidden=!["all","figures","gear"].includes(active);
-    if(strip.hidden)return;
-    const products=collection(tr).filter(p=>p.slug!=="clone"&&(active==="all"||active===p.category));
-    const thumbs=products.map(p=>`<img src="${p.colors[0].image}" width="52" height="52" decoding="async" loading="lazy" alt="">`).join("");
-    strip.innerHTML=link("arrivals",`<span>${arrivalTitle()}<small>${active==="all"?tr("Figures & accessories","Figuras y accesorios"):groupName(active)}</small></span><span class="arrival-thumbs">${thumbs}</span>${arrow}`,"arrival-entry");
-    strip.dataset.section=active;
-  }
-  new MutationObserver(teaser).observe(filters,{childList:true});
-  strip.addEventListener("click",()=>{category=strip.dataset.section});
+  const home=filters.closest("#new");
+  const viewer=document.createElement("div");
+  viewer.className="page-arrivals kit-viewer";
+  viewer.innerHTML='<dialog class="arrival-view" aria-labelledby="kit-title"></dialog>';
+  home.append(viewer);
+  const homeDialog=viewer.firstElementChild;
+  homeDialog.addEventListener("close",()=>{if(!homeDialog.open)homeDialog.replaceChildren()});
   document.addEventListener("click",e=>{
-    if(e.target.closest?.('[data-page-link="arrivals"]')&&!strip.contains(e.target))chooseGroup("all");
+    if(e.target.closest?.('[data-page-link="arrivals"]'))chooseGroup("all");
   },true);
+  document.addEventListener("m13:page",()=>{
+    if(homeDialog.open)homeDialog.close();
+    for(const job of pendingPhotos.values())job.cancel();
+    // A selection made on the dedicated collection should also be current
+    // when the shopper returns to a previously mounted shelf.
+    for(const p of collection(tr)){
+      const card=home.querySelector(`[data-catalog-kit="${p.slug}"]`);
+      if(!card)continue;
+      const c=selection(p);
+      if(card.querySelector("[data-finish][aria-pressed=true]")?.dataset.finish!==c.key||
+        card.querySelector("[data-waiting]"))card.innerHTML=tile(p);
+    }
+  });
   const kitType=p=>p.category==="gear"?tr("Accessory","Accesorio"):tr("Figure kit","Kit para armar");
   const availableLater=()=>tr("Coming soon","Próximamente");
   const selection=p=>p.colors.find(c=>c.key===choices.get(p.slug))||p.colors[0];
@@ -851,6 +886,40 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
       <button type="button" data-enlarge aria-haspopup="dialog" aria-label="${tr("Details","Detalles")} · ${escape(p.name)}">${picture(p)}<span>${availableLater()}</span></button>
       <div class="arrival-info"><small>${kitType(p)}</small><h2>${p.name}</h2>${finishes(p)}
       <button type="button" data-enlarge class="arrival-more" aria-haspopup="dialog">${tr("View details","Ver detalles")} ${arrow}</button></div></article>`;
+  }
+  // A normal shelf on All, inline cards in Figures and Accessories. Never
+  // assign purchase keys to these controls, even when the finish name matches.
+  function merchandise(active,browsing,grid,fillShelf){
+    if(!["all","figures","gear"].includes(active)||grid.querySelector("[data-catalog-kit]"))return;
+    const same={clone:"new-clone-8",filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9",stand:"new-action-stand-13"};
+    const cards=[];
+    for(const p of collection(tr)){
+      if(active!=="all"&&p.category!==active)continue;
+      const original=same[p.slug]&&grid.querySelector("#"+same[p.slug]);
+      if(original){
+        // Existing variants keep their price, selection and purchase action.
+        // The upcoming kit has a separate, read-only color viewer.
+        if(!original.querySelector("[data-related]")){
+          const title=(p.slug==="clone"?tr("Kit · 3 colors","Kit · 3 colores"):kitType(p))+" · "+availableLater();
+          original.insertAdjacentHTML("beforeend",`<button type="button" class="kit-related" data-related="${p.slug}" data-enlarge aria-haspopup="dialog" aria-label="${escape(p.name)} · ${availableLater()}">${title}${arrow}</button>`);
+        }
+        continue;
+      }
+      const wrap=document.createElement("div");
+      wrap.className="page-arrivals";
+      wrap.dataset.catalogKit=p.slug;
+      wrap.innerHTML=tile(p);
+      cards.push(wrap);
+    }
+    if(!cards.length)return;
+    const count=home.querySelector("#heading h2 sup");
+    if(count&&/^\d+$/.test(count.textContent))count.textContent=String(Number(count.textContent)+cards.length);
+    grid.querySelector(":scope>.empty")?.remove();
+    if(browsing)fillShelf("arrivals",cards);
+    else grid.append(...cards);
+    for(const [slug,job] of pendingPhotos){
+      if(job.section===home)photoStatus(home,collection(tr).find(p=>p.slug===slug),job.chosen,"pending");
+    }
   }
   const credit=()=>`<p class="arrival-credit"><a href="https://www.lucky13toys.com/13-series"${external}>Dummy 13 v1.0 © 2024 Gabriel Rosiak (soozafone), Lucky 13 Toys</a> · <a href="https://creativecommons.org/licenses/by/4.0/"${external}>CC BY 4.0</a>. ${tr("MISIÓN13 adapted the pose and colors of Base 13.","MISIÓN13 adaptó la pose y los colores de Base 13.")}</p>`;
   const tiles=()=>collection(tr).filter(p=>category==="all"||p.category===category).map(tile).join("");
@@ -933,14 +1002,15 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
       <dialog class="arrival-view" aria-labelledby="arrival-title"></dialog>
       <div class="arrival-bottom">${link("shop",tr("Back to shop","Volver a la tienda")+arrow)}${credit()}</div>`;
   }
-  content.addEventListener("click",e=>{
-    const section=e.target.closest(".page-arrivals");
+  function selectKit(e){
+    const inShop=home.contains(e.target);
+    const section=inShop?home:e.target.closest(".page-arrivals");
     if(!section)return;
     const modal=section.querySelector(".arrival-view");
     if(e.target.closest("[data-arrival-close]")||e.target===modal){modal.close();return}
     const filter=e.target.closest("[data-arrival-filter]");
     if(filter){chooseGroup(filter.dataset.arrivalFilter);return}
-    const slug=e.target.closest("[data-arrival]")?.dataset.arrival;
+    const slug=e.target.closest("[data-related]")?.dataset.related||e.target.closest("[data-arrival]")?.dataset.arrival;
     if(!slug)return;
     const p=collection(tr).find(p=>p.slug===slug);
     if(!p)return;
@@ -948,7 +1018,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
       modal.innerHTML=`<div class="arrival-detail" data-arrival="${slug}">
         <button type="button" data-arrival-close autofocus aria-label="${tr("Close","Cerrar")}">×</button>
         ${picture(p)}<div class="arrival-info"><small>${kitType(p)} · ${availableLater()}</small>
-        <h2 id="arrival-title">${p.name}</h2>${finishes(p)}<p>${p.summary}</p>
+        <h2 id="${inShop?"kit-title":"arrival-title"}">${p.name}</h2>${finishes(p)}<p>${p.summary}</p>
         <strong>${tr("Assembly required","Requiere armado")}</strong>${slug==="base"?credit():""}</div></div>`;
       modal.showModal();modal.scrollTop=0;
       const job=pendingPhotos.get(slug);
@@ -959,7 +1029,9 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     const chosen=p.colors.find(c=>c.key===key);
     if(!chosen)return;
     changePhoto(section,p,chosen);
-  });
+  }
+  home.addEventListener("click",selectKit);
+  content.addEventListener("click",selectKit);
   function game() {
     const screens=[
       ["game-action",tr("Dodge the lasers","Esquiva los láseres"),tr("Red dodges enemy fire on the desk","Rojo esquiva disparos sobre el escritorio")],
@@ -1014,7 +1086,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     const status=tr("In development","En desarrollo");
     return `<sup class="studio-mark" title="${status}" role="img" aria-label="${status}">*</sup>`;
   }
-  return {paths,badge,
+  return {paths,badge,merchandise,
     names:()=>({arrivals:arrivalTitle(),game:tr("Game","Juego"),"free-figures":tr("Free figures","Figuras gratis")}),
     menu:["arrivals","game","fan-clips","free-figures"],
     renderers:{arrivals,game,"free-figures":()=>services.rewards(link,lead)}
