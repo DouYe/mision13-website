@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {disposableDB} from "./preview-sqlite.mjs";
-import {openingPage,receiveOpening,readDelta,openingSummary,renderReport,bits as b,fields} from "../../_preview_src/opening-counts.mjs";
+import {openingPage,receiveOpening,readDelta,openingSummary,renderReport,openingCheck,bits as b,fields} from "../../_preview_src/opening-counts.mjs";
 import {recordOpening,openingOptIn} from "../../_preview_src/opening-client.mjs";
 import {withShopPages} from "../../_preview_src/preview-pages.mjs";
 
@@ -347,4 +347,37 @@ test("a long opted-in visit keeps room for bag and checkout, even after many vie
   view.shopping("delete",products[1]);await pump();
   find("Stop sharing").click({});assert.equal(store.size,0);
   view.shopping("open",products[2]);await pump();assert.equal(packets.length,12);
+});
+
+test("an isolated self-check cannot affect any reporting lane, even if cleanup fails",async()=>{
+  const db=disposableDB(),env={OPENING_DB:db};
+  try{
+    const request=()=>new Request(origin+"/try/opening-check",{method:"POST",
+      headers:{Origin:origin,"Sec-Fetch-Site":"same-origin","Sec-Fetch-Mode":"same-origin",
+        "Sec-Fetch-Dest":"empty","X-M13-Counter-Check":"run-v2","Content-Length":"0"}});
+    const now=Date.now(),packet={...product(),slot:Math.floor(now/600000),cohort:Math.floor(now/86400000)};
+    const lanes=["qa","lab","shop"];
+    for(const lane of lanes)assert.equal((await receiveOpening(post(packet,opt,lane),env,lane,now)).status,204);
+    assert.equal((await receiveOpening(post(packet,opt,"lab"),env,"diagnostic",now)).status,404);
+    const snapshot=()=>["opening_seen","opening_daily","opening_funnel","opening_products"].map(k=>db.prepare("SELECT * FROM "+k+" ORDER BY lane").all().results);
+    const before=snapshot();
+    assert.deepEqual(before.map(rows=>rows.map(x=>x.lane)),Array(4).fill(["lab","qa","shop"]));
+    const reports=await openingSummary(env,now);
+    const actions=await Promise.all([openingCheck(request(),env),openingCheck(request(),env)]);
+    assert.deepEqual(actions.map(x=>x.status),[204,204]);
+    assert.deepEqual(snapshot(),before);
+    db.prepare("CREATE TRIGGER fixture_reject BEFORE DELETE ON opening_products WHEN OLD.lane LIKE 'diagnostic-%' BEGIN SELECT RAISE(ABORT,'fixture'); END").run();
+    const rejected=await openingCheck(request(),env);
+    assert.equal(rejected.status,503);
+    assert.doesNotMatch(await rejected.text(),/fixture|diagnostic-|opening_products/);
+    assert.deepEqual(snapshot(),before);
+    db.prepare("DROP TRIGGER fixture_reject").run();
+    db.prepare("CREATE TRIGGER fixture_mismatch AFTER INSERT ON opening_funnel WHEN NEW.lane LIKE 'diagnostic-%' BEGIN UPDATE opening_funnel SET opted=0 WHERE lane=NEW.lane; END").run();
+    assert.equal((await openingCheck(request(),env)).status,503);
+    assert.deepEqual(snapshot(),before);
+    assert.deepEqual(await openingSummary(env,now),reports);
+    assert.equal((await openingCheck(request(),{...env,DB:db})).status,404);
+    assert.equal((await openingCheck(request(),{...env,SHOP_METRICS_DB:db})).status,404);
+    assert.deepEqual(snapshot(),before);
+  }finally{db.close()}
 });

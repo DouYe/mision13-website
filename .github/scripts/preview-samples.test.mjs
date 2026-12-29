@@ -396,6 +396,39 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   assert.ok(reportHtml.includes("开场动画与购物表现")&&reportHtml.includes("购物行为")&&reportHtml.includes("款色表现"));
   const owner=await req("/try/debug-data",{Cookie});
   assert.equal((await owner.json()).openingReport,true);
+  assert.ok(reportHtml.includes('href="opening-check"'));
+  const probe="/try/opening-check",post={method:"POST"};
+  const h={Cookie,Origin:url,"Sec-Fetch-Site":"same-origin","Sec-Fetch-Mode":"same-origin",
+    "Sec-Fetch-Dest":"empty","X-M13-Counter-Check":"run-v2","Content-Length":"0"};
+  const untouched=()=>["seen","daily","products","funnel"].map(k=>db.prepare("SELECT COUNT(*) n FROM opening_"+k).first().n);
+  assert.equal((await req(probe)).status,404);
+  assert.equal((await req(probe,{...h,Cookie:"invalid"},post)).status,404);
+  assert.equal((await req(probe+"?run=counter",h,post)).status,404);
+  assert.equal((await req(probe,h,{method:"PUT"})).status,404);
+  const page=await req(probe,{Cookie});
+  assert.equal(page.status,200);
+  assert.match(page.headers.get("Cache-Control"),/no-store/);
+  assert.match(page.headers.get("Content-Security-Policy"),/frame-ancestors 'none'/);
+  const probeHtml=await page.text();
+  assert.match(probeHtml,/运行一次隔离自检/);
+  assert.doesNotMatch(probeHtml,/<form|<input|document\.cookie|sessionStorage|localStorage/);
+  assert.match(page.headers.get("Content-Security-Policy"),/form-action 'none'/);
+  const script=probeHtml.match(/<script nonce="([0-9a-f]+)">([^]*?)<\/script>/);
+  assert.ok(script&&page.headers.get("Content-Security-Policy").includes("'nonce-"+script[1]+"'"));
+  new Function(script[2]);
+  for(const updates of [{Origin:"https://other.invalid"},{"Content-Length":"99"},{"Content-Type":"text/plain"},
+    {"X-M13-Counter-Check":"other"},{"Sec-Fetch-Dest":"iframe"},{"Sec-Fetch-Mode":"cors"},{"Sec-Fetch-Site":"same-site"},{"Content-Encoding":"gzip"}])
+    assert.equal((await req(probe,{...h,...updates},post)).status,403);
+  assert.equal((await req(probe,h,{...post,body:"run=changed"})).status,403);
+  assert.deepEqual(untouched(),[0,0,0,0]);
+  assert.equal((await req(probe,h,{...post,body:new Uint8Array([1])})).status,403);
+  assert.deepEqual(untouched(),[0,0,0,0]);
+  assert.equal((await req(probe,h,{...post,body:new Uint8Array(0)})).status,204);
+  assert.deepEqual(untouched(),[0,0,0,0]);
+  const completed=await req(probe,h,post);
+  assert.equal(completed.status,204);
+  assert.equal(await completed.text(),"");
+  assert.deepEqual(untouched(),[0,0,0,0]);
   db.close();
 });
 test("Only the preview shopper shell negotiates automatic gzip for browsers that explicitly accept it",async()=>{

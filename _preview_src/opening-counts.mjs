@@ -164,6 +164,94 @@ export function readDelta(input,now){
   if(duration.filter(has).length!==Number(has("assembled")))return null;
   return fields.map(f=>Number(has(f)));
 }
+function counterStatements(db,packet,delta,lane,stamp,cap){
+  const {slot,cohort,nonce:token}=packet;
+  const updates=fields.map(f=>f+"="+f+"+excluded."+f).join(",");
+  return [
+    db.prepare(`INSERT OR IGNORE INTO opening_seen(slot,lane,nonce,stamp)
+      SELECT ?,?,?,? WHERE COALESCE((SELECT batches FROM opening_daily WHERE lane=? AND cohort=?),0)<?`)
+      .bind(slot,lane,token,stamp,lane,cohort,cap),
+    db.prepare(`INSERT INTO opening_daily(lane,cohort,batches,${sqlColumns})
+      SELECT ?,?,1,${markers} WHERE EXISTS(
+        SELECT 1 FROM opening_seen WHERE slot=? AND lane=? AND nonce=? AND stamp=?)
+      ON CONFLICT(lane,cohort) DO UPDATE SET batches=batches+1,${updates}`)
+      .bind(lane,cohort,...delta,slot,lane,token,stamp),
+    ...shoppingQueries(db,packet,lane,stamp)
+  ];
+}
+
+// Isolated transaction for the authenticated preview owner. A server-generated
+// namespace unreachable from any request is created and emptied inside ONE D1
+// batch. No enrollment, browsing data, report totals or contact measurements.
+async function verifyCounter(db,now){
+  const lane="diagnostic-"+crypto.randomUUID(),stamp=crypto.randomUUID();
+  const f=options.stages,a=options.actions;
+  const packet={v:2,cohort:Math.floor(now/dayMs),slot:Math.floor(now/packetMs),nonce:crypto.randomUUID(),
+    mask:bits.sessions|bits.viewed|bits.engaged|bits.quarter|bits.half|bits.thirdQuarter|bits.endTrack|bits.assembled|bits.finish5|bits.backscroll|bits.replay|bits.added,
+    shop:f.opted|f.cardSeen|f.addedItem|f.checkoutStart|f.afterAddCheckout,
+    items:[[1,a.reach|a.impression|a.available|a.addSku|a.atCheckout|a.addThenCheckout]]};
+  const delta=readDelta(packet,now);
+  if(!delta||JSON.stringify(packet).length>192)return false;
+  await prepare(db);
+  const criteria=[
+    ["opening_seen","slot=? AND nonce=? AND stamp=?",[packet.slot,packet.nonce,stamp]],
+    ["opening_daily","cohort=? AND batches=1 AND sessions=1 AND viewed=1 AND engaged=1 AND quarter=1 AND half=1 AND thirdQuarter=1 AND endTrack=1 AND assembled=1 AND finish5=1 AND backscroll=1 AND replay=1 AND added=1",[packet.cohort]],
+    ["opening_funnel","cohort=? AND opted=1 AND cardSeen=1 AND addedItem=1 AND checkoutStart=1 AND afterAddCheckout=1",[packet.cohort]],
+    ["opening_products","cohort=? AND product=1 AND reach=1 AND impression=1 AND available=1 AND addSku=1 AND atCheckout=1 AND addThenCheckout=1",[packet.cohort]]
+  ];
+  // Every cleanup is scoped by both the private test namespace and the indexed
+  // time key. A failed SQL statement rolls back the entire diagnostic batch.
+  const statements=[
+    ...counterStatements(db,packet,delta,lane,stamp,2),
+    ...counterStatements(db,packet,delta,lane,crypto.randomUUID(),2),
+    ...criteria.map(([table,where,args])=>db.prepare("DELETE FROM "+table+" WHERE lane=? AND "+where).bind(lane,...args)),
+    ...criteria.map(([table])=>table==="opening_seen"
+      ?db.prepare("DELETE FROM opening_seen WHERE slot=? AND lane=?").bind(packet.slot,lane)
+      :db.prepare("DELETE FROM "+table+" WHERE cohort=? AND lane=?").bind(packet.cohort,lane))
+  ];
+  const result=await db.batch(statements);
+  return result.length===16&&result.every((r,i)=>r.success&&r.meta?.changes===(i%8<4?1:0));
+}
+
+// The caller enforces the existing owner session, preview host, path and query.
+export async function openingCheck(req,env){
+  if(!enabled(env))return response(404);
+  if(req.method==="POST"){
+    const h=req.headers;
+    if(h.get("Origin")!==new URL(req.url).origin||h.get("Sec-Fetch-Site")!=="same-origin"||
+      h.get("Sec-Fetch-Mode")!=="same-origin"||h.get("Sec-Fetch-Dest")!=="empty"||
+      h.get("X-M13-Counter-Check")!=="run-v2"||h.has("Content-Type")||h.has("Content-Encoding")||
+      h.has("Content-Length")&&h.get("Content-Length")!=="0")return response(403);
+    // workerd may expose a zero-length stream for an empty same-origin POST.
+    if(req.body!==null){
+      if(h.get("Content-Length")!=="0")return response(403);
+      try{if((await req.arrayBuffer()).byteLength!==0)return response(403)}catch{return response(403)}
+    }
+    try{return response(await verifyCounter(env.OPENING_DB,Date.now())?204:503)}catch{return response(503)}
+  }
+  if(req.method!=="GET")return response(404);
+  const nonce=crypto.randomUUID().replaceAll("-","");
+  return new Response(`<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>计数自检 · MISIÓN13</title><style>body{font:16px/1.6 system-ui;background:#101012;color:#f8f8fa;margin:8vh auto;padding:0 20px;max-width:32em}
+    h1{font-size:1.6rem}button{font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#161619;border:none;padding:12px 18px;border-radius:10px}a{color:#ff9ba4}</style>
+    <h1>计数自检</h1><p>仅限店主。用同一份固定样本检验数据库写入与重复投递。样本不进入报表，不使用顾客资料，也不执行购买。</p>
+    <button type="button" id="verify">运行一次隔离自检</button><p role="status" aria-live="polite"></p>
+    <p>此检查不代表已有顾客选择参加或完成付款。</p><a href="opening-report">返回统计报表</a>
+    <script nonce="${nonce}">const button=document.getElementById("verify"),result=document.querySelector("[role=status]");
+      button.addEventListener("click",async e=>{
+        if(!e.isTrusted||button.disabled)return;
+        button.disabled=true;result.textContent="正在检查…";
+        try{
+          const r=await fetch("opening-check",{method:"POST",headers:{"X-M13-Counter-Check":"run-v2"},
+            mode:"same-origin",credentials:"same-origin",redirect:"error",referrerPolicy:"no-referrer"});
+          if(r.status!==204)throw Error();
+          result.textContent="自检通过。开场、购物步骤、款色和去重均正确。重复投递没有多计，事务内的四条临时记录已清理。";
+        }catch{result.textContent="自检未通过。请核对店主登录状态和隔离数据库，刷新后重试。"}
+      });</script></html>`,{
+      headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"private, no-store",
+      "X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer",
+      "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+}
 export async function receiveOpening(req,env,lane,now=Date.now()){
   if(!enabled(env)||!Object.hasOwn(limits,lane))return response(404);
   const url=new URL(req.url),h=req.headers;
@@ -183,23 +271,13 @@ export async function receiveOpening(req,env,lane,now=Date.now()){
   }catch{return response(400)}
   const delta=readDelta(packet,now);
   if(!delta||h.get("X-M13-Opening")!=="opt-in-v"+packet.v)return response(400);
-  const db=env.OPENING_DB,stamp=crypto.randomUUID(),{slot,cohort,nonce:token}=packet;
+  const db=env.OPENING_DB,stamp=crypto.randomUUID();
   try{
     await prepare(db);
     // One atomic D1 batch. Only the transaction that claimed this one packet
     // can add its fixed deltas. No rows store a full funnel or event sequence.
-    const updates=fields.map(f=>f+"="+f+"+excluded."+f).join(",");
     const result=await db.batch([
-      ...prune(db,now),
-      db.prepare(`INSERT OR IGNORE INTO opening_seen(slot,lane,nonce,stamp)
-        SELECT ?,?,?,? WHERE COALESCE((SELECT batches FROM opening_daily WHERE lane=? AND cohort=?),0)<?`)
-        .bind(slot,lane,token,stamp,lane,cohort,limits[lane]),
-      db.prepare(`INSERT INTO opening_daily(lane,cohort,batches,${sqlColumns})
-        SELECT ?,?,1,${markers} WHERE EXISTS(
-          SELECT 1 FROM opening_seen WHERE slot=? AND lane=? AND nonce=? AND stamp=?)
-        ON CONFLICT(lane,cohort) DO UPDATE SET batches=batches+1,${updates}`)
-        .bind(lane,cohort,...delta,slot,lane,token,stamp),
-      ...shoppingQueries(db,packet,lane,stamp)
+      ...prune(db,now),...counterStatements(db,packet,delta,lane,stamp,limits[lane])
     ]);
     return response(204,lane==="shop"?{}:{"X-M13-Counted":String(Number(result.at(-1)?.meta?.changes>0))});
   }catch{return response(503)}
@@ -285,7 +363,7 @@ export function renderReport(summaries){
     td,th{padding:8px 2px;border-top:1px solid #35363b;text-align:right}td,thead th{white-space:nowrap}tr>:first-child{text-align:left;font-weight:500}td:last-child{color:#a4ebca}
     </style><b>MISIÓN13</b><h1>开场动画与购物表现</h1>
     <p>按参与开始日统计，UTC 含今天。只包含主动加入的 30 分钟标签页会话，同一步最多计一次。参与者会重看开场，不能代表全站访客。测试完全分列。</p>
-    <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p>${body}</html>`,{
+    <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p><p><a style="color:#ff9ba4" href="opening-check">计数自检</a> · 仅使用隔离样本</p>${body}</html>`,{
     headers:{"Cache-Control":"no-store, private","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",
       "X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"DENY",
       "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}

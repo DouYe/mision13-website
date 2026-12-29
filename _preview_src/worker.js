@@ -5,7 +5,7 @@ import {memberPreview,googleFrame} from "./member-preview.mjs";
 import {withShopPages,withShopHelp} from "./preview-pages.mjs";
 import {shopFeatures,shopServices,servicePrefix} from "./shop-services.mjs";
 import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff,tallyEnabled} from "./preview-measure.mjs";
-import {openingPage,openingSummary,receiveOpening,renderReport} from "./opening-counts.mjs";
+import {openingPage,openingSummary,receiveOpening,renderReport,openingCheck} from "./opening-counts.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -2003,6 +2003,10 @@ export default {
     }
     if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/opening-counts")
       return receiveOpening(req,env,"lab");
+    if(PREVIEW&&debugOps&&url.origin===reviewHost&&url.pathname==="/try/opening-check"){
+      if(url.search||!await hasDebugAuth(req))return denyReview();
+      return openingCheck(req,env);
+    }
     if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/opening-report"){
       if(req.method!=="GET"||url.search||!await hasDebugAuth(req))return denyReview();
       try{return renderReport(await openingSummary(env))}catch{return reply(503)}
