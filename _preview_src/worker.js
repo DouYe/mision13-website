@@ -726,6 +726,11 @@ export function retailBag(lines,currency,formats=null){
     items:eligible.map(([key,q])=>key+":"+q).join(","),
     [pairKey]:Array.from(variants,([variant,q])=>variant+":"+q).join(",")};
 }
+// Only the bound storefront proxy chooses the release. URL parameters, cookies
+// and client-supplied headers never grant access to the preview environment.
+function orbitShop(req,url){
+  return url.origin===publicShopOrigin&&req.headers.get("X-M13-Shop-Edition")==="orbit-1";
+}
 async function publicShop(req,env,url){
   if(!debugOps)return new Response("Shop temporarily unavailable",{status:503});
   const member=/^\/api\/member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
@@ -759,11 +764,13 @@ async function publicShop(req,env,url){
   setup.catalog=setup.catalog.filter(p=>p.limit>0||p.id===setup.baseId).map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)}));
   const geo=req.headers.get("X-M13-Country")||"XX";
   url.searchParams.delete("version");
-  const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,withShopHelp({setup,client:canonicalUI,styles:sampleStyles}));
+  const overlay={setup,client:canonicalUI,styles:sampleStyles};
+  const pages=orbitShop(req,url)?withShopPages(overlay,{},true):withShopHelp(overlay);
+  const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,pages);
   return new Response(html,{headers:{
     "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"strict-origin","X-Content-Type-Options":"nosniff",
     "X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin-allow-popups","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+(orbitShop(req,url)?"data: ":"")+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
 async function reviewRoute(req,url,diagnostic){
@@ -1956,8 +1963,13 @@ export default {
     const url=new URL(req.url);
     // The public shop forwards /shop-assets/ to this Worker's asset binding.
     if(url.pathname===heroFilm&&(url.origin!==reviewHost||!["GET","HEAD"].includes(req.method)))return denyReview();
-    // Keep the new preview gallery out of that proxy, including direct URLs.
-    if(url.origin!==reviewHost&&/^\/assets\/(?:game-(?:action|figure|upgrades)\.png|(?:hero-assembly(?:-start)?|gray-assembly|assembly-(?:(?:red|gray)-final|(?:phone|wide)(?:-start)?)|collection-0[1-6])\.webp)$/i.test(url.pathname))return denyReview();
+    // Preview game screens and collectible fronts stay off the public proxy.
+    // Only allow the nine animation assets in the published edition.
+    if(url.origin!==reviewHost){
+      if(/^\/assets\/(?:game-(?:action|figure|upgrades)\.png|collection-0[1-6]\.webp)$/i.test(url.pathname))return denyReview();
+      if(orbitShop(req,url)&&/^\/assets\/(?:card-game|game-mystery-box)\.jpg$/i.test(url.pathname))return denyReview();
+      if(/^\/assets\/(?:hero-assembly(?:-start)?|gray-assembly|assembly-(?:(?:red|gray)-final|(?:phone|wide)(?:-start)?))\.webp$/i.test(url.pathname)&&!orbitShop(req,url))return denyReview();
+    }
     if(url.origin===publicShopOrigin)return publicShop(req,env,url);
     if(url.origin===reviewHost&&debugOps){
       if(url.pathname.startsWith(servicePrefix))return shopServices(req,env,{origin:reviewHost,path:reviewPath,

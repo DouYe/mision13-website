@@ -299,8 +299,8 @@ export function renderFirstDrop(nonce,url,country="",accept="",mobile=false,note
   const activeEvents=isCanonical?(addon?.setup?.promoEvents||[]):addon?.setup?.pricing?[]:offerEvents;
   const data=JSON.stringify({items:isCanonical?[]:retailCatalog(dropCards(items),addon?.setup),markets,currency,lang:initial,events:activeEvents,setup:addon?.setup}).replaceAll("<","\\u003c");
   const heroSrc=isCanonical&&addon?.setup?.heroImage?addon.setup.heroImage:prefix+'assets/drop-photo-team.webp';
-  // Never serialize review-only integrations into the public service or the legacy catalog.
-  const controller=!publicStore&&isCanonical&&addon.adaptCatalog?addon.adaptCatalog(start):start.toString();
+  // The published edition explicitly opts into the shared catalog controls.
+  const controller=isCanonical&&(!publicStore||addon.publicPages===true)&&addon.adaptCatalog?addon.adaptCatalog(start):start.toString();
   return '<!doctype html><html lang="'+initial+'" data-version="first" data-market="'+currency+'"><head>'+
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     (publicStore?'':'<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">')+'<meta name="theme-color" content="#0a0b0d">'+
@@ -361,7 +361,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
   function setStage(stage){const rank={browse:0,product:1,cart:2,checkout:3};if(rank[stage]>rank[shopStage])shopStage=stage;}
   if(canonical&&setup.publicStore){shopEvent("page_view");window.addEventListener("pagehide",()=>shopEvent("shop_exit",shopStage));}
   function mountTheme(){
-    if(!canonical||setup.publicStore)return;
+    if(!canonical||(setup.publicStore&&!ext?.paged))return;
     const media=window.matchMedia?.("(prefers-color-scheme: light)");
     let manual="";try{manual=localStorage.getItem("m13-theme")||"";}catch{}
     const tools=$(".tools");if(!tools)return;

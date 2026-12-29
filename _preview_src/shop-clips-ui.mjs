@@ -1,6 +1,6 @@
 // The stop-motion exercise is fully local. No file picker or upload code is
 // included in the storefront response unless all server capabilities are ready.
-export function clipLesson({tr,link,lead,content,drawIntake,inbox,memory={}}){
+export function clipLesson({tr,link,lead,content,drawIntake,inbox,memory={},invitation=""}){
   const challenges=[
     [tr("Landing","Caída"),tr("Stick the landing","Cae en el blanco"),tr("Make both feet hit the red target. Hold the last pose for two extra photos.","Haz que los dos pies caigan en el blanco rojo. Repite la última pose en dos fotos más."),tr("Tape a paper target to your desk. Bend both knees as the figure lands.","Pega un blanco de papel en la mesa. Dobla las rodillas de la figura al caer.")],
     [tr("The gap","Salto"),tr("Clear the gap","Cruza el abismo"),tr("Build two rooftops from books. Can your figure jump the space between them?","Usa dos libros como azoteas. ¿Tu figura puede saltar de una a otra?"),tr("Take one wide photo to check that both books fit in the frame.","Toma una foto abierta para comprobar que se vean los dos libros.")],
@@ -76,8 +76,7 @@ export function clipLesson({tr,link,lead,content,drawIntake,inbox,memory={}}){
       `<div class="clip-guide"><h2>${tr("Before sharing","Antes de compartir")}</h2>
         <p>${tr("Film only your own figures. Keep people, voices, music, names and location details out. Prepare a silent MP4 up to 30 seconds and 8 MiB.","Graba solo tus figuras. Evita mostrar personas, voces, música, nombres o ubicaciones. Prepara un MP4 sin audio de hasta 30 segundos y 8 MiB.")}</p>
         <p>${tr("You keep your rights. We need permission from everyone involved before we can edit or share your work.","Conservas tus derechos. Necesitamos el permiso de todos los participantes para editar o compartir tu trabajo.")}</p>
-        <p>${tr("If we offer a free figure for featuring your clip, we’ll agree on the figure and shipping with you in writing before we use it. No purchase or follow required.","Si te ofrecemos una figura gratis por publicar tu clip, acordaremos contigo la figura y el envío por escrito antes de usarlo. No hace falta comprar ni seguir una cuenta.")}</p>
-        ${link("free-figures",tr("How gifts work","Cómo funcionan los regalos")+" →","pages-more")}</div></div>`;
+        ${invitation}</div></div>`;
   }
   function mount(){
     const box=content.querySelector(".pose-book");

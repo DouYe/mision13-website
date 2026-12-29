@@ -700,7 +700,7 @@ test("The preview Game reward is a bilingual plan with no claim, tracking or rem
   assert.doesNotMatch(read("preview-style.mjs").split("\n").filter(s=>s.includes(".game-reward")).join(""),/url\s*\(/i);
 });
 
-test("Review-only pages, tooling and motion never enter storefront service responses",async()=>{
+test("Legacy storefront responses keep their original Help and do not opt into routed pages",async()=>{
   const preview=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
   const component=preview.match(/function storeHelp\([^]*?\r?\n\}/)?.[0];
   assert.ok(component);
@@ -1257,7 +1257,7 @@ test("The preview duel supports phone playback probes and seeking, without expos
   assert.equal(reads,before);
 });
 
-test("Public asset proxy excludes motion, game gallery and collection card fronts",async()=>{
+test("Legacy public asset proxy excludes motion, game gallery and collection card fronts",async()=>{
   const seen=[];
   const env={ASSETS:{async fetch(req){
     seen.push([new URL(req.url).pathname,req.method]);
@@ -1538,4 +1538,85 @@ test("Public storefront service renders clean catalog, denies Debug and rejects 
   assert.match(good.headers.get("Location"),/^https:\/\/nmx7ht-xp\.myshopify\.com\/buy\//);
   const bad=await canonicalWorker.fetch(new Request(pub+"/try/shopify?lang=en&currency=USD&items=new-squad-base~red:1,new-squad-base~green:1"),{},{});
   assert.equal(bad.status,409);
+});
+
+const published="https://m13-storefront.internal";
+const edition={"X-M13-Shop-Edition":"orbit-1"};
+const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
+  new Request(published+path,{headers,...options}),env,{});
+
+test("Released shop serves the approved opening, six destinations and the original checkout data",async()=>{
+  for(const query of ["?lang=en&currency=USD","?lang=es&currency=MXN"]){
+    const old=unpack(await (await storefront("/"+query)).text());
+    for(const route of ["shop","videos","faq","account","feedback","fan-clips","game","free-figures"]){
+      const suffix="/"+query+"&page="+route+"&qa=1&version=combined";
+      const r=await storefront(suffix,edition);
+      assert.equal(r.status,200);
+      const html=await r.text(),data=unpack(html);
+      assert.equal(data.setup.publicStore,true);
+      assert.ok(!data.setup.debugAvailable&&!data.setup.owner&&!data.setup.services);
+      assert.equal(data.setup.previewMember,true);
+      assert.deepEqual(data.setup.catalog,old.setup.catalog);
+      assert.deepEqual(data.setup.rates,old.setup.rates);
+      assert.deepEqual(data.events,old.events);
+      assert.equal(data.currency,old.currency);
+      assert.equal(data.lang,old.lang);
+      assert.match(html,/function firstLook\(/);
+      assert.match(html,/assembly-phone-start\.webp/);
+      assert.match(html,/assembly-red-final\.webp/);
+      assert.match(html,/function shopPages\(/);
+      assert.match(html,/function storeHelp\(/);
+      assert.match(html,/function storeTools\(/);
+      assert.match(html,/function contactEditor\(/);
+      assert.match(html,/function clipLesson\(/);
+      assert.match(html,/function recoverOption\(/);
+      assert.match(html,/Dummy 13 by soozafone/);
+      assert.match(html,/CC BY 4\.0/);
+      assert.doesNotMatch(html,/name="robots" content="noindex|free-figures|studio-mark|studioSections|game-action\.png|game-reward|#game|account-codes|Team codes|How gifts work|customerTools|cardGallery|\/api\/preview-member\/shop\/|m13:measurement/);
+      assert.match(r.headers.get("content-security-policy"),/form-action 'none'/);
+      for(const block of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
+    }
+    for(const item of ["new-squad-base~red:1","new-squad-base~blue:2","new-bogus~red:1"]){
+      const path="/try/shopify"+query+"&items="+item;
+      const a=await storefront(path),b=await storefront(path,edition);
+      assert.equal(b.status,a.status);
+      assert.equal(b.headers.get("location"),a.headers.get("location"));
+      if(item.endsWith("~red:1")&&!item.includes("bogus"))assert.equal(b.status,303);
+    }
+  }
+  for(const path of ["/?edition=orbit-1","/?page=game","/?page=free-figures&version=combined"]){
+    const old=await storefront(path,{"X-M13-Shop-Edition":"preview"});
+    assert.doesNotMatch(await old.text(),/function firstLook\(|studioSections/);
+  }
+});
+
+test("Stars and their accessible bilingual labels are confined to the two development pages in preview",async()=>{
+  for(const page of ["game","free-figures"]){
+    const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&page="+page+"&qa=1")).text();
+    assert.match(doc,/function studioSections\(/);
+    assert.match(doc,/<sup class="studio-mark"[^>]*>\*<\/sup>/);
+    assert.match(doc,/In development","En desarrollo/);
+    assert.match(doc,/game-action\.png/);
+    assert.match(doc,/Team codes & free figures/);
+    assert.match(doc,/How gifts work/);
+  }
+});
+
+test("The released asset proxy allows assembly media but rejects games, card fronts and service paths",async()=>{
+  let calls=0;
+  const env={ASSETS:{fetch:()=>{calls++;return new Response(null)}}};
+  for(const method of ["GET","HEAD"]){
+    for(const id of ["hero-assembly","hero-assembly-start","gray-assembly","assembly-phone","assembly-wide",
+        "assembly-phone-start","assembly-wide-start","assembly-gray-final","assembly-red-final"]){
+      const path="/assets/"+id+".webp?v=gaze8";
+      assert.equal((await storefront(path,edition,{method},env)).status,200);
+      assert.equal((await storefront(path,{}, {method},env)).status,404);
+    }
+    for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png",
+        "/assets/card-game.jpg","/assets/game-mystery-box.jpg","/assets/hero-duel.mp4","/api/preview-member/shop/rewards/status",
+        ...[1,2,3,4,5,6].map(n=>"/assets/collection-0"+n+".webp")]){
+      assert.equal((await storefront(path,edition,{method},env)).status,404);
+    }
+  }
+  assert.equal(calls,18);
 });

@@ -1,7 +1,7 @@
 // This is serialized into the preview client. Only allowlisted capability
 // flags arrive from the server. Never store an order, clip or support request
 // in browser storage, navigation state, telemetry or the page URL.
-export function customerTools({api,core,content,escape,clipLesson,clipIntake,cardGallery,redemption,communityPicks}){
+export function customerTools({api,core,content,escape,contactEditor,clipLesson,clipIntake,cardGallery,redemption,communityPicks}){
   const {tr,lang,currency,setup}=api;
   const flags=setup.services||{};
   function isQA(){
@@ -39,7 +39,9 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     gift.showBag(api.panel.querySelector(".inner.checkout > #panel-title"),api.dialog);
   }
   function lesson(link,lead){
-    book=clipLesson({tr,link,lead,content,drawIntake:intake?.render,inbox,memory:practice});
+    const invitation=`<p>${tr("If we offer a free figure for featuring your clip, we’ll agree on the figure and shipping with you in writing before we use it. No purchase or follow required.","Si te ofrecemos una figura gratis por publicar tu clip, acordaremos contigo la figura y el envío por escrito antes de usarlo. No hace falta comprar ni seguir una cuenta.")}</p>
+        ${link("free-figures",tr("How gifts work","Cómo funcionan los regalos")+" →","pages-more")}`;
+    book=clipLesson({tr,link,lead,content,drawIntake:intake?.render,inbox,memory:practice,invitation});
     return book.html();
   }
   function orderPanel(){
@@ -137,6 +139,76 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     }catch{/* A new session has no buyer proof until the shopper verifies. */}
   }
 
+  const {composer,contactForm}=contactEditor({tr,lang,inbox,allowed,post,currentSignal:()=>controller.signal});
+  let notifyOrderViews=()=>{};
+  function conceal(){
+    cleanOrders();generation++;gift?.clear();
+  }
+  function watch(){
+    if(!allowed("orders"))return;
+    notifyOrderViews=linkOrderViews(controller.signal,conceal);
+    if(gift&&api.dialog.open)bagGift();
+  }
+  function close(){
+    generation++;controller?.abort();cleanOrders();intake?.clear();gift?.clear();picks?.close();stopLesson?.();stopLesson=null;
+  }
+  function mount(){
+    controller=new AbortController();stopLesson=book?.mount();intake?.mount();album?.mount();gift?.mount();picks?.redraw();
+    watch();
+    const box=content.querySelector(".order-list");
+    if(box)openOrders(box,generation);
+    const form=content.querySelector("#support-form");
+    if(form)contactForm(form);
+  }
+  document.addEventListener("click",e=>{
+    if(e.target.closest?.("[data-member-logout]")){notifyOrderViews();close()}
+  },true);
+  window.addEventListener("pagehide",close);
+  window.addEventListener("pageshow",e=>{
+    if(e.persisted){
+      controller=new AbortController();
+      const form=content.querySelector("#support-form");
+      if(form)contactForm(form);
+      stopLesson=book?.mount();intake?.mount();gift?.mount();watch();
+      const verify=content.querySelector("[data-order-start]");
+      if(verify)verify.disabled=false;
+    }
+  });
+  if(gift)api.dialog.addEventListener("close",()=>{if(!api.dialog.open)gift.clearBag()});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){conceal();return}
+    if(!controller||controller.signal.aborted||!gift)return;
+    gift.mount();
+    if(api.dialog.open)bagGift();
+  });
+  return {orderPanel,accountGift,bagGift,lesson,rewards,composer,mount,close,picks};
+}
+
+// Public pages use the existing mailbox and Shopify's verified order link.
+// Do not serialize the preview service client, rewards or submission endpoints.
+export function storeTools({api,content,clipLesson,contactEditor}){
+  const {tr,lang}=api,inbox="mision13store@outlook.com",memory={};
+  let controller,book,stopLesson;
+  const {composer,contactForm}=contactEditor({tr,lang,inbox,allowed:()=>false,currentSignal:()=>controller.signal});
+  function lesson(link,lead){
+    book=clipLesson({tr,link,lead,content,inbox,memory});
+    return book.html();
+  }
+  function mount(){
+    controller=new AbortController();
+    const form=content.querySelector("#support-form");
+    if(form)contactForm(form);
+    if(content.querySelector("#clip-entry"))stopLesson=book?.mount();
+  }
+  function close(){
+    controller?.abort();stopLesson?.();stopLesson=null;
+  }
+  window.addEventListener("pagehide",close);
+  window.addEventListener("pageshow",e=>{if(e.persisted)mount()});
+  return {lesson,composer,mount,close};
+}
+
+export function contactEditor({tr,lang,inbox,allowed,post,currentSignal}){
   function composer(){
     const direct=allowed("contact");
     const options=[["order","Order help","Ayuda con un pedido"],["delivery","Delivery","Envío"],["returns","Returns","Devoluciones"],
@@ -168,7 +240,7 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
     reply.setAttribute("aria-label",tr("Your email","Tu correo"));
     body.setAttribute("aria-label",tr("Message","Mensaje"));
     const email=form.querySelector("[data-contact-email]"),backup=form.querySelector("[data-contact-copy]");
-    const originalSubject=email.href,here=controller.signal;
+    const originalSubject=email.href,here=currentSignal();
     let ticket=null,busy=false;
     // Contact doesn't use the shopper's member or checkout identity.
     const contactPost=async(path,data)=>{
@@ -246,46 +318,5 @@ export function customerTools({api,core,content,escape,clipLesson,clipIntake,car
       for(const f of [reply,body,topic,send])f.disabled=false;
     },{once:true});
   }
-  let notifyOrderViews=()=>{};
-  function conceal(){
-    cleanOrders();generation++;gift?.clear();
-  }
-  function watch(){
-    if(!allowed("orders"))return;
-    notifyOrderViews=linkOrderViews(controller.signal,conceal);
-    if(gift&&api.dialog.open)bagGift();
-  }
-  function close(){
-    generation++;controller?.abort();cleanOrders();intake?.clear();gift?.clear();picks?.close();stopLesson?.();stopLesson=null;
-  }
-  function mount(){
-    controller=new AbortController();stopLesson=book?.mount();intake?.mount();album?.mount();gift?.mount();picks?.redraw();
-    watch();
-    const box=content.querySelector(".order-list");
-    if(box)openOrders(box,generation);
-    const form=content.querySelector("#support-form");
-    if(form)contactForm(form);
-  }
-  document.addEventListener("click",e=>{
-    if(e.target.closest?.("[data-member-logout]")){notifyOrderViews();close()}
-  },true);
-  window.addEventListener("pagehide",close);
-  window.addEventListener("pageshow",e=>{
-    if(e.persisted){
-      controller=new AbortController();
-      const form=content.querySelector("#support-form");
-      if(form)contactForm(form);
-      stopLesson=book?.mount();intake?.mount();gift?.mount();watch();
-      const verify=content.querySelector("[data-order-start]");
-      if(verify)verify.disabled=false;
-    }
-  });
-  if(gift)api.dialog.addEventListener("close",()=>{if(!api.dialog.open)gift.clearBag()});
-  document.addEventListener("visibilitychange",()=>{
-    if(document.hidden){conceal();return}
-    if(!controller||controller.signal.aborted||!gift)return;
-    gift.mount();
-    if(api.dialog.open)bagGift();
-  });
-  return {orderPanel,accountGift,bagGift,lesson,rewards,composer,mount,close,picks};
+  return {composer,contactForm};
 }

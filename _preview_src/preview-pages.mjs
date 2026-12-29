@@ -1,8 +1,8 @@
-// The preview page router and motion stay isolated from the public shop.
-// The contact adapter below also works without the preview router.
-import {pageStyle} from "./preview-style.mjs";
+// Share the catalog, motion and navigation shell. Only the preview gets
+// development pages, private service adapters and community experiments.
+import {pageStyle,studioStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
-import {customerTools} from "./shop-client.mjs";
+import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
 import {clipLesson,clipIntake} from "./shop-clips-ui.mjs";
 import {cardGallery,redemption} from "./shop-rewards-ui.mjs";
 import {communityPicks} from "./shop-picks-ui.mjs";
@@ -219,7 +219,11 @@ function routedController(controller){
   // A product explicitly offers "Sign in". Do not let a prior visit to
   // registration change the action attached to that label.
   const signIn='if(setup.previewMember&&!promoPreview){openMember();return;}';
-  const client=source.slice(0,start)+"const mountPackLadder=null,mountReviews=null,renderBrand=()=>{};\n"+source.slice(end);
+  // The router owns navigation. Do not ship dormant legacy hash links.
+  const navStart=source.indexOf("    if(nav){",source.indexOf("function mountHeader(tools,nav){"));
+  const navEnd=source.indexOf("    if(!tools)return;",navStart);
+  const shell=navStart>0&&navEnd>navStart&&navEnd<start?source.slice(0,navStart)+source.slice(navEnd,start):source.slice(0,start);
+  const client=shell+"const mountPackLadder=null,mountReviews=null,renderBrand=()=>{};\n"+source.slice(end);
   const startRefresh="async function refreshMember(reopen=false){";
   const check='const r=await memberApi("session");';
   const paint="memberChecked=true;";
@@ -728,14 +732,83 @@ function adaptCatalog(start) {
   return text;
 }
 
-export function withShopPages(overlay,features={}) {
-  if (!overlay?.setup?.canonical || overlay.setup.publicStore) return overlay;
-  // Compose trusted functions only. The renderer serializes catalog data
-  // separately as escaped JSON. No customer or query values enter script source.
-  const addons=`communityPicks:${features.picks?`(${communityPicks})`:"null"},clipLesson:(${clipLesson}),clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
-  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})}),tools=>(${customerTools})({...tools,${addons}}));}`;
+export function withShopPages(overlay,features={},publicPages=false) {
+  if (!overlay?.setup?.canonical || !!overlay.setup.publicStore!==publicPages) return overlay;
+  // Serialize only trusted functions selected on the server. An empty public
+  // feature set cannot be extended by visiting an unfinished page directly.
+  const shared=`contactEditor:(${contactEditor}),clipLesson:(${clipLesson})`;
+  const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
+  const extensions=publicPages?"null":`(${studioSections})`;
+  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})}),tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
-  return withShopHelp({...overlay, client, adaptCatalog, styles:overlay.styles+motionStyle+pageStyle, setup:{...overlay.setup,...(Object.keys(features).length?{services:features}:{}),heroImage:"/assets/squad-red.jpg",brand}});
+  const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
+  if(publicPages)delete setup.services;
+  else if(Object.keys(features).length)setup.services=features;
+  const styles=overlay.styles+motionStyle+pageStyle+(publicPages?"":studioStyle);
+  return withShopHelp({...overlay,client,publicPages,adaptCatalog,styles,setup});
+}
+
+// This entire module stays out of the public controller, including in the
+// footer, direct routes, account and clip challenge links.
+function studioSections({tr,content,services,link,escape,lead,external}){
+  function game() {
+    const screens=[
+      ["game-action",tr("Dodge the lasers","Esquiva los láseres"),tr("Red dodges enemy fire on the desk","Rojo esquiva disparos sobre el escritorio")],
+      ["game-figure",tr("Build your squad","Arma tu equipo"),tr("Red at the workbench","Rojo en la mesa de trabajo")],
+      ["game-upgrades",tr("Pick an upgrade","Elige una mejora"),tr("Choices include a bow and a drone swarm","Puedes elegir un arco o un enjambre de drones")]
+    ];
+    return `<div class="game-stage"><div class="game-story">${lead(tr("Your desk is the arena","Tu escritorio es la arena"),
+      tr("Build a Dummy 13 squad, dodge lasers and choose upgrades to take on three bosses.","Arma tu equipo de figuras Dummy 13, esquiva láseres y elige mejoras para vencer a tres jefes."),
+      tr("MISIÓN13 / Mobile game","MISIÓN13 / Juego móvil"))}
+      <span class="game-testing">${tr("In private testing on Android and iPhone","En pruebas privadas para Android y iPhone")}</span>
+      <aside class="game-reward" aria-labelledby="game-reward-status">
+        <div>
+          <small id="game-reward-status">${tr("Planned · Not redeemable","En proyecto · Aún no se puede canjear")}</small>
+          <h2>${tr("Complete the game. Unlock a mystery real-world reward.","Completa el juego. Desbloquea una recompensa misteriosa en el mundo real.")}</h2>
+        </div>
+        <svg aria-hidden="true" focusable="false" width="84" height="84" viewBox="0 0 84 84">
+          <path fill="#ef3448" d="m11 26 38 9v43L11 66z"/>
+          <path fill="#9e1025" d="M49 35 73 20v42L49 78z"/>
+          <path fill="#ff7480" d="M8 20 34 7l42 9-27 15z"/>
+          <path fill="#590c1c" d="m11 28 38 11 24-15v6L49 44 11 33z"/>
+          <path fill="#ff4a5b" d="m8 20 41 11v10L8 30z"/>
+          <path fill="#bf142d" d="m49 31 27-15v10L49 41z"/>
+          <path fill="#571120" d="m21 13 40 11 6-3-40-11zM60 36l5-3v34l-5 4z"/>
+          <path fill="none" stroke="white" stroke-width="4.5" stroke-linecap="round" d="M23 45c0-6 13-5 13 3 0 6-7 4-7 9m0 6v.4"/>
+          <path fill="currentColor" d="m8 3 1.6 5.4L15 10l-5.4 1.6L8 17l-1.6-5.4L1 10l5.4-1.6zM73 64l2.2 6.8L82 73l-6.8 2.2L73 82l-2.2-6.8L64 73l6.8-2.2z"/>
+        </svg>
+      </aside>
+      <div class="game-scenes" role="group" aria-label="${tr("Gameplay gallery","Galería del juego")}">${screens.map(([id,text],i)=>
+        `<button type="button" data-scene="${id}" aria-pressed="${i===0}" aria-controls="game-screens"><span>0${i+1}</span>${text}</button>`).join("")}</div></div>
+      <figure id="game-screens">${screens.map(([id,,alt],i)=>`<img width="540" height="1170" data-frame="${id}" src="${({
+        "game-action":"/assets/game-action.png","game-figure":"/assets/game-figure.png","game-upgrades":"/assets/game-upgrades.png"
+      })[id]}" alt="${escape(alt)}"${i?" hidden":""}>`).join("")}
+      <figcaption aria-live="polite">${tr("Gameplay preview","Vista previa del juego")} · <span>1 / 3</span></figcaption></figure></div>
+      <p class="game-credit">${tr("An independent game by MISIÓN13. We adapted the model, colors and animations of","Juego independiente de MISIÓN13. Adaptamos el modelo, los colores y las animaciones de")} <a href="https://www.lucky13toys.com/"${external}>Dummy 13 v1.0 © 2024 Gabriel Rosiak (soozafone), Lucky 13 Toys</a> · <a href="https://creativecommons.org/licenses/by/4.0/"${external}>CC BY 4.0</a>. ${tr("MISIÓN13 is not affiliated with or endorsed by Lucky 13 Toys.","Lucky 13 Toys no participa en el desarrollo ni patrocina este juego.")}</p>`;
+  }
+  content.addEventListener("click",e=>{
+    const scene=e.target.closest("[data-scene]");
+    if(scene) {
+      const frames=[...content.querySelectorAll("[data-frame]")];
+      frames.forEach(f=>f.hidden=f.dataset.frame!==scene.dataset.scene);
+      content.querySelectorAll("[data-scene]").forEach(b=>b.setAttribute("aria-pressed",String(b===scene)));
+      content.querySelector("figcaption span").textContent=(frames.findIndex(f=>!f.hidden)+1)+" / "+frames.length;
+    }
+  });
+  const paths={
+    game:"M7 6h10c3 0 4 5 5 10 0 3-3 4-5 1l-2-2H9l-2 2c-2 3-5 2-5-1 1-5 2-10 5-10ZM6 11h4m-2-2v4m7-1h.1M18 10h.1",
+    "free-figures":"M3 8h18v4H3zM5 12v9h14v-9m-7-4v13m0-13C2 8 5-2 10 4l2 4c10 0 7-10 2-4z",
+  };
+  function badge(key){
+    if(!Object.hasOwn(paths,key))return "";
+    const status=tr("In development","En desarrollo");
+    return `<sup class="studio-mark" title="${status}" role="img" aria-label="${status}">*</sup>`;
+  }
+  return {paths,badge,
+    names:()=>({game:tr("Game","Juego"),"free-figures":tr("Free figures","Figuras gratis")}),
+    menu:["game","fan-clips","free-figures"],
+    renderers:{game,"free-figures":()=>services.rewards(link,lead)}
+  };
 }
 
 // Use the existing account endpoints, OAuth frame and login handlers. Never
@@ -776,9 +849,9 @@ function memberView(api) {
   }};
 }
 
-function shopPages(api, core, startMotion, createTools) {
+function shopPages(api, core, startMotion, createTools, extend) {
   const {$,tr,setup,lang,currency,markets,dialog} = api;
-  if (setup.publicStore || !setup.canonical) return core;
+  if (!setup.canonical) return core;
   // A QA visit stays excluded across direct links and restores in this tab,
   // even when no analytics module is present on the initial response.
   try{
@@ -852,19 +925,22 @@ function shopPages(api, core, startMotion, createTools) {
   const footerNav = document.createElement("nav");
   footerNav.className = "pages-footer";
   footer.prepend(footerNav);
-  const destinations = ["shop","videos","game","fan-clips","free-figures","faq","feedback","account"];
+  const external=' target="_blank" rel="noopener noreferrer"';
+  const kicker = label=>`<p class="pages-eyebrow">${label}</p>`;
+  const lead = (title,sub,section="MISIÓN13")=>`<div class="pages-lead">${kicker(section)}<h1>${title}</h1>${sub?'<p>'+sub+'</p>':""}</div>`;
+  const extra=extend?.({tr,content,services,link,escape,lead,external});
+  const destinations = ["shop","videos",...(extra?.menu||["fan-clips"]),"faq","feedback","account"];
   const names=()=>({
-    shop:tr("Shop","Tienda"),videos:"Videos",game:tr("Game","Juego"),faq:tr("FAQ","Preguntas"),
-    "free-figures":tr("Free figures","Figuras gratis"),"fan-clips":tr("Fan clips","Clips de fans"),
+    shop:tr("Shop","Tienda"),videos:"Videos",faq:tr("FAQ","Preguntas"),
+    ...extra?.names(),"fan-clips":tr("Fan clips","Clips de fans"),
     feedback:tr("Contact","Contacto"),account:tr("Account","Cuenta")
   });
   const paths={
+    ...extra?.paths,
     shop:"M3 10h18L19 4H5l-2 6Zm2 0v10h14V10m-9 10v-6h4v6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0",
     catalog:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
     videos:"M3 5h18v14H3zM10 9l5 3-5 3z",
-    game:"M7 6h10c3 0 4 5 5 10 0 3-3 4-5 1l-2-2H9l-2 2c-2 3-5 2-5-1 1-5 2-10 5-10ZM6 11h4m-2-2v4m7-1h.1M18 10h.1",
     "fan-clips":"M3 7h12v12H3zM15 11l6-3v10l-6-3M5 3h8",
-    "free-figures":"M3 8h18v4H3zM5 12v9h14v-9m-7-4v13m0-13C2 8 5-2 10 4l2 4c10 0 7-10 2-4z",
     faq:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.6 2.5c-1.1.7-1.6 1-1.6 2.5M12 17h.1",
     feedback:"M3 4h18v13H9l-5 4v-4H3zM7 9h10m-10 4h6",
     account:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 1 1 16 0",
@@ -887,7 +963,6 @@ function shopPages(api, core, startMotion, createTools) {
   function hideCatalogOutside(target){
     if(!target.closest?.(".nav-catalog"))showCatalog(false);
   }
-  const external=' target="_blank" rel="noopener noreferrer"';
   const titleFor = p=>p==="shop"?tr("Official Store","Tienda oficial"):names()[p];
   const href = (key,hash="")=>{
     const q = new URLSearchParams({lang:lang(),currency:currency()});
@@ -898,7 +973,9 @@ function shopPages(api, core, startMotion, createTools) {
     return location.pathname+"?"+q.toString()+(hash?"#"+hash:"");
   };
   function link(key,label=names()[key],cls="") {
-    return `<a class="${cls}" href="${escape(href(key))}" data-page-link="${key}">${label}</a>`;
+    if(!destinations.includes(key))return "";
+    const mark=extra?.badge(key)||"";
+    return `<a class="${cls}" href="${escape(href(key))}" data-page-link="${key}">${label}${mark}</a>`;
   }
   // The shared help dialog remains usable as-is on the public storefront.
   // Add an entry to the composer only when the routed store is running.
@@ -1111,8 +1188,6 @@ function shopPages(api, core, startMotion, createTools) {
     ["https://nmx7ht-xp.myshopify.com/policies/refund-policy",tr("Returns","Devoluciones")],
     ["https://mision13.com/privacy/",tr("Privacy","Privacidad")]
   ].map(([url,text])=>'<a href="'+url+'"'+external+'>'+text+'</a>').join("");
-  const kicker = label=>`<p class="pages-eyebrow">${label}</p>`;
-  const lead = (title,sub,section="MISIÓN13")=>`<div class="pages-lead">${kicker(section)}<h1>${title}</h1>${sub?'<p>'+sub+'</p>':""}</div>`;
   function videos() {
     const episodes=[
       [tr("Red’s black arm","El brazo negro de Rojo"),tr("Why does Red have one arm that belongs to Black?","¿Por qué Rojo tiene un brazo de Negro?")],
@@ -1126,41 +1201,6 @@ function shopPages(api, core, startMotion, createTools) {
           <small>MISIÓN13 / 0${i+1}</small><h2>${name}</h2><p>${sub}</p><b>${tr("Watch on YouTube","Ver en YouTube")} ↗</b></a>`;
       }).join("")+'</div>'+
       `<a class="pages-more" href="${escape(setup.brand.socials[0].href)}"${external}>${tr("More on our YouTube channel","Más videos en nuestro canal de YouTube")} ↗</a>`;
-  }
-  function game() {
-    const screens=[
-      ["game-action",tr("Dodge the lasers","Esquiva los láseres"),tr("Red dodges enemy fire on the desk","Rojo esquiva disparos sobre el escritorio")],
-      ["game-figure",tr("Build your squad","Arma tu equipo"),tr("Red at the workbench","Rojo en la mesa de trabajo")],
-      ["game-upgrades",tr("Pick an upgrade","Elige una mejora"),tr("Choices include a bow and a drone swarm","Puedes elegir un arco o un enjambre de drones")]
-    ];
-    return `<div class="game-stage"><div class="game-story">${lead(tr("Your desk is the arena","Tu escritorio es la arena"),
-      tr("Build a Dummy 13 squad, dodge lasers and choose upgrades to take on three bosses.","Arma tu equipo de figuras Dummy 13, esquiva láseres y elige mejoras para vencer a tres jefes."),
-      tr("MISIÓN13 / Mobile game","MISIÓN13 / Juego móvil"))}
-      <span class="game-testing">${tr("In private testing on Android and iPhone","En pruebas privadas para Android y iPhone")}</span>
-      <aside class="game-reward" aria-labelledby="game-reward-status">
-        <div>
-          <small id="game-reward-status">${tr("Planned · Not redeemable","En proyecto · Aún no se puede canjear")}</small>
-          <h2>${tr("Complete the game. Unlock a mystery real-world reward.","Completa el juego. Desbloquea una recompensa misteriosa en el mundo real.")}</h2>
-        </div>
-        <svg aria-hidden="true" focusable="false" width="84" height="84" viewBox="0 0 84 84">
-          <path fill="#ef3448" d="m11 26 38 9v43L11 66z"/>
-          <path fill="#9e1025" d="M49 35 73 20v42L49 78z"/>
-          <path fill="#ff7480" d="M8 20 34 7l42 9-27 15z"/>
-          <path fill="#590c1c" d="m11 28 38 11 24-15v6L49 44 11 33z"/>
-          <path fill="#ff4a5b" d="m8 20 41 11v10L8 30z"/>
-          <path fill="#bf142d" d="m49 31 27-15v10L49 41z"/>
-          <path fill="#571120" d="m21 13 40 11 6-3-40-11zM60 36l5-3v34l-5 4z"/>
-          <path fill="none" stroke="white" stroke-width="4.5" stroke-linecap="round" d="M23 45c0-6 13-5 13 3 0 6-7 4-7 9m0 6v.4"/>
-          <path fill="currentColor" d="m8 3 1.6 5.4L15 10l-5.4 1.6L8 17l-1.6-5.4L1 10l5.4-1.6zM73 64l2.2 6.8L82 73l-6.8 2.2L73 82l-2.2-6.8L64 73l6.8-2.2z"/>
-        </svg>
-      </aside>
-      <div class="game-scenes" role="group" aria-label="${tr("Gameplay gallery","Galería del juego")}">${screens.map(([id,text],i)=>
-        `<button type="button" data-scene="${id}" aria-pressed="${i===0}" aria-controls="game-screens"><span>0${i+1}</span>${text}</button>`).join("")}</div></div>
-      <figure id="game-screens">${screens.map(([id,,alt],i)=>`<img width="540" height="1170" data-frame="${id}" src="${({
-        "game-action":"/assets/game-action.png","game-figure":"/assets/game-figure.png","game-upgrades":"/assets/game-upgrades.png"
-      })[id]}" alt="${escape(alt)}"${i?" hidden":""}>`).join("")}
-      <figcaption aria-live="polite">${tr("Gameplay preview","Vista previa del juego")} · <span>1 / 3</span></figcaption></figure></div>
-      <p class="game-credit">${tr("An independent game by MISIÓN13. We adapted the model, colors and animations of","Juego independiente de MISIÓN13. Adaptamos el modelo, los colores y las animaciones de")} <a href="https://www.lucky13toys.com/"${external}>Dummy 13 v1.0 © 2024 Gabriel Rosiak (soozafone), Lucky 13 Toys</a> · <a href="https://creativecommons.org/licenses/by/4.0/"${external}>CC BY 4.0</a>. ${tr("MISIÓN13 is not affiliated with or endorsed by Lucky 13 Toys.","Lucky 13 Toys no participa en el desarrollo ni patrocina este juego.")}</p>`;
   }
   function faq() {
     const groups=[tr("Ordering","Compras"),tr("Delivery","Envíos"),tr("After delivery","Después de la entrega"),tr("Figures","Figuras")];
@@ -1220,7 +1260,6 @@ function shopPages(api, core, startMotion, createTools) {
     if(!clips)return '<div class="help-contact">'+lead(tr("Help & contact","Ayuda y contacto"),"",tr("Customer support","Atención al cliente"))+services.composer()+api.help.actions()+'</div>';
     return services.lesson(link,lead);
   }
-  const rewards=()=>services.rewards(link,lead);
   function account() {
     const select = (key,label,options,v)=>`<label>${label}<select id="member-${key}">${options.map(([k,text])=>`<option value="${escape(k)}"${v===k?" selected":""}>${escape(text)}</option>`).join("")}</select></label>`;
     const url=setup.accountBase+"/"+lang()+"/account";
@@ -1228,15 +1267,15 @@ function shopPages(api, core, startMotion, createTools) {
       <div class="account-top"><div>${kicker(tr("MISIÓN13 account","Cuenta MISIÓN13"))}<h1 tabindex="-1">${memberName?escape(memberName):tr("Your account","Tu cuenta")}</h1></div>
       ${core.isMember()?`<button type="button" class="pages-quiet" data-member-logout>${tr("Sign out","Cerrar sesión")}</button>`:
         `<div class="account-actions"><button type="button" class="cta" data-member-mode="login">${tr("Sign in","Iniciar sesión")}</button><button class="pages-quiet" type="button" data-member-mode="register">${tr("Create account","Crear cuenta")}</button></div>`}</div>
-      ${services.orderPanel()}
+      ${services.orderPanel?.()||""}
       <a class="account-orders" href="${escape(url)}"${external}><div><h2>${tr("Order history","Historial de pedidos")}</h2><p>${tr("View orders on Shopify","Ver pedidos en Shopify")}</p></div><span aria-hidden="true">↗</span></a>
-      ${services.accountGift(link)}
+      ${services.accountGift?.(link)||""}
       <a class="account-saved" href="${escape(categoryHref("saved"))}" data-browse="saved">
         ${glyph("saved")} <span>${tr("Saved in this browser","Guardados en este navegador")}</span><strong data-local-total>${localSavedCount()}</strong> ${glyph("next")}</a>
       <div class="account-options">${select("language",tr("Language","Idioma"),[["en","English"],["es","Español"]],lang())}
       ${select("currency",tr("Currency","Moneda"),markets.map(c=>[c,c]),currency())}</div></div>`;
   }
-  const renderers={videos,game,faq,account,"free-figures":rewards,"fan-clips":()=>contact(true),feedback:()=>contact(false)};
+  const renderers={videos,faq,account,...extra?.renderers,"fan-clips":()=>contact(true),feedback:()=>contact(false)};
   function announce(page){
     document.dispatchEvent(new CustomEvent("m13:page",{detail:{page,lang:lang()}}));
   }
@@ -1698,7 +1737,7 @@ function shopPages(api, core, startMotion, createTools) {
   }
   function renderPage() {
     const page=readPage(), shopping=page==="shop";
-    const key=JSON.stringify([page,lang(),currency(),page==="account"||page==="fan-clips"||page==="free-figures"?memberName:""]);
+    const key=JSON.stringify([page,lang(),currency(),page==="account"||page==="fan-clips"||extra?.renderers[page]?memberName:""]);
     const changing=current!==page;
     // The base sign-in dialog may have just finished returning to #account.
     // Normalize its temporary account view before displaying our own page.
@@ -1827,13 +1866,6 @@ function shopPages(api, core, startMotion, createTools) {
     }
   });
   content.addEventListener("click",e=>{
-    const scene=e.target.closest("[data-scene]");
-    if(scene) {
-      const frames=[...content.querySelectorAll("[data-frame]")];
-      frames.forEach(f=>f.hidden=f.dataset.frame!==scene.dataset.scene);
-      content.querySelectorAll("[data-scene]").forEach(b=>b.setAttribute("aria-pressed",String(b===scene)));
-      content.querySelector("figcaption span").textContent=(frames.findIndex(f=>!f.hidden)+1)+" / "+frames.length;
-    }
     const topic=e.target.closest("button[data-topic]");
     if(topic)findAnswers(topic);
   });
@@ -1845,5 +1877,5 @@ function shopPages(api, core, startMotion, createTools) {
   });
   // Only supported formats use the purchase dialog. The old sample review
   // editor and simulated price ladder have no place in a shopping flow.
-  return {...core,syncPanelHeading,syncBagGift:services.bagGift,returnToPack,packOrigin,priorPackY,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
+  return {...core,paged:true,syncPanelHeading,syncBagGift:services.bagGift,returnToPack,packOrigin,priorPackY,mountHeader,mountPackLadder:null,mountReviews:null,renderBrand(){},renderAccountPage:renderPage};
 }
