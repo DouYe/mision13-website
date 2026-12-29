@@ -1,5 +1,6 @@
 // Share the catalog, motion and navigation shell. Only the preview gets
 // development pages, private service adapters and community experiments.
+import {adaptSelection,selectionShelves,selectionStyle} from "./catalog-select.mjs";
 import {pageStyle,studioStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
 import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
@@ -744,15 +745,15 @@ function previewCatalog(start){
   const marker='$("#bag").ariaLabel=tr("Your bag","Tu bolsa")+" ("+count+")";';
   // Always offer Accessories in the preview, including markets in which
   // only the new stand can be viewed. The purchase filter remains intact.
-  return adaptCatalog(start).replace('const hasGear=canonical?buyablePool.some(p=>p.type==="gear"):true;', 'const hasGear=true;').replace(marker,()=>marker+`
-    if($("#bag").title)$("#bag").title=$("#bag").ariaLabel;`);
+  return adaptSelection(adaptCatalog(start).replace('const hasGear=canonical?buyablePool.some(p=>p.type==="gear"):true;', 'const hasGear=true;').replace(marker,()=>marker+`
+    if($("#bag").title)$("#bag").title=$("#bag").ariaLabel;`));
 }
 
 // The storefronts share a renderer. Keep even the existing public page
 // source unchanged until the catalog is ready for a separate migration.
 function previewShelves(){
   const mount="presentFirst(cards,browsing);";
-  return String(shopPages)
+  return selectionShelves(String(shopPages)
     .replace("The DIY kit needs assembly and includes a stand and extra hands. Check the selected format and contents before adding it to your bag.",
       "Both kits require assembly. Kit + stand includes a stand and extra hands. For the Single kit, the stand is sold separately.")
     .replace("El kit para armar incluye soporte y manos adicionales. Revisa la presentación y el contenido antes de agregarla a tu bolsa.",
@@ -762,7 +763,7 @@ function previewShelves(){
     if(!core.isDebug()){
       extra.merchandise(currentFilter,browsing,grid,fillShelf);
       catalogUpdates.takeRecords();
-    }`);
+    }`));
 }
 
 export function withShopPages(overlay,features={},publicPages=false) {
@@ -777,7 +778,7 @@ export function withShopPages(overlay,features={},publicPages=false) {
   const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
   if(publicPages)delete setup.services;
   else if(Object.keys(features).length)setup.services=features;
-  const styles=overlay.styles+motionStyle+pageStyle+(publicPages?"":studioStyle);
+  const styles=overlay.styles+motionStyle+pageStyle+(publicPages?"":studioStyle+selectionStyle);
   return withShopHelp({...overlay,client,publicPages,adaptCatalog:publicPages?adaptCatalog:previewCatalog,styles,setup});
 }
 

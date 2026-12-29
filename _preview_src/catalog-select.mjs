@@ -1,0 +1,392 @@
+// Preview only. The approved storefront renderer and its commercial data are
+// shared with the live edition. Adapt trusted functions, never product text
+// from a URL. A missing anchor must leave the existing controller usable.
+function replaceOnce(start,parts){
+  let text=start;
+  for(const [before,after] of parts){
+    if(text.split(before).length!==2)return start;
+    text=text.replace(before,()=>after);
+  }
+  return text;
+}
+
+// Apply the same restrictions as the original grid. Expand only already
+// listed character choices. In particular, colors and pack sizes stay grouped.
+export function characterRows(p,limit){
+  if(p?.id!=="new-ref-02"||p.type!=="anime"||!p.formatChoice)return null;
+  return p.choices.filter(c=>c.photo&&limit(p,c.code)>0).map(c=>({
+    p,code:c.code,id:p.id+"~"+c.code,choose:false,character:c
+  }));
+}
+
+export function adaptSelection(start){
+  const anchor='if(filter==="saved")return renderSaved(p,i);';
+  const cardName="<small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+label+'";
+  const spec="const data=[contents,spec[l===\"es\"?3:2],p===packs&&opt?.description?";
+  const pressed='if(a.openChoice){';
+  const focus='if(opener)document.querySelector(\'button.card[data-detail="\'+opener+\'"]\')?.focus({preventScroll:true});';
+  return replaceOnce(start,[
+    // Use the existing option-specific photograph, quote, wish and add logic.
+    [anchor,anchor+`
+      if(!ext?.isDebug?.()&&p.type==="anime"){
+        const rows=(${characterRows})(p,lineLimit);
+        if(rows)return rows.map((row,j)=>renderSaved(row,i+j)).join("");
+      }`],
+    ["const {p,code,id,choose}=row;",`const {p,code,id,choose,character}=row;
+      const parts=character?.label[l].split(" · ");
+      const edition=character?parts.slice(1).join(" · "):"";
+      const readable=character?parts[0]:p.title[l];`],
+    ["const open='data-detail=\"'+p.id+'\" data-open-choice=\"'+id+'\"';",
+     `const open='data-detail="'+p.id+'" '+(character?'data-edition':'data-open-choice')+'="'+id+'"';`],
+    ["return '<article data-saved-item=",`return '<article '+(character?'id="'+p.id+'--'+code+'" data-character="'+code+'" ':'')+'data-saved-item=`],
+    [cardName,`<small>'+(character?tr("Collector series","Serie coleccionista"):p.tag[l])+'</small><strong>'+readable+'</strong><span>'+(edition||label)+'`],
+    ['if(a.slide!==undefined&&selected){','if(a.slide!==undefined&&selected&&dialog.open&&dialog.contains(el)){'],
+    ['photoTag(pictures[activeImage],p.title[l],true)','photoTag(pictures[activeImage],singleEdition(p)?option.label[l]:p.title[l],true)'],
+    [pressed,`if(a.edition){
+        const row=readSaved(a.edition);
+        if(!row?.p||row.p.id!==a.detail||!choice(row.p,row.code))return;
+        const {p,code}=row;
+        if(!lineLimit(p,code)){recoverOption(p,code);return}
+        opener=row.id;
+        sizes.set(p.id,code);
+        detail(p);return;
+      }
+      if(a.rosterFinish&&a.detail===built?.id&&choice(built,a.rosterFinish)){
+        opener=built.id;
+        if(!lineLimit(built,a.rosterFinish)){recoverOption(built,a.rosterFinish);return}
+        sizes.set(built.id,a.rosterFinish);
+      }
+      ${pressed}`],
+    [focus,`if(opener?.includes("~"))document.querySelector('button.card[data-edition="'+opener+'"]')?.focus({preventScroll:true});
+    else ${focus}`],
+    ["function chooser(p){",`function singleEdition(p){
+      return p.id==="new-ref-02"&&p.type==="anime"&&p.formatChoice&&!ext?.isDebug?.();
+    }
+    function chooser(p){
+      if(singleEdition(p))return '<p class="set-name">'+choice(p).label[l]+'</p>';`],
+    [spec,`const data=[contents,spec[l==="es"?3:2],singleEdition(p)?tr("One figure in the edition shown.","Una figura en la edición que se muestra."):p===packs&&opt?.description?`],
+    ["<h2 id=\"panel-title\">'+p.title[l]+'</h2>'+",`<h2 id="panel-title">'+(singleEdition(p)?option.label[l].split(" · ")[0]:p.title[l])+'</h2>'+`],
+    ["+p.tag[l]+'</small><h2 id=\"panel-title\">'",`+(singleEdition(p)?tr("Collector series","Serie coleccionista"):p.tag[l])+'</small><h2 id="panel-title">'`],
+    ["formatSwitch(p)+(custom||built&&",`formatSwitch(p)+(singleEdition(p)||custom||built&&`],
+    // Changing a displayed color must not remove a whole product from the
+    // browseable list. Offer inaccessible finishes for inspection only.
+    ["const shown=canonical&&!ext?.isDebug?.()?options.filter(v=>v.limit!==0):options;",
+     'const shown=canonical&&!ext?.isDebug?.()&&!swatches?options.filter(v=>v.limit!==0):options;'],
+    ["displayedKey:id=>",`rosterOption:(p,code)=>{
+        if(!built||p!==built||!choice(p,code)||ext?.isDebug?.())return null;
+        const enabled=lineLimit(p,code)>0;
+        if(enabled)sizes.set(p.id,code);
+        const id=key(p,code);
+        const name=enabled?tr("+ Add to bag","+ Agregar a la bolsa"):unavailableLabel(p);
+        const full=enabled&&planBag().check(id).full;
+        const current=full?limitLink():name;
+        const attrs=enabled?'data-add="'+id+'"'+(full?' data-bag-limit':''):'disabled';
+        return {enabled,label:chosenText(p,code),heart:wish(p,id),
+          tile:(enabled?offerBox(p):'<div class="held-price">'+tr("Choose another color","Elige otro color")+'</div>')+
+            '<button type="button" class="cta wide" '+attrs+' aria-label="'+current+' · '+p.title[l]+' · '+chosenText(p,code)+'"><span>'+current+'</span></button>'};
+      },displayedKey:id=>`]
+  ]);
+}
+
+// No gesture tracking or document-wide handlers. The browser owns all
+// vertical and multi-touch movement. A direction is locked once per gesture.
+export function horizontalStep(dx,dy){
+  if(Math.abs(dx)<32||Math.abs(dx)<Math.abs(dy)*1.6)return 0;
+  return dx<0?1:-1;
+}
+export function bindSwipes(target,step,horizontalStep){
+  let start=null,suppressUntil=0;
+  const ordinary={passive:true};
+  target.addEventListener("pointerdown",e=>{
+    suppressUntil=0;
+    start=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
+  },ordinary);
+  target.addEventListener("pointermove",e=>{
+    if(!start||start.id!==e.pointerId)return;
+    const dx=Math.abs(e.clientX-start.x),dy=Math.abs(e.clientY-start.y);
+    if(dy>10&&dy>dx)start=null;
+  },ordinary);
+  target.addEventListener("pointercancel",()=>{start=null},ordinary);
+  target.addEventListener("pointerup",e=>{
+    const saved=start;start=null;
+    if(!saved||e.pointerId!==saved.id)return;
+    const n=horizontalStep(e.clientX-saved.x,e.clientY-saved.y);
+    if(!n)return;
+    suppressUntil=performance.now()+500;
+    step(n);
+  },ordinary);
+  target.addEventListener("click",e=>{
+    if(e.detail&&performance.now()<suppressUntil){
+      suppressUntil=0;e.preventDefault();e.stopImmediatePropagation();
+    }
+  },true);
+}
+
+// The existing red final still is the pose reference. In linear algebra terms
+// only its red-minus-green channel is remapped, so neutral joints, the blade
+// and all gray highlights are invariant. No pixel readback or frame downloads.
+export function roster(api,parts,bind,axis){
+  const {tr}=api;
+  const {anchor,mount,photo,open,options,sheet,detail,heading,tile,contents,details,glyph,buy,save}=parts;
+  const product=api.byId.get(anchor);
+  const pigments={
+    red:["#eb3347",1,0,0],blue:["#367afd",.03,.36,1.08],
+    white:["#f5f5f8",1.06,1.06,1.08],black:["#121318",.105,.117,.16],
+    green:["#2dc47b",.06,.84,.27],yellow:["#ffd12f",1.08,.84,.04]
+  };
+  const finishes=product?.choices.filter(c=>c.photo&&Object.hasOwn(pigments,c.code))||[];
+  const index=finishes.findIndex(c=>buy.dataset.add===anchor+"~"+c.code);
+  if(!detail||index<0||finishes.length<2||!api.rosterOption)return;
+  const set=document.createElement("div");
+  set.className="m13-roster";
+  set.setAttribute("role","group");
+  set.setAttribute("aria-label",tr("Base 13 colors","Colores de Base 13"));
+  const defs=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  defs.setAttribute("width","0");defs.setAttribute("height","0");defs.setAttribute("aria-hidden","true");
+  defs.innerHTML="<defs>"+finishes.map(({code})=>{
+    const [,r,g,b]=pigments[code];
+    return '<filter id="armor-'+code+'" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">'+
+      '<feColorMatrix type="matrix" values="'+[r,1-r,0,0,0,g,1-g,0,0,0,b,-b,1,0,0,0,0,0,1,0].join(" ")+'"/></filter>';
+  }).join("")+"</defs>";
+  mount.append(defs);
+  let heart=save,chosen=index,transition;
+  function walk(n){choose((chosen+n+finishes.length)%finishes.length,n)}
+  const buttons=finishes.map((c,i)=>{
+    const button=document.createElement("button");
+    button.type="button";button.dataset.armor=c.code;
+    button.style.setProperty("--pigment",pigments[c.code][0]);
+    button.textContent="";
+    const off=!api.lineLimit(product,c.code);
+    button.toggleAttribute("data-held",off);
+    const label=c.label[api.lang()]+(off?" · "+tr("Sold out","Agotado"):"");
+    button.setAttribute("aria-label",label);button.title=label;
+    button.addEventListener("click",()=>choose(i,Math.sign(i-chosen)));
+    set.append(button);return button;
+  });
+  const number=document.createElement("span");
+  number.className="finish-index";number.setAttribute("aria-hidden","true");
+  mount.append(number);
+  for(const n of [-1,1]){
+    const button=document.createElement("button");
+    button.type="button";button.className="roster-step";
+    button.dataset.move=String(n);
+    button.setAttribute("aria-label",n===1?tr("Next color","Siguiente color"):tr("Previous color","Color anterior"));
+    button.innerHTML=glyph(n===1?"next":"prev");
+    button.addEventListener("click",()=>walk(n));
+    mount.append(button);
+  }
+  sheet.insertBefore(set,tile);
+  detail.setAttribute("aria-live","polite");detail.setAttribute("aria-atomic","true");
+  function choose(i,direction){
+    if(i===chosen&&direction)return;
+    const {code}=finishes[i];
+    const item=api.rosterOption(product,code);
+    if(!item)return;
+    const wasFocused=heart.matches(":focus");
+    const height=tile.offsetHeight;
+    const text=item.label+(contents?" · "+contents:"");
+    chosen=i;
+    number.textContent=String(i+1).padStart(2,"0")+" / "+String(buttons.length).padStart(2,"0");
+    detail.textContent=text+(item.enabled?"":" · "+tr("Sold out","Agotado"));
+    open.setAttribute("aria-label",[details,heading.textContent,text].join(" · "));
+    open.dataset.rosterFinish=options.dataset.rosterFinish=code;
+    for(const [idx,button] of buttons.entries()){
+      button.setAttribute("aria-pressed",String(i===idx));
+      button.tabIndex=i===idx?0:-1;
+    }
+    if(!item.enabled&&height)tile.style.minHeight=Math.ceil(height)+"px";
+    else tile.style.removeProperty("min-height");
+    if(direction||!item.enabled)tile.innerHTML=item.tile;
+    if(!item.enabled){
+      const area=tile.querySelector(".held-price");
+      const link=document.createElement("button");
+      link.type="button";link.className="other-finishes";
+      link.textContent=tr("View available colors","Ver colores disponibles");
+      link.dataset.detail=anchor;link.dataset.rosterFinish=code;
+      area.replaceChildren(link);
+    }
+    if(!direction&&item.enabled){paint();return;}
+    heart.outerHTML=item.heart;
+    heart=mount.querySelector("button[data-wish]");
+    if(wasFocused)heart.focus({preventScroll:true});
+    photo.alt=heading.textContent+" · "+item.label;
+    paint();
+    transition?.cancel();
+    if(direction&&photo.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+      transition=photo.animate([{transform:"translate3d("+direction*7+"%,0,0) scale(.97)",opacity:.77},
+        {transform:"translate3d(0,0,0) scale(1)",opacity:1}],{duration:190,easing:"cubic-bezier(.18,.76,.23,1)"});
+    }
+  }
+  function paint(){
+    const {code,photo:src}=finishes[chosen];
+    if(photo.hasAttribute("data-final")&&globalThis.CSS?.supports?.("filter","url(#armor-blue)")){
+      photo.style.filter=code==="red"?"none":"url(#armor-"+code+")";
+    }else{
+      photo.removeAttribute("data-final");
+      mount.querySelector(".art-note")?.remove();
+      photo.style.filter="none";
+      if(photo.getAttribute("src")!==src)photo.src=src;
+    }
+  }
+  function key(e){
+    if(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return;
+    if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+    e.preventDefault();
+    if(e.key==="Home")choose(0,-1);
+    else if(e.key==="End")choose(buttons.length-1,1);
+    else walk(e.key==="ArrowRight"?1:-1);
+    if(set.contains(e.target))buttons[chosen].focus({preventScroll:true});
+  }
+  photo.addEventListener("error",paint,{once:true});
+  photo.draggable=false;
+  set.addEventListener("keydown",key);
+  open.addEventListener("keydown",key);
+  bind(open,walk,axis);
+  choose(index,0);
+}
+
+// Keep category filters navigable as independent real pages. Each row uses
+// native horizontal snap and the same keyboard / direction controls as Home.
+export function selectionShelves(start){
+  const oldScene='const scene=built&&buy.dataset.add===anchor+"~red"&&photo.getAttribute("src")==="/assets/squad-red.jpg";';
+  const portrait='if(scene)run.dataset.portrait="base";';
+  const marker="extra.merchandise(currentFilter,browsing,grid,fillShelf);";
+  const grouping='const item=api.byId.get(card.id);';
+  return replaceOnce(start,[
+    ['lastChoice=option?.dataset.openChoice||"";', 'lastChoice=option?.dataset.openChoice||option?.dataset.edition||"";'],
+    ['cards.find(b=>b.dataset.openChoice===choice)', 'cards.find(b=>b.dataset.openChoice===choice||b.dataset.edition===choice)'],
+    ['const grid=$("#grid");',`const grid=$("#grid");
+    // Remote merchant photography can time out. Keep a truthful, labeled
+    // image area and let opening details request the original again.
+    function unavailableImage(e){
+      const img=e.target;
+      if(img.tagName!=="IMG"||!img.closest(".card .picture, .gallery #enlarge")||img.closest(".rig-hinge, [data-arrival]"))return;
+      const frame=img.closest(".picture");
+      if(!frame||frame.querySelector(".missing-portrait")||frame.querySelectorAll("img").length!==1)return;
+      const missing=document.createElement("span");
+      missing.className="missing-portrait";
+      missing.textContent=tr("Image unavailable","Imagen no disponible");
+      img.hidden=true;
+      frame.append(missing);
+      img.addEventListener("load",()=>{missing.remove();img.hidden=false},{once:true});
+    }
+    grid.addEventListener("error",unavailableImage,true);
+    api.panel.addEventListener("error",unavailableImage,true);`],
+    [oldScene,'const scene=built&&photo.tagName==="IMG"&&!!api.rosterOption;'],
+    [portrait,portrait+`
+      if(scene)(${roster})(api,{anchor,mount,photo,open,options,sheet,detail,heading,tile,contents,details,glyph,buy,save},${bindSwipes},${horizontalStep});`],
+    ['if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";',`
+      if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";
+      if(currentFilter!=="saved"&&!core.isDebug()){
+        const campaign=card.querySelector(".tile .ct-table");
+        const total=campaign?.querySelector(".ct-total");
+        if(total&&!campaign.querySelector(".ct-reg")){
+          campaign.replaceChildren(total);
+          campaign.classList.add("shelf-discount");
+        }
+        if(item.type==="anime"&&card.dataset.character){
+          const wish=card.querySelector("[data-wish]");
+          if(wish)wish.setAttribute("aria-label",(wish.getAttribute("aria-pressed")==="true"?tr("Unsave ","Quitar "):tr("Save ","Guardar "))+label+" · "+card.querySelector(".desc>span").textContent);
+        }
+      }`],
+    ['if(id==="packs"&&cards.some(c=>c.dataset.packOption)){',
+     'if(id==="packs"&&enabledFilter("all")?.getAttribute("aria-pressed")==="true"&&cards.some(c=>c.dataset.packOption)){'],
+    [grouping,'const item=api.byId.get(card.dataset.savedItem||card.id);'],
+    [marker,`const rail=["figures","anime","gear","packs"].includes(currentFilter);
+      if(rail){
+        grid.classList.add("shelves");
+        const total=$("#heading h2 sup");
+        if(total)total.textContent=String(cards.length);
+        if(cards.length&&currentFilter!=="packs")fillShelf(currentFilter,cards);
+      }
+      extra.merchandise(currentFilter,browsing||rail,grid,fillShelf);`],
+    ['catalogUpdates.takeRecords();\n        }\n      }\n      return;',`catalogUpdates.takeRecords();
+        }
+      }
+      if(currentFilter==="packs"&&!core.isDebug()){
+        const sets=Array.from(grid.querySelectorAll(":scope>article,:scope>.bundle-option"));
+        if(sets.length)fillShelf("packs",sets);
+        catalogUpdates.takeRecords();
+      }
+      return;`],
+    ['row.append(...cards);',`row.append(...cards);
+    if(cards.length>1){
+      const count=document.createElement("span");
+      count.className="shelf-index";
+      count.setAttribute("aria-hidden","true");
+      section.querySelector(".shelf-controls").prepend(count);
+    }
+    row.setAttribute("aria-roledescription",tr("Carousel","Carrusel"));`],
+    ["if(row.clientWidth)rackPositions.set(row.id,pos);",`if(row.clientWidth)rackPositions.set(row.id,pos);
+    const readout=area.querySelector(".shelf-index");
+    if(readout&&row.children.length>1&&max>1){
+      const pitch=row.children[1].offsetLeft-row.children[0].offsetLeft;
+      const at=max-pos<2?row.children.length:Math.round(pos/Math.max(1,pitch))+1;
+      const next=String(Math.min(at,row.children.length)).padStart(2,"0")+" / "+String(row.children.length).padStart(2,"0");
+      if(readout.textContent!==next)readout.textContent=next;
+    }`]
+  ]);
+}
+
+export const selectionStyle=`
+#shop-lead .rig-hinge>svg{position:absolute;pointer-events:none}
+#shop-lead .rig-hinge .card[data-roster-finish]{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+#shop-lead .roster-step{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:54px;border-radius:0 24px 24px 0;border:1px solid #fff2;border-left:none;background:#0e0e1499;padding:0;display:grid;place-items:center;color:#fff;z-index:2}
+#shop-lead [data-move="-1"]{left:0}
+#shop-lead [data-move="1"]{right:0;border-radius:24px 0 0 24px;border-left:1px solid #fff2;border-right:none}
+#shop-lead .roster-step:is(:hover,:focus-visible){background:#24242e;color:#ff6978}
+#shop-lead .roster-step svg{width:21px;height:21px}
+#shop-lead .finish-index{position:absolute;z-index:2;bottom:12px;left:12px;pointer-events:none;color:#eeeef4;font:600 12px/1.25 Inter,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#shop-lead .rig-hinge:has(.take-hidden) :is(.roster-step,.finish-index){visibility:hidden}
+#shop-lead .m13-roster{grid-column:1/-1;display:flex;align-items:center;gap:clamp(0px,1vw,8px);margin:10px 0 0;max-width:355px;width:100%;justify-content:space-between}
+#shop-lead .m13-roster button{display:grid;position:relative;place-items:center;height:46px;min-width:0;max-width:52px;flex:1;background:transparent;border:0;padding:0;border-radius:16px;color:var(--text)}
+#shop-lead .m13-roster button:before{content:"";width:29px;aspect-ratio:1;border-radius:50%;border:1px solid #9797a275;box-shadow:inset 0 1px 3px #ffffff40;background:var(--pigment)}
+#shop-lead .m13-roster [aria-pressed=true]:before{outline:2px solid currentColor;outline-offset:3px}
+#shop-lead .m13-roster [data-held]:after{content:"";width:29px;height:2px;background:#16161c;box-shadow:0 0 0 1.5px #fff;position:absolute;transform:rotate(-45deg)}
+#shop-lead .held-price{padding:18px 0;color:var(--muted);font-size:15px;flex:1;display:grid;place-items:center}
+#shop-lead .tile:has(>.held-price){display:flex;flex-direction:column}
+#shop-lead .tile>.cta:disabled{opacity:.64;cursor:default}
+#shop-lead .m13-roster button:focus-visible,#shop-lead .roster-step:focus-visible{outline:2px solid var(--red-hi);outline-offset:-2px}
+#shop-lead .other-finishes{min-height:44px;color:var(--text);background:var(--surface-2);border:1px solid var(--border-hi);border-radius:28px;padding:8px 18px;font-size:14px}
+#grid .price-wrap:has(>.shelf-discount){display:flex;flex-flow:row wrap;align-items:center;gap:4px 8px}
+#grid .price-wrap .shelf-discount{display:block;order:1;flex:0 0 52px;min-width:52px;text-align:left;border:0;background:transparent;border-radius:6px}
+#grid .shelf-discount .ct-total{display:flex;min-height:0;border:0}
+#grid .shelf-discount .ct-name{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;padding:0}
+#grid .shelf-discount .ct-pct{min-width:52px;width:100%;flex:none;white-space:nowrap;justify-content:center;padding:5px 7px;line-height:1.1;font-size:12px;border-radius:6px}
+#grid .tile .price-pair{flex-wrap:wrap}
+#grid .price-wrap .final-num{font-size:clamp(19px,5.4vw,25px)}
+#grid.shelves .card .desc{padding:12px 13px}
+#grid.shelves .card .desc>span{line-height:1.25;font-size:13px}
+#grid.shelves .card .desc>strong{font-size:18px;line-height:1.15}
+#grid.shelves .shelf-index{font:600 12px/1 Inter,sans-serif;letter-spacing:.025em;font-variant-numeric:tabular-nums;color:var(--muted);align-self:center;white-space:nowrap;margin-right:6px}
+#grid.shelves .shelf-heading h2{min-width:0}
+#grid .picture>.missing-portrait,#panel .picture>.missing-portrait{display:grid;place-items:center;min-height:100%;width:100%;background:#12141b;color:#bfc3cf;padding:12px;font:600 14px Inter,sans-serif;text-align:center}
+#grid .picture:has(.missing-portrait)>img[hidden],#panel .picture:has(.missing-portrait)>img[hidden]{display:none}
+body[data-page=shop] #new:has(#grid.shelves):has(#filters [aria-pressed=true]:not([data-filter=all])) #heading{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;margin:0}
+#grid.shelves .shelf-heading h2:before{flex-shrink:0}
+#grid.shelves [data-shelf=packs]:has(.all-packs) .shelf-index{display:none}
+#grid.shelves .shelf-controls{align-items:center}
+#grid.shelves .shelf-items{touch-action:pan-x pan-y pinch-zoom}
+#grid.shelves .shelf-items img{user-select:none;-webkit-user-drag:none}
+#grid.shelves [data-character] .desc strong{font-weight:760}
+#grid.shelves [data-character] .desc small{font-size:10px;letter-spacing:.055em}
+@media(max-width:740px){
+ #shop-lead .rig-run[data-portrait=base]:has(.roster-step){--stage:min(calc((100vw - 34px)*1.25),clamp(248px,calc(100svh - 483px - env(safe-area-inset-bottom)),53svh))}
+ #shop-lead .m13-roster{margin:0;gap:0}
+ #shop-lead .m13-roster button{height:44px}
+ #shop-lead .roster-step{width:44px;height:48px}
+ #grid.shelves .shelf-items:not(:has(>:only-child)){grid-auto-columns:min(77vw,316px)}
+ #grid.shelves .shelf-heading{gap:6px}
+ #grid.shelves .tile .wide{margin-top:6px;min-height:46px}
+ #grid.shelves .tile{padding:0 12px 12px}
+ #grid.shelves .price-wrap:has(>.shelf-discount){gap:3px 7px}
+ #grid.shelves .shelf-discount .ct-pct{padding:4px 6px}
+ #grid.shelves .price-reference{font-size:12px}
+ #grid.shelves .shelf-heading h2{font-size:clamp(19px,5.2vw,24px)}
+ #grid.shelves .shelf-controls{gap:4px}
+ #grid.shelves .shelf-index{font-size:11px}
+ #grid.shelves .shelf-heading h2:before{margin-right:-3px}
+}
+@media(max-width:365px){#grid.shelves [data-shelf=shadow] .shelf-index,#grid.shelves [data-shelf=arrivals] .shelf-index{display:none}}
+@media(prefers-reduced-motion:reduce){#grid.shelves .shelf-items{scroll-behavior:auto}}
+`;

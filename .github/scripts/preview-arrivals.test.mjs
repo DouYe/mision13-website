@@ -74,7 +74,7 @@ test("the shop itself includes the six groups without inventing purchasable vari
   const live=build(true),preview=build(false);
   assert.doesNotMatch(live.client+live.styles,/extra\.merchandise|kit-related|kit-title|data-catalog-kit/);
   assert.doesNotMatch(preview.client+preview.styles,/arrival-strip/);
-  assert.match(preview.client,/extra\.merchandise\(currentFilter,browsing,grid,fillShelf\)/);
+  assert.match(preview.client,/extra\.merchandise\(currentFilter,browsing\|\|rail,grid,fillShelf\)/);
   assert.match(preview.client,/name=id==="arrivals"\?extra\.names\(\).arrivals:groupLabel\(id\)/);
   assert.match(preview.client,/data-related/);
   assert.equal(arrivalCollection(a=>a).reduce((total,p)=>total+p.colors.length,0),19);
