@@ -1140,6 +1140,20 @@ test("Preview navigation keeps a single row, centered options and scrollable pho
   assert.match(open,/overscroll-behavior-y:contain/);
 });
 
+test("The Base 13 product dialog carries linked author, license and adaptation credits in both locales",async()=>{
+  for(const query of ["?lang=en&currency=USD","?lang=es&currency=MXN"]){
+    const html=await (await get(canonicalWorker,root+query)).text();
+    const index=html.indexOf('class="model-credit"');
+    assert.ok(index>0);
+    const body=html.slice(index-62,index+535);
+    assert.match(body,/details\(p\)\+\(family\(p\)\?/);
+    assert.ok(body.includes("https://www.lucky13toys.com/13-series"));
+    assert.ok(body.includes("https://creativecommons.org/licenses/by/4.0/"));
+    for(const s of ["Dummy 13 by soozafone","Dummy 13 de soozafone","CC BY 4.0","MISIÓN13 adapted","MISIÓN13 adaptó"])assert.ok(body.includes(s),s);
+  }
+  const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
+  assert.doesNotMatch(await live.text(),/class="model-credit"|[?]v=orbit6/);
+});
 test("The redesigned shop uses the scroll assembly, with no active duel or static face-off",async()=>{
   const resp=await get(canonicalWorker,root+"?lang=es&currency=MXN");
   const html=await resp.text();

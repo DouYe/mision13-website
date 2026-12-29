@@ -7,7 +7,7 @@ body[data-page] #top:focus{outline:0}
 body[data-page] header{position:sticky;top:0;z-index:9;background:#0c0d11f7;color:#f6f6fa}
 body[data-page] header .row{display:flex;flex-wrap:nowrap;align-items:center;gap:clamp(8px,1.4vw,22px);height:66px;max-width:1450px;padding-inline:var(--pad)}
 body[data-page] header .mark{flex:0 0 auto;white-space:nowrap;font:700 clamp(18px,1.7vw,23px) Chakra,Inter,sans-serif;letter-spacing:-.045em;gap:6px}
-body[data-page] header .mark img{width:33px;height:33px}
+body[data-page] header .mark img{width:36px;height:auto;aspect-ratio:90/53;object-fit:contain;flex:none}
 body[data-page] header .tools{flex:none;flex-wrap:nowrap;gap:7px;margin-left:auto}
 body[data-page] header .tools .tool-link,body[data-page] #theme-toggle,body[data-page] #bag{
   height:42px;min-width:42px;min-height:42px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
@@ -192,7 +192,7 @@ body[data-page] #note{margin:0 0 4px}
   }
   body[data-page] #account-link span{display:none}
   body[data-page] header .mark{font-size:18px;gap:4px}
-  body[data-page] header .mark img{width:25px;height:25px}
+  body[data-page] header .mark img{width:29px}
   body[data-page] header .tools{gap:5px}
   body[data-page] #account-link{padding:0!important}
   body[data-page] header #bag{min-width:52px;padding:0 9px}
@@ -235,7 +235,7 @@ body[data-page] #note{margin:0 0 4px}
   body[data-page] header .tools{gap:3px}
   body[data-page] #pages-toggle{margin-left:-4px}
   body[data-page] header .mark{font-size:16px;gap:3px}
-  body[data-page] header .mark img{width:23px;height:23px}
+  body[data-page] header .mark img{width:26px}
   body[data-page] .channel-list a{gap:5px;padding:4px}
   body[data-page] .channel-list span{font-size:10px}
   body[data-page] .brand-hero .hero-ctas a{font-size:11px;padding:8px}
@@ -331,6 +331,9 @@ body[data-page] dialog:has(.choose-panel){scroll-padding-bottom:12px}
 #game-screens img{display:block;width:clamp(215px,28vh,313px);max-width:100%;height:auto;object-fit:contain;border:5px solid #22242b;border-radius:25px;box-shadow:var(--shadow)}
 #game-screens figcaption{font-size:12px;color:var(--muted)}
 .game-credit{max-width:1020px;margin:36px auto 0;font-size:12px!important}
+body[data-page] #panel .model-credit{margin:16px 0;font-size:13px;line-height:1.55;color:var(--muted)}
+body[data-page] #panel .model-credit a{display:inline-block;color:inherit;padding-block:3px;text-decoration:underline;text-underline-offset:3px}
+body[data-page] #panel .model-credit a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .page-faq,.page-account{max-width:820px}
 .pages-faq details{border-top:1px solid var(--border-hi)}
 .pages-faq details:last-child{border-bottom:1px solid var(--border-hi)}

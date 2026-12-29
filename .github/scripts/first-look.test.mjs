@@ -48,7 +48,7 @@ test("The opening joins the actual lead card at the same center and scale on bot
     const t=visit({width,height});t.load(w,h);
     assert.equal(t.stage.dataset.shape,mode);assert.equal(t.images.length,2);
     const prefix=mode==="classic"?"hero-assembly":"assembly-"+mode;
-    assert.deepEqual(t.images.map(i=>i.src),["/assets/"+prefix+"-start.webp?v=studio3","/assets/"+prefix+".webp?v=studio3"]);
+    assert.deepEqual(t.images.map(i=>i.src),["/assets/"+prefix+"-start.webp?v=orbit6","/assets/"+prefix+".webp?v=orbit6"]);
     for(const p of [.25,.5,.75,.88]){
       t.scroll(p);
       assert.equal(t.photo.classList.contains("take-hidden"),true);
@@ -66,6 +66,41 @@ test("The opening joins the actual lead card at the same center and scale on bot
     t.scroll(1.3);assert.ok(t.stage.hidden);
     t.scroll(.20);assert.ok(!t.stage.hidden);assert.equal(t.host.style.opacity,"1");
     assert.equal(t.skips(),0);
+  }
+});
+test("Scroll can scrub every orbital pose in both directions, with the original card at rest",()=>{
+  for(const [width,height,asset,cols,fw,fh] of [[320,640,"assembly-phone",8,360,660],
+    [390,844,"assembly-phone",8,360,660],[768,1024,"hero-assembly",8,384,480],[1440,900,"assembly-wide",6,672,400]]){
+    const bytes=readFileSync(new URL("../../_preview_src/assets/"+asset+".webp",import.meta.url));
+    const aw=bytes.readUInt16LE(26)&0x3fff,ah=bytes.readUInt16LE(28)&0x3fff;
+    assert.equal(bytes.toString("ascii",12,16),"VP8 ");
+    assert.deepEqual([aw,ah],[cols*fw,48/cols*fh]);
+    const t=visit({width,height});t.load(aw,ah);
+    const [start,film]=t.images.map(x=>x.src);
+    const pose=frame=>{
+      t.scroll(frame*.855/47);
+      assert.deepEqual(t.draws.at(-1),frame?[film,frame%cols*fw,Math.floor(frame/cols)*fh]:[start,0,0]);
+      assert.equal(t.host.style.opacity,"1");
+      assert.ok(t.photo.classList.contains("take-hidden"));
+    };
+    for(let i=0;i<=47;i++)pose(i);
+    t.scroll(.884);
+    assert.ok(!t.photo.classList.contains("take-hidden"));
+    assert.equal(t.host.style.opacity,"0");
+    for(let i=47;i>=0;i--)pose(i);
+    assert.equal(t.images.length,2);
+  }
+});
+test("Opening and header preserve the proportions of the supplied mark, including compact widths",()=>{
+  const bytes=readFileSync(new URL("../../_preview_src/assets/logo-13-white.png",import.meta.url));
+  const t=visit(),mark=t.stage.children[1].children[0];
+  assert.equal(mark.src,"/assets/logo-13-white.png");
+  assert.deepEqual([mark.width,mark.height],[bytes.readUInt32BE(16),bytes.readUInt32BE(20)]);
+  for(const [name,sel] of [["motion",".opening-brand img{"],["style","header .mark img{"]]){
+    const source=readFileSync(new URL("../../_preview_src/preview-"+name+".mjs",import.meta.url),"utf8");
+    const rules=source.split(sel).slice(1).map(block=>block.split("}")[0]);
+    assert.match(rules[0],/height:auto/);assert.match(rules[0],/object-fit:contain/);
+    assert.doesNotMatch(rules.join(";"),/height:\d/);
   }
 });
 test("Direct arrivals, data-saving mode and restored scroll skip all opening downloads",()=>{

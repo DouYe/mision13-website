@@ -631,6 +631,13 @@ function adaptCatalog(start) {
   const parts=[
     ...previewQuantityEdits(),
     ...previewSavedEdits(),
+    // A deep product link opens over the shop footer. Keep the attribution
+    // and the license accessible inside that dialog for every Base 13 format.
+    ["offerBox(p)+details(p)+",`offerBox(p)+details(p)+(family(p)?
+      '<p class="model-credit"><a href="https://www.lucky13toys.com/13-series" target="_blank" rel="noopener noreferrer">'+
+      tr("Dummy 13 by soozafone","Dummy 13 de soozafone")+'</a> · '+
+      '<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a><br>'+
+      tr("MISIÓN13 adapted the pose, colors and animation.","MISIÓN13 adaptó la pose, los colores y la animación.")+'</p>':"")+`],
     ["function resetLink(hash=\"\",open=false){",
      `function recoverOption(p,code){
         if(!code||code!=="choose"&&ext?.isDebug?.()||trio(p,code)||code==="pick"&&p===single&&palette.length)return false;
