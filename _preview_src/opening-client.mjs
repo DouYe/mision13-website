@@ -167,10 +167,12 @@ export function openingOptIn(api,lane,path,b,create){
       const state={v:1,local:crypto.randomUUID(),since:Date.now(),mask:0,sent:0,packet:null,batches:0};
       sessionStorage.setItem(key,JSON.stringify(state));
       // A new document resets focus and the opening without reading any earlier actions.
-      target.hash="top";
+      // The shop consumes #top as a same-document jump. A real reload is
+      // necessary even if the locale and the QA flags were already canonical.
+      history.replaceState(null,"",target.pathname+target.search);
       history.scrollRestoration="manual";
-      location.replace(target.href);
-      if(location.href===target.href)location.reload();
+      window.scrollTo({left:0,top:0,behavior:"instant"});
+      location.reload();
     }catch{forget();status.textContent=tr("Storage unavailable. Sharing is off.","Sin acceso al almacenamiento. No se comparten datos.")}
   });
   negative.addEventListener("click",()=>{stop();details.open=false;summary.focus({preventScroll:true})});

@@ -141,3 +141,54 @@ test("quota, midnight cohort, and independent mobile replay receipts",async()=>{
   assert.equal(readDelta(body(b.added,{slot:next/600000+3}),next+1800001),null);
   db.close();
 });
+
+test("opt-in always restarts the opening, even on the same canonical page. No pre-consent packet or shared tab ID",async()=>{
+  const {runInNewContext}=await import("node:vm");
+  const store=new Map(),ui=[],events=[],packets=[];
+  const api={tr:en=>en,lang:()=>"en",currency:()=>"USD",dialog:{open:false}};
+  const fake=()=>({append(){},focus(){},setAttribute(){},addEventListener(name,fn){this[name]=fn}});
+  let n=0;
+  const window={...fake(),scrollTo:o=>events.push("scroll "+o.top),fetch(){},AbortController};
+  window.top=window;
+  const context={
+    window,crypto,URL,URLSearchParams,performance,navigator:{userAgent:"Mozilla/5.0"},AbortController,
+    document:{...fake(),querySelector:()=>fake(),createElement:()=>{const el=fake();ui.push(el);return el}},
+    sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
+    setTimeout:()=>++n,clearTimeout(){},
+    fetch:async(path,options)=>{packets.push([path,options]);return {ok:true}},
+    history:{replaceState:(state,_,path)=>events.push(path)},
+    location:{origin,pathname:"/test",search:"?lang=en&currency=USD&qa=1&introQA=1",reload:()=>events.push("reload")}
+  };
+  const init=()=>runInNewContext("("+openingOptIn.toString()+")",context)(api,"lab","/test/try/opening-counts",b,recordOpening);
+  let opt=init();
+  opt.count("frame",0,0,true);
+  context.window.pagehide();
+  assert.equal(store.size,0);
+  assert.equal(packets.length,0);
+  const button=name=>ui.findLast(ex=>ex.textContent===name);
+  button("Allow and replay").click({isTrusted:false});
+  assert.equal(store.size,0);
+  button("Allow and replay").click({isTrusted:true});
+  assert.deepEqual(events,["/test"+context.location.search,"scroll 0","reload"]);
+  assert.equal(packets.length,0);
+  assert.equal(context.history.scrollRestoration,"manual");
+  const key=JSON.parse([...store.values()][0]).local;
+  opt=init();
+  opt.count("frame",0,0,true);
+  opt.count("frame",.44,.5,true);
+  context.window.pagehide();
+  await new Promise(done=>setImmediate(done));
+  assert.equal(packets.length,1);
+  const [path,opts]=packets[0];
+  assert.equal(path,"/test/try/opening-counts");
+  assert.equal(opts.credentials,"omit");
+  assert.equal(opts.referrerPolicy,"no-referrer");
+  assert.ok(!opts.body.includes(key)&&opts.body.length<192);
+  button("Stop sharing").click({});
+  assert.equal(store.size,0);
+  opt.count("added");context.window.pagehide();
+  await new Promise(done=>setImmediate(done));
+  assert.equal(packets.length,1);
+  context.navigator.globalPrivacyControl=true;
+  assert.equal(init(),undefined);
+});
