@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
-import {renderFirstDrop,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
+import {trioPicks,renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
+import {savedChoice,memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits} from "../../_preview_src/preview-pages.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -12,7 +13,11 @@ const fake=n=>String(11000000000000+n);
 const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].map(fake),
   records:[7,8,9,10].map(i=>[fake(100+i),fake(200+i)]),pack:fake(11)};
 const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
-const read=n=>{const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");return n==="worker.js"?raw.replace("./member-preview.mjs",new URL("../../_preview_src/member-preview.mjs",import.meta.url).href):raw;};
+const read=n=>{
+  const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
+  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure)\.mjs/g,
+    path=>new URL("../../_preview_src/"+path,import.meta.url).href):raw;
+};
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
 const digest=createHash("sha256").update(ticket).digest("hex");
 const drop=code(read("first-drop.mjs").replace("./discover.js",code(read("discover.js"))));
@@ -357,8 +362,947 @@ const canonicalMod=await import(code(read("worker.js").replace("./first-drop.mjs
   .replace("/* DROP01_DEBUG_OPS */ null",JSON.stringify(dbgOpsFixture))
   .replace('/* DROP01_DEBUG_HASH */ ""',JSON.stringify(dbgHash))));
 const canonicalWorker=canonicalMod.default;
+test("Only the preview shopper shell negotiates automatic gzip for browsers that explicitly accept it",async()=>{
+  const path=url+root+"?lang=es&currency=MXN&qa=1";
+  const send=async(header,cf,method="GET",where=path)=>{
+    const req=new Request(where,{method,headers:header?{"Accept-Encoding":header}:{}});
+    if(cf!==undefined)Object.defineProperty(req,"cf",{value:{clientAcceptEncoding:cf}});
+    return canonicalWorker.fetch(req,{},{});
+  };
+  for(const field of ["gzip","GZip, deflate, br, zstd","br, gzip;q=0.6","gzip ; q=1.000"]){
+    const r=await send(field);
+    assert.equal(r.headers.get("Content-Encoding"),"gzip");
+    assert.equal(r.headers.get("Vary"),"Cookie, Accept-Encoding");
+    assert.match(r.headers.get("Cache-Control"),/private, no-store, no-transform/);
+    const body=await r.text();
+    assert.equal(unpack(body).currency,"MXN");
+    assert.equal(unpack(body).setup.owner,false);
+    assert.ok(r.headers.get("Content-Security-Policy").includes("'nonce-"+body.match(/<script nonce="([^"]+)"/)[1]+"'"));
+  }
+  for(const field of ["","br","identity","*","gzip;q=0","xgzip","gzip;q=0.000","gzip;q=2","gzip;q=0,gzip","gzip,"+"a".repeat(513)]){
+    const r=await send(field);
+    assert.equal(r.headers.get("Content-Encoding"),null,field);
+    assert.equal(r.headers.get("Vary"),"Cookie, Accept-Encoding");
+  }
+  assert.equal((await send("br,gzip","identity")).headers.get("Content-Encoding"),null);
+  assert.equal((await send("br,gzip","")).headers.get("Content-Encoding"),null);
+  assert.equal((await send("br","gzip")).headers.get("Content-Encoding"),"gzip");
+  for(const r of [await send("gzip",undefined,"HEAD"),await send("gzip",undefined,"GET","https://m13-storefront.internal/"),
+    await get(primary,"/",{"Accept-Encoding":"gzip"}),await get(canonicalWorker,root+"/try/debug-data",{"Accept-Encoding":"gzip"})]){
+    assert.equal(r.headers.get("Content-Encoding"),null);
+  }
+});
 
-test("Canonical customer mode shows ONE Base 13, ONE Clone 8, licensed anime, and zero sourcing or admin leaks",async()=>{
+test("Only prepared preview services get explicit capability flags. QA and live stay closed",async()=>{
+  const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),
+    SHOPIFY_CUSTOMER_CLIENT_ID:"fake-registered-value",SHOP_SUPPORT_RECIPIENT:"mision13store@outlook.com",
+    SHOP_SUPPORT_FROM:"info@mision13.com",SHOP_SUPPORT_MAIL:{send:assert.fail}};
+  for(const [address,ready] of [[url+root,true],[url+root+"?qa=1",false],["https://m13-storefront.internal/",false]]){
+    const r=await canonicalWorker.fetch(new Request(address),env,{});
+    assert.equal(r.status,200);
+    const html=await r.text();
+    assert.deepEqual(unpack(html).setup.services,ready?{orders:true,contact:true}:undefined);
+    assert.ok(!html.includes(env.SHOP_SERVICE_KEY)&&!html.includes(env.SHOPIFY_CUSTOMER_CLIENT_ID));
+    if(address.startsWith("https://m13-storefront.internal"))assert.doesNotMatch(html,/shop\/support|customerTools|service-form|recent-orders/);
+  }
+  const endpoint="/api/preview-member/shop/orders/recent";
+  const req=origin=>new Request(origin+endpoint,{method:"POST",headers:{Origin:url,"Content-Type":"application/json","X-M13-Service":"1"},body:"{}"});
+  assert.equal((await canonicalWorker.fetch(req(url),env,{})).status,401);
+  assert.equal((await canonicalWorker.fetch(req(url),{},{})).status,404);
+  assert.equal((await canonicalWorker.fetch(req("https://m13-storefront.internal"),env,{})).status,405);
+});
+
+test("Clip permissions, picker and uploads require a configured non-QA preview",async()=>{
+  const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),
+    SHOPIFY_CUSTOMER_CLIENT_ID:"local-registered-value",SHOP_CLIP_TERMS:"clips-20261228-1",
+    SHOP_CLIP_STORAGE_POLICY:"private-28d",SHOP_CLIP_SAFETY:{inspect:assert.fail},
+    SHOP_CLIP_BUCKET:{put:assert.fail,delete:assert.fail}};
+  for(const [address,visible] of [[url+root+"?page=fan-clips",true],[url+root+"?qa=1&page=fan-clips",false],
+    ["https://m13-storefront.internal/",false]]){
+    const html=await (await canonicalWorker.fetch(new Request(address),env,{})).text();
+    assert.equal(!!unpack(html).setup.services?.clips,visible);
+    assert.equal(html.includes('id="clip-form"'),visible);
+    assert.equal(html.includes('<input type="file" accept=".mp4,video/mp4"'),visible);
+    if(address.startsWith(url)){
+      assert.doesNotMatch(html,/data-local-form|data-local-submit|local-review|m13-qa-reviews-|mountCommunityPreview|mountVisualLab|PACK DEALS · PROPOSAL/);
+      if(!visible)assert.doesNotMatch(html,/<input type="file"[^>]*accept="(?:video|image)/);
+    }
+    assert.equal(html.includes("/clips/upload"),visible);
+    assert.doesNotMatch(html,/shop_creator_access|SHOP_CLIP_|shop_clip_passes|SHOP_SERVICE_KEY/);
+    for(const [,source] of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))assert.doesNotThrow(()=>new Function(source));
+  }
+});
+
+test("Six genuine fronts are preview-only. Redemption controls need configuration and a non-QA visit",async()=>{
+  const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),
+    SHOPIFY_CUSTOMER_CLIENT_ID:"local-registered-value",SHOP_REWARD_TERMS:"figures-20261228-1",
+    SHOP_CARD_POLICY:"six-units-delivery-included",SHOP_CREDIT_POLICY:"individual-confirmed-terms"};
+  for(const lang of ["en","es"]){
+    const path=url+root+"?lang="+lang+"&page=free-figures";
+    for(const [address,config,controls] of [[path,env,true],[path+"&qa=1",env,false],[path,{},false],
+      ["https://m13-storefront.internal/?lang="+lang,env,false]]){
+      const html=await (await canonicalWorker.fetch(new Request(address),config,{})).text();
+      const front=address.startsWith(url);
+      assert.equal(new Set([...html.matchAll(/\/assets\/collection-0[1-6]\.webp/g)].map(a=>a[0])).size,front?6:0);
+      const features=unpack(html).setup.services||{};
+      for(const key of ["cards","credit"])assert.equal(!!features[key],controls);
+      for(const marker of ["<div hidden data-reward-zone>","rewards/reserve","rewards/status"])assert.equal(html.includes(marker),controls);
+      if(controls){
+        assert.ok(html.includes(lang==="en"?"Reserve with six cards":"Reservar con seis tarjetas"));
+        assert.ok(html.includes(lang==="en"?"Reserve with a gift code":"Reservar con un código de regalo"));
+        assert.match(html,/aria-labelledby="gift-/);
+      }
+      if(front&&!controls)assert.ok(html.includes(lang==="en"?"Redemption is closed":"Los canjes están cerrados"));
+      assert.doesNotMatch(html,/shop_reward_(?:sources|slots|adults)|SHOP_REWARD_TERMS|SHOP_SERVICE_KEY|\/qr\/[1-6]\b/);
+      assert.ok(!html.includes(env.SHOP_SERVICE_KEY));
+      for(const [,source] of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))assert.doesNotThrow(()=>new Function(source));
+    }
+  }
+});
+
+test("Private hearts are reachable on preview. Group counts require policy and stay out of QA and public traffic",async()=>{
+  const env={DB:{},SHOP_SERVICE_KEY:randomBytes(32).toString("base64url"),SHOPIFY_CUSTOMER_CLIENT_ID:"local-registered-value",
+    SHOP_PICK_POLICY:"picks-20261228-1"};
+  for(const [where,options,on] of [[url+root,env,true],[url+root+"?qa=1",env,false],[url+root,{},false],
+    ["https://m13-storefront.internal/",env,false]]){
+    const html=await (await canonicalWorker.fetch(new Request(where),options,{})).text();
+    const inReview=where.startsWith(url);
+    for(const name of ["data-local-total","function localSavedCount","function alignCatalog","pendingCatalog=requestAnimationFrame"])
+      assert.equal(html.includes(name),inReview,name);
+    for(const name of ["picks/counts","picks/mine","picks/forget","picks/add","Count my pick","Sumar mi voto"])
+      assert.equal(html.includes(name),on,name);
+    assert.equal(!!unpack(html).setup.services?.picks,on);
+    assert.doesNotMatch(html,/preview_member_picks|preview_pick_access|SHOP_PICK_POLICY/);
+    for(const [,source] of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))assert.doesNotThrow(()=>new Function(source));
+  }
+});
+
+test("Each English and Spanish review page returns the same real catalog, account and checkout contracts",async()=>{
+  for(const [lang,currency] of [["en","USD"],["es","MXN"]]){
+    const entry=root+"?lang="+lang+"&currency="+currency;
+    const original=unpack(await (await get(canonicalWorker,entry)).text());
+    for(const page of ["shop","videos","game","free-figures","fan-clips","faq","feedback","account"]){
+      const response=await get(canonicalWorker,entry+"&page="+page);
+      assert.equal(response.status,200);
+      const html=await response.text(), pageData=unpack(html);
+      assert.deepEqual(pageData,original);
+      const policy=response.headers.get("content-security-policy");
+      assert.match(policy,/form-action 'none'/);
+      assert.match(policy,/script-src 'nonce-/);
+      assert.match(html,/data-page-link/);
+      assert.match(html,/m13-arena-layer/);
+      assert.doesNotMatch(html,/M13-BUNDLE-DUEL|data-m13-demo-store|initDemoStore|<form\b(?! id="support-form" method="post")/i);
+      assert.match(html,/<form id="support-form" method="post"/);
+    assert.match(html,/Write a message/);assert.match(html,/Escribir un mensaje/);
+    assert.match(html,/data-contact-email/);assert.match(html,/data-contact-copy/);
+    assert.match(html,/post\(path,data,c\.signal,"omit"\)/);
+      assert.doesNotMatch(html,/SHOP_SERVICE_KEY|SHOP_SUPPORT_FROM|SHOPIFY_CUSTOMER_CLIENT_ID|shop_order_flows/);
+      assert.doesNotMatch(JSON.stringify(pageData),/aliexpress|admin\.shopify|dsersPortal|nssComponents|supplierOption/i);
+      const scripts=[...html.matchAll(/<script nonce="([^"]+)">([^]*?)<\/script>/g)];
+      assert.ok(scripts.length);
+      for(const [,nonce,source] of scripts){
+        assert.ok(policy.includes("'nonce-"+nonce+"'"));
+        assert.doesNotThrow(()=>new Function(source));
+      }
+    }
+  }
+});
+
+test("Saved items preserve exact variants, pack order and repeated colors without trusting stored display data",()=>{
+  const product=(id,...codes)=>({id,choices:codes.map(code=>({code,limit:code==="green"?0:2}))});
+  const base=product("new-squad-base","red","white","green"),kit=product("new-figure-kit","red","blue","white","gray","duo");
+  const presets=product("new-multicolor","9","3","mix"),plain=product("new-hood");
+  const byId=new Map([base,kit,presets,plain].map(p=>[p.id,p]));
+  const read=value=>savedChoice(value,byId,id=>id==="new-assembled"?base.id:id,
+    (p,code)=>p===kit?trioPicks(code,kit.choices,[2,3,6]):null);
+  const selections=["new-squad-base~white","new-squad-base~green","new-figure-kit~pick.gray.blue.white",
+    "new-figure-kit~pick.red.red","new-figure-kit~pick.duo.white.blue.blue.red.red","new-multicolor~9","new-multicolor~mix","new-hood"];
+  const rows=selections.map(read);
+  assert.deepEqual(rows.map(row=>row.id),selections);
+  assert.ok(rows.every(row=>!row.choose&&row.p));
+  assert.equal(rows[2].code,"pick.gray.blue.white");
+  assert.equal(rows[1].p.choices.find(c=>c.code===rows[1].code).limit,0);
+  assert.deepEqual(read("new-assembled"),{id:base.id,p:base,code:"",choose:true});
+  assert.equal(read("new-squad-base~missing").choose,true);
+  assert.equal(read("new-figure-kit~pick.red").choose,true);
+  for(const invalid of ["new-unknown","new-hood~red","new-hood~",null,23,{},["new-hood"],
+     'new-hood"><img>',"new-squad-base~white~green","new-squad-base~white:2","new-squad-base~"+"a".repeat(120)])assert.equal(read(invalid),null);
+  byId.delete(kit.id);byId.delete(presets.id);
+  for(const raw of selections.slice(2,7))assert.deepEqual(read(raw),{id:raw,missing:raw.split("~")[0]});
+  for(const raw of ["new-multicolor~500","new-figure-kit~pick.red.unlisted","new-figure-kit~pick.rig.red"])assert.equal(read(raw),null);
+});
+test("The enhanced Saved view is confined to preview and provides no implicit buy option for legacy saves",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1&collection=saved")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  for(const piece of ["m13-drop-saved-options-v2","function renderSaved(","data-saved-choice","data-select-format",
+    "if(!row?.p||!saved.has(row.id))return","const buyable=!choose&&lineLimit(p,code)>0",
+    "function revealActiveFilter()","if(a.openChoice)","Changed in this tab only"]){
+    assert.ok(doc.includes(piece),piece);assert.ok(!prod.includes(piece),piece);
+  }
+  assert.ok(doc.includes('localStorage.getItem(wishKey)??localStorage.getItem("m13-drop-saved-v1")'));
+  assert.ok(!doc.includes('localStorage.setItem("m13-drop-saved-v1"'));
+});
+test("Sold-out color links keep the requested color and offer only actual alternatives",()=>{
+  const label=en=>({en,es:en+" ES"});
+  const color=(code,stock)=>({code,limit:stock,label:label(code),photo:code+".jpg"});
+  const base={id:"new-squad-base",title:label("Base 13"),choices:[color("red",1),color("blue",0),color("green",0)]};
+  const kit={id:"new-figure-kit",title:label("Base 13"),choices:[color("red",4),color("gray",3)]};
+  const open=(code,extra={})=>optionRecovery({p:base,code,related:kit,lang:"en",market:"USD",format:"Assembled",
+    limit:(p,k)=>p.choices.find(x=>x.code===k).limit,photo:file=>'<img src="'+file+'">',tr:en=>en,...extra});
+  for(const code of ["","red",undefined])assert.equal(open(code),null);
+  const blocked=open("green");
+  assert.equal(blocked.route,"new-squad-base/green");
+  assert.match(blocked.html,/green\.jpg/);
+  assert.match(blocked.html,/Assembled · green/);
+  assert.match(blocked.html,/This option is currently unavailable/);
+  assert.match(blocked.html,/data-size="red"/);
+  assert.doesNotMatch(blocked.html,/data-size="(blue|green)"|data-add|data-checkout|aria-pressed="true"/);
+  const noFormat=open("gray");
+  assert.equal(noFormat.route,"new-squad-base/gray");
+  assert.match(noFormat.html,/View kit · gray/);
+  assert.match(noFormat.html,/gray isn’t available in this format/);
+  assert.match(noFormat.html,/data-available-for="new-figure-kit" data-size="gray"/);
+  const choose=open("choose",{formats:[[base,"Assembled"],[kit,"Kit + stand"]]});
+  assert.match(choose.html,/data-select-format="new-figure-kit" aria-pressed="false"/);
+  assert.match(choose.html,/data-select-format="new-squad-base" aria-pressed="true"/);
+  assert.doesNotMatch(choose.html,/data-add|data-checkout|data-size="(green|blue)"/);
+  assert.doesNotMatch(blocked.html,/data-select-format/);
+  const stale=open('"unknown"><x-test>');
+  assert.equal(stale.route,"new-squad-base/choose");
+  assert.doesNotMatch(stale.html,/x-test|unknown|data-add/);
+  const mx=open("blue",{lang:"es",market:"MXN",p:{...base,blockedMarkets:["MXN"]},tr:(en,es)=>es,limit:()=>0});
+  assert.match(mx.html,/no está disponible para este destino/);
+  assert.doesNotMatch(mx.html,/data-size|data-add|data-checkout/);
+});
+test("Only enriched preview guards retired links, format changes and alternative selection",async()=>{
+  const html=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  for(const anchor of ["function recoverOption(","if(recoverOption(p,size))return","recoverOption(target,code)","if(a.availableFor&&a.size","if(!item||!choice(item,a.size)||!lineLimit(item,a.size))return","sizes.set(item.id,a.size);list();detail(item)"]){
+    assert.ok(html.includes(anchor),anchor);
+  }
+  const prod=await (await get(canonicalWorker,"https://m13-storefront.internal/?lang=en&currency=USD")).text();
+  assert.doesNotMatch(prod,/function recoverOption\(|choice-summary|choose-panel|data-available-for/);
+});
+test("Kit colors have one shared allocation across singles, repetitions and different custom packs",()=>{
+  const red={code:"red",limit:4},blue={code:"blue",limit:3},black={code:"black",limit:0};
+  const choices={single:[red],pair:[red,red],trio:[red,red,red],mixed:[red,blue],three:[blue,blue,blue],blocked:[black]};
+  const read=id=>({units:choices[id],cap:id==="blocked"?0:id==="assembled"||id==="preset"?1:4});
+  const cart=new Map([["trio",1],["pair",1],["mixed",1],["blocked",1],["assembled",1]]);
+  const plan=previewBagLimits(cart,read);
+  assert.deepEqual([...plan.held],["pair","blocked"]);
+  assert.deepEqual([...plan.limited],["pair"]);
+  assert.equal(plan.check("trio").max,1);
+  assert.equal(plan.check("single").max,0);
+  assert.equal(plan.check("three").max,0);
+  assert.ok(plan.check("assembled").full&&!plan.check("preset").full);
+  assert.equal(plan.left(blue),2);
+  assert.equal(plan.conflict(choices.three),2);
+  assert.equal(plan.canPick(choices.pair,1,blue),true);
+  assert.equal(plan.canPick(choices.pair,1,red),false);
+  assert.equal(plan.canPick(choices.pair,0,black),false);
+  cart.delete("trio");
+  const after=previewBagLimits(cart,read,plan.limited);
+  assert.equal(after.check("single").max,3);
+  assert.equal(after.check("mixed").max,3);
+  assert.ok(after.held.has("pair"),"A stale quantity cannot become chargeable when another line is removed");
+  cart.delete("pair");
+  assert.equal(previewBagLimits(cart,read,after.limited).check("pair").max,1);
+  const stale=previewBagLimits(new Map([["preset",2]]),read);
+  assert.ok(stale.limited.has("preset"));
+  assert.equal(previewBagLimits(new Map(),()=>({units:[{code:"red",limit:9},{code:"red",limit:9}],cap:9})).check("duo").max,9);
+  const hundred=new Map(Array.from({length:100},(_,i)=>["x"+i,1]));
+  const crowded=previewBagLimits(hundred,read);
+  assert.ok(crowded.check("pair").full&&!crowded.check("x3").full);
+});
+
+test("Mixed-quantity decisions agree with the checkout resolver across all five markets",()=>{
+  const ops=structuredClone(dbgOpsFixture);
+  for(const color of ["red","white","blue"]){
+    const row=stockData.rows["figure-kit~"+color];
+    ops.variants["figure-kit~"+color]={fallback:{equivalentVerified:true,variant:row.variant,stock:row.stock,provider:"DSers"}};
+  }
+  const skus=["red","white","pick.red.red","pick.white.red","pick.red.blue.red","pick.blue.white.white","pick.red.red.blue.blue.white.white"].map(x=>"new-figure-kit~"+x);
+  const read=id=>{
+    const units=id.split("~")[1].replace(/^pick\./,"").split(".").map(code=>({code,limit:4}));
+    return {cap:4,units};
+  };
+  for(const currency of ["USD","MXN","CLP","EUR","PEN"]){
+    for(const first of skus)for(const second of skus){
+      if(first===second)continue;
+      for(const q of [1,2,4]){
+        const rows=[[first,q],[second,1]];
+        const plan=previewBagLimits(new Map(rows),read);
+        const resolved=canonicalMod.resolveCanonicalBag(rows,currency,ops);
+        assert.deepEqual([...plan.held],resolved.blocked.map(r=>r.key));
+        assert.deepEqual(rows.filter(([key])=>!plan.held.has(key)),resolved.lines);
+      }
+    }
+  }
+});
+
+test("Preview guards full adds, preserves held lines and presents accessible choices without altering public cart logic",async()=>{
+  const html=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  for(const marker of ["function planBag(","function previewBagLimits(","if(plan.held.has(id))","if(a.add&&(step.full||q>limit))","data-bag-limit","data-fix-mix","limited:[...pausedLines]","Límite alcanzado","Cantidad en espera","inventory.canPick(custom,slot,v)"]){
+    assert.ok(html.includes(marker),marker);
+  }
+  const live=await (await get(canonicalWorker,"https://m13-storefront.internal/?lang=es&currency=MXN")).text();
+  assert.doesNotMatch(live,/previewBagLimits|data-bag-limit|data-fix-mix|pausedLines/);
+});
+
+
+test("Help has a localized account link and one public mailbox with no order or session data",async()=>{
+  for(const lang of ["en","es"]){
+    const html=await (await get(canonicalWorker,root+"?lang="+lang+"&qa=1&page=feedback")).text();
+    const source=html.match(/function storeHelp\([^]*?\r?\n\}/)?.[0];
+    assert.ok(source);
+    assert.doesNotMatch(source,/<(?:form|input|textarea|iframe)\b|fetch\(|sendBeacon|postMessage|XMLHttpRequest|localStorage|sessionStorage|document\.cookie|\.value\b/i);
+    const setup=unpack(html).setup;
+    assert.equal(setup.accountBase,"https://nmx7ht-xp.myshopify.com");
+    const tr=(en,es)=>lang==="es"?es:en;
+    const handlers={};
+    const element=()=>({addEventListener(){},setAttribute(){},cloneNode:element});
+    const document={createElement:element,body:{append(){}},addEventListener:(name,fn)=>{handlers[name]=fn}};
+    const window={addEventListener(){}},navigator={};
+    const build=new Function("document","window","navigator","return ("+source+")")(document,window,navigator);
+    const card=build({lang:()=>lang,setup,tr}).actions();
+    const links=Array.from(card.matchAll(/href="([^"]+)"/g),m=>m[1]);
+    assert.deepEqual(links,[setup.accountBase+"/"+lang+"/account",
+      "mailto:mision13store@outlook.com?subject="+encodeURIComponent(tr("[MISIÓN13] Store help","[MISIÓN13] Ayuda con la tienda"))]);
+    assert.match(card,/target="_blank" rel="noopener noreferrer"/);
+    assert.ok(card.includes(tr("Track my order","Rastrear mi pedido")));
+    assert.ok(card.includes(tr("Email us","Escríbenos por correo")));
+    assert.match(card,/role="status" aria-live="polite"/);
+    assert.doesNotMatch(html.slice(html.indexOf("function shopPages("),html.indexOf("function motion(")),/<details class="help-practice"|data-local-form|data-local-submit>Test message/);
+    const status={},address={},result={querySelector:q=>q===".help-result"?status:address};
+    const event={target:{closest:()=>({closest:()=>result})}};
+    let copy,selected;
+    navigator.clipboard={writeText:async v=>{copy=v}};
+    await handlers.click(event);
+    assert.equal(copy,"mision13store@outlook.com");
+    assert.equal(status.textContent,tr("Email address copied.","Dirección de correo copiada."));
+    navigator.clipboard={writeText:async()=>{throw new Error("clipboard unavailable")}};
+    window.getSelection=()=>({selectAllChildren:v=>{selected=v}});
+    await handlers.click(event);
+    assert.equal(selected,address);
+    assert.match(status.textContent,/manually|manualmente/);
+  }
+});
+
+test("The preview Game reward is a bilingual plan with no claim, tracking or remote assets",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1&page=game")).text();
+  const teaser=page.match(/<aside class="game-reward"[^>]*>[^]*?<\/aside>/g)??[];
+  assert.equal(teaser.length,1,"One planned reward teaser in the Game template");
+  const card=teaser[0];
+  assert.match(card,/Planned · Not redeemable/);
+  assert.match(card,/En proyecto · Aún no se puede canjear/);
+  assert.match(card,/Complete the game\. Unlock a mystery real-world reward\./);
+  assert.match(card,/Completa el juego\. Desbloquea una recompensa misteriosa en el mundo real\./);
+  assert.doesNotMatch(card,/<(?:a|button|form|input|iframe|script|img|image|use)\b|\b(?:src|href|on\w+|data-\S+)=|(?:fetch|sendBeacon|postMessage|url)\(|XMLHttpRequest|Storage|https?:/i);
+  assert.doesNotMatch(read("preview-style.mjs").split("\n").filter(s=>s.includes(".game-reward")).join(""),/url\s*\(/i);
+});
+
+test("Legacy storefront responses keep their original Help and do not opt into routed pages",async()=>{
+  const preview=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  const component=preview.match(/function storeHelp\([^]*?\r?\n\}/)?.[0];
+  assert.ok(component);
+  for(const page of ["shop","videos","game","free-figures","fan-clips","faq","feedback","account"]){
+    const r=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page="+page),{},{});
+    assert.equal(r.status,200);
+    const html=await r.text();
+    assert.equal(unpack(html).setup.publicStore,true);
+    assert.ok(html.includes(component),"Public Help uses the tested recipient and account actions");
+    assert.equal(html.match(/function storeHelp\(/g)?.length,1);
+    assert.doesNotMatch(html,/<details class="help-practice"|<div class="help-contact"|<form\b/i);
+    assert.match(r.headers.get("content-security-policy"),/form-action 'none'/);
+    assert.doesNotMatch(html,/m13-arena-layer|m13:page|pages-toggle|data-page-link|game-action\.png|game-reward|Not redeemable|Aún no se puede canjear|pack idea \(USD\)|pack-bag-note/);
+  }
+});
+
+test("Help uses actual Shopify policy links and separates the shop sign-in from order identity",async()=>{
+  const r=await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1&page=faq");
+  const html=await r.text();
+  for(const link of ["shipping-policy","refund-policy"])assert.ok(html.includes("https://nmx7ht-xp.myshopify.com/policies/"+link));
+  for(const copy of ["unopened items","sin abrir en su empaque original","30 days","30 días","1 answer","1 respuesta","verifica tu identidad por separado","Shopify verifies your identity separately"])assert.ok(html.includes(copy),copy);
+  assert.ok(!html.includes("90-day money back")&&!html.includes("100% safe material"));
+});
+
+test("The preview adapts its discount rows to each shelf card independently",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  for(const rule of ["container:offer / inline-size","@container offer (max-width:233px)",
+    ".ct-email .ct-pct{grid-column:2;grid-row:1/3}",".ct-timer+.ct-pct{grid-column:2;grid-row:1/3}",
+    ".ct-row .ct-name{white-space:normal;overflow-wrap:anywhere"])assert.ok(page.includes(rule),rule);
+});
+
+test("The preview headline follows active offers, language and actual expiry order",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {setup:{promoEvents:ev}}=unpack(page);
+  const [launch,year]=ev,soon={...year,endUtc:"2027-01-01T20:30:00Z"};
+  const show=(list,lang="en")=>offerHeadline(list,lang,iso=>iso.slice(0,16));
+  assert.equal(show([]),"");
+  assert.match(show(ev),/^Launch −15% \+ New Year −10% · Ends in <time/);
+  assert.match(show(ev,"es"),/^Lanzamiento −15% \+ Año Nuevo −10% · Termina en <time/);
+  assert.match(show([launch]),/^Launch −15% · Ends in <time/);
+  assert.match(show([year],"es"),/^Año Nuevo −10% · Termina en <time/);
+  for(const list of [[launch,soon],[soon,launch]]){
+    assert.match(show(list),/Next offer ends in <time data-end="2027-01-01T20:30:00\.000Z">2027-01-01T20:30<\/time>/);
+    assert.match(show(list,"es"),/La próxima oferta termina en/);
+  }
+  assert.match(show([{...year,name:{en:"A & B <launch>"}}]),/A &amp; B &lt;launch&gt;/);
+  for(const change of [{name:null},{pct:0},{pct:"5"},{pct:110},{endUtc:"bad"}])
+    assert.equal(show([{...launch,...change}]),"");
+  assert.ok(page.includes("function offerHeadline(")&&!page.includes("Launch −15% + New Year −10% · Ends in"));
+});
+
+test("Checkout guidance matches the market, with a separate caveat for a member estimate",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  assert.ok(!prod.includes("function checkoutGuide(")&&!prod.includes("function offerHeadline("));
+  const {runInNewContext}=await import("node:vm");
+  const code=doc.slice(doc.indexOf("function checkoutGuide("),doc.indexOf("function renderSideCart("));
+  assert.equal(doc.match(/checkoutGuide\(\)/g)?.length,3);
+  const r=doc.slice(doc.indexOf("const region=code=>"),doc.indexOf("const unavailableLabel="));
+  for(const [m,en,es] of [["USD","United States","Estados Unidos"],["MXN","Mexico","México"],["CLP","Chile","Chile"],["EUR","Spain","España"],["PEN","Peru","Perú"]]){
+    for(const lang of ["en","es"])for(const identity of ["qualifying","signed_out"])for(const active of [true,false]){
+      const guide=runInNewContext(r+code+";checkoutGuide()",{
+        tr:(a,b)=>lang==="es"?b:a,m,setup:{shopifyPromoSynced:true},
+        pricingIdentity:()=>identity,pricingEvents:()=>active?[{}]:[]
+      });
+      assert.ok(guide.includes((lang==="es"?es:en)+" ("+m+")"));
+      assert.match(guide,/Shop Pay/);
+      assert.equal(/5 ?%/.test(guide),identity==="qualifying"&&active);
+    }
+  }
+});
+
+test("Build-your-own estimates use Shopify components in every market, keeping presets as one variant",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {setup,markets}=unpack(doc),{runInNewContext}=await import("node:vm");
+  assert.ok(doc.includes("function componentRegular("));
+  const source=doc.slice(doc.indexOf("function quoteItem("),doc.indexOf("const badge=(text,kind"));
+  const single=setup.baseFormats.find(p=>p.id==="new-figure-kit");
+  const preset=setup.baseFormats.find(p=>p.id==="new-multicolor");
+  const colors=single.choices.filter(c=>!c.count&&c.limit);
+  assert.ok(colors.length>=2);
+  let total=0;
+  for(const [index,m] of markets.entries()){
+    const dec=setup.rates[m][2],scale=10**dec;
+    for(const identity of ["signed_out","qualifying"]){
+      const f=runInNewContext("("+source.trim()+")",{
+        setup,single,markets,canonical:true,events:setup.promoEvents,retail:true,m,
+        quote:quoteUnit,guestCampaignRegular,precision:{[m]:dec},
+        promoData:{markets:{[m]:{dec}},emailSignupPct:5,shopifyFloor:true},
+        trio:(p,code)=>code.startsWith("pick."),packCount:(p,code)=>code.split(".").length-1,
+        choice:(p,code)=>p.choices.find(c=>c.code===code),
+        selectedUnits:(p,code)=>code.startsWith("pick.")?code.split(".").slice(1).map(color=>colors.find(c=>c.code===color)):null,
+        promoMode:()=>true,pricingEvents:()=>[{pct:15},{pct:10}],pricingIdentity:()=>identity
+      });
+      for(const count of [2,3,6]){
+        const picks=Array.from({length:count},(_,i)=>colors[i%2]);
+        const result=f(single,"pick."+picks.map(c=>c.code).join("."));
+        const sum=picks.reduce((v,c)=>v+Math.round(f(single,c.code).regular*scale),0);
+        const off=[15,10,identity==="qualifying"?5:0].reduce((v,pct)=>v+Math.floor(sum*pct/100),0);
+        assert.equal(result.regular,sum/scale);
+        assert.equal(result.finalPrice,(sum-off)/scale);
+        if(count===2&&m==="USD")assert.equal(result.finalPrice,identity==="qualifying"?37.11:39.75);
+        total++;
+      }
+      for(const option of preset.choices){
+        assert.equal(f(preset,option.code).regular,guestCampaignRegular(option.prices[index],dec));
+      }
+    }
+  }
+  assert.equal(total,30);
+});
+
+test("The cart explains the member shipping threshold only when the total rises",()=>{
+  const show=(sub,reg,member,fee,threshold,scale=100,es=false)=>memberDeliveryNote(
+    sub,reg,member,fee,threshold,scale,5,n=>n.toFixed(scale===1?0:2),(a,b)=>es?b:a);
+  const guest=show(3487,4648,0,599,3300);
+  assert.match(guest,/5% member discount/);assert.match(guest,/0\.45 short/);assert.match(guest,/up by 3\.67/);
+  const signed=show(3255,4648,232,599,3300);
+  assert.match(signed,/0\.45 short/);assert.match(signed,/exceeds the member savings by 3\.67/);
+  assert.match(show(12735,16978,0,2000,12500,100,true),/6\.13.*11\.52/);
+  assert.match(show(32235,42978,0,6000,31990,1,true),/1903.*3852/);
+  for(const args of [[0,0,0,599,3300],[3299,4399,0,599,3300],[3550,5000,0,599,3300],
+    [3487,4648,0,232,3300],[3487,4648,0,0,3300],[3487,4648,0,599,NaN],[3487,4648,0,599,0]]){
+    assert.equal(show(...args),"");
+  }
+  assert.match(show(3300,4400,0,599,3300),/2\.20 short/);
+});
+
+test("Only a generic hide notice reaches other open order views and observers close on exit",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const code=page.match(/function linkOrderViews\(signal,conceal\)\{[^]*?\r?\n  \}/)[0];
+  assert.ok(page.includes('await post("orders/hide");concealOthers()'));
+  const {runInNewContext}=await import("node:vm");
+  const events=[],open=new Set();
+  class BroadcastChannel{
+    constructor(){open.add(this)}
+    postMessage(data){events.push(data);for(const b of open)if(this!==b)b.onmessage({data})}
+    close(){open.delete(this)}
+  }
+  const link=runInNewContext("("+code+")",{BroadcastChannel});
+  let first=0,second=0;const a=new AbortController(),b=new AbortController();
+  const send=link(a.signal,()=>first++),notify=link(b.signal,()=>second++);
+  send();assert.equal(first,0);assert.equal(second,1);
+  assert.deepEqual(events,["hide"]);
+  for(const listener of open)listener.onmessage({data:"show"});
+  assert.equal(first,0);assert.equal(second,1);
+  b.abort();assert.equal(open.size,1);send();notify();assert.equal(second,1);assert.equal(first,0);
+  a.abort();assert.equal(open.size,0);
+  const offline=runInNewContext("("+code+")",{});
+  offline(new AbortController().signal,()=>assert.fail())();
+});
+
+test("Owner and QA tabs never re-enable preview service writes on a clean URL",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  const code=page.match(/function isQA\(\)\{[^]*?\r?\n  \}/)[0];
+  const {runInNewContext}=await import("node:vm");
+  for(const [owner,query,marker,disabled] of [[true,"",null,true],[false,"?qa",null,true],
+    [false,"?lang=es","1",true],[false,"?lang=en",null,false],[false,"","blocked",true]]){
+    const run=runInNewContext("("+code+")",{setup:{owner},location:{search:query},URLSearchParams,
+      sessionStorage:{getItem(key){
+        assert.equal(key,"m13-internal-qa");
+        if(marker==="blocked")throw Error("storage unavailable");
+        return marker;
+      }}});
+    assert.equal(run(),disabled);
+  }
+  assert.ok(page.includes('if(isQA()||core.isDebug())throw Error("offline");'));
+});
+
+test("Account tab notices discard stale reads and never transmit shopper information",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const code=doc.match(/function watchAccountTabs\(invalidate,refresh\) \{[^]*?\r?\n\}/)[0];
+  assert.doesNotMatch(code,/email|cookie|Storage|fetch\(|order|credentials|location/);
+  assert.ok(doc.includes('if(!currentRead?.())return;'));
+  assert.ok(doc.includes('panel.querySelector(".checkout")?review():selected&&detail(selected,false)'));
+  const {runInNewContext}=await import("node:vm");
+  for(const supported of [true,false]){
+    const events={},sent=[],updates=[],channels=[];
+    const document={hidden:false,addEventListener:(key,f)=>events[key]=f};
+    const window={addEventListener:(key,f)=>events[key]=f};
+    class BroadcastChannel{
+      constructor(id){
+        if(!supported)throw Error("Not available");
+        assert.equal(id,"m13-preview-account-v1");channels.push(this);
+      }
+      postMessage(m){sent.push(m)}
+      close(){this.closed=true}
+    }
+    const start=runInNewContext("("+code+")",{window,document,BroadcastChannel});
+    const clearReasons=[];
+    const accountRead=start(external=>{clearReasons.push(external);updates.push("clear")},()=>updates.push("recheck"));
+    const earlier=accountRead(false),later=accountRead(true);
+    assert.equal(earlier(),false);assert.equal(later(),true);
+    assert.deepEqual(sent,supported?["changed"]:[]);
+    document.hidden=true;events.visibilitychange();
+    if(supported){
+      channels[0].onmessage({data:"unknown"});assert.equal(updates.length,0);
+      channels[0].onmessage({data:"changed"});
+      assert.deepEqual(updates,["clear"]);assert.equal(later(),false);
+    }
+    document.hidden=false;events.visibilitychange();assert.deepEqual(updates,["clear","recheck"]);
+    assert.deepEqual(clearReasons,[supported]);
+    const active=accountRead(false);
+    if(supported){
+      channels[0].onmessage({data:"changed"});assert.equal(active(),false);
+      assert.deepEqual(updates.slice(2),["clear","recheck"]);
+    }
+    const inFlight=accountRead(false);
+    events.pagehide();assert.equal(inFlight(),false);
+    if(supported)assert.ok(channels[0].closed);
+    updates.length=0;events.pageshow({persisted:true});
+    assert.deepEqual(updates,["clear","recheck"]);
+    assert.equal(clearReasons.at(-1),false);
+    assert.deepEqual(sent,supported?["changed"]:[]);
+  }
+});
+
+test("The preview offer signs in first and removing the panel releases all login inputs",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  assert.ok(doc.includes('if(setup.previewMember&&!promoPreview){openMember("login");return;}'));
+  assert.ok(doc.includes('data-member-mode="register"'));
+  assert.ok(!prod.includes("clearAccountPanel"));
+  const source=doc.match(/function memberView\(api\) \{[^]*?\r?\n\}/)[0];
+  assert.doesNotMatch(source,/fetch\(|localStorage|sessionStorage|sendBeacon|\.submit\(/);
+  const {runInNewContext}=await import("node:vm");
+  const listen={},window={addEventListener:(k,f)=>listen[k]=f};
+  const dialog={open:false,addEventListener:(k,f)=>listen[k]=f,close(){this.open=false}};
+  let removed=false,focus="",stops=0;
+  const email={value:"",addEventListener:(k,f)=>listen[k]=f,closest:()=>form};
+  const password={value:"",focus(){focus="password"}},heading={focus(){focus="heading"}};
+  const form={querySelector:s=>s==="h2"?heading:s==="#member-password"?password:{},
+    querySelectorAll:()=>[email,password],remove(){removed=true}};
+  const panel={querySelector:s=>removed?null:s==="#member-email"?email:form};
+  const adapter=runInNewContext("("+source+")",{window})({panel,dialog,tr:a=>a,show:()=>{dialog.open=true;removed=false}});
+  adapter.show();assert.equal(email.autocapitalize,"none");assert.equal(email.spellcheck,false);
+  const enter={key:"Enter",preventDefault:()=>stops++};
+  listen.keydown({...enter,isComposing:true});assert.equal(stops,0);
+  listen.keydown(enter);assert.equal(focus,"password");assert.equal(stops,1);
+  adapter.show();assert.equal(focus,"heading");
+  listen.close();assert.equal(removed,false);
+  email.value=password.value="fixture";
+  dialog.close();listen.close();assert.ok(removed);assert.equal(email.value+password.value,"");
+  adapter.show();listen.pagehide();assert.ok(removed);assert.ok(!dialog.open);
+});
+
+test("The product sheet keeps the active variant next to Close and clears it outside products",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const source=doc.match(/function syncPanelHeading\(\)\{[^]*?\r?\n  \}/)[0];
+  assert.doesNotMatch(source,/fetch\(|innerHTML|sessionStorage|\.click\(|shopEvent/);
+  const {runInNewContext}=await import("node:vm");
+  const label={},selection={id:"sheet-choice"},bar={classList:{toggle:(k,v)=>bar[k]=v}};
+  const attributes={},add={setAttribute:(k,v)=>{attributes[k]=v}};
+  const states={".actions :is([data-add],[data-open-bag],[data-fix-mix])":add};
+  let slots=[],title=null;
+  const p={querySelector:k=>states[k]||null,querySelectorAll:k=>slots.map(textContent=>({textContent}))};
+  const panel={querySelector:()=>title};
+  const sync=runInNewContext("("+source+")",{api:{panel},bar,label,selection});
+  title={textContent:"Base 13",closest:()=>p};
+  const pressed=g=>g+' button[aria-pressed="true"]';
+  states[pressed(".formats")]={textContent:"Armada"};
+  states[pressed(".sizes")]={textContent:"Rojo"};
+  sync();
+  assert.equal(selection.textContent,"Armada · Rojo");
+  assert.equal(attributes['aria-describedby'],selection.id);
+  assert.equal(bar["is-titled"],true);
+  states[pressed(".sizes")].textContent="Azul";
+  sync();assert.equal(selection.textContent,"Armada · Azul");
+  states[pressed(".pack-count")]={getAttribute:()=>"3 figuras"};
+  slots=["Azul","Blanca","Azul"];
+  sync();assert.equal(selection.textContent,"3 figuras · Azul · Blanca · Azul");
+  slots=[];delete states[pressed(".sizes")];
+  states[".set-name"]={textContent:"Trío luminoso"};
+  sync();assert.equal(selection.textContent,"3 figuras · Trío luminoso");
+  title={textContent:"Tu bolsa",closest:()=>null};sync();
+  assert.equal(label.textContent,"Tu bolsa");assert.equal(selection.textContent,"");
+  title=null;sync();assert.equal(label.textContent,"");assert.equal(bar["is-titled"],false);
+});
+
+test("Only the routed preview synchronizes saves and compares actual preset offers",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  for(const anchor of ["syncPanelHeading","panel-topline.is-titled","bar.append(repeat,dismiss)","helpDialog.open","Write a message","memberDeliveryNote","member-delivery-note","watchLocalSaves","componentRegular","a.packOption","bundle-option","packOptions(false)","bundle-colors","one-shown",'"1 of "+option.count+" shown"','"1 de "+option.count+" en foto"']){
+    assert.ok(doc.includes(anchor),anchor);
+    assert.ok(!prod.includes(anchor),anchor);
+  }
+  assert.ok(doc.includes("api.quoteItem(packs,v.code)"));
+  assert.ok(doc.includes("api.lineLimit(packs,v.code)"));
+  assert.ok(doc.includes("shipText"));
+  assert.ok(!doc.includes("bundle-door"));
+  const {runInNewContext}=await import("node:vm");
+  const observer=doc.match(/function watchLocalSaves\([^]*?\r?\n\}/)[0];
+  assert.doesNotMatch(observer,/fetch\(|setItem|\.click\(|shopEvent/);
+  let text=null,updates=0;
+  const listeners={},saved=new Set(["red"]);
+  const install=runInNewContext("("+observer+")",{window:{addEventListener:(t,f)=>listeners[t]=f},document:{activeElement:null},localStorage:{getItem:()=>text}});
+  install({wishKey:"w",saved,normalizeId:v=>v,byId:new Map([["red",{}],["blue",{}]]),list:()=>updates++,dialog:{open:false}});
+  text='["blue","blue","fake",123]';listeners.storage({key:"other"});assert.equal(updates,0);
+  listeners.storage({key:"w"});assert.deepEqual([...saved],["blue"]);
+  listeners.storage({key:"w"});assert.equal(updates,1);
+  text="invalid";listeners.storage({key:"w"});assert.equal(updates,1);
+  text=null;listeners.pageshow({persisted:true});assert.equal(saved.size,0);assert.equal(updates,2);
+});
+
+test("A changed Base 13 format restores the same control, including after Forward",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  const source=doc.match(/function findTile\([^]*?\r?\n  \}/)[0];
+  assert.doesNotMatch(prod,/function findTile\(|options:fromOptions/);
+  const {runInNewContext}=await import("node:vm");
+  const kit={dataset:{detail:"new-figure-kit"}},regular={dataset:{detail:"other"}},choice={},saved={};
+  let savedFilter=null;
+  const cards=[kit],shelf=[regular];
+  const leadCard={querySelectorAll:()=>cards,contains:b=>cards.includes(b),querySelector:()=>choice};
+  const find=runInNewContext("("+source+")",{
+    setup:{baseId:"built"},leadCard,grid:{querySelectorAll:()=>shelf},filters:{querySelector:()=>savedFilter}
+  });
+  assert.equal(find("built",false),kit);
+  assert.equal(find("built",true),choice);
+  assert.equal(find("new-multicolor",true),choice);
+  assert.equal(find("other",true),regular);
+  assert.equal(find("missing",false),null);
+  cards.pop();shelf.push(kit);
+  assert.equal(find("built",true),kit);
+  savedFilter=saved;shelf.pop();assert.equal(find("built",false),saved);
+  const white={dataset:{detail:"built",openChoice:"new-squad-base~white"}};
+  const green={dataset:{detail:"built",openChoice:"new-squad-base~green"}};
+  shelf.push(green,white);
+  assert.equal(find("built",false,white.dataset.openChoice),white);
+  shelf.pop();
+  assert.equal(find("built",false,white.dataset.openChoice),saved);
+  const remembered=doc.match(/function rememberOrigin\([^]*?\r?\n  \}/)[0];
+  const context={api:{byId:new Map([["built",{}]])},lastItem:"",lastPack:"",packY:0,fromOptions:false};
+  const remember=runInNewContext("("+remembered+")",context);
+  remember({dropPanel:true,tile:"built",options:true,openedY:300});
+  assert.equal(context.lastItem,"built");assert.equal(context.packY,300);assert.ok(context.fromOptions);
+  remember({dropPanel:true,tile:"missing",options:true,openedY:300});
+  assert.equal(context.lastItem,"");assert.equal(context.packY,0);assert.ok(!context.fromOptions);
+  remember({dropPanel:true,tile:"built",options:"true",openedY:-1});
+  assert.equal(context.lastItem,"");assert.equal(context.packY,0);
+});
+
+test("A cart redraw keeps the active variant in view, including limits, unavailable lines and the last removal",async()=>{
+  const page=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {runInNewContext}=await import("node:vm");
+  const pick=runInNewContext("("+page.match(/function nextCartControl\([^]*?\r?\n  \}/)[0]+")");
+  const line=(id,capped=false,held=false)=>({querySelector(selector){
+    if(selector===".qty button[data-less]")return held?null:{dataset:{less:id}};
+    if(selector===".qty button:enabled,button[data-remove]:enabled")return held?id+"-remove":id+"-less";
+    if(selector===".qty button[data-add]:enabled"&&!held&&!capped)return id+"-add";
+    return null;
+  }});
+  const red=line("red"),blue=line("blue",true),held=line("gray",false,true);
+  assert.equal(pick([blue,red],0,"add","red"),"red-add");
+  assert.equal(pick([red,blue],1,"add","blue"),"blue-less");
+  assert.equal(pick([red],1,"less","blue"),"red-less");
+  assert.equal(pick([held],0,"less","red"),"gray-remove");
+  assert.equal(pick([red],0,"remove","gray"),"red-less");
+  assert.equal(pick([],0,"remove","gray"),undefined);
+  assert.ok(page.includes('host.querySelector(".checkout [data-back]")||dismiss'));
+  assert.ok(page.includes("viewport.scrollTop+=item.top-"));
+  assert.ok(page.includes('getComputedStyle(lines).overflowY==="visible"'));
+  assert.ok(page.includes('min-width:52px;min-height:36px;'));
+});
+
+test("Landscape product fits under one header and preserves the bag in ordinary document flow",async()=>{
+  for(const locale of ["lang=en&currency=USD","lang=es&currency=MXN"]){
+    const html=await (await get(canonicalWorker,root+"?qa=1&"+locale)).text();
+    for(const value of ["@media(min-width:560px) and (max-height:520px)",
+      "--stage:clamp(160px,calc(100svh - var(--head-gap,58px) - 42px",
+      "#mobile-cart{position:static",'getComputedStyle(mobile).position==="fixed"',
+      "#shop-lead .lead-offer .tile .cta{min-height:44px","body[data-page] #panel .member-panel .fine a{display:inline-flex"]){
+      assert.ok(html.includes(value),value);
+    }
+  }
+});
+
+test("Restoring preset focus fits the sticky header and mobile bag in a single router scroll",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1&collection=packs")).text();
+  const prod=await (await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{})).text();
+  assert.ok(doc.includes('if(!ext?.returnToPack?.(y))'));assert.ok(!prod.includes("returnToPack"));
+  for(const anchor of ["rememberOrigin(e.state)","...ext?.packOrigin?.()","priorPackY","x+pill.width+8<=w",
+    "#new:not(.catalog-home){scroll-margin-top:var(--top-h,57px)"]){
+    assert.ok(doc.includes(anchor),anchor);assert.ok(!prod.includes(anchor),anchor);
+  }
+  const {runInNewContext}=await import("node:vm");
+  const target=runInNewContext("("+doc.match(/function packScroll\([^]*?\r?\n  \}/)[0]+")");
+  assert.equal(target(215,273,515,68,0,631),193);
+  assert.equal(target(236,509,233,57,0,780),236);
+  assert.equal(target(10,498,233,57,66,720),89);
+  assert.equal(target(710,722,820,57,66,720),653);
+  for(const screen of [568,640,780,844,932]){
+    for(const height of [150,245,510]){
+      for(const requested of [0,250,500,900]){
+        const y=target(requested,600,height,57,66,screen);
+        assert.ok(y>=0&&600-y>=69);
+        if(height<=screen-57-66-24)assert.ok(600-y+height<=screen-78);
+      }
+    }
+  }
+});
+
+test("Shop shelves use the actual catalog and exclude the prototype panels",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const entry=doc.slice(doc.indexOf("function shopPages("),doc.indexOf("function motion("));
+  assert.match(entry,/catalog-toggle/);
+  assert.match(entry,/api\.lineLimit\(packs,v\.code\)/);
+  assert.match(entry,/row\.append\(\.\.\.cards\)/);
+  assert.match(entry,/mountPackLadder:null,mountReviews:null/);
+  assert.doesNotMatch(entry,/labPanel|class="test-panel"|Test complete|preview only|sample prices|data-local-form/i);
+  assert.match(entry,/new-multicolor/);
+  assert.match(entry,/groupLabel\("anime"\)/);
+  assert.match(entry,/Featured/);
+  assert.match(entry,/Destacados/);
+  assert.match(entry,/Saved/);
+  assert.ok(doc.includes('scroll-snap-type:x mandatory'));
+  assert.ok(doc.includes('aria-controls="catalog-links"'));
+  assert.ok(doc.includes('data-answer='));
+  assert.ok(doc.includes('free-figures'));
+  assert.doesNotMatch(entry,/Best Sellers|Más vendidos|90.day|100% safe/i);
+});
+
+test("Preview navigation keeps a single row, centered options and scrollable phone menus",async()=>{
+  const html=await (await get(canonicalWorker,root+"?lang=es&currency=MXN")).text();
+  // Base button padding used to push the 22px icon against the right edge.
+  const rule=selector=>html.split(selector+"{")[1]?.split("}")[0]||"";
+  const more=rule("body[data-page] #top-nav [data-more]");
+  assert.match(more,/place-items:center/);
+  assert.match(more,/padding:0(?:;|$)/);
+  assert.match(rule("body[data-page] header .row"),/flex-wrap:nowrap/);
+  const menu=rule("body[data-page] #pages-toggle");
+  assert.match(menu,/width:44px/);
+  assert.match(menu,/height:44px/);
+  const open=rule("body[data-page] .pages-open #top-nav");
+  assert.match(open,/max-height:calc\(100dvh/);
+  assert.match(open,/overflow:auto/);
+  assert.match(open,/overscroll-behavior-y:contain/);
+});
+
+test("The Base 13 product dialog carries linked author, license and adaptation credits in both locales",async()=>{
+  for(const query of ["?lang=en&currency=USD","?lang=es&currency=MXN"]){
+    const html=await (await get(canonicalWorker,root+query)).text();
+    const index=html.indexOf('class="model-credit"');
+    assert.ok(index>0);
+    const body=html.slice(index-62,index+535);
+    assert.match(body,/details\(p\)\+\(family\(p\)\?/);
+    assert.ok(body.includes("https://www.lucky13toys.com/13-series"));
+    assert.ok(body.includes("https://creativecommons.org/licenses/by/4.0/"));
+    for(const s of ["Dummy 13 by soozafone","Dummy 13 de soozafone","CC BY 4.0","MISIÓN13 adapted","MISIÓN13 adaptó"])assert.ok(body.includes(s),s);
+  }
+  const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
+  assert.doesNotMatch(await live.text(),/class="model-credit"|[?]v=(?:orbit6|crest7|gaze8)/);
+});
+test("The redesigned shop uses the scroll assembly, with no active duel or static face-off",async()=>{
+  const resp=await get(canonicalWorker,root+"?lang=es&currency=MXN");
+  const html=await resp.text();
+  const sources=r=>r.headers.get("content-security-policy").split(";").map(x=>x.trim()).filter(x=>x.startsWith("media-src "));
+  assert.deepEqual(sources(resp),["media-src "+url+"/assets/hero-duel.mp4"]);
+  assert.doesNotMatch(html,/Pausar el duelo|Play the duel|m13-clash-camera|m13-film-toggle|hero-clash\.jpg|hero-duel\.mp4/);
+  assert.match(html,/hero-assembly\.webp/);
+  assert.match(html,/hero-assembly-start\.webp/);
+  assert.match(html,/navigator\.connection\?\.saveData/);
+  assert.match(html,/function presentFirst\(cards,browsing\)/);
+  assert.doesNotMatch(html,/toggleStudy|m13-rig-stage|m13-rig-camera|m13-part\b/);
+  assert.match(html,/prefers-reduced-motion: reduce/);
+  const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
+  assert.deepEqual(sources(live),[]);
+  assert.doesNotMatch(await live.text(),/hero-duel|hero-assembly|gray-assembly|gray-study|m13-film|m13-assembly|m13-travel|data-appearance/);
+  const media=filename=>readFileSync(new URL("../../_preview_src/assets/"+filename,import.meta.url));
+  const mp4=media("hero-duel.mp4"),atlas=media("hero-assembly.webp");
+  assert.ok(mp4.length<800000&&atlas.length<800000);
+  assert.equal(mp4.toString("ascii",4,8),"ftyp");
+  assert.ok(mp4.indexOf("moov")>=0&&mp4.indexOf("moov")<mp4.indexOf("mdat"));
+  const tracks=mp4.subarray(0,mp4.indexOf("mdat"));
+  assert.ok(tracks.includes("vide")&&!tracks.includes("soun"));
+  assert.equal(atlas.toString("ascii",8,12),"WEBP");
+  // The intermediate poses are independently composited from alpha cells.
+  assert.equal(atlas.toString("ascii",12,16),"VP8X");
+  assert.equal(atlas[20],16);
+  assert.equal(atlas.readUIntLE(24,3)+1,1920);
+  assert.equal(atlas.readUIntLE(27,3)+1,1852);
+  const poster=media("hero-assembly-start.webp");
+  assert.ok(poster.length<30000);
+  assert.equal(poster.readUInt16LE(26)&0x3fff,384);
+  assert.equal(poster.readUInt16LE(28)&0x3fff,480);
+  const gray=media("gray-assembly.webp");
+  assert.ok(gray.length<330000);
+  assert.equal(gray.toString("ascii",8,12),"WEBP");
+  assert.equal(gray.readUInt16LE(26)&0x3fff,8*320);
+  assert.equal(gray.readUInt16LE(28)&0x3fff,5*320);
+});
+
+test("The served customer script has a single reversible opening and a real final photo",async()=>{
+  const html=await (await get(canonicalWorker,root+"?lang=en&currency=USD")).text();
+  assert.equal(html.split("function firstLook(").length,2);
+  assert.equal(html.split("function requestAssembly(").length,2);
+  assert.equal(html.match(/[?]v=gaze8/g).length,7);
+  for(const fn of ["tracks","place","paintAt","holdLastFrame"])assert.ok(html.includes("function "+fn+"("),fn);
+  assert.match(html,/ctx\.drawImage\(photo,/);
+  assert.doesNotMatch(html,/shown===47|v=orbit6|f%8\)\*384/);
+});
+
+test("The preview duel supports phone playback probes and seeking, without exposing it on the shop",async()=>{
+  const path="/assets/hero-duel.mp4",clip=readFileSync(new URL("../../_preview_src"+path,import.meta.url));
+  const tag='"test-duel"',date="Sun, 27 Dec 2026 22:00:00 GMT";
+  let reads=0;
+  const env={ASSETS:{async fetch(req){
+    reads++;
+    assert.equal(new URL(req.url).pathname,path);
+    return new Response(req.method==="HEAD"?null:clip,{headers:{
+      "Content-Type":"video/mp4","Content-Length":String(clip.length),ETag:tag,"Last-Modified":date
+    }});
+  }}};
+  const request=(range,validator,method="GET",origin=url)=>{
+    const headers={};
+    if(range)headers.Range=range;
+    if(validator)headers["If-Range"]=validator;
+    return canonicalWorker.fetch(new Request(origin+path,{method,headers}),env,{});
+  };
+  for(const [range,start,end,validator] of [
+    ["bytes=0-1",0,1],["bytes=700-731",700,731,tag],["bytes=283-",283,clip.length-1,date],
+    ["bytes=-16",clip.length-16,clip.length-1],["bytes=1-999999",1,clip.length-1],
+    ["bytes=-999999",0,clip.length-1],["bytes=0-0",0,0]
+  ]){
+    const r=await request(range,validator);
+    assert.equal(r.status,206,range);
+    assert.equal(r.headers.get("Content-Type"),"video/mp4");
+    assert.equal(r.headers.get("Accept-Ranges"),"bytes");
+    assert.equal(r.headers.get("Content-Range"),"bytes "+start+"-"+end+"/"+clip.length);
+    assert.equal(r.headers.get("Content-Length"),String(end-start+1));
+    assert.match(r.headers.get("X-Robots-Tag"),/noindex/);
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(clip.subarray(start,end+1)));
+  }
+  for(const range of ["bytes="+clip.length+"-","bytes=-0","bytes=25-12"]){
+    const r=await request(range);
+    assert.equal(r.status,416);
+    assert.equal(r.headers.get("Content-Range"),"bytes */"+clip.length);
+    assert.equal((await r.arrayBuffer()).byteLength,0);
+  }
+  for(const [range,validator] of [[null],["bytes=-"],["bytes=0-1,5-6"],["bytes=0-1",'"older"'],["bytes=0-1","W/"+tag]]){
+    const r=await request(range,validator);
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get("Content-Range"),null);
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(clip));
+  }
+  const head=await request("bytes=0-1",null,"HEAD");
+  assert.equal(head.status,200);
+  assert.equal(head.headers.get("Accept-Ranges"),"bytes");
+  assert.equal(head.headers.get("Content-Length"),String(clip.length));
+  assert.equal(head.body,null);
+  const before=reads;
+  assert.equal((await request("bytes=0-1",null,"GET","https://m13-storefront.internal")).status,404);
+  assert.equal((await request("bytes=0-1",null,"POST")).status,404);
+  assert.equal(reads,before);
+});
+
+test("Legacy public asset proxy excludes motion, game gallery and collection card fronts",async()=>{
+  const seen=[];
+  const env={ASSETS:{async fetch(req){
+    seen.push([new URL(req.url).pathname,req.method]);
+    return new Response(req.method==="HEAD"?null:"fixture",{headers:{"Content-Type":"image/png"}});
+  }}};
+  const readAsset=(origin,path,method)=>canonicalWorker.fetch(new Request(origin+path,{method}),env,{});
+  const proxy="https://m13-storefront.internal",review="https://preview.mision13.com";
+  for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png","/assets/hero-duel.mp4","/assets/hero-assembly.webp","/assets/hero-assembly-start.webp","/assets/gray-assembly.webp",
+    ...["phone","wide","phone-start","wide-start","red-final","gray-final"].map(a=>"/assets/assembly-"+a+".webp"),
+    ...[1,2,3,4,5,6].map(i=>"/assets/collection-0"+i+".webp")]){
+    for(const method of ["GET","HEAD"]){
+      const before=seen.length;
+      const publicAsset=await readAsset(proxy,path+"?v=1",method);
+      assert.equal(publicAsset.status,404);
+      assert.equal(seen.length,before);
+      const previewAsset=await readAsset(review,path,method);
+      assert.equal(previewAsset.status,200);
+      assert.match(previewAsset.headers.get("X-Robots-Tag"),/noindex/);
+      assert.deepEqual(seen.at(-1),[path,method]);
+    }
+  }
+  for(const path of ["/assets/game-mystery-box.jpg","/assets/hero-clash.jpg"]){
+    const existing=await readAsset(proxy,path,"GET");
+    assert.equal(existing.status,200);
+    assert.deepEqual(seen.at(-1),[path,"GET"]);
+  }
+});
+
+test("Arena artwork has no alternative product mappings, network calls, or pricing logic",()=>{
+  const source=read("preview-motion.mjs");
+  // There is no longer a duplicate product CTA beneath the catalog.
+  assert.doesNotMatch(source,/dataset\.detail|data-detail|data-add|m13-open-base|m13-clash|m13-film|freeze the action|congela la acción|freeze-spotlight|scene-slider/i);
+  assert.match(source,/requestAssembly/);
+  assert.match(source,/prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|sendBeacon|\.postMessage\(|new WebSocket|localStorage|sessionStorage|data-add=|try\/shopify|sku=|data-sku|discount=|price\s*[:=]/i);
+  // Only complete CSS units count. Random fragments such as "799vwAA"
+  // in base64 camera data cannot set the height of the document.
+  assert.doesNotMatch(source,/[2-9]\d\d(?:\.\d+)?(?:s|l|d)?v(?:h|w|b|i|min|max)\b/i);
+  assert.match(source,/photo\.complete&&photo\.naturalWidth>0/);
+  assert.match(source,/canvas\.hidden=true/);
+  assert.doesNotMatch(source,/addEventListener\(["'](?:wheel|touchmove)["']|preventDefault\(|scrollTo\(/);
+  assert.match(source,/getBoundingClientRect\(\)/);
+});
+
+test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, and zero sourcing or admin leaks",async()=>{
   const r=await get(canonicalWorker,root+"?lang=en&currency=USD");
   assert.equal(r.status,200);
   const doc=await r.text();
@@ -507,7 +1451,7 @@ test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guar
   const doc=await r.text(),{setup}=unpack(doc);
   assert.equal(setup.shopifyPromoSynced,true);
   assert.equal(setup.accountBase,"https://nmx7ht-xp.myshopify.com");
-  assert.equal(setup.heroImage,"/assets/hero-clash.jpg");
+  assert.equal(setup.heroImage,"/assets/squad-red.jpg");
   assert.equal(setup.brand.socials.length,3);
   assert.equal(setup.brand.episodes.length,3);
   assert.equal(setup.brand.squad.length,6);
@@ -594,4 +1538,85 @@ test("Public storefront service renders clean catalog, denies Debug and rejects 
   assert.match(good.headers.get("Location"),/^https:\/\/nmx7ht-xp\.myshopify\.com\/buy\//);
   const bad=await canonicalWorker.fetch(new Request(pub+"/try/shopify?lang=en&currency=USD&items=new-squad-base~red:1,new-squad-base~green:1"),{},{});
   assert.equal(bad.status,409);
+});
+
+const published="https://m13-storefront.internal";
+const edition={"X-M13-Shop-Edition":"orbit-1"};
+const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
+  new Request(published+path,{headers,...options}),env,{});
+
+test("Released shop serves the approved opening, six destinations and the original checkout data",async()=>{
+  for(const query of ["?lang=en&currency=USD","?lang=es&currency=MXN"]){
+    const old=unpack(await (await storefront("/"+query)).text());
+    for(const route of ["shop","videos","faq","account","feedback","fan-clips","game","free-figures"]){
+      const suffix="/"+query+"&page="+route+"&qa=1&version=combined";
+      const r=await storefront(suffix,edition);
+      assert.equal(r.status,200);
+      const html=await r.text(),data=unpack(html);
+      assert.equal(data.setup.publicStore,true);
+      assert.ok(!data.setup.debugAvailable&&!data.setup.owner&&!data.setup.services);
+      assert.equal(data.setup.previewMember,true);
+      assert.deepEqual(data.setup.catalog,old.setup.catalog);
+      assert.deepEqual(data.setup.rates,old.setup.rates);
+      assert.deepEqual(data.events,old.events);
+      assert.equal(data.currency,old.currency);
+      assert.equal(data.lang,old.lang);
+      assert.match(html,/function firstLook\(/);
+      assert.match(html,/assembly-phone-start\.webp/);
+      assert.match(html,/assembly-red-final\.webp/);
+      assert.match(html,/function shopPages\(/);
+      assert.match(html,/function storeHelp\(/);
+      assert.match(html,/function storeTools\(/);
+      assert.match(html,/function contactEditor\(/);
+      assert.match(html,/function clipLesson\(/);
+      assert.match(html,/function recoverOption\(/);
+      assert.match(html,/Dummy 13 by soozafone/);
+      assert.match(html,/CC BY 4\.0/);
+      assert.doesNotMatch(html,/name="robots" content="noindex|free-figures|studio-mark|studioSections|game-action\.png|game-reward|#game|account-codes|Team codes|How gifts work|customerTools|cardGallery|\/api\/preview-member\/shop\/|m13:measurement/);
+      assert.match(r.headers.get("content-security-policy"),/form-action 'none'/);
+      for(const block of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
+    }
+    for(const item of ["new-squad-base~red:1","new-squad-base~blue:2","new-bogus~red:1"]){
+      const path="/try/shopify"+query+"&items="+item;
+      const a=await storefront(path),b=await storefront(path,edition);
+      assert.equal(b.status,a.status);
+      assert.equal(b.headers.get("location"),a.headers.get("location"));
+      if(item.endsWith("~red:1")&&!item.includes("bogus"))assert.equal(b.status,303);
+    }
+  }
+  for(const path of ["/?edition=orbit-1","/?page=game","/?page=free-figures&version=combined"]){
+    const old=await storefront(path,{"X-M13-Shop-Edition":"preview"});
+    assert.doesNotMatch(await old.text(),/function firstLook\(|studioSections/);
+  }
+});
+
+test("Stars and their accessible bilingual labels are confined to the two development pages in preview",async()=>{
+  for(const page of ["game","free-figures"]){
+    const doc=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&page="+page+"&qa=1")).text();
+    assert.match(doc,/function studioSections\(/);
+    assert.match(doc,/<sup class="studio-mark"[^>]*>\*<\/sup>/);
+    assert.match(doc,/In development","En desarrollo/);
+    assert.match(doc,/game-action\.png/);
+    assert.match(doc,/Team codes & free figures/);
+    assert.match(doc,/How gifts work/);
+  }
+});
+
+test("The released asset proxy allows assembly media but rejects games, card fronts and service paths",async()=>{
+  let calls=0;
+  const env={ASSETS:{fetch:()=>{calls++;return new Response(null)}}};
+  for(const method of ["GET","HEAD"]){
+    for(const id of ["hero-assembly","hero-assembly-start","gray-assembly","assembly-phone","assembly-wide",
+        "assembly-phone-start","assembly-wide-start","assembly-gray-final","assembly-red-final"]){
+      const path="/assets/"+id+".webp?v=gaze8";
+      assert.equal((await storefront(path,edition,{method},env)).status,200);
+      assert.equal((await storefront(path,{}, {method},env)).status,404);
+    }
+    for(const path of ["/assets/game-action.png","/assets/game-figure.png","/assets/game-upgrades.png",
+        "/assets/card-game.jpg","/assets/game-mystery-box.jpg","/assets/hero-duel.mp4","/api/preview-member/shop/rewards/status",
+        ...[1,2,3,4,5,6].map(n=>"/assets/collection-0"+n+".webp")]){
+      assert.equal((await storefront(path,edition,{method},env)).status,404);
+    }
+  }
+  assert.equal(calls,18);
 });

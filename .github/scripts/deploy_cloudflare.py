@@ -23,6 +23,10 @@ from pathlib import Path
 
 MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
+# Private server modules. Never serve these as static files or bind to main.
+REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs",
+             "preview-measure.mjs", "preview-measure-client.mjs")
+SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs", "shop-picks.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
 COMPATIBILITY_DATE = "2026-12-14"
 
@@ -50,6 +54,7 @@ CONTENT_TYPE_MAP = {
     ".webp": "image/webp",
     ".ico": "image/x-icon",
     ".woff2": "font/woff2",
+    ".mp4": "video/mp4",
 }
 
 
@@ -97,7 +102,7 @@ MEDIA_REF = re.compile(r"\b(?:catalog/)?assets/[\w./-]+\.(?:ico|png|jpe?g|webp|s
 CONTACT = re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)
 
 
-def check_copy(raw, opening=False, *, review_worker=False):
+def check_copy(raw, opening=False, *, review_worker=False, support=False, clips=False, rewards=False):
     text = html.unescape(urllib.parse.unquote(raw.decode("utf-8")))
     for address in CONTACT.findall(text.lower()):
         if not (address == "mision13store@outlook.com" or address.endswith("@mision13.com")):
@@ -126,6 +131,28 @@ def check_copy(raw, opening=False, *, review_worker=False):
             if text.count(tag) != 1:
                 raise ValueError("Review the opening opt-in")
             text = text.replace(tag, "")
+    # The reviewed contact UI lives only in the preview module. Keep native
+    # submission disabled by CSP; the service enforces a single fixed recipient.
+    if support:
+        for tag in ('<form id="support-form" method="post" class="service-form" autocomplete="off" aria-labelledby="support-heading" novalidate>',
+                    '<input type="email" name="reply" maxlength="254" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required>'):
+            if text.count(tag) != 1:
+                raise ValueError("Review contact field or destination")
+            text = text.replace(tag, "")
+    # Exact inactive-by-default upload controls. No form action, URL field,
+    # text area, or recipient is accepted here. CSP still disallows form posts.
+    if clips:
+        for tag in ('<form id="clip-form" method="post" class="service-form" autocomplete="off" hidden>',
+                    '<input type="file" accept=".mp4,video/mp4" aria-describedby="clip-format" required>'):
+            if text.count(tag) != 1:
+                raise ValueError("Review clip upload controls")
+            text = text.replace(tag, "")
+    # Only this gated form can submit private codes via same-origin POST.
+    if rewards:
+        tag = '<form method="post" class="service-form gift-claim" data-reward="${pool}" aria-labelledby="gift-${pool}-title" autocomplete="off">'
+        if text.count(tag) != 1:
+            raise ValueError("Review reward form")
+        text = text.replace(tag, "")
     if re.search(r"""(?ix)
         <\s*form\b | contact\[email\] | \btype\s*=\s*['"]?email\b
         | /discount/ | [?&]discount= | \bM13[A-Z0-9]{10,22}\b
@@ -183,6 +210,14 @@ def collect_assets(root: Path, skip_dirs):
     fonts = ("inter","chakra-petch") if root.name == "_preview_src" else ("inter","barlow-condensed","ibm-plex-mono")
     pages.update("assets/"+family+"-LICENSE.txt" for family in fonts)
     fixed = {name: checked_file(root, root/name) for name in sorted(pages)}
+    # One reviewed, fast-start, silent movie. Other videos and the public
+    # catalog stay outside this preview-only allowlist.
+    if root.name == "_preview_src":
+        film = "assets/hero-duel.mp4"
+        data = checked_file(root, root/film)
+        if hashlib.sha256(data).hexdigest() != "8d33cba668145c1f849a92e444d43348b10b801eeee566a4e175968c073fe295":
+            raise ValueError("Review the preview film before replacing it")
+        fixed[film] = data
     referenced = set()
     for name, data in fixed.items():
         if name.endswith((".js", ".html", ".css", ".xml", "robots.txt")):
@@ -202,6 +237,11 @@ def collect_assets(root: Path, skip_dirs):
             if not asset.startswith("assets/"):
                 raise ValueError("Unexpected preview media location")
             referenced.add(asset)
+        for module_name in REVIEW_UI:
+            for asset in MEDIA_REF.findall(check_copy(checked_file(root, root / module_name), support=module_name=="shop-client.mjs", clips=module_name=="shop-clips-ui.mjs", rewards=module_name=="shop-rewards-ui.mjs")):
+                if not asset.startswith("assets/"):
+                    raise ValueError("Unexpected presentation media location")
+                referenced.add(asset)
     legacy = json.loads(LEGACY_MEDIA.read_text(encoding="utf-8"))
     prefix = "_preview_src/" if root.name == "_preview_src" else ""
     for path in sorted(root.rglob("*")):
@@ -458,6 +498,11 @@ def prepare_sites(root):
         }
         if preview:
             modules["member-preview.mjs"]=modules["member-preview.mjs"].replace(b"../.github/auth/google-jose.mjs",b"./google-jose.mjs")
+            for name in (*REVIEW_UI, *SHOP_SERVICES):
+                if "/"+name in manifest:
+                    raise ValueError("Preview modules must stay server-side")
+                modules[name] = checked_file(src, src/name)
+            modules["shop-orders.mjs"]=modules["shop-orders.mjs"].replace(b"../.github/auth/google-jose.mjs",b"./google-jose.mjs")
         for name in public_modules:
             check_copy(modules[name if preview else "_preview_src/" + name])
         if not preview:
@@ -476,7 +521,58 @@ def prepare_sites(root):
     return prepared
 
 
+def preview_stats_bindings(worker_name):
+    """Explicitly opt in from a preview branch after provisioning an isolated, empty D1."""
+    if worker_name != PREVIEW_WORKER:
+        return []
+    enabled = os.environ.get("M13_PREVIEW_MEASUREMENT", "").strip()
+    interactions = os.environ.get("M13_PREVIEW_INTERACTIONS", "").strip()
+    if interactions and (interactions != "shop-totals-v1" or enabled != "preview-v1" or
+                         os.environ.get("GITHUB_REF") != "refs/heads/preview/shop-studio-20261228"):
+        raise ValueError("Interaction counts require an explicitly enrolled shop preview")
+    if not enabled:
+        return []
+    if enabled != "preview-v1" or not os.environ.get("GITHUB_REF", "").startswith("refs/heads/preview/"):
+        raise ValueError("Measurement is restricted to a preview release")
+    database = os.environ.get("M13_PREVIEW_MEASUREMENT_DB_ID", "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", database) or database == D1_DATABASE_ID.lower():
+        raise ValueError("A separate preview measurement D1 is required")
+    result = [{"type":"d1","name":"SHOP_METRICS_DB","id":database},
+              {"type":"plain_text","name":"M13_ANALYTICS","text":"preview-v1"}]
+    if interactions:
+        result.append({"type":"plain_text","name":"M13_INTERACTIONS","text":interactions})
+    return result
+
+
+def preview_support_bindings(worker_name):
+    """Explicit preview opt-in only. Send to the existing verified mailbox."""
+    if worker_name != PREVIEW_WORKER:
+        return []
+    enabled = os.environ.get("M13_PREVIEW_SUPPORT", "").strip()
+    key = os.environ.get("M13_PREVIEW_SUPPORT_KEY", "").strip()
+    if not enabled and not key:
+        return []
+    if enabled != "verified-inbox-v1" or os.environ.get("GITHUB_REF") != "refs/heads/preview/shop-studio-20261228":
+        raise ValueError("Support delivery requires its approved preview release")
+    # A dedicated random 32-byte key is required, never a reused provider token.
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43}", key):
+        raise ValueError("Missing or invalid preview support key")
+    decoded = base64.urlsafe_b64decode(key+"=")
+    if len(set(decoded)) < 12 or base64.urlsafe_b64encode(decoded).decode().rstrip("=") != key:
+        raise ValueError("Invalid preview support key")
+    sender, recipient = "info@mision13.com", "mision13store@outlook.com"
+    return [
+        {"type":"send_email","name":"SHOP_SUPPORT_MAIL","allowed_destination_addresses":[recipient],
+         "allowed_sender_addresses":[sender]},
+        {"type":"plain_text","name":"SHOP_SUPPORT_RECIPIENT","text":recipient},
+        {"type":"plain_text","name":"SHOP_SUPPORT_FROM","text":sender},
+        {"type":"secret_text","name":"SHOP_SERVICE_KEY","text":key},
+    ]
+
+
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
+    metrics = preview_stats_bindings(worker_name)
+    support = preview_support_bindings(worker_name)
     if worker_name==MAIN_WORKER:
         reject_review_links(prepared)
     worker_bytes, manifest, hash_to_file, headers, modules = prepared
@@ -512,10 +608,13 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": COMPATIBILITY_DATE,
-        "observability": {"enabled": worker_name != MAIN_WORKER, "traces": {"enabled": worker_name != MAIN_WORKER}},
+        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics and not support,
+                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics and not support}},
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
+            *metrics,
+            *support,
         ],
         "assets": {
             "jwt": completion_jwt,
@@ -677,6 +776,8 @@ def main():
         preview = bind_debug_ops(preview, debug_ops, debug_hash)
         print("Checked canonical NSS->DSers routing and owner-authenticated debug bindings on preview only.")
     reject_review_links(brand)
+    preview_stats_bindings(PREVIEW_WORKER)
+    preview_support_bindings(PREVIEW_WORKER)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
         return
@@ -689,7 +790,10 @@ def main():
         sys.exit("Missing the private launch binding")
 
     deploy_worker(token, account_id, PREVIEW_WORKER, preview, not_found_mode="404-page", run_worker_first=True)
-    deploy_worker(token, account_id, MAIN_WORKER, brand, not_found_mode="404-page", run_worker_first=brand_worker_routes(brand[1]))
+    # Prepare the compatible service first. Only a release from main may
+    # activate the public edge, including when a workflow is dispatched by hand.
+    if os.environ.get("GITHUB_REF") == "refs/heads/main":
+        deploy_worker(token, account_id, MAIN_WORKER, brand, not_found_mode="404-page", run_worker_first=brand_worker_routes(brand[1]))
 
 
 if __name__ == "__main__":

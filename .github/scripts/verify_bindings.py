@@ -10,11 +10,79 @@ from unittest.mock import patch
 import deploy_cloudflare as deploy
 
 
+def verify_optional_counts(site):
+    fake = "00000000-0000-4000-8000-000000000001"
+    items = {"M13_PREVIEW_MEASUREMENT":"preview-v1","M13_PREVIEW_MEASUREMENT_DB_ID":fake,
+             "M13_PREVIEW_INTERACTIONS":"shop-totals-v1","GITHUB_REF":"refs/heads/preview/shop-studio-20261228"}
+    for bad in [{"GITHUB_REF":"refs/heads/main"}, {"GITHUB_REF":"refs/heads/preview/unrelated"},
+                {"M13_PREVIEW_MEASUREMENT":""}, {"M13_PREVIEW_INTERACTIONS":"yes"},
+                {"M13_PREVIEW_MEASUREMENT_DB_ID":""},{"M13_PREVIEW_MEASUREMENT_DB_ID":deploy.D1_DATABASE_ID}]:
+        with patch.dict("os.environ", {**items, **bad}, clear=True):
+            try:
+                deploy.preview_stats_bindings(deploy.PREVIEW_WORKER)
+            except ValueError:
+                continue
+            raise AssertionError("Unexpected interaction binding")
+    with patch.dict("os.environ", {**items,"M13_PREVIEW_INTERACTIONS":""}, clear=True):
+        stats = deploy.preview_stats_bindings(deploy.PREVIEW_WORKER)
+        assert {b["name"] for b in stats} == {"SHOP_METRICS_DB","M13_ANALYTICS"}
+    with patch.dict("os.environ", items, clear=True), \
+            patch.object(deploy,"cf_request",return_value=(200, {"success":True,"result":{"jwt":"offline"}})), \
+            patch.object(deploy,"build_multipart",wraps=deploy.build_multipart) as upload, \
+            contextlib.redirect_stdout(io.StringIO()):
+        assert deploy.preview_stats_bindings(deploy.MAIN_WORKER) == []
+        deploy.deploy_worker("local","local",deploy.PREVIEW_WORKER,site,"404-page",True)
+        info = json.loads(next(v for name, _, _, v in upload.call_args.args[0] if name=="metadata"))
+        assert not info["observability"]["enabled"] and not info["observability"]["traces"]["enabled"]
+        bindings = {b["name"]:b for b in info["bindings"]}
+        assert set(bindings) == {"DB","ASSETS","SHOP_METRICS_DB","M13_ANALYTICS","M13_INTERACTIONS"}
+        assert bindings["SHOP_METRICS_DB"]["id"] == fake != bindings["DB"]["id"]
+        assert bindings["M13_INTERACTIONS"]["text"] == "shop-totals-v1"
+
+
+def verify_optional_support(site):
+    # No actual credentials or mail, even when this runs in CI.
+    key = base64.urlsafe_b64encode(bytes(range(32))).decode().rstrip("=")
+    items = {"M13_PREVIEW_SUPPORT": "verified-inbox-v1", "M13_PREVIEW_SUPPORT_KEY": key,
+             "GITHUB_REF": "refs/heads/preview/shop-studio-20261228"}
+    for bad in [{"GITHUB_REF":"refs/heads/main"}, {"GITHUB_REF":"refs/heads/preview/unrelated"},
+                {"M13_PREVIEW_SUPPORT":""}, {"M13_PREVIEW_SUPPORT":"typo"},
+                {"M13_PREVIEW_SUPPORT_KEY":""}, {"M13_PREVIEW_SUPPORT_KEY":"A"*43}]:
+        with patch.dict("os.environ", {**items, **bad}, clear=True):
+            try:
+                deploy.preview_support_bindings(deploy.PREVIEW_WORKER)
+            except ValueError:
+                continue
+            raise AssertionError("Expected the incomplete support config to fail closed")
+    with patch.dict("os.environ", items, clear=True), \
+            patch.object(deploy, "cf_request", return_value=(200, {"success":True,"result":{"jwt":"offline"}})), \
+            patch.object(deploy, "build_multipart", wraps=deploy.build_multipart) as upload, \
+            contextlib.redirect_stdout(io.StringIO()):
+        assert deploy.preview_support_bindings(deploy.MAIN_WORKER) == []
+        deploy.deploy_worker("local", "local", deploy.PREVIEW_WORKER, site, "404-page", True)
+        parts = upload.call_args.args[0]
+        info = json.loads(next(value for name, _, _, value in parts if name == "metadata"))
+        assert all(key.encode() not in value for name, _, _, value in parts if name != "metadata")
+        assert not info["observability"]["enabled"] and not info["observability"]["traces"]["enabled"]
+        bindings = {binding["name"]: binding for binding in info["bindings"]}
+        assert set(bindings) == {"DB","ASSETS","SHOP_SERVICE_KEY","SHOP_SUPPORT_RECIPIENT","SHOP_SUPPORT_FROM","SHOP_SUPPORT_MAIL"}
+        assert bindings["SHOP_SERVICE_KEY"] == {"name":"SHOP_SERVICE_KEY","type":"secret_text","text":key}
+        assert bindings["SHOP_SUPPORT_FROM"]["text"] == "info@mision13.com"
+        assert bindings["SHOP_SUPPORT_RECIPIENT"]["text"] == "mision13store@outlook.com"
+        assert bindings["SHOP_SUPPORT_MAIL"] == {
+            "name":"SHOP_SUPPORT_MAIL", "type":"send_email",
+            "allowed_sender_addresses":["info@mision13.com"],
+            "allowed_destination_addresses":["mision13store@outlook.com"],
+        }
+
+
 def verify():
     root = Path(__file__).resolve().parents[2]
     configs = deploy.prepare_sites(root)
     # Static, module and worker-level leaks must all stop a release before upload.
     brand, preview = configs
+    verify_optional_support(preview)
+    verify_optional_counts(preview)
     fixture=b"https://www.aliexpress.us/item/1234567890123456.html"
     for contaminated in [
         (brand[0]+fixture,*brand[1:]),

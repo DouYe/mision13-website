@@ -290,7 +290,9 @@ export default {
     if(env.STOREFRONT&&HOSTS.has(url.host)&&(["/","/index.html","/catalog/","/try/shopify"].includes(url.pathname)||url.pathname.startsWith("/shop-assets/"))){
       const p=url.pathname.startsWith("/shop-assets/")?url.pathname.replace("/shop-assets/","/assets/"):url.pathname==="/catalog/"?"/":url.pathname;
       const target=new URL(p+url.search,"https://m13-storefront.internal");
-      const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req)});
+      // Select the released shop on the service binding only. The browser
+      // cannot request another edition, preview identity or unpublished pages.
+      const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req),"X-M13-Shop-Edition":"orbit-1"});
       const r=await env.STOREFRONT.fetch(new Request(target,{method:req.method,headers,redirect:"manual"}));
       if(["/","/index.html","/catalog/"].includes(url.pathname)&&req.method==="GET"&&r.headers.get("Content-Type")?.includes("text/html")){
         return new Response((await r.text()).replaceAll("/assets/","/shop-assets/"),{status:r.status,headers:r.headers});
