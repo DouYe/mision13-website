@@ -738,7 +738,7 @@ export function withShopPages(overlay,features={},publicPages=false) {
   // feature set cannot be extended by visiting an unfinished page directly.
   const shared=`contactEditor:(${contactEditor}),clipLesson:(${clipLesson})`;
   const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
-  const extensions=publicPages?"null":`(${studioSections})`;
+  const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:(${arrivalCollection})})`;
   const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})}),tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
@@ -748,9 +748,149 @@ export function withShopPages(overlay,features={},publicPages=false) {
   return withShopHelp({...overlay,client,publicPages,adaptCatalog,styles,setup});
 }
 
+// An editorial collection, intentionally separate from purchase IDs, stock,
+// checkout and saved items. Only the preview controller serializes it.
+export function arrivalCollection(tr){
+  const palette={
+    red:tr("Red","Rojo"),blue:tr("Blue","Azul"),green:tr("Green","Verde"),
+    white:tr("White","Blanco"),black:tr("Black","Negro"),gray:tr("Gray","Gris"),
+    yellow:tr("Yellow","Amarillo"),purple:tr("Purple","Morado"),clear:tr("Clear","Cristal"),
+    redblk:tr("Red / Black","Rojo / Negro"),whtred:tr("White / Red","Blanco / Rojo"),whtblu:tr("White / Blue","Blanco / Azul")
+  };
+  function item(slug,name,summary,pictures,category="figures"){
+    const reference=Object.keys(pictures)[0];
+    const colors=Object.entries(pictures).map(([key,image])=>({
+      key,label:palette[key],image:image||pictures[reference],shown:palette[image?key:reference],
+      reference:!image
+    }));
+    return {slug,name,summary,category,colors};
+  }
+  return [
+    item("filo","Filo Oscuro",tr("Build a swordsman in layered armor. Choose a two-tone finish and pose the blade for your next scene.",
+      "Arma un espadachín con armadura por capas. Elige una combinación de dos colores y coloca la espada para tu próxima escena."),{
+        redblk:"/assets/prod-real-filo-oscuro-hero.jpg",whtred:null,whtblu:null}),
+    item("aracno","Aracno Spider-Mech",tr("A poseable figure with a spider rig on its back. Spread the legs wide or fold them in for a compact silhouette.",
+      "Una figura articulada con un módulo de araña en la espalda. Extiende las patas o recógelas para cambiar la silueta."),{
+        black:"/assets/prod-real-spidermech-hero.jpg",red:null,blue:null}),
+    item("unidad","Unidad 9",tr("Pair a translucent body with dark wings. Change the angle of the wings to frame each pose.",
+      "Combina un cuerpo translúcido con alas oscuras. Cambia el ángulo de las alas para enmarcar cada pose."),{
+        purple:"/assets/prod-real-dummy9-hero.jpg",clear:"/assets/prod-real-dummy9-clear-hero.jpg",red:null}),
+    item("base",tr("Base 13 · Single kit","Base 13 · Kit individual"),tr("Build one poseable Base 13 in your chosen color. This is the figure-only kit. The articulated stand is a separate accessory.",
+      "Arma una figura articulada Base 13 del color que elijas. Este kit es solo de la figura. El soporte articulado es un accesorio aparte."),{
+        red:"/assets/squad-red.jpg",blue:"/assets/squad-blue.jpg",green:"/assets/squad-green.jpg",
+        white:"/assets/squad-white.jpg",black:"/assets/real-squad-dark.jpg",yellow:"/assets/squad-yellow.jpg"}),
+    item("clone",tr("Clone 8 · Kit","Clone 8 · Kit"),tr("Assemble a tactical figure in white, black or gray. The images show the figure after assembly.",
+      "Arma una figura táctica en blanco, negro o gris. Las imágenes muestran la figura armada."),{
+        white:"/assets/drop-photo-clone-white.webp",black:"/assets/drop-photo-clone-black.webp",gray:"/assets/drop-photo-clone-gray.webp"}),
+    item("stand",tr("Stop-Motion Stand 13","Soporte Stop-Motion 13"),tr("Build a black stand with a jointed arm and waist clip to hold a figure in midair between shots. Figure sold separately.",
+      "Arma un soporte negro con brazo articulado y pinza para sujetar una figura en el aire entre tomas. La figura se vende por separado."),{
+        black:"/assets/prod-real-stand13-hero.jpg"},"gear")
+  ];
+}
+
 // This entire module stays out of the public controller, including in the
 // footer, direct routes, account and clip challenge links.
-function studioSections({tr,content,services,link,escape,lead,external}){
+function studioSections({tr,content,services,link,escape,lead,external,collection}){
+  const arrivalTitle=()=>tr("New arrivals","Novedades");
+  const groupName=key=>key==="gear"?tr("Accessories","Accesorios"):key==="figures"?tr("Figures","Figuras"):tr("All","Todo");
+  const choices=new Map();
+  let category="all";
+  const arrow='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+  // Fit this route into the existing Catalog menu without widening the bar.
+  const nav=document.querySelector("#top-nav"),filters=document.querySelector("#filters");
+  function menuLink(){
+    const box=nav.querySelector("#catalog-links");
+    if(!box||box.querySelector('[data-page-link="arrivals"]'))return;
+    const entry=nav.querySelector(':scope > [data-page-link="arrivals"]');
+    if(entry)entry.remove();
+    box.insertAdjacentHTML("afterbegin",link("arrivals",arrivalTitle()+arrow,"arrival-link"));
+    if(document.body.dataset.page==="arrivals")box.firstElementChild.setAttribute("aria-current","page");
+  }
+  new MutationObserver(menuLink).observe(nav,{childList:true,subtree:true});
+  const strip=document.createElement("div");
+  strip.className="arrival-strip";
+  filters.after(strip);
+  function teaser(){
+    const active=filters.querySelector('[aria-pressed="true"]')?.dataset.filter;
+    strip.hidden=!["all","figures","gear"].includes(active);
+    if(strip.hidden)return;
+    const products=collection(tr).filter(p=>p.slug!=="clone"&&(active==="all"||active===p.category));
+    const thumbs=products.map(p=>`<img src="${p.colors[0].image}" width="52" height="52" decoding="async" loading="lazy" alt="">`).join("");
+    strip.innerHTML=link("arrivals",`<span>${arrivalTitle()}<small>${active==="all"?tr("Figures & accessories","Figuras y accesorios"):groupName(active)}</small></span><span class="arrival-thumbs">${thumbs}</span>${arrow}`,"arrival-entry");
+    strip.dataset.section=active;
+  }
+  new MutationObserver(teaser).observe(filters,{childList:true});
+  strip.addEventListener("click",()=>{category=strip.dataset.section});
+  document.addEventListener("click",e=>{
+    if(e.target.closest?.('[data-page-link="arrivals"]')&&!strip.contains(e.target))chooseGroup("all");
+  },true);
+  const kitType=p=>p.category==="gear"?tr("Accessory","Accesorio"):tr("Figure kit","Kit para armar");
+  const availableLater=()=>tr("Coming soon","Próximamente");
+  const selection=p=>p.colors.find(c=>c.key===choices.get(p.slug))||p.colors[0];
+  const caption=c=>c.reference?tr("Shown in ","Imagen en ")+c.shown:"";
+  function finishes(p){
+    const chosen=selection(p);
+    return `<div class="arrival-finish" role="group" aria-label="${escape(p.name)} · Color">${p.colors.map(c=>
+      `<button type="button" data-finish="${c.key}" aria-label="${c.label}" title="${c.label}" aria-pressed="${chosen===c}"><i></i></button>`).join("")}</div>
+      <div class="arrival-color" aria-live="polite"><b>${chosen.label}</b><small>${caption(chosen)}</small></div>`;
+  }
+  const picture=(p,c=selection(p))=>`<img src="${c.image}" loading="lazy" decoding="async" width="600" height="600" alt="${escape(p.name)} · ${c.shown}">`;
+  function tile(p){
+    return `<article class="arrival-tile" data-arrival="${p.slug}">
+      <button type="button" data-enlarge aria-haspopup="dialog" aria-label="${tr("Details","Detalles")} · ${escape(p.name)}">${picture(p)}<span>${availableLater()}</span></button>
+      <div class="arrival-info"><small>${kitType(p)}</small><h2>${p.name}</h2>${finishes(p)}
+      <button type="button" data-enlarge class="arrival-more" aria-haspopup="dialog">${tr("View details","Ver detalles")} ${arrow}</button></div></article>`;
+  }
+  const credit=()=>`<p class="arrival-credit"><a href="https://www.lucky13toys.com/13-series"${external}>Dummy 13 v1.0 © 2024 Gabriel Rosiak (soozafone), Lucky 13 Toys</a> · <a href="https://creativecommons.org/licenses/by/4.0/"${external}>CC BY 4.0</a>. ${tr("MISIÓN13 adapted the pose and colors of Base 13.","MISIÓN13 adaptó la pose y los colores de Base 13.")}</p>`;
+  const tiles=()=>collection(tr).filter(p=>category==="all"||p.category===category).map(tile).join("");
+  function chooseGroup(next){
+    if(category===next)return;
+    category=next;
+    const section=content.querySelector(".page-arrivals");
+    if(!section)return;
+    section.querySelectorAll("[data-arrival-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.arrivalFilter===category)));
+    section.querySelector(".arrival-grid").innerHTML=tiles();
+  }
+  function arrivals(){
+    return `<div class="arrival-head">${lead(arrivalTitle(),tr("Explore the colors and kits before they go on sale.","Explora los colores y los kits antes de que salgan a la venta."))}
+      <div role="group" aria-label="${tr("Category","Categoría")}" class="arrival-filters">${["all","figures","gear"].map(k=>
+       `<button type="button" data-arrival-filter="${k}" aria-pressed="${category===k}">${groupName(k)}</button>`).join("")}</div></div>
+      <div class="arrival-grid">${tiles()}</div>
+      <dialog class="arrival-view" aria-labelledby="arrival-title"></dialog>
+      <div class="arrival-bottom">${link("shop",tr("Back to shop","Volver a la tienda")+arrow)}${credit()}</div>`;
+  }
+  content.addEventListener("click",e=>{
+    const section=e.target.closest(".page-arrivals");
+    if(!section)return;
+    const modal=section.querySelector(".arrival-view");
+    if(e.target.closest("[data-arrival-close]")||e.target===modal){modal.close();return}
+    const filter=e.target.closest("[data-arrival-filter]");
+    if(filter){chooseGroup(filter.dataset.arrivalFilter);return}
+    const slug=e.target.closest("[data-arrival]")?.dataset.arrival;
+    if(!slug)return;
+    const p=collection(tr).find(p=>p.slug===slug);
+    if(!p)return;
+    if(e.target.closest("[data-enlarge]")){
+      modal.innerHTML=`<div class="arrival-detail" data-arrival="${slug}">
+        <button type="button" data-arrival-close autofocus aria-label="${tr("Close","Cerrar")}">×</button>
+        ${picture(p)}<div class="arrival-info"><small>${kitType(p)} · ${availableLater()}</small>
+        <h2 id="arrival-title">${p.name}</h2>${finishes(p)}<p>${p.summary}</p>
+        <strong>${tr("Assembly required","Requiere armado")}</strong>${slug==="base"?credit():""}</div></div>`;
+      modal.showModal();modal.scrollTop=0;return;
+    }
+    const key=e.target.closest("[data-finish]")?.dataset.finish;
+    const chosen=p.colors.find(c=>c.key===key);
+    if(!chosen)return;
+    choices.set(slug,key);
+    for(const el of section.querySelectorAll(`[data-arrival="${p.slug}"]`)){
+      const image=el.querySelector("img");
+      if(image.getAttribute("src")!==chosen.image)image.src=chosen.image;
+      image.alt=p.name+" · "+chosen.shown;
+      el.querySelector(".arrival-color b").textContent=chosen.label;
+      el.querySelector(".arrival-color small").textContent=caption(chosen);
+      el.querySelectorAll("[data-finish]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.finish===key)));
+    }
+  });
   function game() {
     const screens=[
       ["game-action",tr("Dodge the lasers","Esquiva los láseres"),tr("Red dodges enemy fire on the desk","Rojo esquiva disparos sobre el escritorio")],
@@ -796,18 +936,19 @@ function studioSections({tr,content,services,link,escape,lead,external}){
     }
   });
   const paths={
+    arrivals:"M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
     game:"M7 6h10c3 0 4 5 5 10 0 3-3 4-5 1l-2-2H9l-2 2c-2 3-5 2-5-1 1-5 2-10 5-10ZM6 11h4m-2-2v4m7-1h.1M18 10h.1",
     "free-figures":"M3 8h18v4H3zM5 12v9h14v-9m-7-4v13m0-13C2 8 5-2 10 4l2 4c10 0 7-10 2-4z",
   };
   function badge(key){
-    if(!Object.hasOwn(paths,key))return "";
+    if(key==="arrivals"||!Object.hasOwn(paths,key))return "";
     const status=tr("In development","En desarrollo");
     return `<sup class="studio-mark" title="${status}" role="img" aria-label="${status}">*</sup>`;
   }
   return {paths,badge,
-    names:()=>({game:tr("Game","Juego"),"free-figures":tr("Free figures","Figuras gratis")}),
-    menu:["game","fan-clips","free-figures"],
-    renderers:{game,"free-figures":()=>services.rewards(link,lead)}
+    names:()=>({arrivals:arrivalTitle(),game:tr("Game","Juego"),"free-figures":tr("Free figures","Figuras gratis")}),
+    menu:["arrivals","game","fan-clips","free-figures"],
+    renderers:{arrivals,game,"free-figures":()=>services.rewards(link,lead)}
   };
 }
 
