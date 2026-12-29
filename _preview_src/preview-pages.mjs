@@ -738,7 +738,7 @@ export function withShopPages(overlay,features={},publicPages=false) {
   // feature set cannot be extended by visiting an unfinished page directly.
   const shared=`contactEditor:(${contactEditor}),clipLesson:(${clipLesson})`;
   const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
-  const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:(${arrivalCollection})})`;
+  const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:(${arrivalCollection}),listPrice:(slug,key)=>(${arrivalListPrice})(api,slug,key)})`;
   const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${shopPages})(api,base,opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})}),tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
@@ -746,6 +746,18 @@ export function withShopPages(overlay,features={},publicPages=false) {
   else if(Object.keys(features).length)setup.services=features;
   const styles=overlay.styles+motionStyle+pageStyle+(publicPages?"":studioStyle);
   return withShopHelp({...overlay,client,publicPages,adaptCatalog,styles,setup});
+}
+
+// The incoming Base and Clone kits are distinct from the assembled offers.
+// Never borrow a price from a different format, or promise a time-limited
+// discount on a future release. Read the current list price in verified markets.
+export function arrivalListPrice(api,slug,key){
+  const id={filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9",stand:"new-action-stand-13"}[slug];
+  if(!id||!["USD","MXN"].includes(api.currency()))return "";
+  const product=api.setup.catalog.find(p=>p.id===id);
+  if(!product||(product.choices.length?!product.choices.some(c=>c.code===key):key!=="black"))return "";
+  const regular=api.quoteItem(product,product.choices.length?key:undefined).regular;
+  return Number.isFinite(regular)&&regular>0?api.money(regular):"";
 }
 
 // An editorial collection, intentionally separate from purchase IDs, stock,
@@ -758,25 +770,21 @@ export function arrivalCollection(tr){
     redblk:tr("Red / Black","Rojo / Negro"),whtred:tr("White / Red","Blanco / Rojo"),whtblu:tr("White / Blue","Blanco / Azul")
   };
   function item(slug,name,summary,pictures,category="figures"){
-    const reference=Object.keys(pictures)[0];
-    const colors=Object.entries(pictures).map(([key,image])=>({
-      key,label:palette[key],image:image||pictures[reference],shown:palette[image?key:reference],
-      reference:!image
-    }));
+    const colors=Object.entries(pictures).map(([key,image])=>({key,label:palette[key],image}));
     return {slug,name,summary,category,colors};
   }
   return [
     item("filo","Filo Oscuro",tr("Build a swordsman in layered armor. Choose a two-tone finish and pose the blade for your next scene.",
       "Arma un espadachín con armadura por capas. Elige una combinación de dos colores y coloca la espada para tu próxima escena."),{
-        redblk:"/assets/prod-real-filo-oscuro-hero.jpg",whtred:null,whtblu:null}),
+        redblk:"/assets/prod-real-filo-oscuro-hero.jpg",whtred:"/assets/arrival-filo-white-red.jpg",whtblu:"/assets/arrival-filo-white-blue.jpg"}),
     item("aracno","Aracno Spider-Mech",tr("A poseable figure with a spider rig on its back. Spread the legs wide or fold them in for a compact silhouette.",
       "Una figura articulada con un módulo de araña en la espalda. Extiende las patas o recógelas para cambiar la silueta."),{
-        black:"/assets/prod-real-spidermech-hero.jpg",red:null,blue:null}),
-    item("unidad","Unidad 9",tr("Pair a translucent body with dark wings. Change the angle of the wings to frame each pose.",
-      "Combina un cuerpo translúcido con alas oscuras. Cambia el ángulo de las alas para enmarcar cada pose."),{
-        purple:"/assets/prod-real-dummy9-hero.jpg",clear:"/assets/prod-real-dummy9-clear-hero.jpg",red:null}),
-    item("base",tr("Base 13 · Single kit","Base 13 · Kit individual"),tr("Build one poseable Base 13 in your chosen color. This is the figure-only kit. The articulated stand is a separate accessory.",
-      "Arma una figura articulada Base 13 del color que elijas. Este kit es solo de la figura. El soporte articulado es un accesorio aparte."),{
+        black:"/assets/prod-real-spidermech-hero.jpg",red:"/assets/arrival-aracno-red.jpg",blue:"/assets/arrival-aracno-blue.jpg"}),
+    item("unidad","Unidad 9",tr("Pose the translucent figure in flight with the included wings, scythe and display stand.",
+      "Coloca la figura translúcida en una pose de vuelo con las alas, la guadaña y el soporte incluidos."),{
+        purple:"/assets/prod-real-dummy9-hero.jpg",clear:"/assets/prod-real-dummy9-clear-hero.jpg",red:"/assets/arrival-unidad-red.jpg"}),
+    item("base",tr("Base 13 · Single kit","Base 13 · Kit individual"),tr("Build one Base 13 in your chosen color. The kit includes weapons and three pairs of hands. Stand sold separately.",
+      "Arma una figura Base 13 del color que elijas. Incluye armas y tres pares de manos. El soporte se vende por separado."),{
         red:"/assets/squad-red.jpg",blue:"/assets/squad-blue.jpg",green:"/assets/squad-green.jpg",
         white:"/assets/squad-white.jpg",black:"/assets/real-squad-dark.jpg",yellow:"/assets/squad-yellow.jpg"}),
     item("clone",tr("Clone 8 · Kit","Clone 8 · Kit"),tr("Assemble a tactical figure in white, black or gray. The images show the figure after assembly.",
@@ -790,7 +798,7 @@ export function arrivalCollection(tr){
 
 // This entire module stays out of the public controller, including in the
 // footer, direct routes, account and clip challenge links.
-function studioSections({tr,content,services,link,escape,lead,external,collection}){
+function studioSections({tr,content,services,link,escape,lead,external,collection,listPrice}){
   const arrivalTitle=()=>tr("New arrivals","Novedades");
   const groupName=key=>key==="gear"?tr("Accessories","Accesorios"):key==="figures"?tr("Figures","Figuras"):tr("All","Todo");
   const choices=new Map();
@@ -827,14 +835,17 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
   const kitType=p=>p.category==="gear"?tr("Accessory","Accesorio"):tr("Figure kit","Kit para armar");
   const availableLater=()=>tr("Coming soon","Próximamente");
   const selection=p=>p.colors.find(c=>c.key===choices.get(p.slug))||p.colors[0];
-  const caption=c=>c.reference?tr("Shown in ","Imagen en ")+c.shown:"";
+  function priceText(p,chosen){
+    const price=listPrice(p.slug,chosen.key);
+    return price?tr("List price ","Precio de lista ")+price:tr("Price pending","Precio por confirmar");
+  }
   function finishes(p){
     const chosen=selection(p);
     return `<div class="arrival-finish" role="group" aria-label="${escape(p.name)} · Color">${p.colors.map(c=>
       `<button type="button" data-finish="${c.key}" aria-label="${c.label}" title="${c.label}" aria-pressed="${chosen===c}"><i></i></button>`).join("")}</div>
-      <div class="arrival-color" aria-live="polite"><b>${chosen.label}</b><small>${caption(chosen)}</small></div>`;
+      <div class="arrival-color" aria-live="polite"><b>${chosen.label}</b><small>${escape(priceText(p,chosen))}</small></div>`;
   }
-  const picture=(p,c=selection(p))=>`<img src="${c.image}" loading="lazy" decoding="async" width="600" height="600" alt="${escape(p.name)} · ${c.shown}">`;
+  const picture=(p,c=selection(p))=>`<picture class="arrival-image"><img src="${c.image}" loading="lazy" decoding="async" width="600" height="600" alt="${escape(p.name)} · ${c.label}"></picture>`;
   function tile(p){
     return `<article class="arrival-tile" data-arrival="${p.slug}">
       <button type="button" data-enlarge aria-haspopup="dialog" aria-label="${tr("Details","Detalles")} · ${escape(p.name)}">${picture(p)}<span>${availableLater()}</span></button>
@@ -885,9 +896,9 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     for(const el of section.querySelectorAll(`[data-arrival="${p.slug}"]`)){
       const image=el.querySelector("img");
       if(image.getAttribute("src")!==chosen.image)image.src=chosen.image;
-      image.alt=p.name+" · "+chosen.shown;
+      image.alt=p.name+" · "+chosen.label;
       el.querySelector(".arrival-color b").textContent=chosen.label;
-      el.querySelector(".arrival-color small").textContent=caption(chosen);
+      el.querySelector(".arrival-color small").textContent=priceText(p,chosen);
       el.querySelectorAll("[data-finish]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.finish===key)));
     }
   });
