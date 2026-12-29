@@ -166,9 +166,9 @@ test("opt-in always restarts the opening, even on the same canonical page. No pr
   assert.equal(store.size,0);
   assert.equal(packets.length,0);
   const button=name=>ui.findLast(ex=>ex.textContent===name);
-  button("Allow and replay").click({isTrusted:false});
+  button("I’m 18+ · Allow and replay").click({isTrusted:false});
   assert.equal(store.size,0);
-  button("Allow and replay").click({isTrusted:true});
+  button("I’m 18+ · Allow and replay").click({isTrusted:true});
   assert.deepEqual(events,["/test"+context.location.search,"scroll 0","reload"]);
   assert.equal(packets.length,0);
   assert.equal(context.history.scrollRestoration,"manual");
@@ -191,4 +191,160 @@ test("opt-in always restarts the opening, even on the same canonical page. No pr
   assert.equal(packets.length,1);
   context.navigator.globalPrivacyControl=true;
   assert.equal(init(),undefined);
+});
+
+import {products,stages,perProduct} from "../../_preview_src/opening-counts.mjs";
+import {shopSignals} from "../../_preview_src/opening-client.mjs";
+import {runInNewContext} from "node:vm";
+const flags=fields=>Object.fromEntries(fields.map((f,i)=>[f,2**i]));
+const options={products,stages:flags(stages),actions:flags(perProduct)};
+const {stages:s,actions:a}=options;
+const opt={"X-M13-Opening":"opt-in-v2"};
+const product=(sku=1,mask=a.reach|a.impression|a.available,shop=s.opted|s.phone|s.usd|s.english|s.cardSeen,other={})=>
+  body(b.sessions,{v:2,items:[[sku,mask]],shop,...other});
+test("v2 deliveries are versioned, ordinary language and viewport buckets are exclusive, products are allowlisted",async()=>{
+  const db=disposableDB(),env={OPENING_DB:db};
+  assert.equal(new Set(products).size,products.length);
+  assert.equal(stages.length,30);assert.equal(perProduct.length,16);
+  assert.ok(products.every(k=>/^new-[a-z0-9-]+(?:~[a-z0-9]+)?$/.test(k)));
+  const send=async(packet,header=opt)=>(await receiveOpening(post(packet,header),env,"lab",time)).status;
+  for(const items of [[[0,1]],[[1,0]],[["1",1]],[[products.length+1,1]],[[1,65536]],[[1,-1]],[[1,"2"]],
+    [[1,1],[1,2]],[[2,1],[1,1]],[[1,1,"extra"]],[[1,1],[2,1],[3,1],[4,1],[5,1],[6,1]],{},null]){
+    assert.equal(await send({...product(),items}),400);
+  }
+  for(const shop of [s.english|s.spanish,s.phone|s.desktop,s.mxn|s.usd,2**30,-1,1.5,"1"]){
+    assert.equal(await send({...product(),shop}),400);
+  }
+  for(const extra of [{pointer:[1,2]},{width:6},{account:1},{local:crypto.randomUUID()},{shop:0,mask:0,items:[]}]){
+    assert.equal(await send({...product(),...extra}),400);
+  }
+  assert.equal(await send(product(),{}),400);
+  assert.equal(await send(body()),400);
+  assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name LIKE 'opening_%'").first().n,0);
+  const full={...product(),shop:s.phone|s.english|s.usd,items:[1,2,3,4,5].map(i=>[i,65535])};
+  assert.ok(JSON.stringify(full).length<=192);
+  assert.equal(await send(full),204);
+  db.close();
+});
+test("hero, shopping and per-option totals share one atomic retry. Empty hero deltas are legal for later actions",async()=>{
+  const db=disposableDB(),env={OPENING_DB:db};
+  const send=(p,lane="lab")=>receiveOpening(post(p,opt,lane),env,lane,time);
+  const first=product(),follow={...product(1,a.addSku|a.lookThenAdd,s.addedItem|s.afterCardAdd),mask:0};
+  const seen=[];
+  for(const packet of [first,first,follow,follow]){
+    const r=await send(packet);assert.equal(r.status,204);seen.push(r.headers.get("X-M13-Counted"));
+  }
+  assert.deepEqual(seen,["1","0","1","0"]);
+  const lab=(await openingSummary(env,time)).find(row=>row.lane==="lab");
+  assert.equal(lab.counts.sessions,1);assert.equal(lab.steps.opted,1);
+  assert.equal(lab.steps.addedItem,1);assert.equal(lab.items[0].lookThenAdd,1);assert.equal(lab.items[0].impression,1);
+  assert.equal(lab.items[0].addSku,1);assert.equal(lab.items[0].reach,1);
+  const sql=db.prepare("PRAGMA table_info(opening_products)").all().results;
+  assert.deepEqual(sql.map(v=>v.name),["cohort","lane","product",...perProduct]);
+  for(let i=0;i<10;i++)await send(product(i===9?2:1),"shop");
+  let totals=(await openingSummary(env,time)).find(row=>row.lane==="shop");
+  assert.equal(totals.steps.opted,10);assert.deepEqual(totals.items,[]);
+  await send(product(),"shop");
+  totals=(await openingSummary(env,time)).find(row=>row.lane==="shop");
+  assert.deepEqual(totals.items.map(r=>r.code),[1]);
+  assert.equal(totals.items[0].reach,10);
+  const html=await renderReport([totals]).text();
+  assert.ok(html.includes("squad-base · red")&&!html.includes("squad-base · blue")&&!html.includes(first.nonce));
+  await openingSummary(env,time+30*86400000);
+  for(const name of ["seen","daily","funnel","products"])assert.equal(db.prepare("SELECT count(*) n FROM opening_"+name).first().n,0);
+  db.close();
+});
+test("failed rollup cannot consume an envelope or partly count an action",async()=>{
+  const db=disposableDB(),env={OPENING_DB:db};
+  await openingSummary(env,time);
+  db.prepare("CREATE TRIGGER fixture_fail BEFORE INSERT ON opening_products BEGIN SELECT RAISE(ABORT,'fixture'); END").run();
+  const packet=product(),send=()=>receiveOpening(post(packet,opt),env,"lab",time);
+  assert.equal((await send()).status,503);
+  for(const name of ["seen","daily","funnel","products"])assert.equal(db.prepare("SELECT count(*) n FROM opening_"+name).first().n,0);
+  db.prepare("DROP TRIGGER fixture_fail").run();
+  assert.equal((await send()).status,204);
+  db.close();
+});
+test("store signals collapse custom packs to size, never read checkout fields, count actions once per valid finish",()=>{
+  const data={items:Array(products.length+1).fill(0),shop:0};
+  let click;
+  const header={addEventListener:(n,fn)=>{if(n==="click")click=fn},removeEventListener:(n,fn)=>{if(n==="click"&&click===fn)click=null}};
+  const api={lang:()=>"es",currency:()=>"MXN",$:sel=>sel==="#bag"?header:null};
+  const doc={hidden:false,body:{dataset:{page:"shop"}},addEventListener(){},removeEventListener(){}};
+  const w={matchMedia:()=>({matches:true})};
+  const bind=runInNewContext("("+shopSignals.toString()+")",{window:w,document:doc,setTimeout:()=>1,clearTimeout(){}});
+  let allowed=true;
+  const watch=bind(api,options,data,()=>{},()=>allowed,()=>31500);
+  const key=products[0],signal=watch.signal;
+  click({isTrusted:false});click({isTrusted:true,defaultPrevented:true});
+  assert.ok(!(data.shop&s.openedBag));
+  click({isTrusted:true});assert.ok(data.shop&s.openedBag);
+  for(const event of ["in","open","select","save","unsave","add","add","raise","lower","delete","bag"])signal(event,key);
+  signal("checkout",[key,"unlisted"]);
+  assert.equal(data.items[1],65535-a.held);
+  assert.ok(data.shop&s.phone);assert.ok(data.shop&s.afterAddCheckout);assert.ok(data.shop&s.spanish);
+  assert.ok(data.shop&s.mxn);assert.ok(data.shop&s.atLeast30);assert.ok(!(data.shop&s.atLeast120));
+  const two="new-figure-kit~pick.blue.red";
+  signal("add",two);signal("add","new-figure-kit~pick.red.blue");
+  assert.ok(data.shop&s.packAdd);
+  assert.equal(data.items[products.indexOf("new-figure-kit~pick2")+1],a.reach|a.addSku);
+  const early=JSON.stringify(data);
+  for(const k of ["nope",null,products[0]+"extra","new-figure-kit~pick.blue.info","new-figure-kit~pick.blue.red.black.gray"])signal("add",k);
+  doc.body.dataset.page="account";signal("add",products[1]);
+  doc.body.dataset.page="shop";allowed=false;signal("add",products[2]);
+  allowed=true;doc.hidden=true;signal("add",products[3]);
+  doc.hidden=false;watch.stop();assert.equal(click,null);signal("add",products[4]);
+  assert.equal(JSON.stringify(data),early);assert.ok(!early.includes("blue"));
+  assert.doesNotMatch(shopSignals.toString(),/localStorage|sessionStorage|touchstart|pointerdown|pressure|clientX|devicePixelRatio|\.value\b|location\.|\.href|document\.referrer|\.cookie|fetch\(|addEventListener\(["'](?:scroll|input|submit)/i);
+});
+
+test("a long opted-in visit keeps room for bag and checkout, even after many views; opting out stops all reports",async()=>{
+  const store=new Map(),ui=[],packets=[],timers=new Map();
+  let id=0;
+  const node=()=>({append(){},focus(){},setAttribute(){},addEventListener(name,fn){this[name]=fn},removeEventListener(){}});
+  const api={tr:en=>en,lang:()=>"en",currency:()=>"USD",dialog:{open:false}};
+  const window={...node(),scrollTo(){},fetch(){},AbortController,matchMedia:()=>({matches:false})};
+  window.top=window;
+  const context={
+    window,crypto,URL,URLSearchParams,performance,navigator:{userAgent:"Mozilla/5.0"},AbortController,
+    document:{...node(),body:{dataset:{page:"shop"}},querySelector:()=>node(),createElement:()=>{const el=node();ui.push(el);return el}},
+    sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
+    setTimeout(fn,ms){const ref=++id;if(fn.name==="flush")timers.set(ref,fn);return ref},clearTimeout:key=>timers.delete(key),
+    fetch:async(path,opts)=>{packets.push(JSON.parse(opts.body));return {ok:true}},
+    history:{replaceState(){}},location:{origin,pathname:"/",search:"",reload(){}}
+  };
+  const init=()=>runInNewContext("("+openingOptIn.toString()+")",context)(api,"shop","/api/opening-counts",b,recordOpening,options,runInNewContext("("+shopSignals.toString()+")",context));
+  const pump=async()=>{
+    for(let i=0;timers.size&&i<24;i++){
+      timers.values().next().value();
+      await new Promise(resolve=>setImmediate(resolve));
+    }
+    assert.equal(timers.size,0);
+  };
+  const find=text=>ui.findLast(el=>el.textContent===text);
+  init().shopping("open",products[0]);
+  await pump();assert.equal(store.size,0);assert.equal(packets.length,0);
+  find("I’m 18+ · Allow and replay").click({isTrusted:true});
+  const view=init();view.count("frame",0,0,true);
+  await pump();assert.equal(packets.length,1);
+  for(const key of products.slice(0,20)){view.shopping("in",key);await pump()}
+  assert.equal(packets.length,9);
+  view.shopping("add",products[21]);await pump();
+  view.shopping("bag");await pump();
+  assert.equal(packets.length,11);
+  view.shopping("checkout",[products[21]]);await pump();
+  assert.equal(packets.length,12);
+  const last=packets.at(-1);
+  assert.ok(last.shop&s.afterAddCheckout);
+  assert.ok(last.items.some(([sku,delta])=>sku===22&&(delta&a.addThenCheckout)));
+  for(const p of packets){
+    assert.ok(JSON.stringify(p).length<=192);
+    assert.ok(readDelta(p,Date.now()));
+  }
+  assert.equal(new Set(packets.map(p=>p.nonce)).size,12);
+  assert.equal(packets.filter(p=>p.shop&s.opted).length,1);
+  assert.equal(packets.filter(p=>p.mask&b.sessions).length,1);
+  view.shopping("delete",products[1]);await pump();
+  find("Stop sharing").click({});assert.equal(store.size,0);
+  view.shopping("open",products[2]);await pump();assert.equal(packets.length,12);
 });

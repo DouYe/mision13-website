@@ -1,5 +1,5 @@
 // A separate, optional counter. No contact samples, persistent visitor key,
-// catalog identifiers or join with the customer or order database.
+// customer identifiers or join with the customer or order database.
 import {instrumentOpening} from "./opening-client.mjs";
 
 const minute=60000,dayMs=1440*minute,packetMs=10*minute;
@@ -14,7 +14,98 @@ const duration=fields.slice(17,22);
 export const bits=Object.freeze(Object.fromEntries(fields.map((key,i)=>[key,2**i])));
 const sqlColumns=fields.join(",");
 const markers=fields.map(()=>"?").join(",");
+// Insert-only dictionary of public catalog labels. A custom set is classified by
+// its size only. Its color sequence, cart keys and buyer never leave the device.
+export const products=Object.freeze([
+  ...["red","blue","green","white","black","yellow"].map(c=>"new-squad-base~"+c),
+  ...["white","black","gray","yellow","blue","red"].map(c=>"new-clone-8~"+c),
+  "new-trail-bike","new-cloak","new-silver-knight","new-mech-stand","new-robot-dog",
+  "new-hoodie~black","new-hoodie~red","new-ref-01",
+  ...["dark","grey","black","black1","split"].map(c=>"new-ref-02~"+c),
+  "new-ref-03","new-ref-04","new-ref-05",
+  ...["red","blue","black","white","gray","duo","rig","pick2","pick3","pick6"].map(c=>"new-figure-kit~"+c),
+  ...["2","3","6","9","mix","mono","surprise"].map(c=>"new-multicolor~"+c),
+  ...["redblk","whtred","whtblu"].map(c=>"new-filo-oscuro~"+c),
+  ...["black","red","blue"].map(c=>"new-spider-mech~"+c),
+  ...["purple","clear","red"].map(c=>"new-dummy-9~"+c),
+  "new-action-stand-13"
+]);
+export const stages=Object.freeze(["opted","cardSeen","inspected","optionChange","packView","packAdd",
+  "savedItem","unsavedItem","addedItem","moreUnits","fewerUnits","deletedLine","openedBag",
+  "checkoutStart","afterDetailAdd","afterAddCheckout","afterCardDetail","afterCardAdd","heldView",
+  "atLeast10","atLeast30","atLeast120","english","spanish","usd","mxn","otherMarket","phone","tablet","desktop"]);
+export const perProduct=Object.freeze(["reach","impression","available","held","opened","chosen","saved","unsaved",
+  "addSku","increaseSku","decreaseSku","removeLine","atCheckout","lookThenAdd","detailThenAdd","addThenCheckout"]);
+const maskOf=names=>Object.fromEntries(names.map((name,i)=>[name,2**i]));
+const options={stages:maskOf(stages),actions:maskOf(perProduct),products};
+const shopperTables=[
+  ["opening_funnel",stages],["opening_products",perProduct]
+];
+function makeTotals(table,names,code=false){
+  return `CREATE TABLE IF NOT EXISTS ${table}(
+    cohort INTEGER NOT NULL,lane TEXT NOT NULL,${code?"product INTEGER NOT NULL,":""}
+    ${names.map(f=>f+" INTEGER NOT NULL DEFAULT 0").join(",")},
+    PRIMARY KEY(cohort,lane${code?",product":""})
+  ) WITHOUT ROWID`;
+}
+function addTotals(db,packet,lane,stamp,names,mask,table,product){
+  const keys=product?["cohort","lane","product"]:["cohort","lane"];
+  const prefix=product?[packet.cohort,lane,product]:[packet.cohort,lane];
+  return db.prepare(`INSERT INTO ${table}(${[...keys,...names].join(",")})
+    SELECT ${[...keys,...names].map(()=>"?").join(",")} WHERE EXISTS(
+        SELECT 1 FROM opening_seen WHERE slot=? AND lane=? AND nonce=? AND stamp=?)
+    ON CONFLICT(${keys.join(",")}) DO UPDATE SET ${names.map(f=>f+"="+f+"+excluded."+f).join(",")}`)
+    .bind(...prefix,...names.map((_,i)=>(mask>>>i)&1),packet.slot,lane,packet.nonce,stamp);
+}
+function shoppingQueries(db,packet,lane,stamp){
+  if(packet.v!==2)return [];
+  const result=packet.shop?[addTotals(db,packet,lane,stamp,stages,packet.shop,"opening_funnel")]:[];
+  for(const [code,mask] of packet.items)result.push(addTotals(db,packet,lane,stamp,perProduct,mask,"opening_products",code));
+  return result;
+}
+const bounded=(n,names)=>Number.isSafeInteger(n)&&n>=0&&n<2**names.length;
+function validShopping(x){
+  if(!bounded(x.shop,stages)||!Array.isArray(x.items)||x.items.length>5||
+    !(x.mask||x.shop||x.items.length))return false;
+  let prev=0;
+  for(const pair of x.items){
+    if(!Array.isArray(pair)||pair.length!==2)return false;
+    const [code,flags]=pair;
+    if(!Number.isInteger(code)||code<=prev||code>products.length||!flags||!bounded(flags,perProduct))return false;
+    prev=code;
+  }
+  const a=options.stages;
+  return [[a.english,a.spanish],[a.usd,a.mxn,a.otherMarket],[a.phone,a.tablet,a.desktop]]
+    .every(group=>group.filter(bit=>x.shop&bit).length<=1);
+}
+function roll(rows,names){
+  const out=Object.fromEntries(names.map(k=>[k,0]));
+  for(const row of rows)for(const k of names)out[k]+=Number(row[k])||0;
+  return out;
+}
+async function shopTotals(db,today){
+  const [stagesByDay,items]=await Promise.all(shopperTables.map(([table])=>db.prepare(
+    `SELECT * FROM ${table} WHERE cohort BETWEEN ? AND ? ORDER BY cohort DESC`
+  ).bind(today-29,today).all()));
+  return (lane,days)=>{
+    const within=r=>r.lane===lane&&r.cohort>today-days;
+    const steps=roll(stagesByDay.results.filter(within),stages);
+    if(lane==="shop"&&steps.opted<10)return {steps:null,items:[]};
+    const grouped=new Map();
+    for(const row of items.results){
+      if(!within(row)||!products[row.product-1])continue;
+      if(!grouped.has(row.product))grouped.set(row.product,[]);
+      grouped.get(row.product).push(row);
+    }
+    const list=Array.from(grouped,([code,rows])=>({code,...roll(rows,perProduct)}))
+      .filter(item=>lane!=="shop"||item.reach>=10)
+      .sort((a,b)=>b.addSku-a.addSku||b.impression-a.impression||a.code-b.code);
+    return {steps,items:list};
+  };
+}
+
 const schema=[
+  ...shopperTables.map(([table,names],i)=>makeTotals(table,names,i===1)),
   `CREATE TABLE IF NOT EXISTS opening_daily(
     lane TEXT NOT NULL,cohort INTEGER NOT NULL,batches INTEGER NOT NULL,
     ${fields.map(f=>f+" INTEGER NOT NULL DEFAULT 0").join(",")},PRIMARY KEY(lane,cohort)
@@ -39,7 +130,7 @@ export function openingPage(view,req,env,preview=false,prefix=""){
   if(preview&&blocked(req))return view;
   const lane=preview?"lab":qa?"qa":"shop";
   const path=preview?prefix+"/try/opening-counts":"/api/opening-counts"+(qa?"-qa":"");
-  return instrumentOpening(view,lane,path,bits);
+  return instrumentOpening(view,lane,path,bits,options);
 }
 function blocked(req){
   const h=req.headers,ua=h.get("User-Agent")||"";
@@ -55,14 +146,17 @@ async function prepare(db){
 }
 function prune(db,now){
   return [
+    ...shopperTables.map(([table])=>db.prepare(`DELETE FROM ${table} WHERE cohort<?`).bind(Math.floor(now/dayMs)-29)),
     db.prepare("DELETE FROM opening_seen WHERE slot<?").bind(Math.floor(now/packetMs)-1),
     db.prepare("DELETE FROM opening_daily WHERE cohort<?").bind(Math.floor(now/dayMs)-29)
   ];
 }
 export function readDelta(input,now){
-  if(!input||Object.keys(input).sort().join(",")!=="cohort,mask,nonce,slot,v"||input.v!==1||
+  const old=input?.v===1;
+  const keys=old?"cohort,mask,nonce,slot,v":"cohort,items,mask,nonce,shop,slot,v";
+  if(!input||Object.keys(input).sort().join(",")!==keys||(!old&&(input.v!==2||!validShopping(input)))||
      typeof input.nonce!=="string"||!nonce.test(input.nonce)||!Number.isSafeInteger(input.slot)||
-     !Number.isSafeInteger(input.cohort)||!Number.isSafeInteger(input.mask)||input.mask<1||input.mask>=2**fields.length)return null;
+     !Number.isSafeInteger(input.cohort)||!Number.isSafeInteger(input.mask)||input.mask<(old?1:0)||input.mask>=2**fields.length)return null;
   const slot=Math.floor(now/packetMs);
   if(input.slot>slot||input.slot<slot-1||input.cohort>Math.floor(now/dayMs)||
      input.cohort<Math.floor((now-30*minute)/dayMs))return null;
@@ -74,7 +168,7 @@ export async function receiveOpening(req,env,lane,now=Date.now()){
   if(!enabled(env)||!Object.hasOwn(limits,lane))return response(404);
   const url=new URL(req.url),h=req.headers;
   if(req.method!=="POST"||url.search||h.has("Cookie")||h.has("Authorization")||h.has("Referer")||
-    h.get("Content-Type")!=="application/json"||h.get("X-M13-Opening")!=="opt-in-v1"||
+    h.get("Content-Type")!=="application/json"||!["opt-in-v1","opt-in-v2"].includes(h.get("X-M13-Opening"))||
     h.has("Content-Encoding"))return response(403);
   // The other lanes can only arrive through the origin-checked public service binding.
   if(lane==="lab"&&(h.get("Origin")!==url.origin||h.get("Sec-Fetch-Site")!=="same-origin"||blocked(req)))return response(403);
@@ -88,7 +182,7 @@ export async function receiveOpening(req,env,lane,now=Date.now()){
     if(text!==JSON.stringify(packet))return response(400);
   }catch{return response(400)}
   const delta=readDelta(packet,now);
-  if(!delta)return response(400);
+  if(!delta||h.get("X-M13-Opening")!=="opt-in-v"+packet.v)return response(400);
   const db=env.OPENING_DB,stamp=crypto.randomUUID(),{slot,cohort,nonce:token}=packet;
   try{
     await prepare(db);
@@ -104,7 +198,8 @@ export async function receiveOpening(req,env,lane,now=Date.now()){
         SELECT ?,?,1,${markers} WHERE EXISTS(
           SELECT 1 FROM opening_seen WHERE slot=? AND lane=? AND nonce=? AND stamp=?)
         ON CONFLICT(lane,cohort) DO UPDATE SET batches=batches+1,${updates}`)
-        .bind(lane,cohort,...delta,slot,lane,token,stamp)
+        .bind(lane,cohort,...delta,slot,lane,token,stamp),
+      ...shoppingQueries(db,packet,lane,stamp)
     ]);
     return response(204,lane==="shop"?{}:{"X-M13-Counted":String(Number(result.at(-1)?.meta?.changes>0))});
   }catch{return response(503)}
@@ -117,10 +212,11 @@ export async function openingSummary(env,now=Date.now()){
   const today=Math.floor(now/dayMs);
   const {results}=await db.prepare(`SELECT lane,cohort,batches,${sqlColumns} FROM opening_daily
     WHERE cohort BETWEEN ? AND ? ORDER BY cohort DESC`).bind(today-29,today).all();
+  const shopping=await shopTotals(db,today);
   return Object.keys(limits).flatMap(lane=>[1,7,30].map(days=>{
     const selected=results.filter(row=>row.lane===lane&&row.cohort>today-days);
     const totals=Object.fromEntries(fields.map(f=>[f,selected.reduce((n,r)=>n+r[f],0)]));
-    return {lane,days,capped:selected.some(r=>r.batches>=limits[lane]),counts:lane==="shop"&&totals.sessions<10?null:totals};
+    return {lane,days,...shopping(lane,days),capped:selected.some(r=>r.batches>=limits[lane]),counts:lane==="shop"&&totals.sessions<10?null:totals};
   }));
 }
 
@@ -139,23 +235,55 @@ const rows=[
   ["选择减少动态效果","reduced","sessions"],
   ...["不足 2 秒","2 至不足 5 秒","5 至不足 10 秒","10 至不足 30 秒","30 秒及以上"].map((label,i)=>[label,duration[i],"assembled"])
 ];
+const funnelRows=[
+  ["主动参加购物统计","opted"],["商品卡曝光","cardSeen","opted"],["浏览详情","inspected","opted"],
+  ["曝光后进详情","afterCardDetail","cardSeen"],["选择款色或规格","optionChange","opted"],
+  ["查看组合","packView","opted"],["组合加购","packAdd","opted"],["添加收藏","savedItem","opted"],
+  ["取消收藏","unsavedItem","opted"],["加入购物袋","addedItem","opted"],["曝光后加购","afterCardAdd","cardSeen"],
+  ["看详情后加购","afterDetailAdd","inspected"],["增加件数","moreUnits","addedItem"],
+  ["减少件数","fewerUnits","opted"],["移除整行","deletedLine","opted"],["打开购物袋","openedBag","opted"],
+  ["前往 Shopify","checkoutStart","opted"],["加购后点击结账","afterAddCheckout","addedItem"],
+  ["看到不可售选项","heldView","opted"],["停留 ≥10 秒","atLeast10","opted"],
+  ["停留 ≥30 秒","atLeast30","opted"],["停留 ≥2 分钟","atLeast120","opted"],
+  ["英语","english","opted"],["西班牙语","spanish","opted"],["美元","usd","opted"],["墨西哥比索","mxn","opted"],
+  ["其他币种","otherMarket","opted"],["窄屏","phone","opted"],["中屏","tablet","opted"],["大屏","desktop","opted"]
+];
+function shopReport(steps,items){
+  if(!steps)return "";
+  const percent=(n,total)=>total>=n&&total>0?(100*n/total).toFixed(1)+"%":n>total?"数据不齐":"—";
+  const head=[["曝光","impression"],["可售","available"],["不可售","held"],["详情","opened"],["选择","chosen"],
+    ["收藏","saved"],["取消收藏","unsaved"],["加购","addSku"],["加量","increaseSku"],["减量","decreaseSku"],["移除","removeLine"],
+    ["点击结账","atCheckout"]];
+  const detail=items?.length?`<div class="wide" tabindex="0" role="region" aria-label="按款色统计"><table>
+    <thead><tr><th>商品及款色</th>${head.map(([k])=>"<th>"+k+"</th>").join("")}<th>曝光后加购</th><th>详情后加购</th><th>加购后结账</th></tr></thead>
+    <tbody>${items.map(r=>`<tr><th scope="row">${products[r.code-1].slice(4).replace("~"," · ")}</th>${head.map(([,k])=>"<td>"+r[k]+"</td>").join("")}
+      <td>${percent(r.lookThenAdd,r.impression)}</td><td>${percent(r.detailThenAdd,r.opened)}</td><td>${percent(r.addThenCheckout,r.addSku)}</td></tr>`).join("")}</tbody></table></div>`:"<p>当前没有可显示的款色。</p>";
+  return `<h2>购物行为</h2>
+    <p>加购后暂未点击结账的会话约 ${Math.max(0,steps.addedItem-steps.afterAddCheckout)} 次。近期会话可能还在浏览。跳转只计点击，支付和退款以 Shopify 为准。</p>
+    <table><thead><tr><th>行为</th><th>会话 / 分母</th><th>占比</th></tr></thead><tbody>${funnelRows.map(([label,key,den])=>
+      `<tr><th scope="row">${label}</th><td>${steps[key]}${den?" / "+steps[den]:""}</td><td>${den?percent(steps[key],steps[den]):"—"}</td></tr>`).join("")}</tbody></table>
+    <h2>款色表现</h2><p>可横向滑动。每款每项每次参与最多一次。曝光需商品卡至少一半可见且持续 0.8 秒。可售性按曝光当时的购买资格统计。详情和结账可以来自其他入口，转化比例只计同款先后发生的两步。正式站单款少于 10 次参与时隐藏。</p>${detail}`;
+}
+
 export function renderReport(summaries){
   const name={lab:"预览测试",qa:"正式站测试",shop:"正式站 · 自愿参与"};
-  const body=summaries.map(({lane,days,counts,capped})=>{
+  const body=summaries.map(({lane,days,counts,capped,steps,items})=>{
     const title=name[lane]+" · "+(days===1?"今天":"近 "+days+" 天");
     const table=counts?`<table><thead><tr><th>步骤</th><th>会话 / 分母</th><th>比率</th></tr></thead><tbody>${rows.map(([label,key,den])=>{
       const n=counts[key],total=counts[den],valid=total>0&&n<=total;
       return `<tr><th scope="row">${label}</th><td>${n}${den?" / "+total:""}</td><td>${valid?(n/total*100).toFixed(1)+"%":total&&n>total?"数据不齐":"—"}</td></tr>`;
     }).join("")}</tbody></table>`:"<p>当前时段少于 10 次自愿参与，暂不显示。</p>";
-    return `<details${days===1?" open":""}><summary>${title}</summary>${capped?"<p>达到计数上限，数据不完整。</p>":""}${table}</details>`;
+    return `<details${days===1?" open":""}><summary>${title}</summary>${capped?"<p>达到计数上限，数据不完整。</p>":""}${table}${counts?shopReport(steps,items):""}</details>`;
   }).join("");
   return new Response(`<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>MISIÓN13 · 开场表现</title><style>
-    body{max-width:695px;margin:2rem auto;padding:0 15px;color:#f9f9fb;background:#101012;font:15px/1.6 system-ui,sans-serif}
+    .wide{max-width:100%;overflow-x:auto}.wide:focus-visible{outline:2px solid #ff7580}.wide th,.wide td{white-space:nowrap;padding:7px}.wide tr>:first-child{position:sticky;left:0;background:#1d1e22;border-right:1px solid #303039}
+    h2{margin-top:1.6rem;font-size:19px}
+    body{max-width:990px;margin:2rem auto;padding:0 15px;color:#f9f9fb;background:#101012;font:15px/1.6 system-ui,sans-serif}
     b{color:#ff7580;letter-spacing:.1em}h1{margin:.4rem 0;font-size:28px}p{color:#bbbcc3}details{margin:12px 0;padding:10px;background:#1d1e22;border-radius:13px}
     summary{cursor:pointer;font-weight:750;line-height:2.7}table{width:100%;border-collapse:collapse;font-size:clamp(12px,3.5vw,15px);font-variant-numeric:tabular-nums}
     td,th{padding:8px 2px;border-top:1px solid #35363b;text-align:right}td,thead th{white-space:nowrap}tr>:first-child{text-align:left;font-weight:500}td:last-child{color:#a4ebca}
-    </style><b>MISIÓN13</b><h1>开场动画与加购</h1>
+    </style><b>MISIÓN13</b><h1>开场动画与购物表现</h1>
     <p>按参与开始日统计，UTC 含今天。只包含主动加入的 30 分钟标签页会话，同一步最多计一次。参与者会重看开场，不能代表全站访客。测试完全分列。</p>
     <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p>${body}</html>`,{
     headers:{"Cache-Control":"no-store, private","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",

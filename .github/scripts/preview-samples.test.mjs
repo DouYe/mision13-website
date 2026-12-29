@@ -371,7 +371,12 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   assert.equal(lab.status,200);
   assert.ok(lab.headers.get("Content-Security-Policy").includes(base+"/try/opening-counts"));
   const html=await lab.text();
-  assert.ok(html.includes("Privacidad de la animación inicial"));
+  assert.ok(html.includes("Privacidad de la tienda y la animación"));
+  assert.ok(html.includes('opt-in-v2')&&html.includes('m13-intro-v2-')&&html.includes('introQA","1"'));
+  for(const signal of ['"open"', '"select"', '"checkout"', '"bag"', '"delete"', '"save"', '"raise"', '"lower"']){
+    assert.ok(html.split("ext?.shopSignal?.(").slice(1).some(rest=>rest.slice(0,99).includes(signal)),signal);
+  }
+  assert.equal((html.match(/ext\?\.shopSignal\?\.\(/g)||[]).length,11);
   for(const block of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
   for(const path of ["","?qa=1","?introQA=1"]){
     const normal=await req(path);
@@ -387,7 +392,8 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   const result=await req(path,{Cookie});
   assert.equal(result.status,200);
   assert.ok(result.headers.get("Cache-Control").includes("no-store"));
-  assert.ok((await result.text()).includes("开场动画与加购"));
+  const reportHtml=await result.text();
+  assert.ok(reportHtml.includes("开场动画与购物表现")&&reportHtml.includes("购物行为")&&reportHtml.includes("款色表现"));
   const owner=await req("/try/debug-data",{Cookie});
   assert.equal((await owner.json()).openingReport,true);
   db.close();
