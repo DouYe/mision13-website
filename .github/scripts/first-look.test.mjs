@@ -45,16 +45,16 @@ function visit({width=360,height=800,link="",reduce=false,initial=0}={}){
   return {win,images,events,stage,draws,photo,card,dialog,go,shifts,flush,location:env.location,focused:()=>focus,skips:()=>skips,
     host:stage?.children[0],button:stage?.children[2],
     scroll(p){win.scrollY=p*spacer.offsetHeight;events.get("scroll")?.();flush()},
-    load(w=2112,h=1848){images[0].onload();Object.assign(images[1],{naturalWidth:w,naturalHeight:h}).onload();flush()}};
+    load(w=1792,h=2184){images[0].onload();Object.assign(images[1],{naturalWidth:w,naturalHeight:h}).onload();flush()}};
 }
 
 test("The opening joins the actual lead card at the same center and scale on both phone widths, tablet and desktop",()=>{
-  for(const [width,height,w,h,fw,fh,mode] of [[360,800,2112,1848,324,594,"phone"],[390,844,2112,1848,324,594,"phone"],
-    [768,1024,1792,1988,360,450,"classic"],[1280,800,1408,1846,630,375,"wide"]]){
+  for(const [width,height,w,h,fw,fh,mode] of [[360,800,1792,2184,324,594,"phone"],[390,844,1792,2184,324,594,"phone"],
+    [768,1024,1920,1852,360,450,"classic"],[1280,800,1728,1504,630,375,"wide"]]){
     const t=visit({width,height});t.load(w,h);
     assert.equal(t.stage.dataset.shape,mode);assert.equal(t.images.length,2);
     const prefix=mode==="classic"?"hero-assembly":"assembly-"+mode;
-    assert.deepEqual(t.images.map(i=>i.src),["/assets/"+prefix+"-start.webp?v=crest7","/assets/"+prefix+".webp?v=crest7"]);
+    assert.deepEqual(t.images.map(i=>i.src),["/assets/"+prefix+"-start.webp?v=gaze8","/assets/"+prefix+".webp?v=gaze8"]);
     for(const p of [.25,.5,.75,.88]){
       t.scroll(p);
       assert.equal(t.photo.classList.contains("take-hidden"),true);
@@ -122,7 +122,7 @@ test("A stale orientation decode cannot replace the current texture or restart a
   t.images[1].decode=()=>wait;t.load();
   t.win.innerHeight=335;t.events.get("resize")();t.flush();
   assert.equal(t.stage.dataset.shape,"classic");assert.equal(t.images.length,4);
-  t.images[2].onload();Object.assign(t.images[3],{naturalWidth:1792,naturalHeight:1988}).onload();
+  t.images[2].onload();Object.assign(t.images[3],{naturalWidth:1920,naturalHeight:1852}).onload();
   t.flush();decoded();await wait;t.flush();t.scroll(.2);
   assert.ok(t.draws.some(x=>x[0]===t.images[3].src));
   assert.ok(t.draws.every(x=>x[0]!==t.images[1].src));
@@ -195,15 +195,15 @@ test("Keyboard access, an explicit skip and an in-place product dialog preserve 
   const c=visit();c.go("game");assert.ok(c.stage.removed);assert.ok(!c.photo.classList.contains("take-hidden"));
 });
 test("Late or broken sheets cannot rewind a shopper, and losing the eligible card exits cleanly",()=>{
-  for(const w of [0,2112]){
+  for(const w of [0,1792]){
     const t=visit();t.scroll(.55);t.load(w);t.scroll(.88);assert.equal(t.host.style.opacity,"0");
     t.scroll(.95);assert.ok(!t.photo.classList.contains("take-hidden"));
     t.go("shop",false);assert.ok(t.stage.removed);
   }
 });
 test("A delayed red still holds the exact centered final frame, then yields to the full card",()=>{
-  for(const [width,height,w,h,sw,sh] of [[360,800,2112,1848,324,405],
-    [768,1024,1792,1988,360,450],[1280,800,1408,1846,300,375]]){
+  for(const [width,height,w,h,sw,sh] of [[360,800,1792,2184,324,405],
+    [768,1024,1920,1852,360,450],[1280,800,1728,1504,300,375]]){
     const t=visit({width,height}),held=[];t.load(w,h);
     Object.assign(t.photo,{complete:false,naturalWidth:0,after(node){held.push(node)}});
     t.scroll(.88);assert.equal(held.length,0);
@@ -227,7 +227,7 @@ test("A delayed red still holds the exact centered final frame, then yields to t
 });
 test("The three opening crops and stills keep a bounded payload and a common red version",()=>{
   const pages=readFileSync(new URL("../../_preview_src/preview-pages.mjs",import.meta.url),"utf8");
-  assert.ok(pages.includes('/assets/assembly-red-final.webp?v=studio3'));
+  assert.ok(pages.includes('/assets/assembly-red-final.webp?v=gaze8'));
   const classic=readFileSync(new URL("../../_preview_src/assets/hero-assembly.webp",import.meta.url));
   assert.ok(classic.length>1000&&classic.length<500000);
   for(const [name,limit] of [["phone",540000],["wide",500000],["phone-start",50000],["wide-start",50000],["red-final",45000],["gray-final",40000]]){

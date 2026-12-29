@@ -1152,7 +1152,7 @@ test("The Base 13 product dialog carries linked author, license and adaptation c
     for(const s of ["Dummy 13 by soozafone","Dummy 13 de soozafone","CC BY 4.0","MISIÓN13 adapted","MISIÓN13 adaptó"])assert.ok(body.includes(s),s);
   }
   const live=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/"),{},{});
-  assert.doesNotMatch(await live.text(),/class="model-credit"|[?]v=(?:orbit6|crest7)/);
+  assert.doesNotMatch(await live.text(),/class="model-credit"|[?]v=(?:orbit6|crest7|gaze8)/);
 });
 test("The redesigned shop uses the scroll assembly, with no active duel or static face-off",async()=>{
   const resp=await get(canonicalWorker,root+"?lang=es&currency=MXN");
@@ -1180,8 +1180,8 @@ test("The redesigned shop uses the scroll assembly, with no active duel or stati
   // The intermediate poses are independently composited from alpha cells.
   assert.equal(atlas.toString("ascii",12,16),"VP8X");
   assert.equal(atlas[20],16);
-  assert.equal(atlas.readUIntLE(24,3)+1,1792);
-  assert.equal(atlas.readUIntLE(27,3)+1,1988);
+  assert.equal(atlas.readUIntLE(24,3)+1,1920);
+  assert.equal(atlas.readUIntLE(27,3)+1,1852);
   const poster=media("hero-assembly-start.webp");
   assert.ok(poster.length<30000);
   assert.equal(poster.readUInt16LE(26)&0x3fff,384);
@@ -1197,7 +1197,7 @@ test("The served customer script has a single reversible opening and a real fina
   const html=await (await get(canonicalWorker,root+"?lang=en&currency=USD")).text();
   assert.equal(html.split("function firstLook(").length,2);
   assert.equal(html.split("function requestAssembly(").length,2);
-  assert.equal(html.match(/[?]v=crest7/g).length,6);
+  assert.equal(html.match(/[?]v=gaze8/g).length,7);
   for(const fn of ["tracks","place","paintAt","holdLastFrame"])assert.ok(html.includes("function "+fn+"("),fn);
   assert.match(html,/ctx\.drawImage\(photo,/);
   assert.doesNotMatch(html,/shown===47|v=orbit6|f%8\)\*384/);

@@ -46,7 +46,7 @@ function fixture({reduce=false,lite=false,red=true}={}){
   return {draw,images,media,dialog,page,photo,stage,canvas,hero,flush,trigger,
     expires:()=>!!stage?.removed,active:()=>doc.body.hasAttribute("data-opening"),held:()=>poster,focused:()=>focused,
     match:v=>{red=v;leadCard.mutated();flush()},
-    load:()=>{Object.assign(images[1],{naturalWidth:2112,naturalHeight:1848}).onload();flush()},
+    load:()=>{Object.assign(images[1],{naturalWidth:1792,naturalHeight:2184}).onload();flush()},
     scroll:y=>{win.scrollY=y;trigger("scroll");flush()}};
 }
 
