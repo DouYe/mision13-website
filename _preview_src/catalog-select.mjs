@@ -247,7 +247,7 @@ export function roster(api,parts,bind,axis){
 
 // Keep category filters navigable as independent real pages. Each row uses
 // native horizontal snap and the same keyboard / direction controls as Home.
-export function selectionShelves(start){
+export function selectionShelves(start,classic=false){
   const oldScene='const scene=built&&buy.dataset.add===anchor+"~red"&&photo.getAttribute("src")==="/assets/squad-red.jpg";';
   const portrait='if(scene)run.dataset.portrait="base";';
   const marker="extra.merchandise(currentFilter,browsing,grid,fillShelf);";
@@ -272,12 +272,13 @@ export function selectionShelves(start){
     }
     grid.addEventListener("error",unavailableImage,true);
     api.panel.addEventListener("error",unavailableImage,true);`],
-    [oldScene,'const scene=built&&photo.tagName==="IMG"&&!!api.rosterOption;'],
-    [portrait,portrait+`
+    ['if(card.id==="new-clone-8"&&',classic?'if(false&&card.id==="new-clone-8"&&':'if(card.id==="new-clone-8"&&'],
+    [oldScene,classic?'const scene=false;':'const scene=built&&photo.tagName==="IMG"&&!!api.rosterOption;'],
+    [portrait,classic?"":portrait+`
       if(scene)(${roster})(api,{anchor,mount,photo,open,options,sheet,detail,heading,tile,contents,details,glyph,buy,save},${bindSwipes},${horizontalStep});`],
     ['if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";',`
       if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";
-      if(currentFilter!=="saved"&&!core.isDebug()){
+      if(currentFilter!=="saved"&&!core.isDebug()&&!(browsing&&card.id===setup.baseId)){
         const campaign=card.querySelector(".tile .ct-table");
         const total=campaign?.querySelector(".ct-total");
         if(total&&!campaign.querySelector(".ct-reg")){
@@ -291,6 +292,11 @@ export function selectionShelves(start){
       }`],
     ['if(id==="packs"&&cards.some(c=>c.dataset.packOption)){',
      'if(id==="packs"&&enabledFilter("all")?.getAttribute("aria-pressed")==="true"&&cards.some(c=>c.dataset.packOption)){'],
+    ['row.addEventListener("scroll",()=>measureShelf(row),{passive:true});',classic?`
+      row.classList.add("shelf-grid");
+      section.querySelector(".shelf-controls")?.remove();
+      row.removeAttribute("aria-roledescription");`:'row.addEventListener("scroll",()=>measureShelf(row),{passive:true});'],
+    ['if(!area)return;\n    const max=row.scrollWidth', 'if(!area||row.classList.contains("shelf-grid"))return;\n    const max=row.scrollWidth'],
     [grouping,'const item=api.byId.get(card.dataset.savedItem||card.id);'],
     [marker,`const rail=["figures","anime","gear","packs"].includes(currentFilter);
       if(rail){
@@ -300,6 +306,9 @@ export function selectionShelves(start){
         if(cards.length&&currentFilter!=="packs")fillShelf(currentFilter,cards);
       }
       extra.merchandise(currentFilter,browsing||rail,grid,fillShelf);`],
+    ['for(const [id,row] of Object.entries(grouped))if(row.length)fillShelf(id,row);',`for(const [id,row] of Object.entries(grouped))if(row.length)fillShelf(id,row);
+    const visibleTotal=$("#heading h2 sup");
+    if(visibleTotal)visibleTotal.textContent=String(grid.querySelectorAll(".shelf-items > *").length);`],
     ['catalogUpdates.takeRecords();\n        }\n      }\n      return;',`catalogUpdates.takeRecords();
         }
       }

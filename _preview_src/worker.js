@@ -1816,7 +1816,7 @@ async function previewHome(req,env,url) {
     if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
     // publicShop() above serves the production service binding. Decorate only
     // the canonical storefront reached through the review hostname.
-    const pages = overlay?.setup.canonical ? withShopPages(overlay,url.searchParams.has("qa")?{}:shopFeatures(env)) : overlay;
+    const pages = overlay?.setup.canonical ? withShopPages(overlay,url.searchParams.has("qa")?{}:shopFeatures(env),false,req) : overlay;
     const measuring=pages?.setup.canonical&&!pages.setup.owner&&!url.searchParams.has("qa")&&previewMetricsEnabled(env);
     const measured=measuring?attachPreviewMetrics(pages,tallyEnabled(env)):openingPage(pages,req,env,true,reviewPath||"");
     const view=PREVIEW&&debugOps&&url.origin===reviewHost?previewQuestion(measured,req,env,reviewPath||"",
