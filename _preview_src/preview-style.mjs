@@ -722,6 +722,8 @@ body[data-page] #top-nav #catalog-links .arrival-link{color:var(--hot);font-weig
 .page-arrivals .arrival-tile{padding:0;margin:0;position:relative;display:flex;min-width:0;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:18px}
 .arrival-tile>button[data-enlarge]{position:relative;display:block;flex:none;width:100%;aspect-ratio:1;border-radius:0;overflow:hidden;background:#111217}
 .arrival-image{display:block;position:relative;overflow:hidden;width:100%;aspect-ratio:1;background:#fff}
+.arrival-image[data-waiting]::after{content:attr(data-waiting);position:absolute;inset:auto 8px 8px auto;pointer-events:none;border-radius:6px;background:#10131bec;color:white;padding:4px 7px;font-size:12px;max-width:calc(100% - 30px);overflow-wrap:anywhere}
+.arrival-color [data-photo-note]{margin-top:3px;color:var(--ink)}
 .arrival-image img{width:100%;display:block;aspect-ratio:1;height:auto;object-fit:contain}
 .arrival-image img[src*="/arrival-"]{position:absolute;background:transparent;width:var(--shot);max-width:none;height:auto;aspect-ratio:auto;left:var(--x);top:var(--y);clip-path:var(--view);transition:none;transform:none}
 .arrival-image img[src$="filo-white-red.jpg"]{--shot:185%;--x:-86%;--y:3%;--view:polygon(53% 5%,98% 5%,98% 65%,60% 65%,60% 35%,53% 35%)}

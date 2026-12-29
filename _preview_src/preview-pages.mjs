@@ -801,7 +801,7 @@ export function arrivalCollection(tr){
 function studioSections({tr,content,services,link,escape,lead,external,collection,listPrice}){
   const arrivalTitle=()=>tr("New arrivals","Novedades");
   const groupName=key=>key==="gear"?tr("Accessories","Accesorios"):key==="figures"?tr("Figures","Figuras"):tr("All","Todo");
-  const choices=new Map();
+  const choices=new Map(),pendingPhotos=new Map();
   let category="all";
   const arrow='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
   // Fit this route into the existing Catalog menu without widening the bar.
@@ -854,8 +854,71 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
   }
   const credit=()=>`<p class="arrival-credit"><a href="https://www.lucky13toys.com/13-series"${external}>Dummy 13 v1.0 © 2024 Gabriel Rosiak (soozafone), Lucky 13 Toys</a> · <a href="https://creativecommons.org/licenses/by/4.0/"${external}>CC BY 4.0</a>. ${tr("MISIÓN13 adapted the pose and colors of Base 13.","MISIÓN13 adaptó la pose y los colores de Base 13.")}</p>`;
   const tiles=()=>collection(tr).filter(p=>category==="all"||p.category===category).map(tile).join("");
+  // Only change the shown product after its new photo can be painted.
+  function photoStatus(section,p,chosen,state,next){
+    const panels=[...section.querySelectorAll(`[data-arrival="${p.slug}"]`)];
+    const visible=panels.find(el=>el.closest("dialog[open]"))||panels[0];
+    for(const el of panels){
+      const frame=el.querySelector(".arrival-image");
+      if(next)frame.replaceChildren(el===visible?next:next.cloneNode(false));
+      if(state==="pending")frame.dataset.waiting=tr("Showing ","Se muestra ")+selection(p).label;
+      else delete frame.dataset.waiting;
+      const active=state==="error"?selection(p):chosen;
+      const line=el.querySelector(".arrival-color");
+      line.querySelector("b").textContent=active.label;
+      line.querySelector("small").textContent=state==="pending"?tr("Loading…","Cargando…"):priceText(p,active);
+      line.querySelector("[data-photo-note]")?.remove();
+      if(state==="error"){
+        const note=document.createElement("small");
+        note.dataset.photoNote="";
+        note.textContent=tr("Could not load ","No se pudo cargar ")+chosen.label+tr(". Try again.",". Inténtalo de nuevo.");
+        line.append(note);
+      }
+      el.querySelectorAll("[data-finish]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.finish===active.key)));
+    }
+  }
+  function changePhoto(section,p,chosen){
+    const prev=pendingPhotos.get(p.slug);
+    if(prev?.section===section&&prev.chosen.key===chosen.key)return;
+    prev?.cancel();
+    if(selection(p).key===chosen.key){
+      const shown=section.querySelector(`[data-arrival="${p.slug}"] img`);
+      if(shown&&(!shown.complete||shown.naturalWidth)){photoStatus(section,p,chosen,"ready");return}
+    }
+    const next=new Image(600,600);
+    next.alt=p.name+" · "+chosen.label;
+    next.decoding="async";
+    const job={section,chosen,cancel(){
+      clearTimeout(job.timeout);
+      pendingPhotos.delete(p.slug);
+      next.onload=next.onerror=null;
+      next.removeAttribute("src");
+    }};
+    const settle=ok=>{
+      if(pendingPhotos.get(p.slug)!==job)return;
+      clearTimeout(job.timeout);
+      pendingPhotos.delete(p.slug);
+      next.onload=next.onerror=null;
+      if(!ok)next.removeAttribute("src");
+      if(!section.isConnected)return;
+      if(!ok||!next.naturalWidth){photoStatus(section,p,chosen,"error");return}
+      choices.set(p.slug,chosen.key);
+      photoStatus(section,p,chosen,"ready",next);
+    };
+    pendingPhotos.set(p.slug,job);
+    photoStatus(section,p,chosen,"pending");
+    job.timeout=setTimeout(()=>settle(false),12000);
+    next.onerror=()=>settle(false);
+    if(!next.decode)next.onload=()=>settle(true);
+    next.src=chosen.image;
+    if(next.decode){
+      try{next.decode().then(()=>settle(true),()=>settle(false))}
+      catch{settle(false)}
+    }
+  }
   function chooseGroup(next){
     if(category===next)return;
+    for(const job of pendingPhotos.values())job.cancel();
     category=next;
     const section=content.querySelector(".page-arrivals");
     if(!section)return;
@@ -887,20 +950,15 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
         ${picture(p)}<div class="arrival-info"><small>${kitType(p)} · ${availableLater()}</small>
         <h2 id="arrival-title">${p.name}</h2>${finishes(p)}<p>${p.summary}</p>
         <strong>${tr("Assembly required","Requiere armado")}</strong>${slug==="base"?credit():""}</div></div>`;
-      modal.showModal();modal.scrollTop=0;return;
+      modal.showModal();modal.scrollTop=0;
+      const job=pendingPhotos.get(slug);
+      if(job?.section===section)photoStatus(section,p,job.chosen,"pending");
+      return;
     }
     const key=e.target.closest("[data-finish]")?.dataset.finish;
     const chosen=p.colors.find(c=>c.key===key);
     if(!chosen)return;
-    choices.set(slug,key);
-    for(const el of section.querySelectorAll(`[data-arrival="${p.slug}"]`)){
-      const image=el.querySelector("img");
-      if(image.getAttribute("src")!==chosen.image)image.src=chosen.image;
-      image.alt=p.name+" · "+chosen.label;
-      el.querySelector(".arrival-color b").textContent=chosen.label;
-      el.querySelector(".arrival-color small").textContent=priceText(p,chosen);
-      el.querySelectorAll("[data-finish]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.finish===key)));
-    }
+    changePhoto(section,p,chosen);
   });
   function game() {
     const screens=[
