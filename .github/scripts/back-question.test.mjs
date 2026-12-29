@@ -84,7 +84,7 @@ function scene({draw=.4999,demo=false,storage=new Map(),main=false,missing=false
   const grid=el({addEventListener:(name,f)=>answerHandler=f}),note=el(),dismiss=el({addEventListener:(name,f)=>listeners.dismiss=f}),heading=el();
   const doc=el({body:{dataset:{page:main?"account":"shop"},append:x=>card=x},visibilityState:"visible",
     querySelector:()=>null,getElementById:()=>null,querySelectorAll:()=>coverage?[{getBoundingClientRect:()=>({width:345,height:46,left:10,right:320,top:690,bottom:736})}]:[],
-    createElement:()=>el({setAttribute(){},style:{setProperty(){}},remove:()=>card=null,querySelector:s=>({"#m13-why":heading,".why-picks":grid,".why-dismiss":dismiss,"#m13-note":note})[s],
+    createElement:()=>el({setAttribute(){},style:{setProperty(){}},contains:()=>false,remove:()=>card=null,querySelector:s=>({"#m13-why":heading,".why-picks":grid,".why-dismiss":dismiss,"#m13-note":note})[s],
       getBoundingClientRect:()=>({width:335,height:270,left:10,right:345,top:518,bottom:788})})});
   const state={navigator:{},innerHeight:800,window:el(),document:doc,location:{hash:"#new",search:demo?"?qa=1&surveyQA=1":""},URLSearchParams,
     sessionStorage:{getItem:k=>{if(missing)throw Error();return storage.get(k)},setItem:(k,v)=>storage.set(k,v)},
@@ -131,5 +131,21 @@ test("Only a trusted selection sends one byte once. Errors are honest and do not
     assert.equal(opt.body,"4");assert.equal(opt.credentials,"omit");assert.equal(opt.referrerPolicy,"no-referrer");
     assert.equal(opt.redirect,"error");assert.equal(opt.mode,"same-origin");
     assert.match(a.heading.textContent,broken?/confirm/:/Thanks/);a.drain();assert.equal(a.card(),null);
+  }
+});
+
+test("Automatic page settling never dismisses a question. Actual wheel and page keys do.",()=>{
+  for(const coverage of [true,false]){
+    const t=scene({coverage});
+    t.arm();t.go();
+    assert.ok(t.card());assert.equal(t.events.scroll,undefined);
+    for(let i=0;i<4;i++){
+      t.events.resize();t.events.scrollend();t.events.wheel({isTrusted:false});
+      assert.ok(t.card());
+    }
+    if(coverage)t.events.keydown({key:"PageDown"});
+    else t.events.wheel({isTrusted:true});
+    assert.equal(t.card(),null);assert.equal(t.events.wheel,undefined);assert.equal(t.events.resize,undefined);
+    assert.equal(t.events.scrollend,undefined);assert.deepEqual(t.out,[]);
   }
 });

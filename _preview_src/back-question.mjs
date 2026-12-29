@@ -95,8 +95,9 @@ export function watchReturn(api,dest,share){
   const close=()=>{
     clearTimeout(timer);
     if(card){
-      window.removeEventListener("scroll",close);
-      window.removeEventListener("resize",close);
+      window.removeEventListener("wheel",wheel);
+      window.removeEventListener("resize",fit);
+      window.removeEventListener("scrollend",fit);
       card.remove();card=null;
     }
   };
@@ -106,6 +107,28 @@ export function watchReturn(api,dest,share){
   };
   const ready=()=>document.visibilityState==="visible"&&document.body.dataset.page==="shop"&&
     !document.querySelector("dialog[open]")&&!document.activeElement?.matches("input,textarea,select,[contenteditable=true]");
+  function wheel(e){
+    if(e.isTrusted&&card&&(!card.contains(e.target)||card.scrollHeight<=card.clientHeight))close();
+  }
+  // Scroll restoration, delayed images and browser chrome can move an idle
+  // page. Only deliberate navigation/input dismisses a question that fits.
+  function fit(){
+    if(!card)return;
+    const bar=document.getElementById("mobile-cart")?.getBoundingClientRect();
+    const yMax=bar?.height&&bar.top>innerHeight/2&&bar.top<innerHeight?bar.top-8:innerHeight-12;
+    card.style.setProperty("--why-bottom",yMax<innerHeight-12?(innerHeight-yMax)+"px":"max(12px,env(safe-area-inset-bottom))");
+    card.style.top="";card.style.bottom="";
+    const region=card.getBoundingClientRect();
+    const yMin=Math.max(12,Math.ceil(document.querySelector("header")?.getBoundingClientRect().bottom||0)+8);
+    const buy=[...document.querySelectorAll("button[data-add],a[data-checkout]")].map(x=>x.getBoundingClientRect())
+      .filter(r=>r.width&&r.height&&r.right>region.left&&r.left<region.right&&r.bottom>yMin&&r.top<innerHeight);
+    const overlaps=y=>buy.some(r=>r.top<y+region.height+5&&r.bottom>y-5);
+    if(overlaps(region.top)||buy.some(r=>r.top>=region.bottom&&r.top-region.bottom<16)){
+      const top=[yMin,...buy.map(r=>Math.ceil(r.bottom)+8)].find(y=>y+region.height<=yMax&&!overlaps(y));
+      if(top===undefined&&overlaps(region.top)){if(!done)finish("skip");close();return}
+      if(top!==undefined){card.style.top=top+"px";card.style.bottom="auto"}
+    }
+  }
   function reveal(){
     if(done||!allowed()||!ready())return;
     // One draw on the first eligible return per tab. Store a word only, never
@@ -126,24 +149,12 @@ export function watchReturn(api,dest,share){
     document.body.append(card);
     const status=card.querySelector("#m13-why"),grid=card.querySelector(".why-picks");
     status.textContent=title;
-    // Fit once, after the storefront has restored its scroll position.
-    // Keep purchase actions exposed and let a continued scroll dismiss the card.
-    const bar=document.getElementById("mobile-cart")?.getBoundingClientRect();
-    const yMax=bar?.height&&bar.top>innerHeight/2&&bar.top<innerHeight?bar.top-8:innerHeight-12;
-    if(yMax<innerHeight-12)card.style.setProperty("--why-bottom",(innerHeight-yMax)+"px");
-    const region=card.getBoundingClientRect();
-    const yMin=Math.max(12,Math.ceil(document.querySelector("header")?.getBoundingClientRect().bottom||0)+8);
-    const buy=[...document.querySelectorAll("button[data-add],a[data-checkout]")].map(x=>x.getBoundingClientRect())
-      .filter(r=>r.width&&r.height&&r.right>region.left&&r.left<region.right&&r.bottom>yMin&&r.top<innerHeight);
-    const overlaps=y=>buy.some(r=>r.top<y+region.height+5&&r.bottom>y-5);
-    if(overlaps(region.top)||buy.some(r=>r.top>=region.bottom&&r.top-region.bottom<16)){
-      const top=[yMin,...buy.map(r=>Math.ceil(r.bottom)+8)].find(y=>y+region.height<=yMax&&!overlaps(y));
-      if(top===undefined&&overlaps(region.top)){finish("skip");close();return}
-      if(top!==undefined){card.style.top=top+"px";card.style.bottom="auto"}
-    }
+    fit();
+    if(!card)return;
     if(!finish("shown")){close();return}
-    window.addEventListener("scroll",close,{passive:true});
-    window.addEventListener("resize",close,{passive:true});
+    window.addEventListener("wheel",wheel,{passive:true});
+    window.addEventListener("resize",fit,{passive:true});
+    window.addEventListener("scrollend",fit,{passive:true});
     card.querySelector(".why-dismiss").addEventListener("click",close);
     let picked=false;
     grid.addEventListener("click",async e=>{
@@ -174,7 +185,9 @@ export function watchReturn(api,dest,share){
   document.addEventListener("click",checkout,true);
   document.addEventListener("auxclick",checkout,true);
   document.addEventListener("pointerdown",e=>{if(card&&!card.contains(e.target))close()},{passive:true,capture:true});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"||card&&!card.contains(e.target)&&["PageUp","PageDown","Home","End"].includes(e.key))close();
+  });
   document.addEventListener("m13:page",()=>{if(document.body.dataset.page!=="shop")close()});
   window.addEventListener("pagehide",()=>{armed=false;close()});
   window.addEventListener("popstate",e=>{
