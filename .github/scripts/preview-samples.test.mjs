@@ -15,7 +15,7 @@ const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].
 const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
 const read=n=>{
   const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
-  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure)\.mjs/g,
+  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure|opening-counts)\.mjs/g,
     path=>new URL("../../_preview_src/"+path,import.meta.url).href):raw;
 };
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
@@ -362,6 +362,36 @@ const canonicalMod=await import(code(read("worker.js").replace("./first-drop.mjs
   .replace("/* DROP01_DEBUG_OPS */ null",JSON.stringify(dbgOpsFixture))
   .replace('/* DROP01_DEBUG_HASH */ ""',JSON.stringify(dbgHash))));
 const canonicalWorker=canonicalMod.default;
+test("owner-only opening dashboard and deliberately enrolled QA use independent routes",async()=>{
+  const {disposableDB}=await import("./preview-sqlite.mjs");
+  const db=disposableDB(),env={OPENING_DB:db},base=url+root;
+  const browser={"User-Agent":"Mozilla/5.0"};
+  const req=(path,headers={},options={})=>canonicalWorker.fetch(new Request(base+path,{headers:{...browser,...headers},...options}),env,{});
+  const lab=await req("?qa=1&introQA=1&lang=es");
+  assert.equal(lab.status,200);
+  assert.ok(lab.headers.get("Content-Security-Policy").includes(base+"/try/opening-counts"));
+  const html=await lab.text();
+  assert.ok(html.includes("Privacidad de la animación inicial"));
+  for(const block of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
+  for(const path of ["","?qa=1","?introQA=1"]){
+    const normal=await req(path);
+    assert.ok(!normal.headers.get("Content-Security-Policy").includes("/try/opening-counts"));
+    assert.ok(!(await normal.text()).includes("intro-choice"));
+  }
+  const path="/try/opening-report";
+  assert.equal((await req(path)).status,404);
+  const token=await req("/try/debug-auth",{"Content-Type":"application/json",Origin:url},{method:"POST",body:JSON.stringify({passcode:dbgPass})});
+  const Cookie=token.headers.get("Set-Cookie").split(";")[0];
+  assert.equal((await req(path+"?day=1",{Cookie})).status,404);
+  assert.equal((await req(path,{Cookie},{method:"POST"})).status,404);
+  const result=await req(path,{Cookie});
+  assert.equal(result.status,200);
+  assert.ok(result.headers.get("Cache-Control").includes("no-store"));
+  assert.ok((await result.text()).includes("开场动画与加购"));
+  const owner=await req("/try/debug-data",{Cookie});
+  assert.equal((await owner.json()).openingReport,true);
+  db.close();
+});
 test("Only the preview shopper shell negotiates automatic gzip for browsers that explicitly accept it",async()=>{
   const path=url+root+"?lang=es&currency=MXN&qa=1";
   const send=async(header,cf,method="GET",where=path)=>{

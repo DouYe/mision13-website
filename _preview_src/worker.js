@@ -5,6 +5,7 @@ import {memberPreview,googleFrame} from "./member-preview.mjs";
 import {withShopPages,withShopHelp} from "./preview-pages.mjs";
 import {shopFeatures,shopServices,servicePrefix} from "./shop-services.mjs";
 import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff,tallyEnabled} from "./preview-measure.mjs";
+import {openingPage,openingSummary,receiveOpening,renderReport} from "./opening-counts.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -733,6 +734,8 @@ function orbitShop(req,url){
 }
 async function publicShop(req,env,url){
   if(!debugOps)return new Response("Shop temporarily unavailable",{status:503});
+  if(orbitShop(req,url)&&["/api/opening-counts","/api/opening-counts-qa"].includes(url.pathname))
+    return receiveOpening(req,env,url.pathname.endsWith("-qa")?"qa":"shop");
   const member=/^\/api\/member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
   const frame=/^\/api\/member\/button\/(en|es)$/.exec(url.pathname);
   if(!url.search&&(member||frame||url.pathname==="/account-member-google.js")){
@@ -766,14 +769,14 @@ async function publicShop(req,env,url){
   url.searchParams.delete("version");
   const overlay={setup,client:canonicalUI,styles:sampleStyles};
   const pages=orbitShop(req,url)?withShopPages(overlay,{},true):withShopHelp(overlay);
-  const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,pages);
+  const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,orbitShop(req,url)?openingPage(pages,req,env):pages);
   return new Response(html,{headers:{
     "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"strict-origin","X-Content-Type-Options":"nosniff",
     "X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin-allow-popups","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
     "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+(orbitShop(req,url)?"data: ":"")+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
-async function reviewRoute(req,url,diagnostic){
+async function reviewRoute(req,url,diagnostic,openingReport=false){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
   if(["/try/preview-order","/try/bag","/try/capsule"].includes(url.pathname))return denyReview();
   if(debugOps&&url.pathname==="/try/debug-auth"){
@@ -817,7 +820,7 @@ async function reviewRoute(req,url,diagnostic){
       updatedAt:"2026-12-26T11:10:00-08:00",nssFreshness,rightsNotice:debugOps.rightsNotice,
       promoSyncStatus:"Shopify automatic order discounts saved (Launch 15% + New Year 10% + Member 5% customer account segment) for Dec 27 10:51am PST – Jan 3 10:51am PST; awaiting 68-variant 5-market regular price sync before flipping shopifyPromoSynced=true.",
       dsersPortal:debugOps.dsersPortal,nssComponents:debugOps.nssComponents,variants:outVariants,
-      debugOnlyCatalog:debugOps.debugOnlyCatalog||[]
+      debugOnlyCatalog:debugOps.debugOnlyCatalog||[],openingReport
     }),{status:200,headers:{...reviewHeaders,"Content-Type":"application/json"}});
   }
   if(url.pathname==="/try/sample-cart"){
@@ -1221,6 +1224,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
     const idBtns=[["signed_out","Signed out (−25%)"],["qualifying","Subscribed (−30%)"],["pending","Pending"],["redeemed","Redeemed"]].map(([k,lbl])=>'<button type="button" class="dbg-btn'+(idn===k?' active':'')+'" data-dbg-ident="'+k+'">'+lbl+'</button>').join("");
     const syncNote=debugData.promoSyncStatus||"";
     return '<div class="dbg-bar"><div><strong>'+tr("Owner Debug Active","Debug del dueño activo")+'</strong> · <span>'+esc(debugData.nssFreshness)+'</span>'+
+      (debugData.openingReport?'<a class="dbg-btn" href="'+esc(route)+'/try/opening-report" target="_blank" rel="noopener noreferrer">'+tr("Opening report ↗","Informe de la animación ↗")+'</a>':'')+
       '<div class="dbg-sub">'+esc(debugData.rightsNotice)+'</div>'+
       (syncNote?'<div class="dbg-sub">'+esc(syncNote)+'</div>':'')+
       '<div class="dbg-qa-row"><button type="button" class="dbg-btn'+(promoPreview?' active':'')+'" data-dbg-promo="1">Campaign Preview (#3+#5): '+(promoPreview?'ON':'OFF')+'</button>'+
@@ -1814,10 +1818,10 @@ async function previewHome(req,env,url) {
     // the canonical storefront reached through the review hostname.
     const pages = overlay?.setup.canonical ? withShopPages(overlay,url.searchParams.has("qa")?{}:shopFeatures(env)) : overlay;
     const measuring=pages?.setup.canonical&&!pages.setup.owner&&!url.searchParams.has("qa")&&previewMetricsEnabled(env);
-    const view=measuring?attachPreviewMetrics(pages,tallyEnabled(env)):pages;
+    const view=measuring?attachPreviewMetrics(pages,tallyEnabled(env)):openingPage(pages,req,env,true,reviewPath||"");
     const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
     const dbgBase=reviewHost+(reviewPath||"");
-    const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":"")):"'none'";
+    const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":view!==pages?" "+dbgBase+"/try/opening-counts":"")):"'none'";
     return new Response(html, {headers:{
       ...reviewHeaders,...catalogDelivery(req,pages?.setup), "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
@@ -1997,13 +2001,19 @@ export default {
         return denyReview();
       }
     }
+    if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/opening-counts")
+      return receiveOpening(req,env,"lab");
+    if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/opening-report"){
+      if(req.method!=="GET"||url.search||!await hasDebugAuth(req))return denyReview();
+      try{return renderReport(await openingSummary(env))}catch{return reply(503)}
+    }
     if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/measurement-choice")
       return previewMeasurementChoice(req,env);
     if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/measure")
       return receivePreviewMetrics(req,env,()=>marketReview(false));
     if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/shopify"&&url.searchParams.has("m13_stats"))
       return previewHandoff(req,url,env,ctx,diagnostic=>reviewRoute(req,url,diagnostic));
-    if(url.pathname.startsWith("/try/"))return reviewRoute(req,url);
+    if(url.pathname.startsWith("/try/"))return reviewRoute(req,url,undefined,!!env.OPENING_DB);
     if (url.pathname.startsWith("/api/")) {
       try { return await api(req,env,url); }
       catch { console.warn("API storage unavailable"); return reply(503,{error:"storage_unavailable"}); }

@@ -10,6 +10,29 @@ from unittest.mock import patch
 import deploy_cloudflare as deploy
 
 
+def verify_opening(site):
+    fake = "00000000-0000-4000-8000-000000000002"
+    for invalid in ({"M13_OPENING_DB_ID": deploy.D1_DATABASE_ID}, {"M13_OPENING_DB_ID": "not-an-id"},
+                    {"M13_OPENING_DB_ID": fake, "M13_PREVIEW_MEASUREMENT_DB_ID": fake}):
+        with patch.dict("os.environ", invalid, clear=True):
+            try:
+                deploy.opening_bindings(deploy.PREVIEW_WORKER)
+            except ValueError:
+                continue
+            raise AssertionError("Invalid opening database accepted")
+    with patch.dict("os.environ", {"M13_OPENING_DB_ID": fake}, clear=True), \
+            patch.object(deploy, "cf_request", return_value=(200, {"success":True,"result":{"jwt":"offline"}})), \
+            patch.object(deploy, "build_multipart", wraps=deploy.build_multipart) as upload, \
+            contextlib.redirect_stdout(io.StringIO()):
+        assert deploy.opening_bindings(deploy.MAIN_WORKER) == []
+        deploy.deploy_worker("local", "local", deploy.PREVIEW_WORKER, site, "404-page", True)
+        info = json.loads(next(v for name, _, _, v in upload.call_args.args[0] if name == "metadata"))
+        assert not info["observability"]["enabled"] and not info["observability"]["traces"]["enabled"]
+        bindings = {b["name"]:b for b in info["bindings"]}
+        assert set(bindings) == {"DB", "ASSETS", "OPENING_DB"}
+        assert bindings["OPENING_DB"]["id"] == fake != bindings["DB"]["id"]
+
+
 def verify_optional_counts(site):
     fake = "00000000-0000-4000-8000-000000000001"
     items = {"M13_PREVIEW_MEASUREMENT":"preview-v1","M13_PREVIEW_MEASUREMENT_DB_ID":fake,
@@ -83,6 +106,7 @@ def verify():
     brand, preview = configs
     verify_optional_support(preview)
     verify_optional_counts(preview)
+    verify_opening(preview)
     fixture=b"https://www.aliexpress.us/item/1234567890123456.html"
     for contaminated in [
         (brand[0]+fixture,*brand[1:]),

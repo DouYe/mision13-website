@@ -25,7 +25,7 @@ MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
 # Private server modules. Never serve these as static files or bind to main.
 REVIEW_UI = ("preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs",
-             "preview-measure.mjs", "preview-measure-client.mjs")
+             "preview-measure.mjs", "preview-measure-client.mjs", "opening-counts.mjs", "opening-client.mjs")
 SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs", "shop-picks.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
 COMPATIBILITY_DATE = "2026-12-14"
@@ -544,6 +544,17 @@ def preview_stats_bindings(worker_name):
     return result
 
 
+def opening_bindings(worker_name):
+    """The service handles counts, never bind account storage as the counters database."""
+    database = os.environ.get("M13_OPENING_DB_ID", "").strip().lower()
+    if worker_name != PREVIEW_WORKER or not database:
+        return []
+    reserved = {D1_DATABASE_ID.lower(), os.environ.get("M13_PREVIEW_MEASUREMENT_DB_ID", "").strip().lower()}
+    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", database) or database in reserved:
+        raise ValueError("Use an isolated database for opening counts")
+    return [{"type": "d1", "name": "OPENING_DB", "id": database}]
+
+
 def preview_support_bindings(worker_name):
     """Explicit preview opt-in only. Send to the existing verified mailbox."""
     if worker_name != PREVIEW_WORKER:
@@ -573,6 +584,7 @@ def preview_support_bindings(worker_name):
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
     metrics = preview_stats_bindings(worker_name)
     support = preview_support_bindings(worker_name)
+    opening = opening_bindings(worker_name)
     if worker_name==MAIN_WORKER:
         reject_review_links(prepared)
     worker_bytes, manifest, hash_to_file, headers, modules = prepared
@@ -608,12 +620,13 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": COMPATIBILITY_DATE,
-        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics and not support,
-                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics and not support}},
+        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening,
+                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening}},
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
             *metrics,
+            *opening,
             *support,
         ],
         "assets": {
@@ -777,6 +790,7 @@ def main():
         print("Checked canonical NSS->DSers routing and owner-authenticated debug bindings on preview only.")
     reject_review_links(brand)
     preview_stats_bindings(PREVIEW_WORKER)
+    opening_bindings(PREVIEW_WORKER)
     preview_support_bindings(PREVIEW_WORKER)
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
