@@ -101,9 +101,9 @@ export function adaptSelection(start){
      `const open='data-detail="'+p.id+'" '+(character?'data-edition':'data-open-choice')+'="'+id+'"';`],
     ["return '<article data-saved-item=",`return '<article '+(character?'id="'+p.id+'--'+code+'" data-character="'+code+'" ':'')+'data-saved-item=`],
     ['const call=buyable?',`const call=groupSize?'<button type="button" class="cta wide" '+open+' aria-label="'+tr("Choose style","Elige estilo")+' · '+readable+'">'+tr("Choose style","Elige estilo")+'</button>':buyable?`],
-    [cardName,`<small>'+(character?tr("Collector series","Serie coleccionista"):p.tag[l])+'</small><strong>'+readable+'</strong><span>'+(edition||label)+'`],
+    [cardName,`<small>'+(character||styleOf(p,code)?tr("Collector series","Serie coleccionista"):p.tag[l])+'</small><strong>'+readable+'</strong><span>'+(edition||label)+'`],
     ['if(a.slide!==undefined&&selected){','if(a.slide!==undefined&&selected&&dialog.open&&dialog.contains(el)){'],
-    ['photoTag(pictures[activeImage],p.title[l],true)','photoTag(pictures[activeImage],singleEdition(p)?option.label[l]:p.title[l],true)'],
+    ['photoTag(pictures[activeImage],p.title[l],true)',`photoTag(pictures[activeImage],styleOf(p)?styleOf(p).title+" · "+styleOf(p).label:singleEdition(p)?option.label[l]:p.title[l],true)`],
     [pressed,`if(a.styleKey){
         const next=editions(items).find(v=>v.id===a.styleKey);
         if(!next||!dialog.open||!el.closest(".sorcerer-styles")||!selected||!styleOf(selected))return;
@@ -151,8 +151,11 @@ export function adaptSelection(start){
       const currentStyle=styleOf(p);
       if(currentStyle)return stylePicker(currentStyle);
       if(singleEdition(p))return '<p class="set-name">'+choice(p).label[l]+'</p>';`],
-    [`image(p,true,size)+'</div><div><strong>'+p.title[l]`,
-     `image(p,true,size)+'</div><div><strong>'+(styleOf(p,size)?.title||p.title[l])`],
+    ['const edit=held?',`const lineName=styleOf(p,size)?.title||p.title[l];
+    const edit=held?`],
+    [`tr("Remove one ","Quitar una unidad de ")+p.title[l]`,`tr("Remove one ","Quitar una unidad de ")+lineName`],
+    [`tr("Add one ","Agregar una unidad de ")+p.title[l]`,`tr("Add one ","Agregar una unidad de ")+lineName`],
+    [`image(p,true,size)+'</div><div><strong>'+p.title[l]`,`image(p,true,size)+'</div><div><strong>'+lineName`],
     ['+target.title[l]+(description?', '+(styleOf(target,row?.code)?.title||target.title[l])+(description?'],
     ['const prefix=p===packs?',`const style=styleOf(p,code);
       if(style)return style.label;

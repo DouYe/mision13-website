@@ -70,7 +70,10 @@ test("One Sorcerer family retains exact eligible keys and excludes Shadow Summon
   }
   const normal=build(false),publicView=build(true);
   assert.match(normal.client,/classList.add\("shelf-grid"\)/);
-  assert.match(normal.adaptCatalog(start),/if\(a.styleKey\)/);
+  const cardCode=normal.adaptCatalog(start);
+  assert.match(cardCode,/if\(a.styleKey\)/);
+  assert.match(cardCode,/const lineName=styleOf\(p,size\)\?\.title\|\|p\.title\[l\]/);
+  for(const label of ["Add one ","Remove one "])assert.ok(cardCode.split('tr("'+label+'"')[1].split("\n")[0].includes("+lineName"));
   assert.doesNotMatch(publicView.adaptCatalog(start)+publicView.client+publicView.styles,/sorcerer-styles|sorcererEditions|detailClock|offer-expiry/);
 });
 
