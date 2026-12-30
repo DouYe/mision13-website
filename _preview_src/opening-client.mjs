@@ -39,7 +39,7 @@ export function recordOpening(b,add,has,visibleMs){
   };
 }
 
-// All high-frequency work is opt-in. Use the shop's own product selection,
+// Use the shop's own product selection,
 // visibility and cart state. Never read a URL, scroll coordinate, field value,
 // pointer data, order details or the contents of an account or contact page.
 export function shopSignals(api,options,data,queue,active,clock){
@@ -120,7 +120,7 @@ export function shopSignals(api,options,data,queue,active,clock){
     const currency=api.currency()==="MXN"?s.mxn:api.currency()==="USD"?s.usd:s.otherMarket;
     const width=window.matchMedia?.("(max-width: 740px)").matches?s.phone:
       window.matchMedia?.("(max-width: 1050px)").matches?s.tablet:s.desktop;
-    mark(s.opted|lang|currency|width);
+    mark(options.basic?s.opted:s.opted|lang|currency|width);
   }
   let io,redraw,attach,clockTimer,scanFrame,disposed=false;
   const timers=new Map(),targets=new Map(),on=fn=>(...args)=>{
@@ -231,10 +231,10 @@ export function shopSignals(api,options,data,queue,active,clock){
 }
 
 
-// Separate optional ergonomics sample. Nothing from the shopping session is
+// Separate ergonomics sample. Nothing from the shopping session is
 // put in these requests. Pick only ONE axis, never a width-height pair.
 // Only four primary contacts on catalog buttons, with no movement listeners.
-export function buttonRanges(path,active,claim){
+export function buttonRanges(path,active,claim,kind="button-ranges-v1"){
   if(!window.PointerEvent)return;
   const axis=Math.random()<.5?0:1,totals=[0,0,0,0];
   const actions="button[data-detail],button[data-finish],button[data-arrival-buy],button[data-mix-color],button[data-mix-slot],button[data-mix-units],button[data-mix-add],button[data-add],button[data-slide]";
@@ -253,7 +253,7 @@ export function buttonRanges(path,active,claim){
       limit=setTimeout(stop,4000);
       // No retry token or visit key, no timestamp, no item, no URL parameters.
       fetch(path,{method:"POST",credentials:"omit",mode:"same-origin",redirect:"error",
-        referrerPolicy:"no-referrer",cache:"no-store",headers:{"Content-Type":"application/json","X-M13-Opening":"button-ranges-v1"},
+        referrerPolicy:"no-referrer",cache:"no-store",headers:{"Content-Type":"application/json","X-M13-Opening":kind},
         signal:abort.signal,body}).then(stop,stop);
     }catch{stop()}
   }
@@ -273,6 +273,195 @@ export function buttonRanges(path,active,claim){
   return stop;
 }
 
+
+// Anonymous page counts use in-memory bit sets. There is no visitor, session,
+// page or delivery identifier. Once a delta is handed off it is never retried.
+export function pageCounts(api,lane,path,b,create,options,connect,measure){
+  const {tr}=api,qa=lane!=="shop",offKey="m13-stop-counts",maxItems=options.products.length;
+  const footer=document.querySelector("main footer");
+  if(!footer||!window.fetch||!window.AbortController)return;
+  const blocked=()=>navigator.globalPrivacyControl===true||/^(1|yes)$/i.test(navigator.doNotTrack||window.doNotTrack||"")||
+    navigator.webdriver||document.prerendering||window.top!==window||
+    /bot|spider|crawl|preview|headless|facebookexternalhit|whatsapp|curl|wget|lighthouse|synthetic|monitor|pagespeed|MISI[OÓ]N13-QA|playwright|selenium|python-requests/i.test(navigator.userAgent||"")||
+    (!qa&&[...new URLSearchParams(location.search).keys()].some(k=>/^(?:qa|introQA|debug|surveyQA|m13_stats|staff|test|preview|design|owner|measure|experiment|trial)$/i.test(k)));
+  if(blocked())return;
+  try{if(!qa&&sessionStorage.getItem("m13-internal-qa")==="1")return}catch{return}
+  const details=document.createElement("details"),summary=document.createElement("summary"),
+    note=document.createElement("p"),toggle=document.createElement("button"),status=document.createElement("p");
+  details.id="intro-choice";
+  toggle.type="button";status.setAttribute("role","status");
+  details.append(summary,note,toggle,status);footer.append(details);
+  let stopped=false,temporary=false,paused=false,shelfReached=false,shop,observer,stopRanges,timer=0,expiry=0;
+  try{stopped=localStorage.getItem(offKey)==="1"}catch{temporary=true}
+  // The only saved value is an optional explicit refusal, identical for everyone.
+  function render(){
+    summary.textContent=tr("Shop privacy","Privacidad de la tienda");
+    note.textContent=tr("We count page views, scrolling and shop actions in daily totals, without a visitor ID. ",
+      "Sumamos las vistas de página, el desplazamiento y las acciones de compra por día, sin identificar a los visitantes. ")+
+      (measure?tr("On product buttons, your device groups four taps by width or height range. We count those ranges separately, without positions or touch history.",
+        "En los botones de productos, tu dispositivo agrupa cuatro toques por rango de ancho o alto. Contamos esos rangos por separado, sin posiciones ni historial táctil."):"");
+    toggle.textContent=stopped?tr("Resume on next visit","Reanudar en la próxima visita"):tr("Stop anonymous counts","Desactivar conteos anónimos");
+    status.textContent=stopped?(temporary?tr("Off on this page.","Desactivados en esta página."):tr("Off in this browser.","Desactivados en este navegador.")):"";
+  }
+  const sending=new Set(),started=performance.now(),ttl=30*60000;
+  let visibleSince=document.hidden?null:started,spent=0,ended=false;
+  const inShop=()=>!document.body?.dataset?.page||["shop","arrivals"].includes(document.body.dataset.page);
+  function end(cancel){
+    ended=true;clearTimeout(timer);clearTimeout(expiry);timer=0;
+    observer?.disconnect();observer=null;shop?.stop();shop=null;
+    stopRanges?.();stopRanges=null;
+    if(cancel)for(const abort of sending)abort.abort();
+    document.removeEventListener("visibilitychange",visibility);
+    document.removeEventListener("m13:page",onPage);
+    document.removeEventListener("visibilitychange",start);
+  }
+  function reject(){
+    stopped=true;end(true);render();
+  }
+  toggle.addEventListener("click",e=>{
+    if(!e.isTrusted)return;
+    if(!stopped){
+      try{if(!qa)localStorage.setItem(offKey,"1");else temporary=true}catch{temporary=true}
+      reject();return;
+    }
+    try{if(!qa)localStorage.removeItem(offKey)}catch{}
+    end(true);toggle.hidden=true;
+    status.textContent=tr("Counts resume on the next visit if your browser allows them.","Los conteos se reanudarán en la próxima visita si tu navegador lo permite.");
+  });
+  render();
+  if(stopped)return {render};
+  window.addEventListener("storage",e=>{if(!qa&&e.key===offKey&&e.newValue==="1")reject()});
+  const state={mask:0,shop:0,flow:0,items:Array(maxItems+1).fill(0)};
+  let masks=0,steps=0,flow=0,batches=0,leaving=false;
+  const sent=Array(maxItems+1).fill(0);
+  const clock=()=>spent+(visibleSince===null?0:performance.now()-visibleSince);
+  const active=()=>!ended&&!paused&&!stopped&&!blocked()&&performance.now()-started<ttl&&inShop();
+  function canSend(){
+    if(!active())return false;
+    try{if(!qa&&(sessionStorage.getItem("m13-internal-qa")==="1"||localStorage.getItem(offKey)==="1"))return false}catch{return false}
+    return true;
+  }
+  function queue(ms){
+    if(ended||stopped||batches>=6||timer&&ms)return;
+    clearTimeout(timer);
+    timer=setTimeout(flush,ms===0?0:(batches?6500:2600));
+  }
+  function flush(){
+    clearTimeout(timer);timer=0;
+    try{
+      if(batches>=6||!canSend())return;
+      const m=state.mask&~masks,s=state.shop&~steps,f=state.flow&~flow;
+      const rows=[];
+      if(!options.basic)for(let i=1;i<=maxItems;i++){
+        const delta=state.items[i]&~sent[i];
+        if(delta)rows.push([i,delta]);
+      }
+      if(!(m||s||f||rows.length))return;
+      // Keep room for the final cart and the checkout handoff. Avoid retry
+      // identifiers. An interrupted delivery can only undercount.
+      const a=options.stages;
+      if(batches>=5&&!f&&!(s&a.checkoutStart))return;
+      // Reserve space for a slow configured checkout result unless the
+      // person actually leaves the page.
+      const h=options.flow;
+      if(batches===5&&h&&(f&h.configuredStart)&&!(f&(h.configuredReady|h.configuredStop))&&
+        !document.hidden&&!leaving)return;
+      if(batches>=4&&!f&&!(s&(a.addedItem|a.checkoutStart|a.openedBag|a.moreUnits|a.deletedLine)))return;
+      if(rows.length>8){
+        const score=n=>n&options.actions.atCheckout?3:n&options.actions.addSku?2:n>=16?1:0;
+        rows.sort((x,y)=>score(y[1])-score(x[1])).splice(8);
+        rows.sort((x,y)=>x[0]-y[0]);
+      }
+      const body=JSON.stringify([m,s,f,rows]);
+      if(body.length>160)return;
+      masks|=m;steps|=s;flow|=f;batches++;
+      for(const [id,delta] of rows)sent[id]|=delta;
+      const abort=new AbortController();sending.add(abort);
+      const timeout=setTimeout(()=>abort.abort(),5000);
+      fetch(path,{method:"POST",credentials:"omit",mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer",
+        cache:"no-store",headers:{"Content-Type":"application/json","X-M13-Opening":"page-counts-v1"},
+        keepalive:true,signal:abort.signal,body}).catch(()=>{}).finally(()=>{sending.delete(abort);clearTimeout(timeout)});
+      if(!options.basic&&state.items.some((x,i)=>x!==sent[i]))queue(6500);
+    }catch{/* Counters never block a cart or navigation. */}
+  }
+  function mark(mask){
+    if((state.mask&mask)===mask)return;
+    state.mask|=mask;
+    queue(2600);
+  }
+  const has=flag=>!!(state.mask&flag),record=create(b,mark,has,clock);
+  function observe(){
+    if(observer||has(b.productVisible)||!window.IntersectionObserver)return;
+    const lead=document.querySelector("#shop-lead button.card");
+    if(!lead)return;
+    const watching=observer=new IntersectionObserver(entries=>{
+      if(observer===watching&&active()&&!document.hidden&&!api.dialog?.open&&entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.2)){
+        record("shelf");observer.disconnect();observer=null;
+      }
+    },{threshold:.2});
+    observer.observe(lead);
+  }
+  function count(action,p,frame,shown){
+    if(ended||paused||stopped||document.hidden||!has(b.sessions)||!inShop())return;
+    try{
+      record(action,p,frame,shown);
+      if(action==="skip"||action==="frame"&&p>=(frame<0 ? .66 : .883)){
+        if(!shelfReached){shelfReached=true;shop?.schedule()}
+        observe();
+      }else if(action==="frame"&&observer){observer.disconnect();observer=null}
+    }catch{}
+  }
+  function shopping(type,key){
+    try{
+      if(type==="configured"||type==="checkout"){stopRanges?.();stopRanges=null}
+      shop?.signal(type,key);
+      if(type==="handoff"||type==="checkout")flush();
+    }catch{}
+  }
+  function onPage(){
+    if(!inShop()){
+      if(visibleSince!==null){spent=clock();visibleSince=null}
+      stopRanges?.();stopRanges=null;observer?.disconnect();observer=null;
+    }else if(!document.hidden&&visibleSince===null){
+      visibleSince=performance.now();shop?.schedule();start();
+    }
+  }
+  function visibility(){
+    try{
+      if(ended||paused)return;
+      if(document.hidden){
+        spent=clock();visibleSince=null;flush();
+      }else{
+        if(blocked()){end(true);return}
+        visibleSince=inShop()?performance.now():null;shop?.schedule();
+      }
+    }catch{}
+  }
+  function start(){
+    if(!active()||document.hidden||visibleSince===null||has(b.sessions))return;
+    document.removeEventListener("visibilitychange",start);
+    record("start");
+    if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)record("reduced");
+    try{shop=connect(api,options,state,queue,active,clock)}catch{}
+    state.shop|=options.stages.opted;
+    if(measure)try{stopRanges=measure(path,active,canSend,"button-bins-v2")}catch{}
+    expiry=setTimeout(()=>end(false),ttl);
+  }
+  document.addEventListener("visibilitychange",visibility,{passive:true});
+  document.addEventListener("m13:page",onPage);
+  window.addEventListener("pagehide",()=>{leaving=true;stopRanges?.();stopRanges=null;flush();paused=true},{passive:true});
+  window.addEventListener("pageshow",e=>{
+    if(!e.persisted||ended)return;
+    paused=false;leaving=false;
+    if(!canSend()){end(true);return}
+    visibleSince=document.hidden?null:performance.now();shop?.schedule();start();
+  },{passive:true});
+  start();
+  if(!has(b.sessions))document.addEventListener("visibilitychange",start,{passive:true});
+  return {count,shopping,render};
+}
+
+// Compatibility while a previous public Worker is handing off pages.
 export function openingOptIn(api,lane,path,b,create,options,connect,measure){
   let shop,stopRanges,shelfReached=false;
   const maxItems=options?.products?.length||0;
@@ -556,7 +745,7 @@ const style=`
 #intro-choice label input{appearance:auto;accent-color:#d91934;flex:0 0 20px;width:20px;height:20px;margin:0}
 #intro-choice :focus-visible{outline:3px solid #59a7ff;outline-offset:2px}
 `;
-export function instrumentOpening(view,lane,path,bits,options){
+export function instrumentOpening(view,lane,path,bits,options,mode="v1"){
   // The uninstrumented markup is the fallback if a reviewed hook changes.
   const hooks=[
     ["const item=card;","api.openingStats?.('skip');"],
@@ -573,9 +762,13 @@ export function instrumentOpening(view,lane,path,bits,options){
     const qa='if(new URLSearchParams(location.search).get("qa")==="1")q.set("qa","1");';
     base=base.replace(qa,()=>qa+'if(new URLSearchParams(location.search).get("introQA")==="1")q.set("introQA","1");');
   }
+  const init=mode==="v1"?openingOptIn:pageCounts;
+  const basic=mode==="page-basic";
+  const settings=basic?{...options,flow:null,basic:true}:options;
+  const ranges=basic?"null":String(buttonRanges);
   const client=`api=>{
     let opt;
-    try{opt=(${openingOptIn})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(options)},${shopSignals},${buttonRanges})}catch{}
+    try{opt=(${init})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(settings)},${shopSignals},${ranges})}catch{}
     const core=(${base})({...api,openingStats:opt?.count,shopSignal:opt?.shopping});
     return {...core,openingStats:opt?.count,shopSignal:opt?.shopping,mountHeader(...args){
       core.mountHeader(...args);try{opt?.render()}catch{}

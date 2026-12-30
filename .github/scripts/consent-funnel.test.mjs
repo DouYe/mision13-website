@@ -74,7 +74,7 @@ test("the edge excludes QA markers, bots, opt-outs, prefetched pages, identity h
     [{Cookie:"__Host-m13-debug=on"},false],[{DNT:"1"},false],[{"Sec-GPC":"1"},false],[{"User-Agent":"ExampleBot"},false]]){
     for(const uri of ["/","/index.html","/catalog/"]){
       let flag;
-      await site.fetch(new Request(origin+uri,{headers:{"User-Agent":"Mozilla/5.0",...headers}}),
+      await site.fetch(Object.assign(new Request(origin+uri,{headers:{"User-Agent":"Mozilla/5.0",...headers}}),{cf:{country:"US"}}),
         {STOREFRONT:{fetch(r){flag=r.headers.has("X-M13-Opening");return new Response("ok")}}},{});
       assert.equal(flag,expected);
     }

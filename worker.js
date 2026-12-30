@@ -279,7 +279,7 @@ async function fulfillmentTest(req,env,url) {
   return new Response(req.method==="HEAD"?null:body,{status:authorized?200:403,headers:pageHeaders});
 }
 
-// A narrow optional endpoint. Filter before using the service binding. Neither
+// A narrow counts endpoint. Filter before using the service binding. Neither
 // browser headers nor account context are forwarded with anonymous count deltas.
 function eligibleOpening(req){
   const h=req.headers,ua=h.get("User-Agent")||"";
@@ -289,12 +289,20 @@ function eligibleOpening(req){
     !/bot|spider|crawl|preview|headless|facebookexternalhit|whatsapp|curl|wget|lighthouse|synthetic|monitor|pagespeed|MISI[OÓ]N13-QA|^node$|playwright|selenium|python-requests/i.test(ua)&&
     !["purpose","sec-purpose","x-purpose"].some(k=>/prefetch|prerender|preview/i.test(h.get(k)||""));
 }
+// Choose only from Cloudflare's edge metadata. Language, URL, currency and
+// client headers must never be able to select the broader measurement mode.
+function pageScope(req){
+  const cc=country(req);
+  if(["US","MX","CL","PE"].includes(cc))return "page-buttons";
+  return cc==="ES"?"page-basic":"";
+}
 async function openingCounts(req,url,env){
   if(!env.STOREFRONT||!HOSTS.has(url.host)||url.protocol!=="https:"||url.search||req.method!=="POST")return reply(404);
-  const h=req.headers;
+  const h=req.headers,kind=h.get("X-M13-Opening"),mode=pageScope(req);
+  if((kind==="page-counts-v1"&&!mode)||(kind==="button-bins-v2"&&mode!=="page-buttons"))return reply(403);
   if(h.get("Origin")!==url.origin||h.get("Sec-Fetch-Site")!=="same-origin"||
     !eligibleOpening(req)||h.has("Cookie")||h.has("Authorization")||h.has("Content-Encoding")||
-    h.has("Referer")||h.get("Content-Type")!=="application/json"||!["opt-in-v3","button-ranges-v1"].includes(h.get("X-M13-Opening")))return reply(403);
+    h.has("Referer")||h.get("Content-Type")!=="application/json"||!["opt-in-v3","button-ranges-v1","page-counts-v1","button-bins-v2"].includes(kind))return reply(403);
   if(!/^[1-9]\d{0,2}$/.test(h.get("Content-Length")||"")||Number(h.get("Content-Length"))>192)return reply(413);
   try{
     if(!req.body)return reply(400);
@@ -309,6 +317,7 @@ async function openingCounts(req,url,env){
     if(n!==body.length)return reply(400);
     const headers={"X-M13-Shop-Edition":RELEASED_SHOP,"X-M13-Opening":h.get("X-M13-Opening"),
       "Content-Type":"application/json","Content-Length":String(body.byteLength)};
+    if(kind==="page-counts-v1"||kind==="button-bins-v2")headers["X-M13-Count-Scope"]=mode;
     const target=new URL(url.pathname,"https://m13-storefront.internal");
     const result=await env.STOREFRONT.fetch(new Request(target,{method:"POST",headers,body,redirect:"manual"}));
     if(url.pathname==="/api/opening-counts-qa"&&result.status===204){
@@ -349,8 +358,8 @@ export default {
       // Select the released shop on the service binding only. The browser
       // cannot request another edition, preview identity or unpublished pages.
       const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req),"X-M13-Shop-Edition":RELEASED_SHOP});
-      if(["/","/index.html"].includes(p)&&req.method==="GET"&&url.protocol==="https:"&&eligibleOpening(req))
-        headers.set("X-M13-Opening","v1");
+      if(["/","/index.html"].includes(p)&&req.method==="GET"&&url.protocol==="https:"&&eligibleOpening(req)&&pageScope(req))
+        headers.set("X-M13-Opening",pageScope(req));
       const r=await env.STOREFRONT.fetch(new Request(target,{method:req.method,headers,redirect:"manual"}));
       if(["/","/index.html","/catalog/"].includes(url.pathname)&&req.method==="GET"&&r.headers.get("Content-Type")?.includes("text/html")){
         return new Response((await r.text()).replaceAll("/assets/","/shop-assets/"),{status:r.status,headers:r.headers});

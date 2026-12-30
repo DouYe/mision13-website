@@ -1916,14 +1916,14 @@ test("Released bag validates selections on the bound service and rejects unknown
   assert.notEqual((await send(bag,edition)).status,200);
 });
 
-test("public shop and service use one v3 consent gate and distinct adult shop and QA lanes",async()=>{
+test("public shop uses anonymous totals with separate QA and supports earlier consented pages",async()=>{
   const {disposableDB}=await import("./preview-sqlite.mjs");
   const {default:brand}=await import("../../worker.js");
   const {openingSummary}=await import("../../_preview_src/opening-counts.mjs");
   const db=disposableDB(),inner={OPENING_DB:db};
   const env={STOREFRONT:{fetch:r=>canonicalWorker.fetch(r,inner,{})}};
-  const get=async(path="",headers={})=>brand.fetch(new Request("https://mision13.com/"+path,
-    {headers:{"User-Agent":"Mozilla/5.0",...headers}}),env,{});
+  const get=async(path="",headers={})=>brand.fetch(Object.assign(new Request("https://mision13.com/"+path,
+    {headers:{"User-Agent":"Mozilla/5.0",...headers}}),{cf:{country:"MX"}}),env,{});
   try{
     for(const [uri,headers,expected] of [
       ["?lang=es&currency=MXN",{},"/api/opening-counts"],["catalog/?lang=en&currency=USD",{},"/api/opening-counts"],
@@ -1934,7 +1934,8 @@ test("public shop and service use one v3 consent gate and distinct adult shop an
       assert.equal(page.status,200,uri);
       const body=await page.text();
       if(!expected){assert.ok(!body.includes("intro-choice"),uri);continue}
-      assert.ok(body.includes('"'+expected+'"')&&body.includes("m13-intro-v3-")&&body.includes("opt-in-v3"),uri);
+      assert.ok(body.includes('"'+expected+'"')&&body.includes("page-counts-v1")&&body.includes("button-bins-v2")&&
+        !body.includes("m13-intro-v3-")&&!body.includes("opt-in-v3"),uri);
       assert.ok(page.headers.get("Content-Security-Policy").includes("connect-src 'self'"));
       assert.ok(body.includes("new-kit-")&&body.includes('api.shopSignal("configured"')&&body.includes('resultSignal("ready")'));
       for(const block of body.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);

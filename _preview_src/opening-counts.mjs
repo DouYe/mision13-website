@@ -1,4 +1,4 @@
-// Separate optional counters. No raw touches, persistent visitor key,
+// Separate anonymous shop counters. No raw touches, persistent visitor key,
 // customer identifiers or join with the customer or order database.
 import {instrumentOpening} from "./opening-client.mjs";
 import {receiveReason,purchaseQuestion,reasonSummary} from "./back-question.mjs";
@@ -18,6 +18,60 @@ export function previewReport(env){
 
 const minute=60000,dayMs=1440*minute,packetMs=10*minute;
 const limits=Object.freeze({shop:2500,qa:180,lab:180});
+
+// Independent aggregate series. Old opt-in cohorts must never be added to
+// these page counts. The edge sends a scope, never a visitor or country.
+const pageLimits=Object.freeze({pages:3700,basic:450,pageQA:100,pageLab:100,basicQA:40,basicLab:40});
+const isPublic=lane=>lane==="shop"||lane==="pages"||lane==="basic";
+const isBasic=lane=>lane.startsWith("basic");
+function regionalMode(req){
+  const cc=req.cf?.country;
+  if(["US","MX","CL","PE"].includes(cc))return "page-buttons";
+  return cc==="ES"?"page-basic":"";
+}
+function pageChannel(lane,mode){
+  if(mode==="page-basic")return lane==="shop"?"basic":lane==="qa"?"basicQA":"basicLab";
+  if(mode==="page-buttons")return lane==="shop"?"pages":lane==="qa"?"pageQA":"pageLab";
+  return "";
+}
+function decodePage(input,lane){
+  if(!Array.isArray(input)||input.length!==4)return null;
+  const [mask,shop,flow,items]=input;
+  const packet={v:4,mask,shop,flow,items};
+  if(!bounded(mask,fields)||!bounded(flow,handoffs)||!validShopping(packet))return null;
+  if(isBasic(lane)&&(items.length||flow||shop>=options.stages.english))return null;
+  if(duration.filter(k=>mask&bits[k]).length!==Number(!!(mask&bits.assembled)))return null;
+  if(!!(mask&bits.sessions)!==!!(shop&options.stages.opted))return null;
+  return packet;
+}
+// Each request is already composed of deltas. All updates see the same daily
+// budget inside D1's transaction. The last write advances that budget. No
+// request row, nonce, timestamp or event stream is persisted for these counts.
+async function receivePage(input,db,lane,now){
+  const packet=decodePage(input,lane);
+  if(!packet)return response(400);
+  const day=Math.floor(now/dayMs),cap=pageLimits[lane];
+  const add=(table,columns,mask,product=0,daily=false)=>{
+    const keys=["cohort","lane",...(product?["product"]:[])];
+    const names=[...columns,...(daily?["batches"]:[])];
+    const values=[day,lane,...(product?[product]:[]),...columns.map((_,i)=>(mask>>>i)&1),...(daily?[1]:[])];
+    return db.prepare(`INSERT INTO ${table}(${[...keys,...names].join(",")})
+      SELECT ${values.map(()=>"?").join(",")}
+      WHERE COALESCE((SELECT batches FROM opening_daily WHERE lane=? AND cohort=?),0)<?
+      ON CONFLICT(${keys.join(",")}) DO UPDATE SET ${names.map(k=>k+"="+k+"+excluded."+k).join(",")}`)
+      .bind(...values,lane,day,cap);
+  };
+  try{
+    await prepare(db);
+    const result=await db.batch([...prune(db,now),
+      ...(packet.shop?[add("opening_funnel",stages,packet.shop)]:[]),
+      ...(packet.flow?[add("opening_handoffs",handoffs,packet.flow)]:[]),
+      ...packet.items.map(([id,flags])=>add("opening_products",perProduct,flags,id)),
+      add("opening_daily",fields,packet.mask,0,true)]);
+    return countReply(lane,result.at(-1)?.meta?.changes);
+  }catch{return response(503)}
+}
+
 export const fields=Object.freeze([
   "sessions","viewed","engaged","quarter","half","thirdQuarter","endTrack","assembled",
   "backscroll","replay","shopJump","productVisible","detail","added","detailAdd","completedAdd",
@@ -92,7 +146,7 @@ function shoppingQueries(db,packet,lane,stamp){
 }
 const bounded=(n,names)=>Number.isSafeInteger(n)&&n>=0&&n<2**names.length;
 function validShopping(x){
-  if(!bounded(x.shop,stages)||!Array.isArray(x.items)||x.items.length>(x.v===3?4:5)||
+  if(!bounded(x.shop,stages)||!Array.isArray(x.items)||x.items.length>(x.v===4?8:x.v===3?4:5)||
     x.v===3&&!bounded(x.flow,handoffs)||!(x.mask||x.shop||x.flow||x.items.length))return false;
   let prev=0;
   for(const pair of x.items){
@@ -117,7 +171,7 @@ async function shopTotals(db,today){
   return (lane,days)=>{
     const within=r=>r.lane===lane&&r.cohort>today-days;
     const steps={...roll(stagesByDay.results.filter(within),stages),...roll(flow.results.filter(within),handoffs)};
-    if(lane==="shop"&&steps.opted<10)return {steps:null,items:[]};
+    if(isPublic(lane)&&steps.opted<10)return {steps:null,items:[]};
     const grouped=new Map();
     for(const row of items.results){
       if(!within(row)||!products[row.product-1])continue;
@@ -125,7 +179,7 @@ async function shopTotals(db,today){
       grouped.get(row.product).push(row);
     }
     const list=Array.from(grouped,([code,rows])=>({code,...roll(rows,perProduct)}))
-      .filter(item=>lane!=="shop"||item.reach>=10)
+      .filter(item=>!isPublic(lane)||item.reach>=10)
       .sort((a,b)=>b.addSku-a.addSku||b.impression-a.impression||a.code-b.code);
     return {steps,items:list};
   };
@@ -133,7 +187,7 @@ async function shopTotals(db,today){
 
 // No time, item, browser, account, nonce or session key. Each row is one
 // day's marginal distribution for one axis in just one environment.
-const rangeLimits={shop:500,qa:40,lab:40};
+const rangeLimits={shop:500,qa:40,lab:40,pages:500,pageQA:40,pageLab:40};
 const schema=[
   `CREATE TABLE IF NOT EXISTS opening_buttons(
     cohort INTEGER NOT NULL,lane TEXT NOT NULL,axis INTEGER NOT NULL,
@@ -161,13 +215,14 @@ export function openingPage(view,req,env,preview=false,prefix=""){
   if(!enabled(env)||!view?.setup?.canonical||view.setup.owner||req.method!=="GET")return view;
   const url=new URL(req.url),params=url.searchParams;
   const qa=params.get("qa")==="1"&&params.get("introQA")==="1";
-  if(preview?!qa:req.headers.get("X-M13-Opening")!=="v1")return view;
-  if(!qa&&[...params.keys()].some(k=>/^(?:qa|introQA|debug|surveyQA|m13_stats|staff|test|preview|design|owner)$/i.test(k)))return view;
+  const mode=preview?regionalMode(req)||"v1":req.headers.get("X-M13-Opening");
+  if(preview?!qa:!["v1","page-buttons","page-basic"].includes(mode))return view;
+  if(!qa&&[...params.keys()].some(k=>/^(?:qa|introQA|debug|surveyQA|m13_stats|staff|test|preview|design|owner|measure|experiment|trial)$/i.test(k)))return view;
   if(params.has("page")&&!["shop","arrivals"].includes(params.get("page")))return view;
   if(preview&&blocked(req))return view;
   const lane=preview?"lab":qa?"qa":"shop";
   const path=preview?prefix+"/try/opening-counts":"/api/opening-counts"+(qa?"-qa":"");
-  return instrumentOpening(view,lane,path,bits,options);
+  return instrumentOpening(view,lane,path,bits,options,mode);
 }
 function blocked(req){
   const h=req.headers,ua=h.get("User-Agent")||"";
@@ -293,7 +348,7 @@ export async function openingCheck(req,env){
       "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
 }
 function countReply(lane,changed){
-  return response(204,lane==="shop"?{}:{"X-M13-Counted":String(Number(changed>0))});
+  return response(204,isPublic(lane)?{}:{"X-M13-Counted":String(Number(changed>0))});
 }
 
 async function receiveRanges(values,db,lane,now){
@@ -321,7 +376,7 @@ export async function receiveOpening(req,env,lane,now=Date.now()){
   if(!enabled(env)||!Object.hasOwn(limits,lane))return response(404);
   const url=new URL(req.url),h=req.headers;
   if(req.method!=="POST"||url.search||h.has("Cookie")||h.has("Authorization")||h.has("Referer")||
-    h.get("Content-Type")!=="application/json"||!["opt-in-v1","opt-in-v2","opt-in-v3","button-ranges-v1"].includes(h.get("X-M13-Opening"))||
+    h.get("Content-Type")!=="application/json"||!["opt-in-v1","opt-in-v2","opt-in-v3","button-ranges-v1","page-counts-v1","button-bins-v2"].includes(h.get("X-M13-Opening"))||
     h.has("Content-Encoding"))return response(403);
   // The other lanes can only arrive through the origin-checked public service binding.
   if(lane==="lab"&&(h.get("Origin")!==url.origin||h.get("Sec-Fetch-Site")!=="same-origin"||blocked(req)))return response(403);
@@ -334,6 +389,16 @@ export async function receiveOpening(req,env,lane,now=Date.now()){
     packet=JSON.parse(text);
     if(text!==JSON.stringify(packet))return response(400);
   }catch{return response(400)}
+  const kind=h.get("X-M13-Opening");
+  if(kind==="page-counts-v1"||kind==="button-bins-v2"){
+    if(lane!=="lab"&&h.get("X-M13-Shop-Edition")!=="shelves-2")return response(403);
+    const mode=lane==="lab"?regionalMode(req):h.get("X-M13-Count-Scope");
+    const dest=pageChannel(lane,mode);
+    if(!dest||kind==="button-bins-v2"&&mode!=="page-buttons")return response(403);
+    if(kind==="button-bins-v2")return receiveRanges(packet,env.OPENING_DB,dest,now);
+    if(JSON.stringify(packet).length>160)return response(413);
+    return receivePage(packet,env.OPENING_DB,dest,now);
+  }
   if(h.get("X-M13-Opening")==="button-ranges-v1"){
     if(lane!=="lab"&&h.get("X-M13-Shop-Edition")!=="shelves-2")return response(403);
     return receiveRanges(packet,env.OPENING_DB,lane,now);
@@ -362,16 +427,19 @@ export async function openingSummary(env,now=Date.now()){
     WHERE cohort BETWEEN ? AND ? ORDER BY cohort DESC`).bind(today-29,today).all();
   const shopping=await shopTotals(db,today);
   const ranges=await db.prepare("SELECT * FROM opening_buttons WHERE cohort BETWEEN ? AND ?").bind(today-29,today).all();
-  return Object.keys(limits).flatMap(lane=>[1,7,30].map(days=>{
+  const allLimits={...limits,...pageLimits};
+  const channels=Object.keys(allLimits).filter(lane=>Object.hasOwn(limits,lane)||
+    results.some(row=>row.lane===lane)||ranges.results.some(row=>row.lane===lane));
+  return channels.flatMap(lane=>[1,7,30].map(days=>{
     const selected=results.filter(row=>row.lane===lane&&row.cohort>today-days);
     const totals=Object.fromEntries(fields.map(f=>[f,selected.reduce((n,r)=>n+r[f],0)]));
     const buttons=[0,1].map(axis=>{
       const groups=ranges.results.filter(r=>r.lane===lane&&r.axis===axis&&r.cohort>today-days);
       const counts=roll(groups,["batches","unknown","small","medium","large"]);
-      if(!counts.batches||lane==="shop"&&counts.batches<10)return null;
+      if(!counts.batches||isPublic(lane)&&counts.batches<10)return null;
       return {...counts,capped:groups.some(r=>r.batches>=rangeLimits[lane])};
     });
-    return {lane,days,buttons,...shopping(lane,days),capped:selected.some(r=>r.batches>=limits[lane]),counts:lane==="shop"&&totals.sessions<10?null:totals};
+    return {lane,days,buttons,...shopping(lane,days),capped:selected.some(r=>r.batches>=allLimits[lane]),counts:isPublic(lane)&&totals.sessions<10?null:totals};
   }));
 }
 
@@ -408,24 +476,26 @@ const funnelRows=[
   ["英语","english","opted"],["西班牙语","spanish","opted"],["美元","usd","opted"],["墨西哥比索","mxn","opted"],
   ["其他币种","otherMarket","opted"],["窄屏","phone","opted"],["中屏","tablet","opted"],["大屏","desktop","opted"]
 ];
-function shopReport(steps,items){
+function shopReport(steps,items,page=false,basic=false){
   if(!steps)return "";
   const percent=(n,total)=>total>=n&&total>0?(100*n/total).toFixed(1)+"%":n>total?"数据不齐":"—";
   const head=[["曝光","impression"],["可售","available"],["不可售","held"],["详情","opened"],["选择","chosen"],
     ["收藏","saved"],["取消收藏","unsaved"],["加购","addSku"],["加量","increaseSku"],["减量","decreaseSku"],["移除","removeLine"],
     ["点击结账","atCheckout"]];
+  const label=page?"页面":"会话";
+  const measures=basic?funnelRows.filter(([,key])=>stages.includes(key)&&options.stages[key]<options.stages.english):funnelRows;
   const detail=items?.length?`<div class="wide" tabindex="0" role="region" aria-label="按商品与款色统计"><table>
     <thead><tr><th>商品及款色</th>${head.map(([k])=>"<th>"+k+"</th>").join("")}<th>曝光后加购</th><th>详情后加购</th><th>加购后结账</th></tr></thead>
     <tbody>${items.map(r=>`<tr><th scope="row">${products[r.code-1].slice(4).replace("~"," · ")}</th>${head.map(([,k])=>"<td>"+r[k]+"</td>").join("")}
       <td>${percent(r.lookThenAdd,r.impression)}</td><td>${percent(r.detailThenAdd,r.opened)}</td><td>${percent(r.addThenCheckout,r.addSku)}</td></tr>`).join("")}</tbody></table></div>`:"<p>当前没有可显示的款色。</p>";
   return `<h2>购物行为</h2>
-    <p>加购后暂未点击结账的会话约 ${Math.max(0,steps.addedItem-steps.afterAddCheckout)} 次。近期会话可能还在浏览。普通购物袋只计点击。自选购物袋在跳转前核对链接，同一会话可能先遇到阻碍再成功。链接就绪不代表页面加载或完成付款，收款和退款以 Shopify 为准。</p>
-    <table><thead><tr><th>行为</th><th>会话 / 分母</th><th>占比</th></tr></thead><tbody>${funnelRows.map(([label,key,den])=>
-      `<tr><th scope="row">${label}</th><td>${steps[key]}${den?" / "+steps[den]:""}</td><td>${den?percent(steps[key],steps[den]):"—"}</td></tr>`).join("")}</tbody></table>
-    <h2>款色表现</h2><p>可横向滑动。每款每项每次参与最多一次。曝光需商品卡至少一半可见且持续 0.8 秒。可售性按曝光当时的购买资格统计，不代表实时库存。自选组合仅按款式或件数统计。详情和结账可以来自其他入口，转化比例只计同款先后发生的两步。正式站单款少于 10 次参与时隐藏。</p>${detail}`;
+    <p>加购后暂未点击结账的${label}约 ${Math.max(0,steps.addedItem-steps.afterAddCheckout)} 次。顾客可能还在浏览。${basic?"本组只计汇总操作。":"普通购物袋只计点击，自选购物袋另计链接就绪与阻碍。"}收款和退款以 Shopify 为准。</p>
+    <table><thead><tr><th>行为</th><th>${label} / 分母</th><th>占比</th></tr></thead><tbody>${measures.map(([title,key,den])=>
+      `<tr><th scope="row">${page&&key==="opted"?"购物页面加载":title}</th><td>${steps[key]}${den?" / "+steps[den]:""}</td><td>${den?percent(steps[key],steps[den]):"—"}</td></tr>`).join("")}</tbody></table>
+    ${basic?"":`<h2>款色表现</h2><p>可横向滑动。每款每项每个${label}最多一次。曝光需商品卡至少一半可见且持续 0.8 秒。可售性按曝光当时的购买资格统计，不代表实时库存。自选组合仅按款式或件数统计。详情和结账可以来自其他入口，转化比例只计同款先后发生的两步。正式站单款少于 10 次触达时隐藏。</p>${detail}`}`;
 }
 
-function buttonReport(buttons){
+function buttonReport(buttons,page=false){
   if(!buttons?.some(Boolean))return "";
   const content=buttons.map((r,i)=>{
     if(!r)return "";
@@ -433,18 +503,22 @@ function buttonReport(buttons){
     const rate=x=>n?(100*x/n).toFixed(1)+"%":"—";
     return `<tr><th scope="row">${i?"高":"宽"}${r.capped?"（已限量）":""}</th><td>${n}</td><td>${rate(r.small)}</td><td>${rate(r.medium)}</td><td>${rate(r.large)}</td><td>${r.unknown}</td></tr>`;
   }).join("");
-  return `<h2>商品按钮触点范围</h2><p>仅限额外同意的成年人。每次取 4 次触碰，只统计随机选取的宽或高。以下为 CSS 像素范围在有效触碰中的占比，默认值和无读数另列。按接收日汇总，和上面的购物记录分开。每一维不足 10 组时隐藏正式站数据。</p>
+  return `<h2>商品按钮触点范围</h2><p>${page?"每个符合条件的页面最多一组，进入结账前不足四次的触碰不入统计。":"旧版仅限额外同意的成年人。"}每组 4 次触碰，只统计随机选取的宽或高。以下为 CSS 像素范围在有效触碰中的占比，默认值和无读数另列。按接收日汇总，和上面的购物记录分开。每一维不足 10 组时隐藏正式站数据。</p>
     <div class="wide" tabindex="0"><table><thead><tr><th>维度</th><th>有效触碰</th><th>小于 8</th><th>8 至不足 16</th><th>16 及以上</th><th>无读数</th></tr></thead><tbody>${content}</tbody></table></div>`;
 }
 export function renderReport(summaries,answers=""){
-  const name={lab:"预览测试",qa:"正式站测试",shop:"正式站 · 自愿参与"};
-  const body=summaries.map(({lane,days,counts,capped,steps,items,buttons})=>{
+  const name={pages:"正式站 · 匿名页面",basic:"正式站 · 基础页面",pageQA:"正式站测试 · 匿名页面",pageLab:"预览测试 · 匿名页面",
+    basicQA:"正式站测试 · 基础页面",basicLab:"预览测试 · 基础页面",lab:"旧版预览测试",qa:"旧版正式站测试",shop:"旧版正式站 · 自愿参与"};
+  const order=Object.keys(name);
+  const current=summaries.some(row=>row.lane==="pages");
+  const body=[...summaries].sort((a,b)=>order.indexOf(a.lane)-order.indexOf(b.lane)||a.days-b.days).map(({lane,days,counts,capped,steps,items,buttons})=>{
     const title=name[lane]+" · "+(days===1?"今天":"近 "+days+" 天");
-    const table=counts?`<table><thead><tr><th>步骤</th><th>会话 / 分母</th><th>比率</th></tr></thead><tbody>${rows.map(([label,key,den])=>{
+    const page=Object.hasOwn(pageLimits,lane),unit=page?"页面":"会话";
+    const table=counts?`<table><thead><tr><th>步骤</th><th>${unit} / 分母</th><th>比率</th></tr></thead><tbody>${rows.map(([label,key,den])=>{
       const n=counts[key],total=counts[den],valid=total>0&&n<=total;
-      return `<tr><th scope="row">${label}</th><td>${n}${den?" / "+total:""}</td><td>${valid?(n/total*100).toFixed(1)+"%":total&&n>total?"数据不齐":"—"}</td></tr>`;
-    }).join("")}</tbody></table>`:"<p>当前时段少于 10 次自愿参与，暂不显示。</p>";
-    return `<details${days===1?" open":""}><summary>${title}</summary>${capped?"<p>达到计数上限，数据不完整。</p>":""}${table}${counts?shopReport(steps,items):""}${buttonReport(buttons)}</details>`;
+      return `<tr><th scope="row">${page&&key==="sessions"?"页面加载":label}</th><td>${n}${den?" / "+total:""}</td><td>${valid?(n/total*100).toFixed(1)+"%":total&&n>total?"数据不齐":"—"}</td></tr>`;
+    }).join("")}</tbody></table>`:`<p>当前时段少于 10 次${page?"页面加载":"自愿参与"}，暂不显示。</p>`;
+    return `<details${days===1&&(isPublic(lane)&&page||!current&&!page)?" open":""}><summary>${title}</summary>${capped?"<p>达到计数上限，数据不完整。</p>":""}${table}${counts?shopReport(steps,items,page,isBasic(lane)):""}${buttonReport(buttons,page)}</details>`;
   }).join("");
   return new Response(`<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>MISIÓN13 · 开场表现</title><style>
@@ -455,8 +529,10 @@ export function renderReport(summaries,answers=""){
     summary{cursor:pointer;font-weight:750;line-height:2.7}table{width:100%;border-collapse:collapse;font-size:clamp(12px,3.5vw,15px);font-variant-numeric:tabular-nums}
     td,th{padding:8px 2px;border-top:1px solid #35363b;text-align:right}td,thead th{white-space:nowrap}tr>:first-child{text-align:left;font-weight:500}td:last-child{color:#a4ebca}
     </style><b>MISIÓN13</b><h1>开场动画与购物表现</h1>
-    <p>按参与开始日统计，UTC 含今天。只包含主动加入的 30 分钟标签页会话，同一步最多计一次。参与者会重看开场，不能代表全站访客。测试完全分列。</p>
-    <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p><p><a style="color:#ff9ba4" href="opening-check">计数自检</a> · 仅使用隔离样本</p>${answers}${body}</html>`,{
+    <p>按 UTC 收到日期统计，含今天。新版从首次打开商店计数，刷新会另计，同一页内每项最多一次，最长 30 分钟。数字表示页面次数，不代表独立访客。拒绝跟踪和测试流量排除。跨日、退出或网络中断可能影响比率。</p>
+    <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p><p><a style="color:#ff9ba4" href="opening-check">计数自检</a> · 仅使用隔离样本</p>
+    <p>匿名页面包括美国、墨西哥、秘鲁和智利。西班牙单列基础页面，不记录触点或单款数据。旧版需主动重播，和新版分开统计。</p>
+    ${current?"":"<p>正式站匿名页面尚无可展示的汇总。</p>"}${body}${answers}</html>`,{
     headers:{"Cache-Control":"no-store, private","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",
       "X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"DENY",
       "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
