@@ -19,6 +19,58 @@ export function characterRows(p,limit){
   }));
 }
 
+// Merchandising only. Each photograph keeps its original product + choice,
+// including the separate 14 cm listing. Never combine stock or cart lines.
+export function sorcererEditions(pool,limit,tr){
+  const title=tr("Infinity Sorcerer","Hechicero Infinito");
+  const styles={
+    grey:tr("Gray pants · Blindfold","Pantalón gris · Venda"),
+    black:tr("Black · Glasses & red arc","Negro · Gafas y arco rojo"),
+    black1:tr("Black · Blindfold","Negro · Venda"),
+    split:tr("Gray pants · Blue arc","Pantalón gris · Arco azul"),
+    original:tr("Black · Red spiral","Negro · Espiral roja")
+  };
+  const rows=[];
+  for(const id of ["new-ref-02","new-ref-01"]){
+    const p=pool.find(x=>x.id===id&&x.type==="anime"&&!x.separateTab&&!x.conceptOnly&&x.group!=="drafts");
+    if(!p)continue;
+    const base=id==="new-ref-01";
+    if(base?p.choices.length:!p.formatChoice)continue;
+    for(const c of base?[{code:"",photo:p.photo}]:p.choices){
+      const style=base?"original":c.code;
+      if(!Object.hasOwn(styles,style)||!c.photo||!(limit(p,c.code)>0))continue;
+      rows.push({p,code:c.code,id:p.id+(base?"":"~"+c.code),photo:c.photo,label:styles[style],title});
+    }
+  }
+  return rows;
+}
+
+// One clock beside the price for offers with the same deadline. A different
+// deadline retains its own row clock. The store's existing timer drives both.
+export function detailClock(panel,tr,now){
+  const box=panel.querySelector(".inner.product .price-wrap");
+  const price=box?.querySelector(".final-frame");
+  const times=Array.from(box?.querySelectorAll(".ct-row:not(.ct-email) time[data-end]")||[]);
+  if(!price||!times.length)return;
+  const ends=times.map(el=>Date.parse(el.dataset.end));
+  if(ends.some(t=>!Number.isFinite(t)||t<=now))return;
+  const deadline=Math.min(...ends),clock=times[ends.indexOf(deadline)];
+  const distinct=new Set(ends).size;
+  const bar=document.createElement("div");
+  bar.className="offer-expiry";
+  bar.textContent=distinct===1?tr("Sale ends in","La oferta termina en"):tr("Next offer ends in","La próxima oferta termina en");
+  for(const [i,el] of times.entries())if(ends[i]===deadline){
+    el.parentElement.classList.add("shared-end");
+    el.remove();
+  }
+  clock.className="sale-clock";
+  clock.dateTime=clock.dataset.end;
+  clock.setAttribute("role","timer");
+  bar.append(clock);
+  box.prepend(price,bar);
+  box.classList.add("timed-price");
+}
+
 export function adaptSelection(start){
   const anchor='if(filter==="saved")return renderSaved(p,i);';
   const cardName="<small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+label+'";
@@ -29,26 +81,46 @@ export function adaptSelection(start){
     // Use the existing option-specific photograph, quote, wish and add logic.
     [anchor,anchor+`
       if(!ext?.isDebug?.()&&p.type==="anime"){
+        const familyRows=editions(subset);
         const rows=(${characterRows})(p,lineLimit);
+        const distinct=rows?.filter(r=>!familyRows.some(v=>v.id===r.id));
+        if(familyRows.some(v=>v.p===p)){
+          const here=familyRows[0].p===p;
+          const head=familyRows.find(v=>v.id===lastEdition)||familyRows[0];
+          const grouped=here?renderSaved({...head,choose:false,groupSize:familyRows.length,
+            character:{label:{[l]:head.title+" · "+head.label}}},i):"";
+          return grouped+(distinct||[]).map((row,j)=>renderSaved(row,i+j+1)).join("");
+        }
         if(rows)return rows.map((row,j)=>renderSaved(row,i+j)).join("");
       }`],
-    ["const {p,code,id,choose}=row;",`const {p,code,id,choose,character}=row;
+    ["const {p,code,id,choose}=row;",`const {p,code,id,choose,character,groupSize}=row;
       const parts=character?.label[l].split(" · ");
-      const edition=character?parts.slice(1).join(" · "):"";
-      const readable=character?parts[0]:p.title[l];`],
+      const edition=groupSize?(groupSize===1?row.label:groupSize+tr(" styles"," estilos"))+" · 14 cm":character?parts.slice(1).join(" · "):"";
+      const readable=character?parts[0]:p&&(styleOf(p,code)?.title||p.title[l]);`],
     ["const open='data-detail=\"'+p.id+'\" data-open-choice=\"'+id+'\"';",
      `const open='data-detail="'+p.id+'" '+(character?'data-edition':'data-open-choice')+'="'+id+'"';`],
     ["return '<article data-saved-item=",`return '<article '+(character?'id="'+p.id+'--'+code+'" data-character="'+code+'" ':'')+'data-saved-item=`],
+    ['const call=buyable?',`const call=groupSize?'<button type="button" class="cta wide" '+open+' aria-label="'+tr("Choose style","Elige estilo")+' · '+readable+'">'+tr("Choose style","Elige estilo")+'</button>':buyable?`],
     [cardName,`<small>'+(character?tr("Collector series","Serie coleccionista"):p.tag[l])+'</small><strong>'+readable+'</strong><span>'+(edition||label)+'`],
     ['if(a.slide!==undefined&&selected){','if(a.slide!==undefined&&selected&&dialog.open&&dialog.contains(el)){'],
     ['photoTag(pictures[activeImage],p.title[l],true)','photoTag(pictures[activeImage],singleEdition(p)?option.label[l]:p.title[l],true)'],
-    [pressed,`if(a.edition){
+    [pressed,`if(a.styleKey){
+        const next=editions(items).find(v=>v.id===a.styleKey);
+        if(!next||!dialog.open||!el.closest(".sorcerer-styles")||!selected||!styleOf(selected))return;
+        const pos=dialog.scrollTop;
+        if(next.code)sizes.set(next.p.id,next.code);
+        lastEdition=next.id;activeImage=0;
+        detail(next.p,false);list();dialog.scrollTop=pos;
+        panel.querySelector('.sorcerer-styles [aria-pressed="true"]')?.focus({preventScroll:true});
+        return;
+      }
+      if(a.edition){
         const row=readSaved(a.edition);
-        if(!row?.p||row.p.id!==a.detail||!choice(row.p,row.code))return;
+        if(!row?.p||row.p.id!==a.detail||row.choose||row.code&&!choice(row.p,row.code))return;
         const {p,code}=row;
         if(!lineLimit(p,code)){recoverOption(p,code);return}
         opener=row.id;
-        sizes.set(p.id,code);
+        if(code)sizes.set(p.id,code);
         detail(p);return;
       }
       if(a.rosterFinish&&a.detail===built?.id&&choice(built,a.rosterFinish)){
@@ -57,17 +129,40 @@ export function adaptSelection(start){
         sizes.set(built.id,a.rosterFinish);
       }
       ${pressed}`],
-    [focus,`if(opener?.includes("~"))document.querySelector('button.card[data-edition="'+opener+'"]')?.focus({preventScroll:true});
+    [focus,`if(opener&&editions(items).some(v=>v.id===opener))document.querySelector('#grid .card[data-edition="'+(lastEdition||opener)+'"], #grid .card[data-open-choice="'+opener+'"]')?.focus({preventScroll:true});
+    else if(opener?.includes("~"))document.querySelector('button.card[data-edition="'+opener+'"]')?.focus({preventScroll:true});
     else ${focus}`],
-    ["function chooser(p){",`function singleEdition(p){
+    ["function chooser(p){",`let lastEdition="";
+    const editions=pool=>ext?.isDebug?.()?[]:(${sorcererEditions})(pool,lineLimit,tr);
+    const styleOf=(p,code=chosen(p))=>p&&(p.id==="new-ref-01"||p.id==="new-ref-02")?
+      editions(items).find(row=>row.p===p&&row.code===code):null;
+    function stylePicker(active){
+      const label=tr("Style","Estilo");
+      lastEdition=active.id;
+      return '<div class="style-name" aria-live="polite">'+label+' · <strong>'+active.label+'</strong></div>'+
+        '<div class="sorcerer-styles" role="group" aria-label="'+label+'">'+editions(items).map(v=>
+          '<button type="button" data-style-key="'+v.id+'" aria-label="'+v.label+'" title="'+v.label+'" aria-pressed="'+(v.id===active.id)+'">'+
+          '<img alt="" src="'+v.photo+'" decoding="async"></button>').join("")+'</div>';
+    }
+    function singleEdition(p){
       return p.id==="new-ref-02"&&p.type==="anime"&&p.formatChoice&&!ext?.isDebug?.();
     }
     function chooser(p){
+      const currentStyle=styleOf(p);
+      if(currentStyle)return stylePicker(currentStyle);
       if(singleEdition(p))return '<p class="set-name">'+choice(p).label[l]+'</p>';`],
+    [`image(p,true,size)+'</div><div><strong>'+p.title[l]`,
+     `image(p,true,size)+'</div><div><strong>'+(styleOf(p,size)?.title||p.title[l])`],
+    ['+target.title[l]+(description?', '+(styleOf(target,row?.code)?.title||target.title[l])+(description?'],
+    ['const prefix=p===packs?',`const style=styleOf(p,code);
+      if(style)return style.label;
+      const prefix=p===packs?`],
+    ['if(canonical&&!setup.publicStore){ext?.mountPackLadder',`if(setup.shopifyPromoSynced&&!ext?.isDebug?.())(${detailClock})(panel,tr,now());
+    if(canonical&&!setup.publicStore){ext?.mountPackLadder`],
     [spec,`const data=[contents,spec[l==="es"?3:2],singleEdition(p)?tr("One figure in the edition shown.","Una figura en la edición que se muestra."):p===packs&&opt?.description?`],
-    ["<h2 id=\"panel-title\">'+p.title[l]+'</h2>'+",`<h2 id="panel-title">'+(singleEdition(p)?option.label[l].split(" · ")[0]:p.title[l])+'</h2>'+`],
+    ["<h2 id=\"panel-title\">'+p.title[l]+'</h2>'+",`<h2 id="panel-title">'+(styleOf(p)?.title||(singleEdition(p)?option.label[l].split(" · ")[0]:p.title[l]))+'</h2>'+`],
     ["+p.tag[l]+'</small><h2 id=\"panel-title\">'",`+(singleEdition(p)?tr("Collector series","Serie coleccionista"):p.tag[l])+'</small><h2 id="panel-title">'`],
-    ["formatSwitch(p)+(custom||built&&",`formatSwitch(p)+(singleEdition(p)||custom||built&&`],
+    ["formatSwitch(p)+(custom||built&&",`formatSwitch(p)+(styleOf(p)||singleEdition(p)||custom||built&&`],
     // Changing a displayed color must not remove a whole product from the
     // browseable list. Offer inaccessible finishes for inspection only.
     ["const shown=canonical&&!ext?.isDebug?.()?options.filter(v=>v.limit!==0):options;",
@@ -125,7 +220,7 @@ export function bindSwipes(target,step,horizontalStep){
 // The existing red final still is the pose reference. In linear algebra terms
 // only its red-minus-green channel is remapped, so neutral joints, the blade
 // and all gray highlights are invariant. No pixel readback or frame downloads.
-export function roster(api,parts,bind,axis){
+export function roster(api,parts,bind,axis,staticCards){
   const {tr}=api;
   const {anchor,mount,photo,open,options,sheet,detail,heading,tile,contents,details,glyph,buy,save}=parts;
   const product=api.byId.get(anchor);
@@ -165,8 +260,8 @@ export function roster(api,parts,bind,axis){
   });
   const number=document.createElement("span");
   number.className="finish-index";number.setAttribute("aria-hidden","true");
-  mount.append(number);
-  for(const n of [-1,1]){
+  if(!staticCards)mount.append(number);
+  if(!staticCards)for(const n of [-1,1]){
     const button=document.createElement("button");
     button.type="button";button.className="roster-step";
     button.dataset.move=String(n);
@@ -212,7 +307,7 @@ export function roster(api,parts,bind,axis){
     photo.alt=heading.textContent+" · "+item.label;
     paint();
     transition?.cancel();
-    if(direction&&photo.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    if(!staticCards&&direction&&photo.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
       transition=photo.animate([{transform:"translate3d("+direction*7+"%,0,0) scale(.97)",opacity:.77},
         {transform:"translate3d(0,0,0) scale(1)",opacity:1}],{duration:190,easing:"cubic-bezier(.18,.76,.23,1)"});
     }
@@ -241,13 +336,13 @@ export function roster(api,parts,bind,axis){
   photo.draggable=false;
   set.addEventListener("keydown",key);
   open.addEventListener("keydown",key);
-  bind(open,walk,axis);
+  if(!staticCards)bind(open,walk,axis);
   choose(index,0);
 }
 
 // Keep category filters navigable as independent real pages. Each row uses
 // native horizontal snap and the same keyboard / direction controls as Home.
-export function selectionShelves(start,classic=false){
+export function selectionShelves(start,classic=false,cards=true){
   const oldScene='const scene=built&&buy.dataset.add===anchor+"~red"&&photo.getAttribute("src")==="/assets/squad-red.jpg";';
   const portrait='if(scene)run.dataset.portrait="base";';
   const marker="extra.merchandise(currentFilter,browsing,grid,fillShelf);";
@@ -275,7 +370,7 @@ export function selectionShelves(start,classic=false){
     ['if(card.id==="new-clone-8"&&',classic?'if(false&&card.id==="new-clone-8"&&':'if(card.id==="new-clone-8"&&'],
     [oldScene,classic?'const scene=false;':'const scene=built&&photo.tagName==="IMG"&&!!api.rosterOption;'],
     [portrait,classic?"":portrait+`
-      if(scene)(${roster})(api,{anchor,mount,photo,open,options,sheet,detail,heading,tile,contents,details,glyph,buy,save},${bindSwipes},${horizontalStep});`],
+      if(scene)(${roster})(api,{anchor,mount,photo,open,options,sheet,detail,heading,tile,contents,details,glyph,buy,save},${bindSwipes},${horizontalStep},${cards});`],
     ['if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";',`
       if(item.type==="packs"||item.id==="new-multicolor")card.dataset.bundle="";
       if(currentFilter!=="saved"&&!core.isDebug()&&!(browsing&&card.id===setup.baseId)){
@@ -292,7 +387,14 @@ export function selectionShelves(start,classic=false){
       }`],
     ['if(id==="packs"&&cards.some(c=>c.dataset.packOption)){',
      'if(id==="packs"&&enabledFilter("all")?.getAttribute("aria-pressed")==="true"&&cards.some(c=>c.dataset.packOption)){'],
-    ['row.addEventListener("scroll",()=>measureShelf(row),{passive:true});',classic?`
+    ['function fillShelf(id,cards){',`function fillShelf(id,cards){
+    const existing=id==="gear"&&grid.querySelector("#shelf-gear");
+    if(existing){
+      existing.prepend(...cards);
+      grid.append(existing.closest(".catalog-group"));
+      return;
+    }`],
+    ['row.addEventListener("scroll",()=>measureShelf(row),{passive:true});',classic||cards?`
       row.classList.add("shelf-grid");
       section.querySelector(".shelf-controls")?.remove();
       row.removeAttribute("aria-roledescription");`:'row.addEventListener("scroll",()=>measureShelf(row),{passive:true});'],
@@ -307,6 +409,8 @@ export function selectionShelves(start,classic=false){
       }
       extra.merchandise(currentFilter,browsing||rail,grid,fillShelf);`],
     ['for(const [id,row] of Object.entries(grouped))if(row.length)fillShelf(id,row);',`for(const [id,row] of Object.entries(grouped))if(row.length)fillShelf(id,row);
+    const accessories=grid.querySelector('[data-shelf="gear"]');
+    if(accessories)grid.append(accessories);
     const visibleTotal=$("#heading h2 sup");
     if(visibleTotal)visibleTotal.textContent=String(grid.querySelectorAll(".shelf-items > *").length);`],
     ['catalogUpdates.takeRecords();\n        }\n      }\n      return;',`catalogUpdates.takeRecords();
@@ -338,6 +442,24 @@ export function selectionShelves(start,classic=false){
 }
 
 export const selectionStyle=`
+#shop-lead .lead-offer .tile .ct-table{display:none}
+.style-name{font-size:14px;color:var(--muted);margin:14px 0 8px;line-height:1.35}
+.style-name strong{color:var(--text)}
+.sorcerer-styles{display:flex;gap:7px;margin:0 0 15px;flex-wrap:wrap}
+.sorcerer-styles button{padding:2px;border-radius:12px;border:2px solid var(--border-hi,#8886);background:var(--surface-2);width:clamp(44px,calc(20% - 6px),66px);aspect-ratio:1;overflow:hidden}
+.sorcerer-styles button[aria-pressed=true]{border-color:var(--red,#ec273b)}
+.sorcerer-styles button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.sorcerer-styles img{display:block;width:100%;height:100%;object-fit:cover;border-radius:7px}
+body[data-page] .product .timed-price{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin:12px 0}
+body[data-page] .product .timed-price .final-frame{padding:0;background:transparent}
+body[data-page] .product .timed-price .price-pair{flex-wrap:wrap;align-items:baseline;gap:5px 12px}
+body[data-page] .product .timed-price .final-num{font-size:clamp(26px,7vw,34px);line-height:1.1;letter-spacing:-.035em}
+body[data-page] .product .timed-price .price-reference{font-size:15px}
+body[data-page] .product .offer-expiry{background:color-mix(in srgb,#f05545 10%,transparent);color:var(--text);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:9px 12px;gap:4px 10px;font-size:14px;font-weight:600;border-radius:10px}
+body[data-page] .product .sale-clock{font-variant-numeric:tabular-nums;letter-spacing:.02em;font-size:16px;font-weight:800;white-space:nowrap;color:var(--red-hi,#ff6679)}
+body[data-page] .product .ct-row.shared-end{grid-template-columns:minmax(0,1fr) auto}
+body[data-page] .product .ct-row.shared-end .ct-pct{grid-column:-2/-1;min-width:58px}
+
 #shop-lead .rig-hinge>svg{position:absolute;pointer-events:none}
 #shop-lead .rig-hinge .card[data-roster-finish]{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
 #shop-lead .roster-step{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:54px;border-radius:0 24px 24px 0;border:1px solid #fff2;border-left:none;background:#0e0e1499;padding:0;display:grid;place-items:center;color:#fff;z-index:2}

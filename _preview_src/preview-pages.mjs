@@ -1,7 +1,7 @@
 // Share the catalog, motion and navigation shell. Only the preview gets
 // development pages, private service adapters and community experiments.
 import {galleryRequest,galleryView} from "./catalog-gallery.mjs";
-import {designRequest,layoutComparison} from "./catalog-study.mjs";
+import {designRequest,layoutComparison,cardGridStyle} from "./catalog-study.mjs";
 import {adaptSelection,selectionShelves,selectionStyle} from "./catalog-select.mjs";
 import {pageStyle,studioStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
@@ -744,7 +744,7 @@ function previewCatalog(start){
 
 // The storefronts share a renderer. Keep even the existing public page
 // source unchanged until the catalog is ready for a separate migration.
-function previewShelves(classic){
+function previewShelves(classic,cards){
   const mount="presentFirst(cards,browsing);";
   return selectionShelves(String(shopPages)
     .replace("The DIY kit needs assembly and includes a stand and extra hands. Check the selected format and contents before adding it to your bag.",
@@ -756,7 +756,7 @@ function previewShelves(classic){
     if(!core.isDebug()){
       extra.merchandise(currentFilter,browsing,grid,fillShelf);
       catalogUpdates.takeRecords();
-    }`),classic);
+    }`),classic,cards);
 }
 
 // A second tap on the header can land on the newly opened modal's backdrop.
@@ -784,14 +784,15 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const mode=publicPages||overlay.setup.owner?null:designRequest(request);
   const gallery=publicPages?null:galleryRequest(request);
   const classic=!!gallery||!!mode&&mode.arm!=="B";
+  const cards=!publicPages&&!gallery&&!mode?.trial;
   const effects=classic?"()=>null":`opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})})`;
-  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));(${guardBagPress})(api.$("#bag"),api.dialog);return (${publicPages?shopPages:previewShelves(classic)})(api,base,${effects},tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
+  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));(${guardBagPress})(api.$("#bag"),api.dialog);return (${publicPages?shopPages:previewShelves(classic,cards)})(api,base,${effects},tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
   if(publicPages)delete setup.services;
   else if(Object.keys(features).length)setup.services=features;
   const sceneStyle=classic?motionStyle.split("\n").filter(s=>!s.includes("#opening-")&&!s.includes("data:image/")).join("\n"):motionStyle;
-  const styles=overlay.styles+sceneStyle+pageStyle+(publicPages?"":studioStyle+selectionStyle);
+  const styles=overlay.styles+sceneStyle+pageStyle+(publicPages?"":studioStyle+selectionStyle+(cards&&!classic?cardGridStyle:""));
   const view=withShopHelp({...overlay,client,publicPages,adaptCatalog:publicPages?adaptCatalog:previewCatalog,styles,setup});
   return gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
 }
@@ -822,6 +823,10 @@ export function arrivalCollection(tr){
     return {slug,name,summary,category,colors};
   }
   return [
+    item("base",tr("Base 13 · Single kit","Base 13 · Kit individual"),tr("Build one Base 13 in your chosen color. The kit includes weapons and three pairs of hands. Stand sold separately.",
+      "Arma una figura Base 13 del color que elijas. Incluye armas y tres pares de manos. El soporte se vende por separado."),{
+        red:"/assets/squad-red.jpg",blue:"/assets/squad-blue.jpg",green:"/assets/squad-green.jpg",
+        white:"/assets/squad-white.jpg",black:"/assets/real-squad-dark.jpg",yellow:"/assets/squad-yellow.jpg"}),
     item("filo","Filo Oscuro",tr("Build a swordsman in layered armor. Choose a two-tone finish and pose the blade for your next scene.",
       "Arma un espadachín con armadura por capas. Elige una combinación de dos colores y coloca la espada para tu próxima escena."),{
         redblk:"/assets/prod-real-filo-oscuro-hero.jpg",whtred:"/assets/arrival-filo-white-red.jpg",whtblu:"/assets/arrival-filo-white-blue.jpg"}),
@@ -831,10 +836,6 @@ export function arrivalCollection(tr){
     item("unidad","Unidad 9",tr("Pose the translucent figure in flight with the included wings, scythe and display stand.",
       "Coloca la figura translúcida en una pose de vuelo con las alas, la guadaña y el soporte incluidos."),{
         purple:"/assets/prod-real-dummy9-hero.jpg",clear:"/assets/prod-real-dummy9-clear-hero.jpg",red:"/assets/arrival-unidad-red.jpg"}),
-    item("base",tr("Base 13 · Single kit","Base 13 · Kit individual"),tr("Build one Base 13 in your chosen color. The kit includes weapons and three pairs of hands. Stand sold separately.",
-      "Arma una figura Base 13 del color que elijas. Incluye armas y tres pares de manos. El soporte se vende por separado."),{
-        red:"/assets/squad-red.jpg",blue:"/assets/squad-blue.jpg",green:"/assets/squad-green.jpg",
-        white:"/assets/squad-white.jpg",black:"/assets/real-squad-dark.jpg",yellow:"/assets/squad-yellow.jpg"}),
     item("clone",tr("Clone 8 · Kit","Clone 8 · Kit"),tr("Assemble a tactical figure in white, black or gray. The images show the figure after assembly.",
       "Arma una figura táctica en blanco, negro o gris. Las imágenes muestran la figura armada."),{
         white:"/assets/drop-photo-clone-white.webp",black:"/assets/drop-photo-clone-black.webp",gray:"/assets/drop-photo-clone-gray.webp"}),
@@ -887,7 +888,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     }
   });
   const kitType=p=>p.category==="gear"?tr("Accessory","Accesorio"):tr("Figure kit","Kit para armar");
-  const availableLater=()=>tr("Coming soon","Próximamente");
+  const availableLater=()=>tr("Just arrived","Recién llegado");
   const selection=p=>p.colors.find(c=>c.key===choices.get(p.slug))||p.colors[0];
   function priceText(p,chosen){
     const price=listPrice(p.slug,chosen.key);
@@ -934,8 +935,12 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     const count=home.querySelector("#heading h2 sup");
     if(count&&/^\d+$/.test(count.textContent))count.textContent=String(Number(count.textContent)+cards.length);
     grid.querySelector(":scope>.empty")?.remove();
-    if(browsing)fillShelf("arrivals",cards);
-    else grid.append(...cards);
+    if(browsing){
+      const figures=cards.filter(card=>card.dataset.catalogKit!=="stand");
+      const gear=cards.filter(card=>card.dataset.catalogKit==="stand");
+      if(figures.length)fillShelf("arrivals",figures);
+      if(gear.length)fillShelf("gear",gear);
+    }else grid.append(...cards);
     for(const [slug,job] of pendingPhotos){
       if(job.section===home)photoStatus(home,collection(tr).find(p=>p.slug===slug),job.chosen,"pending");
     }
@@ -1014,7 +1019,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     section.querySelector(".arrival-grid").innerHTML=tiles();
   }
   function arrivals(){
-    return `<div class="arrival-head">${lead(arrivalTitle(),tr("Explore the colors and kits before they go on sale.","Explora los colores y los kits antes de que salgan a la venta."))}
+    return `<div class="arrival-head">${lead(arrivalTitle(),tr("Explore the latest figures and accessories.","Descubre las nuevas figuras y accesorios."))}
       <div role="group" aria-label="${tr("Category","Categoría")}" class="arrival-filters">${["all","figures","gear"].map(k=>
        `<button type="button" data-arrival-filter="${k}" aria-pressed="${category===k}">${groupName(k)}</button>`).join("")}</div></div>
       <div class="arrival-grid">${tiles()}</div>
@@ -1038,7 +1043,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
         <button type="button" data-arrival-close autofocus aria-label="${tr("Close","Cerrar")}">×</button>
         ${picture(p)}<div class="arrival-info"><small>${kitType(p)} · ${availableLater()}</small>
         <h2 id="${inShop?"kit-title":"arrival-title"}">${p.name}</h2>${finishes(p)}<p>${p.summary}</p>
-        <strong>${tr("Assembly required","Requiere armado")}</strong>${slug==="base"?credit():""}</div></div>`;
+        <strong>${tr("Assembly required","Requiere armado")}</strong><p>${tr("Ordering is currently unavailable.","Pedidos no disponibles por el momento.")}</p>${slug==="base"?credit():""}</div></div>`;
       modal.showModal();modal.scrollTop=0;
       const job=pendingPhotos.get(slug);
       if(job?.section===section)photoStatus(section,p,job.chosen,"pending");

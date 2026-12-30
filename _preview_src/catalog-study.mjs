@@ -184,7 +184,7 @@ export function layoutComparison(view,mode){
     }catch{}
     return core;
   }`;
-  const styles=view.styles+labStyle+(mode.arm!=="B"?gridStyle:"");
+  const styles=view.styles+labStyle+(mode.arm!=="B"?classicLead+cardGridStyle:"");
   if(!mode.trial)return {...view,client,styles};
   return {...view,client,styles,adaptCatalog(start){
     return view.adaptCatalog(start)
@@ -209,10 +209,13 @@ section#layout-lab{margin:16px auto;padding:18px;border:1px solid var(--border-h
 #layout-lab :focus-visible{outline:2px solid #649eff;outline-offset:2px}
 `;
 
-const gridStyle=`
+const classicLead=`
 body[data-page=shop] #shop-lead{margin-bottom:18px}
 body[data-page=shop] #shop-lead .rig-run{--stage:clamp(240px,35vw,390px)}
 body[data-page=shop] #shop-lead .rig-hinge .picture>img{object-fit:contain;aspect-ratio:auto;width:100%;height:100%}
+@media(max-width:660px){body[data-page=shop] #shop-lead .rig-run{--stage:clamp(195px,31svh,276px)}}
+`;
+export const cardGridStyle=`
 body[data-page=shop] #grid.shelves .shelf-grid{
   display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;
   scroll-snap-type:none;overflow:visible;padding:0
@@ -225,7 +228,6 @@ body[data-page=shop] #grid.shelves .shelf-grid{
 @media(max-width:660px){
  body[data-page=shop] #grid.shelves .shelf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
  body[data-page=shop] #grid.shelves .shelf-grid:has(>:only-child){grid-template-columns:minmax(0,1fr)}
- body[data-page=shop] #shop-lead .rig-run{--stage:clamp(195px,31svh,276px)}
  #grid.shelves .shelf-grid .card .desc :is(small,strong,span){line-height:1.2}
  #grid.shelves .shelf-grid .card .desc small{font-size:10px;letter-spacing:.01em}
  #grid.shelves .shelf-grid .card .desc strong{font-size:16px}

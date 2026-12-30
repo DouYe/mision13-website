@@ -91,7 +91,7 @@ test("the shop itself includes the six groups without inventing purchasable vari
       };
       const shelf=(id,cards)=>{ids.push(id);rows.push(...cards)};
       const mount=new Function("document","home","collection","tr","tile","kitType","availableLater","escape","arrow","pendingPhotos",source+";return merchandise")(
-        document,home,arrivalCollection,a=>a,p=>p.slug,()=>"Kit",()=>"Coming soon",s=>s,"",new Map()
+        document,home,arrivalCollection,a=>a,p=>p.slug,()=>"Kit",()=>"Just arrived",s=>s,"",new Map()
       );
       mount(filter,filter==="all",grid,shelf);
       const eligible=arrivalCollection(a=>a).filter(p=>filter==="all"||filter===p.category);
@@ -100,7 +100,7 @@ test("the shop itself includes the six groups without inventing purchasable vari
       assert.equal(Number(count.textContent),3+keep.length);
       assert.equal(related.length,eligible.length-keep.length);
       if(related.length)assert.match(related[0],/data-related="clone".*Kit · 3 colors/);
-      assert.deepEqual(ids,filter==="all"?["arrivals"]:[]);
+      assert.deepEqual(ids,filter==="all"?["arrivals","gear"]:[]);
     }
   }
 });

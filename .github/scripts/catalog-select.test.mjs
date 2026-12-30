@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {adaptSelection,bindSwipes,characterRows,horizontalStep,selectionShelves} from "../../_preview_src/catalog-select.mjs";
+import {adaptSelection,bindSwipes,characterRows,horizontalStep,selectionShelves,sorcererEditions,detailClock} from "../../_preview_src/catalog-select.mjs";
 import {withShopPages} from "../../_preview_src/preview-pages.mjs";
 
 const src=readFileSync(new URL("../../_preview_src/first-drop.mjs",import.meta.url),"utf8").replaceAll("\r\n","\n");
@@ -52,4 +52,41 @@ test("The stage tracks one horizontal gesture only, with no vertical page or mul
   click(1);click(1);assert.equal(stop,2);
   start();touch("pointerup",151,106);
   assert.deepEqual(moves,[1,-1]);
+});
+
+test("One Sorcerer family retains exact eligible keys and excludes Shadow Summoner in either language",()=>{
+  const pool=[
+    {id:"new-ref-01",type:"anime",choices:[],photo:"original.jpg"},
+    {id:"new-ref-02",type:"anime",formatChoice:true,choices:["grey","black","black1","split","dark"].map(code=>({code,photo:code+".jpg"}))}
+  ];
+  for(const tr of [a=>a,(a,b)=>b]){
+    const rows=sorcererEditions(pool,()=>4,tr);
+    assert.deepEqual(rows.map(x=>x.id),["new-ref-02~grey","new-ref-02~black","new-ref-02~black1","new-ref-02~split","new-ref-01"]);
+    assert.equal(new Set(rows.map(x=>x.label)).size,5);
+    for(const row of rows)assert.equal(row.photo,(row.code||"original")+".jpg");
+    assert.equal(sorcererEditions(pool,()=>0,tr).length,0);
+    assert.deepEqual(sorcererEditions(pool,(p,c)=>Number(c==="black1"),tr).map(x=>x.id),["new-ref-02~black1"]);
+    assert.equal(sorcererEditions([{...pool[0],separateTab:true}],()=>4,tr).length,0);
+  }
+  const normal=build(false),publicView=build(true);
+  assert.match(normal.client,/classList.add\("shelf-grid"\)/);
+  assert.match(normal.adaptCatalog(start),/if\(a.styleKey\)/);
+  assert.doesNotMatch(publicView.adaptCatalog(start)+publicView.client+publicView.styles,/sorcerer-styles|sorcererEditions|detailClock|offer-expiry/);
+});
+
+test("Only real seasonal deadlines share a ticking detail price. Membership alone has no countdown",()=>{
+  const decorate=new Function("document","return ("+detailClock+")")({createElement:()=>({append(clock){this.clock=clock}})});
+  const times=["2027-01-03T18:51:00Z","2027-01-04T18:51:00Z"];
+  function run(ends,now=0){
+    const clocks=ends.map(end=>({dataset:{end},parentElement:{classList:{add(){}}},remove(){this.removed=true},setAttribute(){}}));
+    const box={querySelector:()=>({}),querySelectorAll:()=>clocks,classList:{add(){}},prepend(price,bar){this.bar=bar}};
+    decorate({querySelector:()=>box},a=>a,now);return {bar:box.bar,clocks};
+  }
+  const same=run([times[0],times[0]]);
+  assert.equal(same.bar.clock.dateTime,times[0]);
+  assert.ok(same.clocks.every(c=>c.removed));
+  const separate=run([...times].reverse());
+  assert.equal(separate.bar.clock.dateTime,times[0]);
+  assert.ok(!separate.clocks[0].removed);
+  for(const dates of [[],["bad"],[times[0]]])assert.equal(run(dates,Date.parse(times[0])).bar,undefined);
 });
