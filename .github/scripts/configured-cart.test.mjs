@@ -119,3 +119,15 @@ test("Only bounded same-origin JSON POSTs reach the cart adapter",async()=>{
     assert.ok([403,409,413].includes(res.status));assert.equal(res.headers.get("cache-control"),"no-store");
   }
 });
+
+test("Only canonical merchandise leaves the preview preflight, then checkout works without a server token", async()=>{
+  const req=new Request(host+"/review/try/selected-bag",{method:"POST",body:JSON.stringify(body),
+    headers:{Origin:host,"Content-Type":"application/json","Sec-Fetch-Site":"same-origin"}});
+  const res=await configuredCheckout(req,{...context,setup:{...setup,promoEvents:setup.promoEvents.map(p=>({...p,startUtc:"2001-01-01T00:00:00Z",endUtc:"2099-01-01T00:00:00Z"}))}});
+  assert.equal(res.status,200);
+  const output=await res.json();
+  assert.deepEqual(output,{plan:buildSelection(body,context)});
+  assert.equal(res.headers.get("cache-control"),"no-store");
+  assert.match(String(figurePlanner),/referrerPolicy:"origin"/);
+  assert.match(String(figurePlanner),/mode:"cors",referrerPolicy:"no-referrer",credentials:"omit"/);
+});

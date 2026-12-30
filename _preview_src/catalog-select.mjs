@@ -151,7 +151,66 @@ export function setAmount(list,extras,dec){
   const basis=net(gross),member=first.emailApplied===true;
   return {regular,gross,basis,total:basis-(member?saved(gross,5):0),rates,member};
 }
-export function figurePlanner(api,escape,collection,colorPlan,compareFigures,priceSet){
+export function storefrontAdapter(){
+  const sorted=v=>[...v].sort((a,b)=>a.key.localeCompare(b.key));
+  const signature=v=>JSON.stringify([v.merchandiseId,sorted(v.attributes).map(x=>[x.key,x.value])]);
+  const lineValue=(lines,key,n)=>lines.set(key,n+(lines.get(key)||0));
+  const createQuery=`mutation SelectedBag($cart: CartInput!, $cc: CountryCode!, $language: LanguageCode!)
+    @inContext(country:$cc,language:$language) {
+      cartCreate(input:$cart) {
+        cart {
+          checkoutUrl totalQuantity
+          cost { subtotalAmount {amount currencyCode} totalAmount {amount currencyCode} }
+          lines(first:50){pageInfo{hasNextPage} nodes {quantity attributes{key value} merchandise { ... on ProductVariant { id } } }}
+        }
+        userErrors {code}
+        warnings {code}
+      }
+    }`;
+  function cleanShopLink(href,origin){
+    try{
+      const u=new URL(href);
+      if(u.origin===origin&&!u.username&&!u.password&&/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:cart\/c|checkouts)\/[a-zA-Z0-9/_-]+$/i.test(u.pathname))return u.href;
+    }catch{}
+  }
+  async function createSelection(plan,call,origin){
+    const {plain,manual,cc,language,currency,factor,gross,basis}=plan;
+    const handles=[...new Set(manual.map(m=>m.handle))];
+    const declarations=handles.map((_,i)=>"$h"+i+":String!").join(",");
+    const fields=handles.map((_,i)=>"p"+i+":product(handle:$h"+i+"){variants(first:12){nodes{id sku availableForSale price{amount currencyCode}}}}").join("\n");
+    const query="query MatchSelections($cc:CountryCode!,$language:LanguageCode!,"+declarations+") @inContext(country:$cc,language:$language){"+fields+"}";
+    const data=await call(query,{cc,language,...Object.fromEntries(handles.map((h,i)=>["h"+i,h]))});
+    const lines=[...plain];
+    const units=price=>price&&price.currencyCode===currency?Math.round(Number(price.amount)*factor):NaN;
+    for(const m of manual){
+      const variants=data?.["p"+handles.indexOf(m.handle)]?.variants?.nodes?.filter(x=>x.sku===m.sku);
+      if(variants?.length!==1||!variants[0].availableForSale)return {issue:"selection"};
+      const v=variants[0];
+      if(units(v.price)!==m.unit)return {issue:"price"};
+      lines.push({merchandiseId:v.id,attributes:m.attributes,quantity:m.quantity});
+    }
+    const expected=new Map();
+    for(const line of lines)lineValue(expected,signature(line),line.quantity);
+    if(lines.length>50)return {issue:"quantity"};
+    const options={cc,language,cart:{buyerIdentity:{countryCode:cc},lines}};
+    const result=(await call(createQuery,options))?.cartCreate;
+    const cart=result?.cart;
+    if(!cart||result.warnings?.length||result.userErrors?.length||cart.lines.pageInfo.hasNextPage||
+      cart.totalQuantity!==lines.reduce((sum,l)=>sum+l.quantity,0))return {issue:"availability"};
+    for(const line of cart.lines.nodes){
+      const k=signature({...line,merchandiseId:line.merchandise?.id});
+      if(expected.get(k)!==line.quantity)return {issue:"availability"};
+      expected.delete(k);
+    }
+    if(expected.size)return {issue:"availability"};
+    if(units(cart.cost.subtotalAmount)!==gross||units(cart.cost.totalAmount)!==basis)return {issue:"price"};
+    const url=cleanShopLink(cart.checkoutUrl,origin);
+    return url?{url}:{issue:"retry"};
+  }
+  return {createSelection,cleanShopLink};
+}
+
+export function figurePlanner(api,escape,collection,colorPlan,compareFigures,priceSet,adapter){
   const {tr}=api;
   const products={base:"new-squad-base",stand:"new-action-stand-13",clone:"new-clone-8",filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9"};
   const bosses=["filo","aracno","unidad","clone"],trio=["base","base","base"];
@@ -323,11 +382,25 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       const controller=new AbortController();
       timer=setTimeout(()=>controller.abort(),22000);
       const response=await fetch(location.pathname.replace(/\/$/,"")+"/try/selected-bag",{
-        method:"POST",credentials:"omit",redirect:"error",headers:{"Content-Type":"application/json"},
+        method:"POST",mode:"same-origin",referrerPolicy:"origin",credentials:"omit",redirect:"error",headers:{"Content-Type":"application/json"},
         body:request,signal:controller.signal
       });
-      const result=await response.json();
-      if(!button.isConnected||!button.getClientRects().length||!bag.length||snapshot(api.currentBill())!==request){
+      const data=await response.json();
+      const unchanged=()=>button.isConnected&&button.getClientRects().length&&bag.length&&snapshot(api.currentBill())===request;
+      const send=async(query,variables)=>{
+        if(!unchanged())throw Error("changed");
+        const r=await fetch(api.setup.accountBase+"/api/2026-10/graphql.json",{
+          method:"POST",mode:"cors",referrerPolicy:"no-referrer",credentials:"omit",redirect:"error",
+          headers:{"Content-Type":"application/json","Accept":"application/json"},
+          body:JSON.stringify({query,variables}),signal:controller.signal
+        });
+        if(!r.ok)throw Error("storefront");
+        const packet=await r.json();
+        if(!packet.data||packet.errors?.length)throw Error("catalog");
+        return packet.data;
+      };
+      const result=response.ok&&data.plan?await adapter.createSelection(data.plan,send,api.setup.accountBase):data;
+      if(!unchanged()){
         announce(tr("Your bag changed. Please check it again.","Tu bolsa cambió. Revísala de nuevo."));return;
       }
       if(response.ok&&result.url){

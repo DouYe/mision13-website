@@ -2,7 +2,7 @@
 // products. Resolve merchandise from Shopify. No Admin token or order writes.
 import {arrivalCollection} from "./preview-pages.mjs";
 import {guestCampaignRegular} from "./first-drop.mjs";
-import {setAmount} from "./catalog-select.mjs";
+import {setAmount,storefrontAdapter} from "./catalog-select.mjs";
 
 const kits={base:"squad-base",clone:"clone-8",aracno:"spider-mech",unidad:"dummy-9",filo:"filo-oscuro",stand:"action-stand-13"};
 const trio=["base","base","base"],bosses=["filo","aracno","unidad","clone"];
@@ -20,8 +20,6 @@ export const setMerchant=(kind,id,colors,campaign)=>{
   return {handle:"m13-pick-"+stem,sku:("M13-PICK-"+stem+"-"+suffix).toUpperCase()};
 };
 const productId=id=>"gid://shopify/ProductVariant/"+id;
-const sorted=v=>[...v].sort((a,b)=>a.key.localeCompare(b.key));
-const signature=v=>JSON.stringify([v.merchandiseId,sorted(v.attributes).map(x=>[x.key,x.value])]);
 const lineValue=(lines,key,n)=>lines.set(key,n+(lines.get(key)||0));
 
 export function buildSelection(input,context){
@@ -113,58 +111,7 @@ export function buildSelection(input,context){
   return {plain,manual,gross,basis,factor,currency,cc,language:lang.toUpperCase()};
 }
 
-const createQuery=`mutation SelectedBag($cart: CartInput!, $cc: CountryCode!, $language: LanguageCode!)
-  @inContext(country:$cc,language:$language) {
-    cartCreate(input:$cart) {
-      cart {
-        checkoutUrl totalQuantity
-        cost { subtotalAmount {amount currencyCode} totalAmount {amount currencyCode} }
-        lines(first:50){pageInfo{hasNextPage} nodes {quantity attributes{key value} merchandise { ... on ProductVariant { id } } }}
-      }
-      userErrors {code}
-      warnings {code}
-    }
-  }`;
-export function cleanShopLink(href,origin){
-  try{
-    const u=new URL(href);
-    if(u.origin===origin&&!u.username&&!u.password&&/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:cart\/c|checkouts)\/[a-zA-Z0-9/_-]+$/i.test(u.pathname))return u.href;
-  }catch{}
-}
-export async function createSelection(plan,call,origin){
-  const {plain,manual,cc,language,currency,factor,gross,basis}=plan;
-  const handles=[...new Set(manual.map(m=>m.handle))];
-  const declarations=handles.map((_,i)=>"$h"+i+":String!").join(",");
-  const fields=handles.map((_,i)=>"p"+i+":product(handle:$h"+i+"){variants(first:12){nodes{id sku availableForSale price{amount currencyCode}}}}").join("\n");
-  const query="query MatchSelections($cc:CountryCode!,$language:LanguageCode!,"+declarations+") @inContext(country:$cc,language:$language){"+fields+"}";
-  const data=await call(query,{cc,language,...Object.fromEntries(handles.map((h,i)=>["h"+i,h]))});
-  const lines=[...plain];
-  const units=price=>price&&price.currencyCode===currency?Math.round(Number(price.amount)*factor):NaN;
-  for(const m of manual){
-    const variants=data?.["p"+handles.indexOf(m.handle)]?.variants?.nodes?.filter(x=>x.sku===m.sku);
-    if(variants?.length!==1||!variants[0].availableForSale)return {issue:"selection"};
-    const v=variants[0];
-    if(units(v.price)!==m.unit)return {issue:"price"};
-    lines.push({merchandiseId:v.id,attributes:m.attributes,quantity:m.quantity});
-  }
-  const expected=new Map();
-  for(const line of lines)lineValue(expected,signature(line),line.quantity);
-  if(lines.length>50)return {issue:"quantity"};
-  const options={cc,language,cart:{buyerIdentity:{countryCode:cc},lines}};
-  const result=(await call(createQuery,options))?.cartCreate;
-  const cart=result?.cart;
-  if(!cart||result.warnings?.length||result.userErrors?.length||cart.lines.pageInfo.hasNextPage||
-    cart.totalQuantity!==lines.reduce((sum,l)=>sum+l.quantity,0))return {issue:"availability"};
-  for(const line of cart.lines.nodes){
-    const k=signature({...line,merchandiseId:line.merchandise?.id});
-    if(expected.get(k)!==line.quantity)return {issue:"availability"};
-    expected.delete(k);
-  }
-  if(expected.size)return {issue:"availability"};
-  if(units(cart.cost.subtotalAmount)!==gross||units(cart.cost.totalAmount)!==basis)return {issue:"price"};
-  const url=cleanShopLink(cart.checkoutUrl,origin);
-  return url?{url}:{issue:"retry"};
-}
+export const {createSelection,cleanShopLink}=storefrontAdapter();
 export async function configuredCheckout(req,context){
   const reply=(status,data)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});
   if(req.method!=="POST"||req.headers.get("Origin")!==context.host||new URL(req.url).origin!==context.host||
@@ -186,18 +133,7 @@ export async function configuredCheckout(req,context){
     plan=buildSelection(body,{...context,cc,now:Date.now()});
   }catch{}
   if(!plan)return reply(409,{issue:"selection"});
-  const call=async(query,variables)=>{
-    const r=await fetch(context.shop+"/api/2026-10/graphql.json",{
-      method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},
-      body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(9000),redirect:"error"
-    });
-    if(!r.ok)throw Error("storefront");
-    const data=await r.json();
-    if(data.errors?.length||!data.data)throw Error("catalog");
-    return data.data;
-  };
-  try{
-    const result=await createSelection(plan,call,context.shop);
-    return reply(result.url?200:409,result);
-  }catch{return reply(503,{issue:"retry"})}
+  // This public Storefront query only needs canonical merchandise IDs and
+  // prices. The buyer's browser talks to Shopify directly, without a token.
+  return reply(200,{plan});
 }

@@ -2,7 +2,7 @@
 // development pages, private service adapters and community experiments.
 import {galleryRequest,galleryView} from "./catalog-gallery.mjs";
 import {designRequest,layoutComparison,cardGridStyle} from "./catalog-study.mjs";
-import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,colorPlan,compareFigures,setAmount} from "./catalog-select.mjs";
+import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,colorPlan,compareFigures,setAmount,storefrontAdapter} from "./catalog-select.mjs";
 import {pageStyle,studioStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
 import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
@@ -780,7 +780,7 @@ function previewCatalog(start){
 function previewShelves(classic,cards){
   const mount="presentFirst(cards,browsing);";
   return selectionShelves(String(shopPages)
-    .replace("const extra=extend?.({tr,",()=>`const planner=(${figurePlanner})(api,escape,(${arrivalCollection}),(${colorPlan}),(${compareFigures}),(${setAmount}));
+    .replace("const extra=extend?.({tr,",()=>`const planner=(${figurePlanner})(api,escape,(${arrivalCollection}),(${colorPlan}),(${compareFigures}),(${setAmount}),(${storefrontAdapter})());
     const extra=extend?.({planner,tr,`)
     .replace("mountHeader,mountPackLadder:null","mountHeader,planner,mountPlanner:planner.mount,shopLink:bill=>bill.combo?planner.checkout(bill):core.shopLink(bill),mountPackLadder:null")
     .replace("const options=packs.choices.filter(v=>v.count&&v.photo", 'const options=packs.choices.filter(v=>(core.isDebug()||v.code==="9")&&v.count&&v.photo')
