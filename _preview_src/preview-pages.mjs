@@ -1,5 +1,6 @@
 // Share the catalog, motion and navigation shell. Only the preview gets
 // development pages, private service adapters and community experiments.
+import {galleryRequest,galleryView} from "./catalog-gallery.mjs";
 import {designRequest,layoutComparison} from "./catalog-study.mjs";
 import {adaptSelection,selectionShelves,selectionStyle} from "./catalog-select.mjs";
 import {pageStyle,studioStyle} from "./preview-style.mjs";
@@ -775,7 +776,8 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
   const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:(${arrivalCollection}),listPrice:(slug,key)=>(${arrivalListPrice})(api,slug,key)})`;
   const mode=publicPages||overlay.setup.owner?null:designRequest(request);
-  const classic=!!mode&&mode.arm!=="B";
+  const gallery=publicPages?null:galleryRequest(request);
+  const classic=!!gallery||!!mode&&mode.arm!=="B";
   const effects=classic?"()=>null":`opts=>(${motion})({...opts,opening:(${publicPages?firstLook:previewOpening()}),illustrate:(${armorStudy})})`;
   const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${publicPages?shopPages:previewShelves(classic)})(api,base,${effects},tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
@@ -785,7 +787,7 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const sceneStyle=classic?motionStyle.split("\n").filter(s=>!s.includes("#opening-")&&!s.includes("data:image/")).join("\n"):motionStyle;
   const styles=overlay.styles+sceneStyle+pageStyle+(publicPages?"":studioStyle+selectionStyle);
   const view=withShopHelp({...overlay,client,publicPages,adaptCatalog:publicPages?adaptCatalog:previewCatalog,styles,setup});
-  return mode?layoutComparison(view,mode):view;
+  return gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
 }
 
 // The incoming Base and Clone kits are distinct from the assembled offers.
