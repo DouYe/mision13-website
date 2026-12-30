@@ -56,7 +56,8 @@ export function quoteUnit(prod, currency, live, status, data) {
   const totalPct = promos.reduce((v,ev) => v + ev.pct, emailApplied ? data.emailSignupPct : 0);
   const finalPrice = (units - saved) / factor;
   return { regular, finalPrice, eligible, promoActive: !!promos.length, emailApplied, emailOff: emailUnits/factor,
-    authState: status, rows, totalOff: saved/factor, totalPct, shipsFree: prod.isPack || finalPrice >= market.threshold };
+    authState: status, rows, totalOff: saved/factor, totalPct, shipsFree: prod.isPack ||
+      (units-saved+(data.repeatMember===true?emailUnits:0))/factor >= market.threshold };
 }
 
 export const couponStyles = `
@@ -797,7 +798,10 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       savedOrder+=emailOff;
       subtotal=regularSub-savedOrder;
     }
-    const shipping=!lines.length||subtotal>=threshold*scale?0:Math.round(fee*scale);
+    // Add back only the member allocation, once per order in minor units. Seasonal
+    // discounts continue to reduce the qualifying amount. Held items never enter it.
+    const shippingBasis=subtotal+(repeatMember?emailOff:0);
+    const shipping=!lines.length||shippingBasis>=Math.round(threshold*scale)?0:Math.round(fee*scale);
     const total=subtotal+shipping;
     const row=(name,amount,cls="")=>'<div class="row bill '+cls+'"><span>'+name+'</span><strong>'+amount+'</strong></div>';
     const plannedOnly=canonical&&setup.publicStore&&!setup.shopifyPromoSynced&&lines.length&&events.some(e=>Date.now()<Date.parse(e.endUtc));
@@ -825,7 +829,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     const totals='<div class="totals">'+roundingNote+plannedRows+discRows+(hasPromo?row(tr("Total discount","Descuento total"),"-"+(activeEv.reduce((v,e)=>v+e.pct,0)+(emailOff?5:0))+"%","positive"):"")+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+(memberCurrent?row(tr("Member discount now (-5%)","Descuento actual de miembro (-5%)"),"-"+money(memberCurrent/scale),"positive")+row(tr("Member subtotal","Subtotal de miembro"),money((subtotal-memberCurrent)/scale),"positive")+'<p class="cart-fine">'+tr("Shopify confirms membership and final shipping at checkout.","Shopify confirma la membresía y el envío final al pagar.")+'</p>':"")+
       row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"),"shipping-bill")+
       row(tr("Estimated total","Total estimado")+" · "+m,money(total/scale),"grand")+'</div>';
-    return {held,totals,targetSub,payload:{lines,currency:m,subtotal,regularSub,targetSub,shipping,total}};
+    return {held,totals,targetSub,shippingBasis,payload:{lines,currency:m,subtotal,regularSub,targetSub,shipping,total}};
   }
   const testNote=()=>retail?tr("Shopify confirms shipping, taxes and availability before payment.","Shopify confirma el envío, los impuestos y la disponibilidad antes del pago."):tr("Preview only. Ordering is closed.","Solo vista previa. Pedidos cerrados.");
   function bagRow([id,q],held=false){
@@ -844,11 +848,11 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
   function renderSideCart(){
     const side=$("#sticky-cart"),mobile=$("#mobile-cart");
     if(!side||!mobile||!ext?.shopLink)return;
-    const bill=summary(),{lines,subtotal,total,shipping}=bill.payload;
+    const bill=summary(),{lines,total,shipping}=bill.payload;
     const [fee,threshold,dec]=setup.rates[m],scale=10**dec;
     const count=lines.reduce((n,[,q])=>n+q,0);
-    const remaining=Math.max(0,Math.round(threshold*scale)-subtotal);
-    const progress=lines.length?Math.min(100,subtotal/(threshold*scale)*100):0;
+    const remaining=Math.max(0,Math.round(threshold*scale)-bill.shippingBasis);
+    const progress=lines.length?Math.min(100,bill.shippingBasis/Math.round(threshold*scale)*100):0;
     const shippingText=lines.length&&!remaining?tr("Your order qualifies for free shipping","Tu pedido tiene envío gratis"):
       lines.length?tr("Add "+money(remaining/scale)+" for free shipping","Agrega "+money(remaining/scale)+" para envío gratis"):tr("Free shipping from "+money(threshold),"Envío gratis desde "+money(threshold));
     const status='<div class="cart-shipping'+(!remaining&&count?' qualified':'')+'"><strong>'+shippingText+'</strong>'+(count?'<div class="cart-shipping-fee"><span>'+tr("Estimated shipping","Envío estimado")+'</span><b>'+(shipping?money(shipping/scale):tr("Free","Gratis"))+'</b></div>':"")+'<progress class="cart-progress" max="100" value="'+progress+'"></progress></div>';

@@ -977,20 +977,103 @@ test("Build-your-own estimates use Shopify components in every market, keeping p
   assert.equal(total,30);
 });
 
-test("The cart explains the member shipping threshold only when the total rises",()=>{
-  const show=(sub,reg,member,fee,threshold,scale=100,es=false)=>memberDeliveryNote(
-    sub,reg,member,fee,threshold,scale,5,n=>n.toFixed(scale===1?0:2),(a,b)=>es?b:a);
-  const guest=show(3487,4648,0,599,3300);
-  assert.match(guest,/5% member discount/);assert.match(guest,/0\.45 short/);assert.match(guest,/up by 3\.67/);
-  const signed=show(3255,4648,232,599,3300);
-  assert.match(signed,/0\.45 short/);assert.match(signed,/exceeds the member savings by 3\.67/);
-  assert.match(show(12735,16978,0,2000,12500,100,true),/6\.13.*11\.52/);
-  assert.match(show(32235,42978,0,6000,31990,1,true),/1903.*3852/);
+test("The bag explains free standard shipping at the member boundary in both languages",()=>{
+  const show=(sub,reg,member,fee,threshold,es=false)=>memberDeliveryNote(
+    sub,reg,member,fee,threshold,5,(a,b)=>es?b:a);
+  assert.match(show(3487,4648,0,599,3300),/5% member discount.*free standard shipping/);
+  assert.match(show(3255,4648,232,599,3300),/keep free standard shipping/);
+  assert.match(show(12735,16978,0,2000,12500,true),/envío estándar gratis/);
+  assert.match(show(30087,42978,2148,6000,31990,true),/envío estándar gratis/);
+  assert.match(show(3300,4400,0,599,3300),/free standard shipping/);
   for(const args of [[0,0,0,599,3300],[3299,4399,0,599,3300],[3550,5000,0,599,3300],
-    [3487,4648,0,232,3300],[3487,4648,0,0,3300],[3487,4648,0,599,NaN],[3487,4648,0,599,0]]){
+    [3255,3255,232,599,3300],[3487,4648,0,0,3300],[3487,4648,0,599,NaN],[3487,4648,0,599,0]]){
     assert.equal(show(...args),"");
   }
-  assert.match(show(3300,4400,0,599,3300),/2\.20 short/);
+});
+
+test("Shopify shipping bands cover member crossings without giving a below-threshold guest free delivery",async()=>{
+  // Shopify Standard rates match the discounted order amount. These are the
+  // zero-cost exceptions in minor units. Reconcile the profile whenever the
+  // catalog, quantity caps or discounts change. No exception is needed in MX.
+  const exceptions={USD:[3255],MXN:[],EUR:[3081],CLP:[30087],PEN:[11887]};
+  for(const [market,freeAt] of Object.entries(exceptions)){
+    const {setup,markets,events}=unpack(await (await get(canonicalWorker,root+"?lang=en&currency="+market+"&qa=1")).text());
+    const [,threshold,dec]=setup.rates[market],unit=10**dec,target=Math.round(threshold*unit);
+    const idx=markets.indexOf(market),options=[];
+    assert(idx>=0);
+    for(const p of [...setup.catalog,...setup.baseFormats]){
+      if(p.draftOnly||p.unresolved||p.rightsPending||p.testOnly||p.factoryOwned||p.blockedMarkets?.includes(market))continue;
+      for(const c of p.choices?.length?p.choices:[p]){
+        const cap=c.limit??p.limit;
+        if(!cap)continue;
+        const amount=Math.round(unit*guestCampaignRegular((c.prices??p.prices)[idx],dec));
+        assert(Number.isSafeInteger(amount)&&amount>0);
+        options.push({amount,cap});
+      }
+    }
+    assert(options.length);
+    const grossTotals=new Set(options.map(o=>o.amount));
+    const maxDiscount=5+events.reduce((n,e)=>n+e.pct,0);
+    assert(3*Math.min(...grossTotals)*(100-maxDiscount)>=100*target,
+      market+" could cross the threshold with three or more items. Extend coverage before releasing.");
+    for(const [i,item] of options.entries()){
+      for(const other of options.slice(i+(item.cap<2?1:0)))grossTotals.add(item.amount+other.amount);
+    }
+    for(const gross of grossTotals)for(const active of [events,[]]){
+      const basis=gross-active.reduce((n,e)=>n+Math.floor(gross*e.pct/100),0);
+      for(const net of [basis,basis-Math.floor(gross*5/100)]){
+        assert.equal(net>=target||freeAt.includes(net),basis>=target,
+          market+" standard shipping needs reconciliation for "+net+" after discounts, "+basis+" before membership");
+      }
+    }
+  }
+});
+
+test("Cart and offer use the post-seasonal, pre-member basis with one order-level rounding",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {runInNewContext}=await import("node:vm");
+  const {setup,markets,events}=unpack(doc);
+  const code=doc.slice(doc.indexOf("function summary()"),doc.indexOf("const testNote="));
+  const pairs=[
+    ["USD",4648,3487,3255,0],["EUR",4398,3300,3081,0],
+    ["CLP",42978,32235,30087,0],["PEN",16978,12735,11887,0],
+    ["MXN",85067,63801,59548,11900],["MXN",90000,67500,63000,0]
+  ];
+  let checked=0;
+  function trial(m,gross,live,basis,net,shipping){
+    const [,threshold,dec]=setup.rates[m],scale=10**dec;
+    const prod=minor=>({regular:{[m]:minor/scale},promoMarkets:markets});
+    const promoData={markets:{[m]:{dec,threshold}},shopifyFloor:true,emailSignupPct:5,repeatMember:true};
+    const split=Math.floor(gross/2);
+    const productMap=new Map([["a",prod(split)],["b",prod(gross-split)],["held",prod(999999)]]);
+    for(const status of ["qualifying","signed_out"]){
+      const bill=runInNewContext(code+";summary()",{
+        setup,canonical:true,m,l:"en",events,repeatMember:true,promoData,
+        byId:productMap,cart:new Map([["a",1],["b",1],["held",1]]),
+        planBag:()=>({held:new Set(["held"])}),tr:en=>en,money:String,
+        promoMode:()=>true,pricingEvents:()=>live,pricingIdentity:()=>status,
+        quoteItem:p=>quoteUnit(p,m,live,status,promoData)
+      });
+      const amount=status==="qualifying"?net:basis;
+      assert.equal(bill.payload.lines.length,2);
+      assert.equal(bill.shippingBasis,basis);
+      assert.equal(bill.payload.subtotal,amount);
+      assert.equal(bill.payload.shipping,shipping);
+      assert.equal(bill.payload.total,amount+shipping);
+      assert.equal(quoteUnit(prod(gross),m,live,status,promoData).shipsFree,!shipping);
+      assert.doesNotMatch(bill.totals,/total would go up|shipping exceeds|total estimado subiría/);
+      checked++;
+    }
+  }
+  for(const [m,gross,basis,net,fee] of pairs)trial(m,gross,events,basis,net,fee);
+  for(const m of markets){
+    const [fee,threshold,dec]=setup.rates[m],unit=10**dec;
+    for(const delta of [-1,0,1]){
+      const gross=Math.round(threshold*unit)+delta;
+      trial(m,gross,[],gross,gross-Math.floor(gross*5/100),delta<0?Math.round(fee*unit):0);
+    }
+  }
+  assert.equal(checked,42);
 });
 
 test("Only a generic hide notice reaches other open order views and observers close on exit",async()=>{

@@ -309,19 +309,18 @@ function watchLocalSaves({wishKey,saved,normalizeId,byId,list,panel,dialog,wish,
   window.addEventListener("pageshow",event=>{if(event.persisted)refresh()});
 }
 
-// Informational only. Compare the existing order-level discounts and threshold
-// in integer minor units, without changing the items or the payment handoff.
-export function memberDeliveryNote(subtotal,regular,applied,fee,threshold,scale,pct,money,tr) {
-  if(![subtotal,regular,applied,fee,threshold,scale,pct].every(n=>Number.isSafeInteger(n)&&n>=0)
-    ||!scale||!pct||pct>=100||!threshold||!fee||subtotal>regular)return "";
-  const saving=applied||Math.floor(regular*pct/100),guest=subtotal+applied,member=guest-saving;
-  if(!saving||member<0||guest<threshold||member>=threshold||fee<=saving)return "";
-  const gap=money((threshold-member)/scale),diff=money((fee-saving)/scale);
+// Show this explanation only if the member allocation would otherwise take the
+// order below the free standard shipping threshold. It never changes eligibility.
+export function memberDeliveryNote(subtotal,regular,applied,fee,threshold,pct,tr) {
+  if(![subtotal,regular,applied,fee,threshold,pct].every(n=>Number.isSafeInteger(n)&&n>=0)
+    ||!pct||pct>=100||!threshold||!fee||subtotal+applied>regular)return "";
+  const basis=subtotal+applied,saving=applied||Math.floor(regular*pct/100);
+  if(!saving||basis<threshold||basis-saving>=threshold||basis<saving)return "";
   const sentence=applied?
-    tr("After the member discount, you’re "+gap+" short of free shipping. Estimated shipping exceeds the member savings by "+diff+".",
-       "Con el descuento de miembro te faltan "+gap+" para el envío gratis. El envío estimado supera el ahorro de miembro por "+diff+"."):
-    tr("With the "+pct+"% member discount, you’d be "+gap+" short of free shipping. Your estimated total would go up by "+diff+".",
-       "Con el "+pct+"% de miembro te faltarían "+gap+" para el envío gratis. El total estimado subiría "+diff+".");
+    tr("You keep free standard shipping with your "+pct+"% member discount.",
+       "Conservas el envío estándar gratis con tu descuento de miembro del "+pct+" %."):
+    tr("The "+pct+"% member discount keeps your free standard shipping.",
+       "Con el descuento de miembro del "+pct+" % conservas el envío estándar gratis.");
   return '<p class="member-delivery-note">'+sentence+'</p>';
 }
 
@@ -708,12 +707,12 @@ function adaptCatalog(start) {
      "if(restoreY===null)restoreY=ext?.priorPackY?.()??null;if(restoreY!==null){"],
     ["requestAnimationFrame(()=>window.scrollTo(0,y));",
      'requestAnimationFrame(()=>{if(!ext?.returnToPack?.(y))window.scrollTo({top:y,behavior:"instant"})});'],
-    ["return {held,totals,targetSub,payload:",
-     `const note=canonical&&setup.shopifyPromoSynced&&lines.length&&(activeEv.length||repeatMember)
+    ["return {held,totals,targetSub,shippingBasis,payload:",
+     `const note=repeatMember&&lines.length
         &&["signed_out","qualifying"].includes(pricingIdentity())
         ?(${memberDeliveryNote})(subtotal,regularSub,emailOff,Math.round(fee*scale),Math.round(threshold*scale),
-          scale,promoData.emailSignupPct,money,tr):"";
-      return {plan,held,totals:totals+note,targetSub,payload:`],
+          promoData.emailSignupPct,tr):"";
+      return {plan,held,totals:totals+note,targetSub,shippingBasis,payload:`],
     ["const reg=guestCampaignRegular(target,precision[m]);",
      `const reg=(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
@@ -1510,7 +1509,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
       [1,tr("How can I track my order?","¿Cómo rastreo mi pedido?"),
        tr("Open ","Abre ")+link("account")+tr(" and choose View orders on Shopify. Sign in with the email used at checkout. Select the order to see its status and tracking when the carrier provides it."," y elige Ver pedidos en Shopify. Entra con el correo que usaste al pagar. Elige tu pedido para ver el estado y el rastreo cuando la paquetería lo proporcione.")],
       [1,tr("How much will shipping cost?","¿Cuánto cuesta el envío?"),
-       tr("Check the estimate in your bag. Enter your delivery address in Shopify for shipping options, rates and taxes before paying. Some international carriers collect import charges separately.","Revisa la estimación en el carrito. Ingresa tu dirección de entrega en Shopify para ver las opciones de envío, los costos y los impuestos antes de pagar. Algunas paqueterías internacionales cobran los gastos de importación por separado.")],
+       tr("Free standard shipping is based on your subtotal after seasonal offers and before your 5% member discount. Check your bag for an estimate. Enter your address at checkout to confirm shipping and taxes. Some international carriers collect import charges separately.","El envío estándar gratis se calcula sobre el subtotal después de las promociones de temporada y antes del descuento de miembro del 5 %. Revisa la estimación en el carrito. Ingresa tu dirección al pagar para confirmar el envío y los impuestos. Algunas paqueterías internacionales cobran los gastos de importación por separado.")],
       [1,tr("When will my figures arrive?","¿Cuándo llegarán mis figuras?"),
        tr("Timing depends on the item, destination and carrier. Check the delivery estimate at checkout when one is shown. After shipping, use the tracking link in your shipping email or Shopify order. If there is no update, ","El plazo depende del producto, el destino y la paquetería. Revisa la fecha estimada al pagar si aparece. Después del envío, consulta el enlace de rastreo en tu correo o pedido de Shopify. Si no hay novedades, ")+link("feedback",tr("contact us","contáctanos"))+"."],
       [1,tr("Why is an item missing after I switch markets?","¿Por qué desapareció una figura al cambiar de mercado?"),
@@ -1756,7 +1755,8 @@ function shopPages(api, core, startMotion, createTools, extend) {
       if(compact&&seen.has(v.count))continue;
       seen.add(v.count);
       const q=api.quoteItem(packs,v.code);
-      const ship=Math.round(q.finalPrice*scale)<Math.round(threshold*scale)?fee:0;
+      const basis=Math.round(q.finalPrice*scale)+(setup.shopifyPromoSynced&&setup.memberRule==="repeat-v1"?Math.round((q.emailOff||0)*scale):0);
+      const ship=basis<Math.round(threshold*scale)?fee:0;
       const shipText=ship?tr("Est. shipping +","Envío est. +")+api.money(ship):tr("Est. free shipping","Envío gratis estimado");
       const button=document.createElement("button");
       button.type="button";button.className="bundle-option";button.dataset.packOption=v.code;
