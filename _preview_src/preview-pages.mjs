@@ -2,7 +2,7 @@
 // development pages, private service adapters and community experiments.
 import {galleryRequest,galleryView} from "./catalog-gallery.mjs";
 import {designRequest,layoutComparison,cardGridStyle} from "./catalog-study.mjs";
-import {adaptSelection,selectionShelves,selectionStyle,saleTime} from "./catalog-select.mjs";
+import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,colorPlan,compareFigures} from "./catalog-select.mjs";
 import {pageStyle,studioStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
 import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
@@ -772,6 +772,11 @@ function previewCatalog(start){
 function previewShelves(classic,cards){
   const mount="presentFirst(cards,browsing);";
   return selectionShelves(String(shopPages)
+    .replace("const extra=extend?.({tr,",()=>`const planner=(${figurePlanner})(api,escape,(${arrivalCollection}),(${colorPlan}),(${compareFigures}));
+    const extra=extend?.({planner,tr,`)
+    .replace("mountHeader,mountPackLadder:null","mountHeader,mountPlanner:planner.mount,mountPackLadder:null")
+    .replace('const row=section.querySelector(".shelf-items");',anchor=>anchor+`
+    if(id==="packs"&&!core.isDebug())row.before(planner.banner());`)
     .replace("The DIY kit needs assembly and includes a stand and extra hands. Check the selected format and contents before adding it to your bag.",
       "Both kits require assembly. Kit + stand includes a stand and extra hands. For the Single kit, the stand is sold separately.")
     .replace("El kit para armar incluye soporte y manos adicionales. Revisa la presentación y el contenido antes de agregarla a tu bolsa.",
@@ -806,7 +811,7 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   // feature set cannot be extended by visiting an unfinished page directly.
   const shared=`contactEditor:(${contactEditor}),clipLesson:(${clipLesson})`;
   const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
-  const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:(${arrivalCollection}),quoteArrival:(slug,key)=>(${arrivalQuote})(api,slug,key),arrivalTimer:iso=>(${saleTime})(iso,Date.now())})`;
+  const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:opts.planner.collection,quoteArrival:(slug,key)=>(${arrivalQuote})(api,slug,key),arrivalTimer:iso=>(${saleTime})(iso,Date.now())})`;
   const mode=publicPages||overlay.setup.owner?null:designRequest(request);
   const gallery=publicPages?null:galleryRequest(request);
   const classic=!!gallery||!!mode&&mode.arm!=="B";
@@ -884,7 +889,7 @@ export function arrivalCollection(tr){
 
 // This entire module stays out of the public controller, including in the
 // footer, direct routes, account and clip challenge links.
-function studioSections({tr,content,services,link,escape,lead,external,collection,quoteArrival,arrivalTimer}){
+function studioSections({planner,tr,content,services,link,escape,lead,external,collection,quoteArrival,arrivalTimer}){
   const arrivalTitle=()=>tr("New arrivals","Novedades");
   const groupName=key=>key==="gear"?tr("Accessories","Accesorios"):key==="figures"?tr("Figures","Figuras"):tr("All","Todo");
   const choices=new Map(),pendingPhotos=new Map();
@@ -1021,6 +1026,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
       const line=el.querySelector(".arrival-color");
       line.querySelector("b").textContent=active.label;
       line.querySelector("[data-arrival-price]").innerHTML=priceText(p,active,el.classList.contains("arrival-detail"));
+      if(state!=="pending"&&el.classList.contains("arrival-detail"))planner.arrival(el,p.slug,active.key);
       line.querySelector("[data-photo-note]")?.remove();
       if(state==="pending"){
         const progress=document.createElement("small");
@@ -1112,6 +1118,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
         ${picture(p)}<div class="arrival-info"><small>${kitType(p)} · ${availableLater()}</small>
         <h2 id="${inShop?"kit-title":"arrival-title"}">${p.name}</h2>${finishes(p,true)}<p>${p.summary}</p>
         <strong>${tr("Assembly required","Requiere armado")}</strong><p>${tr("Ordering is currently unavailable.","Pedidos no disponibles por el momento.")}</p>${slug==="base"?credit():""}</div></div>`;
+      planner.arrival(modal,slug,selection(p).key);
       modal.showModal();modal.scrollTop=0;
       const job=pendingPhotos.get(slug);
       if(job?.section===section)photoStatus(section,p,job.chosen,"pending");

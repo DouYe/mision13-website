@@ -1,8 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {adaptSelection,bindSwipes,characterRows,horizontalStep,selectionShelves,sorcererEditions,detailClock,saleTime,saleStrip} from "../../_preview_src/catalog-select.mjs";
-import {withShopPages} from "../../_preview_src/preview-pages.mjs";
+import {adaptSelection,bindSwipes,characterRows,colorPlan,compareFigures,figurePlanner,horizontalStep,selectionShelves,sorcererEditions,detailClock,saleTime,saleStrip} from "../../_preview_src/catalog-select.mjs";
+import {withShopPages,arrivalCollection} from "../../_preview_src/preview-pages.mjs";
 
 const src=readFileSync(new URL("../../_preview_src/first-drop.mjs",import.meta.url),"utf8").replaceAll("\r\n","\n");
 const start=src.slice(src.indexOf("function start(quote,"),src.indexOf("const cartLayoutStyles=")).trim();
@@ -119,4 +119,54 @@ test("Preview clock counts total remaining hours with no rollover or extension",
   assert.match(preview.styles,/repeat\(auto-fill,minmax\(min\(224px,100%\),1fr\)\)/);
   assert.match(preview.styles,/grid-template-rows:auto;grid-auto-flow:column;grid-auto-columns:min\(77vw,316px\)/);
   assert.doesNotMatch(preview.client,/querySelector\("\.shelf-controls"\)\?\.remove/);
+});
+
+test("Lineup editor and comparison appear together on the review host only",()=>{
+  const preview=build(false),live=build(true);
+  assert.match(preview.adaptCatalog(start),/mountPlanner\?\.\(p,selection,/);
+  assert.match(preview.client,/row\.before\(planner\.banner\(\)\)/);
+  assert.match(preview.client,/planner\.arrival\(modal,slug,selection\(p\).key\)/);
+  assert.equal(preview.client.split("function arrivalCollection(").length,2);
+  assert.doesNotMatch(live.client+live.styles+live.adaptCatalog(start),/mix-compare|mix-launch|figurePlanner|mountPlanner|data-mix-|compareFigures/);
+  assert.doesNotMatch([figurePlanner,colorPlan,compareFigures].join(""),/data-(?:add|detail|size|pick|checkout|count|slot|bag|wish)\b|fetch\(|localStorage|sessionStorage|\/try\/|sample\b|<form\b/i);
+  assert.match(String(figurePlanner),/Not applied at checkout/);
+  assert.match(String(figurePlanner),/No se aplica al pagar/);
+});
+
+test("All 18 figure finishes in either language keep their exact images through repeated picks and resizing",()=>{
+  for(const tr of [(en,es)=>en,(en,es)=>es]){
+    const families=arrivalCollection(tr),snapshot=JSON.stringify(families);
+    const p=colorPlan(families);
+    assert.equal(p.current.count,3);
+    assert.deepEqual(p.sizes,[2,3,6,9]);
+    assert.equal(p.models.flatMap(m=>m.colors).length,18);
+    p.resize(9);
+    for(const model of p.models)for(const c of model.colors){
+      p.choose(8,model.slug,c.key);p.choose(1,model.slug,c.key);
+      assert.equal(p.read(8).color.image,c.image);
+      assert.equal(p.read(1).color.label,c.label);
+      p.resize(2);p.choose(8,"stand","black");p.resize(6);p.resize(9);
+      assert.equal(p.read(8).color.image,c.image);
+      assert.equal(p.read(0).color.key,"red");
+    }
+    const prior=JSON.stringify(p.current),copy=colorPlan(families,p.current);
+    copy.choose(0,"clone","gray");copy.resize(2);
+    assert.equal(JSON.stringify(p.current),prior);
+    copy.choose(0,"clone","green");copy.resize(19);copy.choose(0,"stand","black");
+    assert.equal(copy.current.count,2);assert.equal(copy.read(0).color.key,"gray");
+    assert.equal(JSON.stringify(families),snapshot);
+  }
+});
+
+test("Offer estimate uses one current unit and up to two half-list units, without stacking",()=>{
+  const us=Object.freeze({regular:26.49,finalPrice:19.88});
+  assert.deepEqual(compareFigures(us,1,2),{first:19.88,next:13.25,total:19.88,saving:0});
+  assert.deepEqual(compareFigures(us,2,2),{first:19.88,next:13.25,total:33.13,saving:6.63});
+  assert.deepEqual(compareFigures(us,3,2),{first:19.88,next:13.25,total:46.38,saving:13.26});
+  assert.equal(compareFigures({...us,finalPrice:18.56},3,2).total,45.06);
+  assert.equal(compareFigures({regular:492,finalPrice:369},3,2).total,861);
+  assert.equal(compareFigures({regular:31991,finalPrice:23994},3,0).total,55986);
+  for(const n of [0,4,2.1,"2"])assert.equal(compareFigures(us,n,2),null);
+  for(const price of [0,NaN,Infinity,30,13,13.25])assert.equal(compareFigures({...us,finalPrice:price},2,2),null);
+  assert.equal(compareFigures(us,2,undefined),null);
 });

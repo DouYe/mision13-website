@@ -90,6 +90,169 @@ export function saleStrip(offers,tr,timer,now){
     '<span>'+label+'</span><time role="timer" aria-live="off" datetime="'+iso+'" data-end="'+iso+'">'+timer(iso)+'</time>';
 }
 
+// Price comparisons stay in the preview. Calculate in market minor units,
+// rounding the discount down like the storefront. Never stack reductions on
+// the extra pieces or increase a lower existing unit price.
+export function compareFigures(q,n,precision){
+  if(![1,2,3].includes(n)||![0,2].includes(precision)||![q?.regular,q?.finalPrice].every(x=>Number.isFinite(x)&&x>0))return null;
+  const k=10**precision,first=Math.round(q.finalPrice*k),regular=Math.round(q.regular*k);
+  if(first>regular||first<=Math.ceil(regular/2))return null;
+  const next=regular-Math.floor(regular/2);
+  return {first:first/k,next:next/k,total:(first+next*(n-1))/k,saving:((first-next)*(n-1))/k};
+}
+
+// A palette can be revisited and resized without changing a fixed set, an
+// active product option or a bag line. Images and labels come from the same
+// collection as the loose kits. No customer or purchase identifiers.
+export function colorPlan(families,previous){
+  const models=families.filter(f=>f.category==="figures"&&f.colors.length);
+  const first=models[0];
+  const sizes=[2,3,6,9];
+  const count=sizes.includes(previous?.count)?previous.count:3;
+  const slots=Array.from({length:9},(_,i)=>{
+    const old=previous?.slots?.[i],model=models.find(m=>m.slug===old?.slug)||first;
+    const color=model.colors.find(c=>c.key===old?.key)||model.colors[i%model.colors.length];
+    return {slug:model.slug,key:color.key};
+  });
+  const current={count,slots};
+  const read=i=>{
+    const model=models.find(m=>m.slug===slots[i].slug);
+    return {model,color:model.colors.find(c=>c.key===slots[i].key)};
+  };
+  function choose(i,slug,key){
+    const model=models.find(m=>m.slug===slug);
+    if(!model||!Number.isInteger(i)||i<0||i>=current.count)return;
+    const color=key===undefined?model.colors.find(c=>c.key===slots[i].key)||model.colors[0]:model.colors.find(c=>c.key===key);
+    if(color)slots[i]={slug,key:color.key};
+  }
+  return {current,read,choose,models,sizes,resize(n){if(sizes.includes(n))current.count=n}};
+}
+
+export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
+  const {tr}=api;
+  const short=m=>m.name.split(" · ")[0].replace("Aracno Spider-Mech","Aracno");
+  let saved=null,dialog;
+  const counter=i=>String(i+1).padStart(2,"0");
+  function banner(size){
+    const button=document.createElement("button");
+    button.type="button";button.className="mix-launch";
+    button.setAttribute("aria-haspopup","dialog");
+    if(size)button.dataset.mixSize=size;
+    paintBanner(button);
+    button.onclick=event=>{event.stopPropagation();open(saved?0:size)};
+    return button;
+  }
+  function paintBanner(button){
+    const plan=colorPlan(collection(tr),saved),fixed=Number(button.dataset.mixSize);
+    const n=saved?plan.current.count:fixed||plan.current.count;
+    const pics=Array.from({length:Math.min(n,3)},(_,i)=>plan.read(i).color.image);
+    const title=saved?tr("Edit my lineup","Editar mi equipo"):tr("Build your own set","Arma tu pack");
+    const tip=fixed?n+tr(" figures · Separate from this set"," figuras · Aparte de este pack"):
+      saved?n+tr(" figures · Change colors"," figuras · Cambia colores"):tr("Choose every color · 2, 3, 6 or 9","Elige cada color · 2, 3, 6 o 9");
+    button.innerHTML=`<span class="mix-fan" aria-hidden="true">${pics.map(src=>`<img src="${src}" alt="" width="44" height="54" loading="lazy">`).join("")}</span><span><b>${title}</b><span>${tip}</span></span><i aria-hidden="true">→</i>`;
+  }
+  function open(size){
+    const plan=colorPlan(collection(tr),saved);
+    if(size)plan.resize(size);
+    let active=0;
+    if(!dialog){
+      dialog=document.createElement("dialog");
+      dialog.className="mix-picker";dialog.setAttribute("aria-labelledby","mix-title");
+      document.body.append(dialog);
+      const close=()=>{if(dialog.open)dialog.close()};
+      document.addEventListener("m13:page",close);
+      window.addEventListener("popstate",close);
+    }
+    const btn=(attr,value,pressed,html,label="")=>`<button type="button" data-mix-${attr}="${value}" aria-pressed="${pressed}" ${label?`aria-label="${escape(label)}"`:""}>${html}</button>`;
+    const number=tr("Number of figures","Número de figuras");
+    const group=(label,css,html)=>`<div role="group" aria-label="${label}" class="${css}">${html}</div>`;
+    function draw(focus){
+      const n=plan.current.count,{model,color}=plan.read(active);
+      const title=tr("Build your own set","Arma tu pack");
+      const slots=Array.from({length:n},(_,i)=>{
+        const s=plan.read(i),name=short(s.model)+" · "+s.color.label;
+        return btn("slot",i,i===active,`<img src="${s.color.image}" alt="" decoding="async"><span>${counter(i)}</span><i data-finish="${s.color.key}"></i>`,tr("Figure ","Figura ")+(i+1)+" · "+name);
+      });
+      const y=dialog.scrollTop;
+      dialog.innerHTML=`<div class="mix-head"><h2 id="mix-title">${title}</h2><button type="button" data-mix-close aria-label="${tr("Close","Cerrar")}" autofocus>×</button></div>
+        <div class="mix-body"><div class="mix-count"><b>${tr("Figures","Figuras")}</b>${group(number,"mix-sizes",plan.sizes.map(v=>btn("count",v,n===v,v,v+tr(" figures"," figuras"))).join(""))}</div>
+        ${group(tr("Pick a figure to edit","Elige una figura para editar"),"mix-slots mix-n"+n,slots.join(""))}
+        <div class="mix-now" aria-live="polite"><b>${tr("Figure ","Figura ")+counter(active)}</b><span>${short(model)} · ${color.label}</span></div>
+        ${group(tr("Model","Modelo"),"mix-models",plan.models.map(m=>btn("model",m.slug,m===model,short(m))).join(""))}
+        ${group("Color","mix-colors",model.colors.map(c=>btn("color",c.key,c===color,`<i data-finish="${c.key}"></i>`,c.label)).join(""))}
+        <div class="mix-hint">${tr("Tap a figure, then pick its model and color. Custom sets can’t be ordered yet.","Toca una figura y elige su modelo y color. Aún no se pueden pedir packs personalizados.")}</div></div>
+        <div class="mix-footer"><button type="button" data-mix-keep>${tr("Keep on this page","Conservar en esta página")} <span aria-hidden="true">✓</span></button></div>`;
+      if(focus){
+        const target=dialog.querySelector(focus);
+        target?.focus({preventScroll:true});dialog.scrollTop=y;
+        const bounds=dialog.getBoundingClientRect(),r=target?.getBoundingClientRect();
+        if(r&&(r.top<bounds.top+64||r.bottom>bounds.bottom-72))target.scrollIntoView({block:"nearest",inline:"nearest"});
+      }
+    }
+    dialog.onclick=e=>{
+      e.stopPropagation();
+      const b=e.target.closest("button");
+      if(!b){if(e.target===dialog)dialog.close();return}
+      const a=b.dataset;
+      if("mixClose" in a){dialog.close();return}
+      if("mixKeep" in a){
+        saved=plan.current;
+        document.querySelectorAll(".mix-launch").forEach(paintBanner);
+        dialog.close();return;
+      }
+      if(a.mixCount){plan.resize(Number(a.mixCount));active=Math.min(active,plan.current.count-1);draw('[data-mix-count="'+a.mixCount+'"]')}
+      else if(a.mixSlot){active=Number(a.mixSlot);draw('[data-mix-slot="'+active+'"]')}
+      else if(a.mixModel){plan.choose(active,a.mixModel);draw('[data-mix-model="'+a.mixModel+'"]')}
+      else if(a.mixColor){plan.choose(active,plan.read(active).model.slug,a.mixColor);draw('[data-mix-color="'+a.mixColor+'"]')}
+    };
+    draw();dialog.showModal();dialog.scrollTop=0;
+  }
+  function compare(anchor,product,code,count=2,opened=false){
+    if(!anchor||!product||!["figures","anime"].includes(product.type))return;
+    const precision=api.setup.rates[api.currency()]?.[2];
+    const quote=()=>api.quoteItem(product,code);
+    if(!compareFigures(quote(),2,precision))return;
+    const box=document.createElement("details");
+    box.className="mix-compare";
+    box.innerHTML=`<summary><span>−50%</span><b>${tr("2nd & 3rd figures","2.ª y 3.ª figura")}<small>${tr("Estimate only · Not applied at checkout","Solo estimación · No se aplica al pagar")}</small></b><i aria-hidden="true">+</i></summary>
+      <div class="mix-math"><div class="mix-units" role="group" aria-label="${tr("Compare quantities","Comparar cantidades")}">${[1,2,3].map(n=>`<button type="button" data-mix-units="${n}">${n} ${n===1?tr("figure","figura"):tr("figures","figuras")}</button>`).join("")}</div>
+      <div class="mix-result" aria-live="polite"></div><small>${tr("Same figure. The first keeps its current price. Each extra is half the regular price, with no other discounts. Shipping excluded.","Misma figura. La primera conserva su precio actual. Cada extra cuesta la mitad del precio regular, sin otros descuentos. Envío aparte.")}</small></div>`;
+    function update(n){
+      const result=compareFigures(quote(),n,precision);
+      if(!result){box.remove();return}
+      box.querySelectorAll("[data-mix-units]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.mixUnits)===n)));
+      const formula=[api.money(result.first),...Array(n-1).fill(api.money(result.next))].join(" + ");
+      box.querySelector(".mix-result").innerHTML=`<span>${formula}</span><b>${tr("Estimated total","Total estimado")} <strong>${api.money(result.total)}</strong></b>${result.saving?`<span>${tr("Extra savings","Ahorro adicional")} · ${api.money(result.saving)}</span>`:""}`;
+    }
+    box.onclick=e=>{
+      e.stopPropagation();
+      const n=e.target.closest("[data-mix-units]")?.dataset.mixUnits;
+      if(n)update(Number(n));
+    };
+    update(count);box.open=opened;anchor.after(box);
+  }
+  function mount(p,code,panel){
+    if(!panel||!p)return;
+    if(p.type==="packs"||p.id==="new-multicolor"||code?.startsWith("pick.")){
+      const n=p.packCount||p.choices.find(c=>c.code===code)?.count||(code?.startsWith("pick.")?code.split(".").length-1:3);
+      const available=panel.querySelector("[data-configure]");
+      if(available)available.textContent=tr("Shop kits by color","Comprar kits por color")+" ↗";
+      const place=available||panel.querySelector(".price-wrap")||panel.querySelector("h2");
+      place?.after(banner(n));return;
+    }
+    if(code!=="rig")compare(panel.querySelector(".price-wrap"),p,code);
+  }
+  function arrival(el,slug,key){
+    const id={base:"new-squad-base",clone:"new-clone-8",filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9"}[slug];
+    if(!id)return;
+    const info=el.querySelector(".arrival-info"),old=info?.querySelector(".mix-compare");
+    const units=old?.querySelector('[aria-pressed="true"]')?.dataset.mixUnits,opened=old?.open;
+    old?.remove();
+    compare(info?.querySelector(".arrival-color"),api.setup.catalog.find(p=>p.id===id),key,Number(units)||2,!!opened);
+  }
+  return {banner,mount,arrival,collection};
+}
+
 export function adaptSelection(start){
   const anchor='if(filter==="saved")return renderSaved(p,i);';
   const cardName="<small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+label+'";
@@ -196,6 +359,7 @@ export function adaptSelection(start){
       if(style)return style.label;
       const prefix=p===packs?`],
     ['if(canonical&&!setup.publicStore){ext?.mountPackLadder',`if(setup.shopifyPromoSynced&&!ext?.isDebug?.())(${detailClock})(panel,tr,now());
+    if(!ext?.isDebug?.())ext?.mountPlanner?.(p,selection,panel.querySelector(".inner.product"));
     if(canonical&&!setup.publicStore){ext?.mountPackLadder`],
     [spec,`const data=[contents,spec[l==="es"?3:2],singleEdition(p)?tr("One figure in the edition shown.","Una figura en la edición que se muestra."):p===packs&&opt?.description?`],
     ["<h2 id=\"panel-title\">'+p.title[l]+'</h2>'+",`<h2 id="panel-title">'+(styleOf(p)?.title||(singleEdition(p)?option.label[l].split(" · ")[0]:p.title[l]))+'</h2>'+`],
@@ -482,6 +646,78 @@ export function selectionShelves(start,classic=false,cards=true){
 }
 
 export const selectionStyle=`
+/* Custom lineup and comparison controls are scoped to the preview. */
+body[data-page] .mix-launch{width:100%;max-width:590px;min-height:78px;margin:3px 0 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 14px;border:1px solid #ffffff24;border-radius:16px;color:#fff;background:radial-gradient(ellipse 200px 110px at 3% 120%,#9517318c,transparent),linear-gradient(108deg,#181b24,#262533);text-align:left}
+.mix-launch>span:nth-child(2){display:grid;gap:4px;font:500 12px/1.35 Inter,sans-serif;color:#d2d3df}
+.mix-launch>span b{color:white;letter-spacing:-.025em;font:700 clamp(16px,4.2vw,19px)/1.12 Chakra,Inter,sans-serif}
+.mix-launch>i{width:32px;height:32px;display:grid;place-items:center;background:#cb1830;color:white;border-radius:50%;font:600 19px/1 Inter,sans-serif}
+.mix-fan{display:flex;align-items:center;padding-inline:4px}
+.mix-fan img{object-fit:cover;background:#242631;width:39px;height:50px;border-radius:8px;border:1px solid #ffffff50;box-shadow:2px 3px 6px #07081a55;transform:rotate(-10deg)}
+.mix-fan img+img{margin-left:-17px;transform:rotate(1deg) translateY(-2px)}
+.mix-fan img:nth-child(3){transform:rotate(11deg)}
+html:has(.mix-picker[open]){overflow:hidden}
+body[data-page] dialog.mix-picker{width:min(94vw,485px);max-height:92dvh;margin:auto;padding:0;border:1px solid var(--border-hi);border-radius:23px;color:var(--text);background:var(--surface);overscroll-behavior:contain;scroll-padding-block:68px 78px}
+.mix-picker::backdrop{background:#060814b8}
+.mix-picker button,.mix-compare button{font:650 14px/1.15 Inter,sans-serif;color:inherit;min-width:0;border:0;background:transparent;padding:0}
+.mix-picker button:focus-visible,.mix-launch:focus-visible,.mix-compare :focus-visible{outline:3px solid #5496ff;outline-offset:2px}
+.mix-head,.mix-count,.mix-now,.mix-result b{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mix-head{position:sticky;top:0;z-index:2;background:var(--surface);padding:11px 10px 10px 20px;border-bottom:1px solid var(--border)}
+.mix-head h2{font:700 23px/1.1 Chakra,Inter,sans-serif;letter-spacing:-.04em;margin:0}
+.mix-head button{border-radius:50%;width:42px;height:42px;background:var(--bg);font-size:24px}
+.mix-body{padding:12px 18px 0}
+.mix-count,.mix-now{font:600 14px/1.3 Inter,sans-serif}
+.mix-sizes,.mix-units{display:flex;flex:1;gap:3px;background:var(--bg);padding:3px;border-radius:12px;max-width:235px}
+.mix-sizes button,.mix-units button{flex:1;min-height:40px;border-radius:9px}
+.mix-models{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}
+.mix-models button{border-radius:10px;border:1px solid var(--border-hi);min-height:40px;font-size:13px;padding:6px 7px;flex:1 0 28%}
+.mix-picker :is(.mix-models,.mix-sizes) button[aria-pressed=true],.mix-compare .mix-units button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:transparent}
+.mix-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:14px auto 15px}
+.mix-slots.mix-n2{grid-template-columns:1fr 1fr;max-width:310px}
+.mix-slots button{position:relative;overflow:hidden;aspect-ratio:1;border:2px solid transparent;background:var(--bg);border-radius:14px}
+.mix-slots button[aria-pressed=true]{border-color:#f02c46;box-shadow:0 0 0 1px #f02c46}
+.mix-slots img{display:block;width:100%;height:100%;object-fit:contain}
+.mix-slots span,.mix-slots i{position:absolute;display:grid;place-items:center}
+.mix-slots span{top:4px;left:4px;color:white;background:#12121fe6;font:750 11px/1.3 Inter,sans-serif;border-radius:6px;width:24px;height:21px}
+.mix-slots button[aria-pressed=true] span{background:#c8112a}
+.mix-slots i{bottom:6px;right:6px;background:var(--chip);border-radius:50%;width:16px;height:16px;border:2px solid white;box-shadow:0 0 0 1px #0004}
+.mix-n6,.mix-n9{max-width:min(100%,36dvh)}
+.mix-now{border-top:1px solid var(--border);padding-top:13px;flex-wrap:wrap}
+.mix-now b{color:var(--hot)}
+.mix-colors{display:flex;margin-inline:-3px}
+.mix-colors button{display:grid;place-items:center;min-height:46px;flex:1;max-width:52px}
+.mix-colors i{width:27px;height:27px;border-radius:50%;border:1px solid #86889a88;background:var(--chip)}
+.mix-colors [aria-pressed=true] i{outline:2px solid var(--text);outline-offset:3px}
+.mix-hint,.mix-compare small{display:block;color:var(--muted);font:500 12px/1.4 Inter,sans-serif;letter-spacing:0;text-transform:none}
+.mix-hint{margin:6px 0 3px}
+.mix-footer{position:sticky;bottom:0;z-index:1;padding:11px 18px max(15px,env(safe-area-inset-bottom));background:var(--surface)}
+.mix-footer button{width:100%;border-radius:12px;min-height:46px;background:#c8152b;color:#fff;font-size:15px}
+.mix-footer span{padding-left:6px}
+body[data-page] details.mix-compare{background:color-mix(in srgb,var(--hot) 5%,var(--surface));border:1px solid color-mix(in srgb,var(--hot) 24%,var(--border));border-radius:13px;color:var(--text);margin:11px 0;padding:0}
+body[data-page] .mix-compare summary{display:flex;align-items:center;justify-content:start;list-style:none;gap:10px;cursor:pointer;padding:11px 12px;letter-spacing:0;font:700 14px/1.3 Inter,sans-serif;text-transform:none}
+.mix-compare summary::-webkit-details-marker,.mix-compare summary:after{display:none}
+.mix-compare summary>span{color:#fff;background:#be112b;padding:6px 7px;border-radius:8px;white-space:nowrap}
+.mix-compare summary>i{font:500 21px/1 Inter,sans-serif;margin-left:auto}
+.mix-compare[open] summary>i{transform:rotate(45deg)}
+body[data-page] .mix-compare small{font:500 12px/1.35 Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--muted);margin:2px 0 0}
+.mix-math{padding:0 12px 12px}
+.mix-compare .mix-units{max-width:none}
+.mix-compare .mix-units button{font-size:13px}
+.mix-result{display:grid;gap:4px;margin:10px 0;font:600 13px/1.35 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.mix-result>span{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+body[data-page] .mix-result strong{color:var(--text);font:750 19px/1.28 Inter,sans-serif}
+.mix-result b{flex-wrap:wrap}
+@media(max-width:510px){
+ body[data-page] dialog.mix-picker{width:100%;max-height:95dvh;margin:auto auto 0;border-radius:21px 21px 0 0}
+ body[data-page] .mix-launch{gap:10px;padding:9px 10px}
+ .mix-fan img{width:32px;height:44px}
+ .mix-models button{padding-inline:7px}
+}
+@media(max-width:365px){
+ .mix-body{padding-inline:12px}
+ .mix-compare .mix-units button{font-size:11px}
+ body[data-page] .mix-compare summary{gap:6px;padding:10px 8px}
+ .mix-launch>i{width:26px;height:26px}
+}
 body[data-page=shop] #catalog-sale{display:flex;align-items:center;gap:9px;min-height:48px;padding:9px 14px;margin:12px 0 5px;border:1px solid color-mix(in srgb,#ef4355 29%,transparent);border-radius:12px;background:linear-gradient(108deg,color-mix(in srgb,#e93248 13%,transparent),color-mix(in srgb,#e93248 4%,transparent));font:640 15px/1.15 Inter,system-ui,sans-serif;color:var(--text);letter-spacing:-.015em}
 #catalog-sale svg{flex:none;color:var(--red-hi,#ff6978)}
 #catalog-sale time{margin-left:auto;color:#ff7885;font:750 clamp(19px,5.3vw,23px)/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.018em;white-space:nowrap}
