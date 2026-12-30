@@ -2,9 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
-import edge from "../../worker.js";
 import {openingOptIn,recordOpening,buttonRanges} from "../../_preview_src/opening-client.mjs";
-import {bits,openingSummary,renderReport,receiveOpening,readDelta} from "../../_preview_src/opening-counts.mjs";
+import {bits,openingSummary,renderReport,decodeOpening,readDelta} from "../../_preview_src/opening-counts.mjs";
 
 const day=86400000,now=Date.parse("2026-12-30T18:00:00Z"),host="https://mision13.com";
 const path="/api/opening-counts-qa",testHost="https://preview.mision13.com";
@@ -12,20 +11,21 @@ const sizing="button-ranges-v1";
 const packet=(axis=0)=>[axis,1,1,2,0];
 function fixture(t){
   const db=disposableDB(),env={OPENING_DB:db};t.after(()=>db.close());
-  const gateway={STOREFRONT:{fetch:req=>receiveOpening(req,env,req.url.endsWith("-qa")?"qa":"shop",now)}};
+  // Historical decoder and retention tests only. Network rejection is tested for all 70 shapes separately.
   return {db,async send(p=packet(),lane="qa",extra={}){
-    const preview=lane==="lab",origin=preview?testHost:host;
+    const preview=lane==="lab",origin=preview?testHost:"https://m13-storefront.internal";
     const url=origin+(preview?"/try/opening-counts":lane==="qa"?path:"/api/opening-counts");
     const body=typeof p==="string"?p:JSON.stringify(p);
     const req=new Request(url,{method:"POST",body,headers:{"User-Agent":"Mozilla/5.0 mobile",
       "Sec-Fetch-Site":"same-origin",Origin:origin,"Content-Type":"application/json",
+      "X-M13-Shop-Edition":"shelves-2","X-M13-Count-Scope":"page-buttons",
       "Content-Length":String(body.length),"X-M13-Opening":"button-bins-v2",...extra}});
     Object.assign(req,{cf:{country:"MX"}});
-    return preview?receiveOpening(req,env,"lab",now):edge.fetch(req,gateway,{});
+    return decodeOpening(req,env,lane,now);
   },summary:(time=now)=>openingSummary(env,time)};
 }
 
-test("sizing rollups have no visitor, product, session, time of day or receipt key and respect a 30-day window",async t=>{
+test("historical sizing rollups have no visitor, product, session, time of day or receipt key and respect a 30-day window",async t=>{
   const {send,summary,db}=fixture(t);
   const first=await send();
   assert.equal(first.status,204);assert.equal(first.headers.get("X-M13-Counted"),"1");
@@ -51,7 +51,7 @@ test("sizing rollups have no visitor, product, session, time of day or receipt k
   await summary(now+30*day);
   assert.equal(db.prepare("SELECT count(*) n FROM opening_buttons").first().n,0);
 });
-test("the separate range payload cannot carry free-form fields, identity, pairs or raw precision",async t=>{
+test("the archived range payload cannot carry free-form fields, identity, pairs or raw precision",async t=>{
   const {send,summary,db}=fixture(t);
   for(const x of [{width:5,height:7},[0,0,0,0,4,0],[0,-1,0,1,4],[1,0,1.5,1.5,1],
     [0,0,0,0,0],[2,0,1,2,1],[1,1,1,1],[0,1,"1",1,1],[0,1,1,1,1,[]],null,"[0,1, 1,1,1]"]){
@@ -59,7 +59,7 @@ test("the separate range payload cannot carry free-form fields, identity, pairs 
   }
   assert.equal((await send(packet(),"qa",{"X-M13-Opening":"page-counts-v1"})).status,400);
   assert.equal(readDelta(packet(),now),null);
-  for(const lane of ["shop","lab","qa"])for(const headers of [{Cookie:"blocked"},{DNT:"1"},{"Sec-GPC":"1"},
+  for(const lane of ["lab"])for(const headers of [{Cookie:"blocked"},{DNT:"1"},{"Sec-GPC":"1"},
       {Referer:host},{Origin:"https://example.org"},{"User-Agent":"crawler"},{"Sec-Fetch-Site":"cross-site"},
       {"X-M13-QA":"1"},{"User-Agent":"MISION13-QA"},{"Sec-Purpose":"prefetch"}]){
     assert.equal((await send(packet(),lane,headers)).status,403);

@@ -276,7 +276,7 @@ export function buttonRanges(path,active,claim,kind="button-ranges-v1"){
 
 // Anonymous page counts use in-memory bit sets. There is no visitor, session,
 // page or delivery identifier. Once a delta is handed off it is never retried.
-export function pageCounts(api,lane,path,b,create,options,connect,measure){
+export function pageCounts(api,lane,path,b,create,options,connect){
   const {tr}=api,qa=lane!=="shop",offKey="m13-stop-counts",maxItems=options.products.length;
   const footer=document.querySelector("main footer");
   if(!footer||!window.fetch||!window.AbortController)return;
@@ -291,15 +291,13 @@ export function pageCounts(api,lane,path,b,create,options,connect,measure){
   details.id="intro-choice";
   toggle.type="button";status.setAttribute("role","status");
   details.append(summary,note,toggle,status);footer.append(details);
-  let stopped=false,temporary=false,paused=false,shelfReached=false,shop,observer,stopRanges,timer=0,expiry=0;
+  let stopped=false,temporary=false,paused=false,shelfReached=false,shop,observer,timer=0,expiry=0;
   try{stopped=localStorage.getItem(offKey)==="1"}catch{temporary=true}
   // The only saved value is an optional explicit refusal, identical for everyone.
   function render(){
     summary.textContent=tr("Shop privacy","Privacidad de la tienda");
-    note.textContent=tr("We count page views, scrolling and shop actions in daily totals, without a visitor ID. ",
-      "Sumamos las vistas de página, el desplazamiento y las acciones de compra por día, sin identificar a los visitantes. ")+
-      (measure?tr("On product buttons, your device groups four taps by width or height range. We count those ranges separately, without positions or touch history.",
-        "En los botones de productos, tu dispositivo agrupa cuatro toques por rango de ancho o alto. Contamos esos rangos por separado, sin posiciones ni historial táctil."):"");
+    note.textContent=tr("We count page views, scrolling and shop actions in daily totals, without a visitor ID.",
+      "Sumamos las vistas de página, el desplazamiento y las acciones de compra por día, sin identificar a los visitantes.");
     toggle.textContent=stopped?tr("Resume on next visit","Reanudar en la próxima visita"):tr("Stop anonymous counts","Desactivar conteos anónimos");
     status.textContent=stopped?(temporary?tr("Off on this page.","Desactivados en esta página."):tr("Off in this browser.","Desactivados en este navegador.")):"";
   }
@@ -309,7 +307,6 @@ export function pageCounts(api,lane,path,b,create,options,connect,measure){
   function end(cancel){
     ended=true;clearTimeout(timer);clearTimeout(expiry);timer=0;
     observer?.disconnect();observer=null;shop?.stop();shop=null;
-    stopRanges?.();stopRanges=null;
     if(cancel)for(const abort of sending)abort.abort();
     document.removeEventListener("visibilitychange",visibility);
     document.removeEventListener("m13:page",onPage);
@@ -413,7 +410,6 @@ export function pageCounts(api,lane,path,b,create,options,connect,measure){
   }
   function shopping(type,key){
     try{
-      if(type==="configured"||type==="checkout"){stopRanges?.();stopRanges=null}
       shop?.signal(type,key);
       if(type==="handoff"||type==="checkout")flush();
     }catch{}
@@ -421,7 +417,7 @@ export function pageCounts(api,lane,path,b,create,options,connect,measure){
   function onPage(){
     if(!inShop()){
       if(visibleSince!==null){spent=clock();visibleSince=null}
-      stopRanges?.();stopRanges=null;observer?.disconnect();observer=null;
+      observer?.disconnect();observer=null;
     }else if(!document.hidden&&visibleSince===null){
       visibleSince=performance.now();shop?.schedule();start();
     }
@@ -444,12 +440,11 @@ export function pageCounts(api,lane,path,b,create,options,connect,measure){
     if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)record("reduced");
     try{shop=connect(api,options,state,queue,active,clock)}catch{}
     state.shop|=options.stages.opted;
-    if(measure)try{stopRanges=measure(path,active,canSend,"button-bins-v2")}catch{}
     expiry=setTimeout(()=>end(false),ttl);
   }
   document.addEventListener("visibilitychange",visibility,{passive:true});
   document.addEventListener("m13:page",onPage);
-  window.addEventListener("pagehide",()=>{leaving=true;stopRanges?.();stopRanges=null;flush();paused=true},{passive:true});
+  window.addEventListener("pagehide",()=>{leaving=true;flush();paused=true},{passive:true});
   window.addEventListener("pageshow",e=>{
     if(!e.persisted||ended)return;
     paused=false;leaving=false;
@@ -765,10 +760,9 @@ export function instrumentOpening(view,lane,path,bits,options,mode="v1"){
   const init=mode==="v1"?openingOptIn:pageCounts;
   const basic=mode==="page-basic";
   const settings=basic?{...options,flow:null,basic:true}:options;
-  const ranges=basic?"null":String(buttonRanges);
   const client=`api=>{
     let opt;
-    try{opt=(${init})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(settings)},${shopSignals},${ranges})}catch{}
+    try{opt=(${init})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(settings)},${shopSignals})}catch{}
     const core=(${base})({...api,openingStats:opt?.count,shopSignal:opt?.shopping});
     return {...core,openingStats:opt?.count,shopSignal:opt?.shopping,mountHeader(...args){
       core.mountHeader(...args);try{opt?.render()}catch{}

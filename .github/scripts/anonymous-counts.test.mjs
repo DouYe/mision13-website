@@ -3,7 +3,7 @@ import test from "node:test";
 import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
 import edge from "../../worker.js";
-import {pageCounts,buttonRanges,recordOpening,shopSignals} from "../../_preview_src/opening-client.mjs";
+import {pageCounts,recordOpening,shopSignals} from "../../_preview_src/opening-client.mjs";
 import {bits as b,stages,products,perProduct,handoffs,receiveOpening,openingSummary,renderReport} from "../../_preview_src/opening-counts.mjs";
 const day=86400000,now=day*21000,host="https://mision13.com",preview="https://preview.mision13.com";
 const counts="page-counts-v1",bins="button-bins-v2",start=[b.sessions|b.viewed,1,0,[]],hist=[1,1,1,1,1];
@@ -37,8 +37,8 @@ test("trusted request country sets HTML and POST scope independently of currency
     assert.equal(seen,full?"page-buttons":allow?"page-basic":null);
     delete headers["X-M13-Opening"];
     assert.equal((await send(start,{cc,headers})).status,allow?204:403);
-    assert.equal((await send(hist,{cc,headers,kind:bins})).status,full?204:403);
-    assert.equal((await send(hist,{cc,headers,kind:bins,lane:"lab"})).status,full?204:403);
+    assert.equal((await send(hist,{cc,headers,kind:bins})).status,403);
+    assert.equal((await send(hist,{cc,headers,kind:bins,lane:"lab"})).status,403);
   }
   for(const r of forward)for(const key of r.headers.keys())
     assert.ok(["x-m13-opening","x-m13-shop-edition","x-m13-count-scope","content-length","content-type"].includes(key),key);
@@ -53,34 +53,33 @@ test("anonymous packets reject contact pairs, identifiers, raw values, extra fie
     [1,1,0,[[1,1],[1,1]]],[1,1,0,[[1,1,3]]],[0,0,0,[]],[1,1,2**20,[]],{nonce:"ignored"}])
     assert.equal((await send(bad)).status,400);
   for(const bad of [[1,3,3,3,3],[1,1.5,1,1,.5],[2,1,1,1,1],[0,1,2,1,0,0],[0,[1,2],1,1,0],{width:2,height:1}])
-    assert.equal((await send(bad,{kind:bins})).status,400);
+    assert.equal((await send(bad,{kind:bins})).status,403);
   for(const bad of [[1,1,1,[]],[1,1,0,[[1,1]]],[1,1|options.stages.phone,0,[]]])
     assert.equal((await send(bad,{cc:"ES"})).status,400);
   assert.equal((await send(start,{cc:"ES"})).status,204);
   assert.equal(db.prepare("SELECT count(*) n FROM opening_seen").first().n,0);
 });
-test("public page and button totals have separate thresholds, no nonce rows and 30-day cleanup",async t=>{
+test("page totals retain thresholds and 30-day cleanup while contact packets cannot reach storage",async t=>{
   const {send,db,env,summary}=fixture(t);
   const sample=[b.sessions|b.viewed,1|options.stages.cardSeen,0,[[1,7]]];
   for(let i=0;i<9;i++){
-    for(const [data,kind] of [[sample,counts],[hist,bins]]){
-      const r=await send(data,{lane:"shop",kind});
-      assert.equal(r.status,204);assert.equal(r.headers.has("x-m13-counted"),false);
-    }
+    const r=await send(sample,{lane:"shop"});
+    assert.equal(r.status,204);assert.equal(r.headers.has("x-m13-counted"),false);
+    assert.equal((await send(hist,{lane:"shop",kind:bins})).status,403);
   }
   for(const lane of ["qa","lab"]){
     assert.equal((await send(sample,{lane})).headers.get("X-M13-Counted"),"1");
-    assert.equal((await send(hist,{lane,kind:bins})).headers.get("X-M13-Counted"),"1");
+    assert.equal((await send(hist,{lane,kind:bins})).status,403);
   }
   const hidden=await summary("pages");
   assert.equal(hidden.counts,null);assert.equal(hidden.steps,null);assert.deepEqual(hidden.buttons,[null,null]);
   await send(sample,{lane:"shop"});await send(hist,{lane:"shop",kind:bins});
   const shown=await summary("pages");
   assert.equal(shown.counts.sessions,10);assert.equal(shown.items[0].reach,10);
-  assert.equal(shown.buttons[1].small,10);assert.equal(shown.buttons[0],null);
+  assert.deepEqual(shown.buttons,[null,null]);
   assert.match(await renderReport(await openingSummary(env,now)).text(),/正式站 · 匿名页面/);
   assert.equal((await summary("pageQA")).counts.sessions,1);
-  assert.equal((await summary("pageLab")).buttons[1].batches,1);
+  assert.deepEqual((await summary("pageLab")).buttons,[null,null]);
   assert.equal(db.prepare("SELECT count(*) n FROM opening_seen").first().n,0);
   assert.equal((await summary("pages",now+day*29)).counts.sessions,10);
   assert.equal(await summary("pages",now+day*30),undefined);
@@ -121,7 +120,7 @@ function browser({basic=false,axis=0,search="",hidden=false,settings={},nav={},p
   const run=f=>runInNewContext("("+String(f)+")",scope);
   const source=basic?{...options,flow:null,basic:true}:options;
   const api={tr:en=>en,lang:()=>"en",currency:()=>"USD",dialog:{open:false}};
-  const hooks=run(pageCounts)(api,lane,"/api/opening-counts"+(lane==="qa"?"-qa":""),b,run(recordOpening),source,run(shopSignals),basic?null:run(buttonRanges));
+  const hooks=run(pageCounts)(api,lane,"/api/opening-counts"+(lane==="qa"?"-qa":""),b,run(recordOpening),source,run(shopSignals));
   return {win,doc,events,store,ui,navigator,hooks,reads,clock:v=>ms=v,
     fire(name){for(const [key,fn] of [...timers])if(fn.name===name){timers.delete(key);fn()}},
     tap(n,overrides={}){doc.fire("pointerdown",{isTrusted:true,isPrimary:true,pointerType:"touch",target:{closest:s=>s.startsWith("button[")},
@@ -152,19 +151,16 @@ test("the first render counts once without a prompt, replay, identifier or stora
   assert.equal(summary.items[0].addSku,1);assert.equal(summary.steps.configuredReady,1);
   assert.equal(summary.steps.addedItem,1);assert.equal(page.store.size,0);
 });
-test("one random dimension, four trusted primary product contacts, only a delayed marginal tally and no coordinates",()=>{
-  for(const axis of [0,1]){
-    const p=browser({axis});
-    for(const excluded of [{isTrusted:false},{isPrimary:false},{pointerType:"pen"},{target:{closest:()=>true}},{target:{closest:()=>false}}])p.tap(12.78,excluded);
-    assert.equal(p.reads.length,0);
-    for(const n of [1,7.9,8])p.tap(n);
-    p.fire("submit");assert.equal(p.events.length,0);
-    p.tap(16);p.tap(32);assert.equal(p.events.length,0);p.fire("submit");
-    assert.deepEqual(p.reads,[axis,axis,axis,axis]);assert.deepEqual(p.events.map(e=>e.data),[[axis,1,1,1,1]]);
-    assert.equal(p.events[0].kind,bins);assert.equal(p.events[0].bytes,11);
-    assert.equal(p.events[0].config.credentials,"omit");assert.equal(p.events[0].config.referrerPolicy,"no-referrer");
+test("catalog and checkout counts never register a contact reader, including internal and reduced-motion pages",()=>{
+  for(const lane of ["shop","qa","lab"])for(const basic of [true,false])for(const reduced of [true,false]){
+    const p=browser({lane,basic,reduced});
+    assert.equal(p.doc.listeners.has("pointerdown"),false);
+    for(let i=0;i<12;i++)p.tap(10);
+    p.fire("submit");p.fire("flush");
+    assert.deepEqual(p.reads,[]);assert.deepEqual(p.events.map(e=>e.kind),[counts]);
     assert.equal(p.store.size,0);
   }
+  assert.doesNotMatch(pageCounts.toString(),/pointerdown|button-bins|pointerType|\.pressure|\.width|\.height/);
 });
 test("privacy controls stop pending counts, across navigation and tabs, including an already open page",()=>{
   for(const opts of [{nav:{globalPrivacyControl:true}},{nav:{doNotTrack:"1"}},{nav:{webdriver:true}},{nav:{userAgent:"ExampleBot"}},
@@ -216,13 +212,13 @@ test("unscoped formats never reach storage, even for an old tab or preview QA",a
   const old={v:3,cohort:Math.floor(now/day),slot:Math.floor(now/600000),nonce:crypto.randomUUID(),
     mask:b.sessions|b.viewed,shop:1,items:[],flow:0};
   for(const cc of ["US","MX","PE","CL","ES","GB","ZZ",""])for(const lane of ["shop","qa","lab"]){
-    for(const [kind,data] of [["button-ranges-v1",hist],["opt-in-v3",old],["opt-in-v2",old],["opt-in-v1",old]]){
+    for(const [kind,data] of [[bins,hist],["button-ranges-v1",hist],["opt-in-v3",old],["opt-in-v2",old],["opt-in-v1",old]]){
       const headers={"X-M13-Count-Scope":"page-buttons","CF-IPCountry":"US"};
       assert.equal((await send(data,{kind,lane,cc,headers})).status,403);
     }
   }
   assert.equal(forward.length,0);
-  for(const kind of ["button-ranges-v1","opt-in-v3"]){
+  for(const kind of [bins,"button-ranges-v1","opt-in-v3"]){
     const data=JSON.stringify(kind.startsWith("button")?hist:old);
     const r=new Request("https://m13-storefront.internal/api/opening-counts",{method:"POST",body:data,headers:{
       "X-M13-Shop-Edition":"shelves-2","X-M13-Opening":kind,"Content-Type":"application/json","Content-Length":String(data.length)}});
@@ -230,8 +226,8 @@ test("unscoped formats never reach storage, even for an old tab or preview QA",a
   }
   assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'opening_%'").first().n,0);
 });
-test("all four-tap permutations collapse to 35 totals per selected axis without joining shop history",async t=>{
-  const {send,db}=fixture(t);
+test("all 512 legacy tap sequences read nothing and 70 old packets are blocked at the edge",async t=>{
+  const {send,db,forward}=fixture(t);
   const distinct=new Map(),widths=[1,5.1,9.3,23.7];
   for(const axis of [0,1])for(let sequence=0;sequence<256;sequence++){
     const p=browser({axis});
@@ -241,21 +237,14 @@ test("all four-tap permutations collapse to 35 totals per selected axis without 
       p.tap(widths[group]);expected[group+1]++;
     }
     p.tap(28);p.fire("submit");p.fire("submit");
-    assert.equal(p.events.length,1);
-    const [{data,kind,config,bytes}]=p.events;
-    assert.deepEqual(data,expected);assert.equal(kind,bins);assert.equal(bytes,11);
-    assert.equal(config.credentials,"omit");assert.equal(config.referrerPolicy,"no-referrer");
-    assert.deepEqual(p.reads,Array(4).fill(axis));assert.equal(p.store.size,0);
-    distinct.set(JSON.stringify(data),data);
+    assert.deepEqual(p.reads,[]);assert.equal(p.events.length,0);
+    distinct.set(JSON.stringify(expected),expected);
   }
   assert.equal(distinct.size,70);
-  for(const data of distinct.values())assert.equal((await send(data,{kind:bins,lane:"shop"})).status,204);
-  const rows=db.prepare("SELECT * FROM opening_buttons").all().results;
-  assert.equal(rows.length,2);
-  for(const row of rows){
-    assert.equal(row.lane,"pages");assert.equal(row.batches,35);
-    for(const key of ["unknown","small","medium","large"])assert.equal(row[key],35);
+  for(const data of distinct.values())for(const lane of ["shop","lab","qa"]){
+    assert.equal((await send(data,{kind:bins,lane})).status,403);
+    assert.equal((await send(data,{kind:counts,lane})).status,400);
   }
-  for(const name of ["seen","daily","products","funnel","handoffs"])
-    assert.equal(db.prepare("SELECT count(*) AS n FROM opening_"+name).first().n,0);
+  assert.ok(forward.every(r=>r.headers.get("X-M13-Opening")===counts));
+  assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE name LIKE 'opening_%'").first().n,0);
 });
