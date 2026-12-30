@@ -409,13 +409,14 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   const {disposableDB}=await import("./preview-sqlite.mjs");
   const db=disposableDB(),env={OPENING_DB:db},base=url+root;
   const browser={"User-Agent":"Mozilla/5.0"};
-  const req=(path,headers={},options={})=>canonicalWorker.fetch(new Request(base+path,{headers:{...browser,...headers},...options}),env,{});
+  const req=(path,headers={},options={})=>canonicalWorker.fetch(Object.assign(new Request(base+path,{headers:{...browser,...headers},...options}),{cf:{country:"MX"}}),env,{});
   const lab=await req("?qa=1&introQA=1&lang=es");
   assert.equal(lab.status,200);
   assert.ok(lab.headers.get("Content-Security-Policy").includes(base+"/try/opening-counts"));
   const html=await lab.text();
-  assert.ok(html.includes("Privacidad de la tienda y la animación"));
-  assert.ok(html.includes('opt-in-v3')&&html.includes('m13-intro-v3-')&&html.includes('introQA","1"'));
+  assert.ok(html.includes("Privacidad de la tienda"));
+  assert.ok(html.includes('page-counts-v1')&&html.includes('button-bins-v2')&&html.includes('introQA","1"'));
+  assert.doesNotMatch(html,/opt-in-v3|m13-intro-v3-/);
   assert.ok(html.includes('api.shopSignal("configured"')&&html.includes('api.shopSignal?.("handoff"'));
   assert.ok(html.includes('api.openingStats?.(type==="open"?"detail":"added")'));
   for(const signal of ['"open"', '"select"', '"checkout"', '"bag"', '"delete"', '"save"', '"raise"', '"lower"']){
@@ -1943,12 +1944,15 @@ test("public shop uses anonymous totals with separate QA and supports earlier co
     assert.equal((await openingSummary(inner)).find(r=>r.lane==="qa").steps.opted,0);
     const now=Date.now(),body=JSON.stringify({v:3,cohort:Math.floor(now/86400000),slot:Math.floor(now/600000),nonce:crypto.randomUUID(),
       mask:1,shop:1,items:[],flow:0});
-    const send=()=>brand.fetch(new Request("https://mision13.com/api/opening-counts-qa",{method:"POST",body,headers:{
+    const send=(kind,payload)=>brand.fetch(Object.assign(new Request("https://mision13.com/api/opening-counts-qa",{method:"POST",body:payload,headers:{
       "User-Agent":"Mozilla/5.0","Sec-Fetch-Site":"same-origin",Origin:"https://mision13.com",
-      "X-M13-Opening":"opt-in-v3","Content-Type":"application/json","Content-Length":String(body.length)}}),env,{});
-    assert.equal((await send()).status,204);assert.equal((await send()).status,204);
+      "X-M13-Opening":kind,"Content-Type":"application/json","Content-Length":String(payload.length)}}),{cf:{country:"MX"}}),env,{});
+    assert.equal((await send("opt-in-v3",body)).status,403);
+    assert.equal((await send("button-ranges-v1","[0,0,0,0,4]")).status,403);
+    assert.equal((await send("page-counts-v1","[1,1,0,[]]")).status,204);
     const report=await openingSummary(inner);
-    assert.equal(report.find(r=>r.lane==="qa"&&r.days===30).steps.opted,1);
+    assert.equal(report.find(r=>r.lane==="pageQA"&&r.days===30).steps.opted,1);
+    assert.equal(report.find(r=>r.lane==="qa"&&r.days===30).steps.opted,0);
     assert.equal(report.find(r=>r.lane==="lab").steps.opted,0);
     assert.equal(report.find(r=>r.lane==="shop").steps,null);
   }finally{db.close()}

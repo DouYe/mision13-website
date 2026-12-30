@@ -210,3 +210,52 @@ test("no retries on network failure, volume bounded, and capacity reserved for a
   assert.ok(p.events[5].data[2]&options.flow.configuredReady);assert.equal(p.store.size,0);
   await new Promise(resolve=>setImmediate(resolve));
 });
+
+test("unscoped formats never reach storage, even for an old tab or preview QA",async t=>{
+  const {send,db,forward}=fixture(t);
+  const old={v:3,cohort:Math.floor(now/day),slot:Math.floor(now/600000),nonce:crypto.randomUUID(),
+    mask:b.sessions|b.viewed,shop:1,items:[],flow:0};
+  for(const cc of ["US","MX","PE","CL","ES","GB","ZZ",""])for(const lane of ["shop","qa","lab"]){
+    for(const [kind,data] of [["button-ranges-v1",hist],["opt-in-v3",old],["opt-in-v2",old],["opt-in-v1",old]]){
+      const headers={"X-M13-Count-Scope":"page-buttons","CF-IPCountry":"US"};
+      assert.equal((await send(data,{kind,lane,cc,headers})).status,403);
+    }
+  }
+  assert.equal(forward.length,0);
+  for(const kind of ["button-ranges-v1","opt-in-v3"]){
+    const data=JSON.stringify(kind.startsWith("button")?hist:old);
+    const r=new Request("https://m13-storefront.internal/api/opening-counts",{method:"POST",body:data,headers:{
+      "X-M13-Shop-Edition":"shelves-2","X-M13-Opening":kind,"Content-Type":"application/json","Content-Length":String(data.length)}});
+    assert.equal((await receiveOpening(r,{OPENING_DB:db},"shop",now)).status,403);
+  }
+  assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'opening_%'").first().n,0);
+});
+test("all four-tap permutations collapse to 35 totals per selected axis without joining shop history",async t=>{
+  const {send,db}=fixture(t);
+  const distinct=new Map(),widths=[1,5.1,9.3,23.7];
+  for(const axis of [0,1])for(let sequence=0;sequence<256;sequence++){
+    const p=browser({axis});
+    const expected=[axis,0,0,0,0];
+    for(let i=0;i<4;i++){
+      const group=(sequence>>(2*i))&3;
+      p.tap(widths[group]);expected[group+1]++;
+    }
+    p.tap(28);p.fire("submit");p.fire("submit");
+    assert.equal(p.events.length,1);
+    const [{data,kind,config,bytes}]=p.events;
+    assert.deepEqual(data,expected);assert.equal(kind,bins);assert.equal(bytes,11);
+    assert.equal(config.credentials,"omit");assert.equal(config.referrerPolicy,"no-referrer");
+    assert.deepEqual(p.reads,Array(4).fill(axis));assert.equal(p.store.size,0);
+    distinct.set(JSON.stringify(data),data);
+  }
+  assert.equal(distinct.size,70);
+  for(const data of distinct.values())assert.equal((await send(data,{kind:bins,lane:"shop"})).status,204);
+  const rows=db.prepare("SELECT * FROM opening_buttons").all().results;
+  assert.equal(rows.length,2);
+  for(const row of rows){
+    assert.equal(row.lane,"pages");assert.equal(row.batches,35);
+    for(const key of ["unknown","small","medium","large"])assert.equal(row[key],35);
+  }
+  for(const name of ["seen","daily","products","funnel","handoffs"])
+    assert.equal(db.prepare("SELECT count(*) AS n FROM opening_"+name).first().n,0);
+});

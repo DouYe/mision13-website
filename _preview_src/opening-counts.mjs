@@ -215,8 +215,8 @@ export function openingPage(view,req,env,preview=false,prefix=""){
   if(!enabled(env)||!view?.setup?.canonical||view.setup.owner||req.method!=="GET")return view;
   const url=new URL(req.url),params=url.searchParams;
   const qa=params.get("qa")==="1"&&params.get("introQA")==="1";
-  const mode=preview?regionalMode(req)||"v1":req.headers.get("X-M13-Opening");
-  if(preview?!qa:!["v1","page-buttons","page-basic"].includes(mode))return view;
+  const mode=preview?regionalMode(req):req.headers.get("X-M13-Opening");
+  if((preview&&!qa)||!["page-buttons","page-basic"].includes(mode))return view;
   if(!qa&&[...params.keys()].some(k=>/^(?:qa|introQA|debug|surveyQA|m13_stats|staff|test|preview|design|owner|measure|experiment|trial)$/i.test(k)))return view;
   if(params.has("page")&&!["shop","arrivals"].includes(params.get("page")))return view;
   if(preview&&blocked(req))return view;
@@ -372,7 +372,13 @@ async function receiveRanges(values,db,lane,now){
   }catch{return response(503)}
 }
 
+// Network requests, including preview QA, are restricted to the current
+// anonymous formats. Keep the historical decoder isolated for migration tests.
 export async function receiveOpening(req,env,lane,now=Date.now()){
+  if(!["page-counts-v1","button-bins-v2"].includes(req.headers.get("X-M13-Opening")))return response(403);
+  return decodeOpening(req,env,lane,now);
+}
+export async function decodeOpening(req,env,lane,now=Date.now()){
   if(!enabled(env)||!Object.hasOwn(limits,lane))return response(404);
   const url=new URL(req.url),h=req.headers;
   if(req.method!=="POST"||url.search||h.has("Cookie")||h.has("Authorization")||h.has("Referer")||

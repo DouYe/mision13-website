@@ -4,7 +4,7 @@ import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
 import site from "../../worker.js";
 import {openingOptIn,recordOpening,shopSignals} from "../../_preview_src/opening-client.mjs";
-import {bits as b,stages,products,perProduct,handoffs,openingSummary,receiveOpening,readDelta,renderReport} from "../../_preview_src/opening-counts.mjs";
+import {bits as b,stages,products,perProduct,handoffs,openingSummary,decodeOpening,readDelta,renderReport} from "../../_preview_src/opening-counts.mjs";
 
 const bits=labels=>Object.fromEntries(labels.map((k,i)=>[k,2**i]));
 const s=bits(stages),a=bits(perProduct),h=bits(handoffs);
@@ -24,24 +24,25 @@ function request(packet,lane="qa",extra={},suffix=""){
     headers:{"User-Agent":"Mozilla/5.0","Origin":origin,"Sec-Fetch-Site":"same-origin","Content-Type":"application/json",
       "Content-Length":String(Buffer.byteLength(body)),"X-M13-Opening":"opt-in-v3",...extra}});
 }
-function fixture(t){
-  const db=disposableDB(),inner={OPENING_DB:db},calls=[];
+// Exercise the old D1 decoder on synthetic rows directly. The actual
+// storefront must refuse these retired packets before reading the body.
+function archiveFixture(t){
+  const db=disposableDB(),inner={OPENING_DB:db};
   t.after(()=>db.close());
-  const env={STOREFRONT:{fetch(req){
-    calls.push({url:req.url,headers:[...req.headers.keys()].sort(),edition:req.headers.get("X-M13-Shop-Edition")});
-    const lane=req.url.endsWith("-qa")?"qa":"shop";
-    return receiveOpening(req,inner,lane,now);
-  }}};
-  return {db,calls,send:(...args)=>site.fetch(request(...args),env,{}),
+  const send=(p,lane="qa")=>{
+    const body=JSON.stringify(p);
+    return decodeOpening(new Request("https://m13-storefront.internal/api/opening-counts"+(lane==="qa"?"-qa":""),{
+      method:"POST",body,headers:{"Content-Length":String(body.length),"Content-Type":"application/json",
+        "X-M13-Opening":"opt-in-v3","X-M13-Shop-Edition":"shelves-2"}}),inner,lane,now);
+  };
+  return {db,send,
     summary:(lane="qa",days=1,at=now)=>openingSummary(inner,at).then(all=>all.find(r=>r.lane===lane&&r.days===days)),
     report:()=>openingSummary(inner,now).then(all=>renderReport(all).text())};
 }
-test("public edge strips client headers and keeps QA, shop and preview counts independent",async t=>{
-  const {calls,send,summary,report}=fixture(t),p=sample();
+test("archived opt-in rows have independent QA, shop and preview totals",async t=>{
+  const {send,summary,report}=archiveFixture(t),p=sample();
   assert.ok(kit&&set&&kit<set);
-  assert.equal((await send(p,"qa",{"Accept-Language":"es","X-M13-Shop-Edition":"fake","X-Other":"unneeded"})).status,204);
-  assert.deepEqual(calls[0],{url:"https://m13-storefront.internal/api/opening-counts-qa",edition:"shelves-2",
-    headers:["content-length","content-type","x-m13-opening","x-m13-shop-edition"]});
+  assert.equal((await send(p)).status,204);
   assert.equal((await send(p)).status,204);
   const qa=await summary();
   assert.equal(qa.steps.opted,1);assert.equal(qa.steps.configuredReady,1);
@@ -61,7 +62,9 @@ test("public edge strips client headers and keeps QA, shop and preview counts in
   assert.ok(html.includes("购物袋")&&html.includes("重试后取得有效链接")&&!html.includes(p.nonce));
 });
 test("the edge excludes QA markers, bots, opt-outs, prefetched pages, identity headers and malformed traffic",async t=>{
-  const {calls,send}=fixture(t);
+  let forwarded=0;
+  const send=(p,lane,h,suffix)=>site.fetch(Object.assign(request(p,lane,{"X-M13-Opening":"page-counts-v1",...h},suffix),
+    {cf:{country:"US"}}),{STOREFRONT:{fetch(){forwarded++;return new Response("unexpected")}}},{});
   for(const x of [{"X-M13-QA":"1"},{"Sec-GPC":"1"},{DNT:"yes"},{Cookie:"example=on"},{Authorization:"redacted"},
     {Origin:"https://example.org"},{"Sec-Fetch-Site":"cross-site"},{"Content-Encoding":"gzip"},
     {"User-Agent":"MISION13-QA"},{"User-Agent":"crawler"},{"User-Agent":""},{"Sec-Purpose":"prefetch"},
@@ -69,7 +72,7 @@ test("the edge excludes QA markers, bots, opt-outs, prefetched pages, identity h
     assert.equal((await send(sample(),"shop",x)).status,403,Object.keys(x)[0]);
   assert.equal((await send(sample(),"shop",{},"?qa=1")).status,404);
   assert.equal((await send(sample(),"shop",{"Content-Length":"201"})).status,413);
-  assert.equal(calls.length,0);
+  assert.equal(forwarded,0);
   for(const [headers,expected] of [[{},true],[{"X-M13-Opening":"v1","X-M13-QA":"1"},false],
     [{Cookie:"__Host-m13-debug=on"},false],[{DNT:"1"},false],[{"Sec-GPC":"1"},false],[{"User-Agent":"ExampleBot"},false]]){
     for(const uri of ["/","/index.html","/catalog/"]){
@@ -81,7 +84,7 @@ test("the edge excludes QA markers, bots, opt-outs, prefetched pages, identity h
   }
 });
 test("a bounded numeric packet represents all arrival finishes, kits and offer sizes without component sequences",async t=>{
-  const {send}=fixture(t);
+  const {send}=archiveFixture(t);
   assert.equal(new Set(products).size,products.length);
   assert.equal(products.filter(i=>/^new-kit-.*~[a-z]+$/.test(i)).length,19);
   assert.equal(products.filter(i=>i.startsWith("new-set-")).length,4);
@@ -100,7 +103,7 @@ test("a bounded numeric packet represents all arrival finishes, kits and offer s
   }
 });
 test("a handoff write failure rolls the whole packet back, retry succeeds, all counts expire together",async t=>{
-  const {db,summary,send}=fixture(t),p=sample({flow:h.configuredStart|h.configuredStop|h.stockStop});
+  const {db,summary,send}=archiveFixture(t),p=sample({flow:h.configuredStart|h.configuredStop|h.stockStop});
   await summary();
   db.prepare("CREATE TRIGGER fail BEFORE INSERT ON opening_handoffs BEGIN SELECT RAISE(ABORT,'fixture'); END").run();
   assert.equal((await send(p)).status,503);assert.equal((await summary()).steps.opted,0);
