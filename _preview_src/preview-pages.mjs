@@ -1066,7 +1066,7 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
       el.querySelectorAll("[data-finish]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.finish===active.key)));
     }
   }
-  function changePhoto(section,p,chosen){
+  function changePhoto(section,p,chosen,event){
     const prev=pendingPhotos.get(p.slug);
     if(prev?.section===section&&prev.chosen.key===chosen.key)return;
     prev?.cancel();
@@ -1093,6 +1093,8 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
       if(!ok||!next.naturalWidth){photoStatus(section,p,chosen,"error");return}
       choices.set(p.slug,chosen.key);
       photoStatus(section,p,chosen,"ready",next);
+      planner.kitAction?.(event,"select",p.slug,chosen.key);
+      planner.kitAction?.(null,"scan");
     };
     pendingPhotos.set(p.slug,job);
     photoStatus(section,p,chosen,"pending");
@@ -1130,7 +1132,7 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     const modal=section.querySelector(".arrival-view");
     if(e.target.closest("[data-arrival-close]")||e.target===modal){modal.close();return}
     const filter=e.target.closest("[data-arrival-filter]");
-    if(filter){chooseGroup(filter.dataset.arrivalFilter);return}
+    if(filter){chooseGroup(filter.dataset.arrivalFilter);planner.kitAction?.(null,"scan");return}
     const slug=e.target.closest("[data-related]")?.dataset.related||e.target.closest("[data-arrival]")?.dataset.arrival;
     if(!slug)return;
     const p=collection(tr).find(p=>p.slug===slug);
@@ -1138,7 +1140,7 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     const add=e.target.closest("[data-arrival-buy]");
     if(add){
       if(add.disabled||pendingPhotos.has(slug))return;
-      if(planner.addArrival(slug,selection(p).key))return;
+      if(planner.addArrival(slug,selection(p).key,e))return;
     }
     if(add||e.target.closest("[data-enlarge]")){
       modal.innerHTML=`<div class="arrival-detail" data-arrival="${slug}">
@@ -1148,6 +1150,7 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
         <strong>${tr("Assembly required","Requiere armado")}</strong><p class="mix-unavailable">${tr("Ordering is currently unavailable.","Pedidos no disponibles por el momento.")}</p>${slug==="base"?credit():""}</div></div>`;
       planner.arrival(modal,slug,selection(p).key);
       modal.showModal();modal.scrollTop=0;
+      planner.kitAction?.(e,"open",slug,selection(p).key);
       const job=pendingPhotos.get(slug);
       if(job?.section===section)photoStatus(section,p,job.chosen,"pending");
       return;
@@ -1155,7 +1158,7 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     const key=e.target.closest("[data-finish]")?.dataset.finish;
     const chosen=p.colors.find(c=>c.key===key);
     if(!chosen)return;
-    changePhoto(section,p,chosen);
+    changePhoto(section,p,chosen,e);
   }
   home.addEventListener("click",selectKit);
   content.addEventListener("click",selectKit);

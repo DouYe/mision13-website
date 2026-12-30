@@ -415,7 +415,9 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   assert.ok(lab.headers.get("Content-Security-Policy").includes(base+"/try/opening-counts"));
   const html=await lab.text();
   assert.ok(html.includes("Privacidad de la tienda y la animación"));
-  assert.ok(html.includes('opt-in-v2')&&html.includes('m13-intro-v2-')&&html.includes('introQA","1"'));
+  assert.ok(html.includes('opt-in-v3')&&html.includes('m13-intro-v3-')&&html.includes('introQA","1"'));
+  assert.ok(html.includes('api.shopSignal("configured"')&&html.includes('api.shopSignal?.("handoff"'));
+  assert.ok(html.includes('api.openingStats?.(type==="open"?"detail":"added")'));
   for(const signal of ['"open"', '"select"', '"checkout"', '"bag"', '"delete"', '"save"', '"raise"', '"lower"']){
     assert.ok(html.split("ext?.shopSignal?.(").slice(1).some(rest=>rest.slice(0,99).includes(signal)),signal);
   }
@@ -1912,4 +1914,41 @@ test("Released bag validates selections on the bound service and rejects unknown
   assert.equal((await send({...bag,email:"invalid"})).status,409);
   assert.notEqual((await send(bag,{Origin:"https://preview.mision13.com"})).status,200);
   assert.notEqual((await send(bag,edition)).status,200);
+});
+
+test("public shop and service use one v3 consent gate and distinct adult shop and QA lanes",async()=>{
+  const {disposableDB}=await import("./preview-sqlite.mjs");
+  const {default:brand}=await import("../../worker.js");
+  const {openingSummary}=await import("../../_preview_src/opening-counts.mjs");
+  const db=disposableDB(),inner={OPENING_DB:db};
+  const env={STOREFRONT:{fetch:r=>canonicalWorker.fetch(r,inner,{})}};
+  const get=async(path="",headers={})=>brand.fetch(new Request("https://mision13.com/"+path,
+    {headers:{"User-Agent":"Mozilla/5.0",...headers}}),env,{});
+  try{
+    for(const [uri,headers,expected] of [
+      ["?lang=es&currency=MXN",{},"/api/opening-counts"],["catalog/?lang=en&currency=USD",{},"/api/opening-counts"],
+      ["?qa=1&introQA=1",{},"/api/opening-counts-qa"],["?qa=1",{},null],["?test",{},null],
+      ["?page=account",{},null],["?page=feedback",{},null],["?staff=1",{},null],["",{DNT:"1"},null],
+      ["",{"Sec-GPC":"1"},null],["",{"X-M13-QA":"1"},null]]){
+      const page=await get(uri,headers);
+      assert.equal(page.status,200,uri);
+      const body=await page.text();
+      if(!expected){assert.ok(!body.includes("intro-choice"),uri);continue}
+      assert.ok(body.includes('"'+expected+'"')&&body.includes("m13-intro-v3-")&&body.includes("opt-in-v3"),uri);
+      assert.ok(page.headers.get("Content-Security-Policy").includes("connect-src 'self'"));
+      assert.ok(body.includes("new-kit-")&&body.includes('api.shopSignal("configured"')&&body.includes('resultSignal("ready")'));
+      for(const block of body.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
+    }
+    assert.equal((await openingSummary(inner)).find(r=>r.lane==="qa").steps.opted,0);
+    const now=Date.now(),body=JSON.stringify({v:3,cohort:Math.floor(now/86400000),slot:Math.floor(now/600000),nonce:crypto.randomUUID(),
+      mask:1,shop:1,items:[],flow:0});
+    const send=()=>brand.fetch(new Request("https://mision13.com/api/opening-counts-qa",{method:"POST",body,headers:{
+      "User-Agent":"Mozilla/5.0","Sec-Fetch-Site":"same-origin",Origin:"https://mision13.com",
+      "X-M13-Opening":"opt-in-v3","Content-Type":"application/json","Content-Length":String(body.length)}}),env,{});
+    assert.equal((await send()).status,204);assert.equal((await send()).status,204);
+    const report=await openingSummary(inner);
+    assert.equal(report.find(r=>r.lane==="qa"&&r.days===30).steps.opted,1);
+    assert.equal(report.find(r=>r.lane==="lab").steps.opted,0);
+    assert.equal(report.find(r=>r.lane==="shop").steps,null);
+  }finally{db.close()}
 });

@@ -1,4 +1,4 @@
-// A separate, optional counter. No contact samples, persistent visitor key,
+// Separate optional counters. No raw touches, persistent visitor key,
 // customer identifiers or join with the customer or order database.
 import {instrumentOpening} from "./opening-client.mjs";
 import {receiveReason,purchaseQuestion,reasonSummary} from "./back-question.mjs";
@@ -42,7 +42,16 @@ export const products=Object.freeze([
   ...["redblk","whtred","whtblu"].map(c=>"new-filo-oscuro~"+c),
   ...["black","red","blue"].map(c=>"new-spider-mech~"+c),
   ...["purple","clear","red"].map(c=>"new-dummy-9~"+c),
-  "new-action-stand-13"
+  "new-action-stand-13",
+  // Keep every legacy code stable. Singles identify the public finish.
+  // Multi-figure lines use one family/size code, never a list of components.
+  ...Object.entries({base:"red blue green white black yellow",clone:"white black gray",
+    filo:"redblk whtred whtblu",aracno:"red blue black",unidad:"clear red purple",stand:"black"})
+    .flatMap(([slug,colors])=>colors.split(" ").map(c=>"new-kit-"+slug+"~"+c)),
+  ...["glow","six","bosses","squad"].map(k=>"new-set-"+k),
+  ...["base","clone","filo","aracno","unidad"].flatMap(k=>[2,3].map(n=>"new-kit-"+k+"~"+n)),
+  ...["squad-base","figure-kit","clone-8","cloak","silver-knight","robot-dog","ref-01","ref-03","ref-04"]
+    .flatMap(k=>[2,3].map(n=>"new-offer-"+k+"~"+n))
 ]);
 export const stages=Object.freeze(["opted","cardSeen","inspected","optionChange","packView","packAdd",
   "savedItem","unsavedItem","addedItem","moreUnits","fewerUnits","deletedLine","openedBag",
@@ -51,9 +60,12 @@ export const stages=Object.freeze(["opted","cardSeen","inspected","optionChange"
 export const perProduct=Object.freeze(["reach","impression","available","held","opened","chosen","saved","unsaved",
   "addSku","increaseSku","decreaseSku","removeLine","atCheckout","lookThenAdd","detailThenAdd","addThenCheckout"]);
 const maskOf=names=>Object.fromEntries(names.map((name,i)=>[name,2**i]));
-const options={stages:maskOf(stages),actions:maskOf(perProduct),products};
+// A separate rollup leaves old daily tables and packets readable without a migration.
+export const handoffs=Object.freeze(["configuredStart","configuredReady","configuredStop","stockStop",
+  "priceStop","networkStop","changedBag","recovered","standardClick"]);
+const options={stages:maskOf(stages),actions:maskOf(perProduct),products,flow:maskOf(handoffs)};
 const shopperTables=[
-  ["opening_funnel",stages],["opening_products",perProduct]
+  ["opening_funnel",stages],["opening_products",perProduct],["opening_handoffs",handoffs]
 ];
 function makeTotals(table,names,code=false){
   return `CREATE TABLE IF NOT EXISTS ${table}(
@@ -72,15 +84,16 @@ function addTotals(db,packet,lane,stamp,names,mask,table,product){
     .bind(...prefix,...names.map((_,i)=>(mask>>>i)&1),packet.slot,lane,packet.nonce,stamp);
 }
 function shoppingQueries(db,packet,lane,stamp){
-  if(packet.v!==2)return [];
+  if(packet.v===1)return [];
   const result=packet.shop?[addTotals(db,packet,lane,stamp,stages,packet.shop,"opening_funnel")]:[];
+  if(packet.v===3&&packet.flow)result.push(addTotals(db,packet,lane,stamp,handoffs,packet.flow,"opening_handoffs"));
   for(const [code,mask] of packet.items)result.push(addTotals(db,packet,lane,stamp,perProduct,mask,"opening_products",code));
   return result;
 }
 const bounded=(n,names)=>Number.isSafeInteger(n)&&n>=0&&n<2**names.length;
 function validShopping(x){
-  if(!bounded(x.shop,stages)||!Array.isArray(x.items)||x.items.length>5||
-    !(x.mask||x.shop||x.items.length))return false;
+  if(!bounded(x.shop,stages)||!Array.isArray(x.items)||x.items.length>(x.v===3?4:5)||
+    x.v===3&&!bounded(x.flow,handoffs)||!(x.mask||x.shop||x.flow||x.items.length))return false;
   let prev=0;
   for(const pair of x.items){
     if(!Array.isArray(pair)||pair.length!==2)return false;
@@ -98,12 +111,12 @@ function roll(rows,names){
   return out;
 }
 async function shopTotals(db,today){
-  const [stagesByDay,items]=await Promise.all(shopperTables.map(([table])=>db.prepare(
+  const [stagesByDay,items,flow]=await Promise.all(shopperTables.map(([table])=>db.prepare(
     `SELECT * FROM ${table} WHERE cohort BETWEEN ? AND ? ORDER BY cohort DESC`
   ).bind(today-29,today).all()));
   return (lane,days)=>{
     const within=r=>r.lane===lane&&r.cohort>today-days;
-    const steps=roll(stagesByDay.results.filter(within),stages);
+    const steps={...roll(stagesByDay.results.filter(within),stages),...roll(flow.results.filter(within),handoffs)};
     if(lane==="shop"&&steps.opted<10)return {steps:null,items:[]};
     const grouped=new Map();
     for(const row of items.results){
@@ -118,7 +131,16 @@ async function shopTotals(db,today){
   };
 }
 
+// No time, item, browser, account, nonce or session key. Each row is one
+// day's marginal distribution for one axis in just one environment.
+const rangeLimits={shop:500,qa:40,lab:40};
 const schema=[
+  `CREATE TABLE IF NOT EXISTS opening_buttons(
+    cohort INTEGER NOT NULL,lane TEXT NOT NULL,axis INTEGER NOT NULL,
+    batches INTEGER NOT NULL,unknown INTEGER NOT NULL,small INTEGER NOT NULL,
+    medium INTEGER NOT NULL,large INTEGER NOT NULL,
+    PRIMARY KEY(cohort,lane,axis)
+  ) WITHOUT ROWID`,
   ...shopperTables.map(([table,names],i)=>makeTotals(table,names,i===1)),
   `CREATE TABLE IF NOT EXISTS opening_daily(
     lane TEXT NOT NULL,cohort INTEGER NOT NULL,batches INTEGER NOT NULL,
@@ -140,7 +162,8 @@ export function openingPage(view,req,env,preview=false,prefix=""){
   const url=new URL(req.url),params=url.searchParams;
   const qa=params.get("qa")==="1"&&params.get("introQA")==="1";
   if(preview?!qa:req.headers.get("X-M13-Opening")!=="v1")return view;
-  if(!qa&&(params.has("qa")||params.has("introQA")||params.has("debug")))return view;
+  if(!qa&&[...params.keys()].some(k=>/^(?:qa|introQA|debug|surveyQA|m13_stats|staff|test|preview|design|owner)$/i.test(k)))return view;
+  if(params.has("page")&&!["shop","arrivals"].includes(params.get("page")))return view;
   if(preview&&blocked(req))return view;
   const lane=preview?"lab":qa?"qa":"shop";
   const path=preview?prefix+"/try/opening-counts":"/api/opening-counts"+(qa?"-qa":"");
@@ -150,7 +173,7 @@ function blocked(req){
   const h=req.headers,ua=h.get("User-Agent")||"";
   return !ua||req.cf?.botManagement?.verifiedBot||h.has("X-M13-QA")||
     h.get("Sec-GPC")==="1"||/^(1|yes)$/i.test(h.get("DNT")||"")||
-    /bot|spider|crawl|preview|headless|facebookexternalhit|whatsapp|curl|wget|lighthouse|synthetic|monitor|pagespeed/i.test(ua)||
+    /bot|spider|crawl|preview|headless|facebookexternalhit|whatsapp|curl|wget|lighthouse|synthetic|monitor|pagespeed|MISI[OÓ]N13-QA|^node$|playwright|selenium|python-requests/i.test(ua)||
     ["purpose","sec-purpose","x-purpose"].some(k=>/prefetch|prerender|preview/i.test(h.get(k)||""));
 }
 async function prepare(db){
@@ -160,6 +183,7 @@ async function prepare(db){
 }
 function prune(db,now){
   return [
+    db.prepare("DELETE FROM opening_buttons WHERE cohort<?").bind(Math.floor(now/dayMs)-29),
     ...shopperTables.map(([table])=>db.prepare(`DELETE FROM ${table} WHERE cohort<?`).bind(Math.floor(now/dayMs)-29)),
     db.prepare("DELETE FROM opening_seen WHERE slot<?").bind(Math.floor(now/packetMs)-1),
     db.prepare("DELETE FROM opening_daily WHERE cohort<?").bind(Math.floor(now/dayMs)-29)
@@ -167,8 +191,8 @@ function prune(db,now){
 }
 export function readDelta(input,now){
   const old=input?.v===1;
-  const keys=old?"cohort,mask,nonce,slot,v":"cohort,items,mask,nonce,shop,slot,v";
-  if(!input||Object.keys(input).sort().join(",")!==keys||(!old&&(input.v!==2||!validShopping(input)))||
+  const keys=old?"cohort,mask,nonce,slot,v":input?.v===3?"cohort,flow,items,mask,nonce,shop,slot,v":"cohort,items,mask,nonce,shop,slot,v";
+  if(!input||Object.keys(input).sort().join(",")!==keys||(!old&&(![2,3].includes(input.v)||!validShopping(input)))||
      typeof input.nonce!=="string"||!nonce.test(input.nonce)||!Number.isSafeInteger(input.slot)||
      !Number.isSafeInteger(input.cohort)||!Number.isSafeInteger(input.mask)||input.mask<(old?1:0)||input.mask>=2**fields.length)return null;
   const slot=Math.floor(now/packetMs);
@@ -200,7 +224,7 @@ function counterStatements(db,packet,delta,lane,stamp,cap){
 async function verifyCounter(db,now){
   const lane="diagnostic-"+crypto.randomUUID(),stamp=crypto.randomUUID();
   const f=options.stages,a=options.actions;
-  const packet={v:2,cohort:Math.floor(now/dayMs),slot:Math.floor(now/packetMs),nonce:crypto.randomUUID(),
+  const packet={v:3,flow:options.flow.configuredStart|options.flow.configuredReady,cohort:Math.floor(now/dayMs),slot:Math.floor(now/packetMs),nonce:crypto.randomUUID(),
     mask:bits.sessions|bits.viewed|bits.engaged|bits.quarter|bits.half|bits.thirdQuarter|bits.endTrack|bits.assembled|bits.finish5|bits.backscroll|bits.replay|bits.added,
     shop:f.opted|f.cardSeen|f.addedItem|f.checkoutStart|f.afterAddCheckout,
     items:[[1,a.reach|a.impression|a.available|a.addSku|a.atCheckout|a.addThenCheckout]]};
@@ -211,6 +235,7 @@ async function verifyCounter(db,now){
     ["opening_seen","slot=? AND nonce=? AND stamp=?",[packet.slot,packet.nonce,stamp]],
     ["opening_daily","cohort=? AND batches=1 AND sessions=1 AND viewed=1 AND engaged=1 AND quarter=1 AND half=1 AND thirdQuarter=1 AND endTrack=1 AND assembled=1 AND finish5=1 AND backscroll=1 AND replay=1 AND added=1",[packet.cohort]],
     ["opening_funnel","cohort=? AND opted=1 AND cardSeen=1 AND addedItem=1 AND checkoutStart=1 AND afterAddCheckout=1",[packet.cohort]],
+    ["opening_handoffs","cohort=? AND configuredStart=1 AND configuredReady=1 AND configuredStop=0",[packet.cohort]],
     ["opening_products","cohort=? AND product=1 AND reach=1 AND impression=1 AND available=1 AND addSku=1 AND atCheckout=1 AND addThenCheckout=1",[packet.cohort]]
   ];
   // Every cleanup is scoped by both the private test namespace and the indexed
@@ -224,7 +249,8 @@ async function verifyCounter(db,now){
       :db.prepare("DELETE FROM "+table+" WHERE cohort=? AND lane=?").bind(packet.cohort,lane))
   ];
   const result=await db.batch(statements);
-  return result.length===16&&result.every((r,i)=>r.success&&r.meta?.changes===(i%8<4?1:0));
+  const n=criteria.length;
+  return result.length===4*n&&result.every((r,i)=>r.success&&r.meta?.changes===(i%(2*n)<n?1:0));
 }
 
 // The caller enforces the existing owner session, preview host, path and query.
@@ -259,22 +285,47 @@ export async function openingCheck(req,env){
           const r=await fetch("opening-check",{method:"POST",headers:{"X-M13-Counter-Check":"run-v2"},
             mode:"same-origin",credentials:"same-origin",redirect:"error",referrerPolicy:"no-referrer"});
           if(r.status!==204)throw Error();
-          result.textContent="自检通过。开场、购物步骤、款色和去重均正确。重复投递没有多计，事务内的四条临时记录已清理。";
+          result.textContent="自检通过。开场、购物步骤、款色、结账链接和去重均正确。重复投递没有多计，临时记录已在事务内清理。";
         }catch{result.textContent="自检未通过。请核对店主登录状态和隔离数据库，刷新后重试。"}
       });</script></html>`,{
       headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"private, no-store",
       "X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer",
       "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
 }
+function countReply(lane,changed){
+  return response(204,lane==="shop"?{}:{"X-M13-Counted":String(Number(changed>0))});
+}
+
+async function receiveRanges(values,db,lane,now){
+  // Five bounded integers only. Four taps, one axis. Reject extra fields,
+  // disallow dimension pairs and reject accidental funnel/identifier payloads.
+  if(!Array.isArray(values)||values.length!==5||![0,1].includes(values[0])||
+     !values.every(x=>Number.isInteger(x)&&x>=0&&x<=4)||values.slice(1).reduce((a,b)=>a+b,0)!==4)return response(400);
+  const today=Math.floor(now/dayMs);
+  try{
+    await prepare(db);
+    const result=await db.batch([
+      db.prepare("DELETE FROM opening_buttons WHERE cohort<?").bind(today-29),
+      db.prepare(`INSERT INTO opening_buttons(cohort,lane,axis,batches,unknown,small,medium,large)
+        VALUES(?,?,?,1,?,?,?,?)
+        ON CONFLICT(cohort,lane,axis) DO UPDATE SET
+          batches=batches+1,unknown=unknown+excluded.unknown,small=small+excluded.small,
+          medium=medium+excluded.medium,large=large+excluded.large
+        WHERE opening_buttons.batches<?`).bind(today,lane,...values,rangeLimits[lane])
+    ]);
+    return countReply(lane,result.at(-1)?.meta?.changes);
+  }catch{return response(503)}
+}
+
 export async function receiveOpening(req,env,lane,now=Date.now()){
   if(!enabled(env)||!Object.hasOwn(limits,lane))return response(404);
   const url=new URL(req.url),h=req.headers;
   if(req.method!=="POST"||url.search||h.has("Cookie")||h.has("Authorization")||h.has("Referer")||
-    h.get("Content-Type")!=="application/json"||!["opt-in-v1","opt-in-v2"].includes(h.get("X-M13-Opening"))||
+    h.get("Content-Type")!=="application/json"||!["opt-in-v1","opt-in-v2","opt-in-v3","button-ranges-v1"].includes(h.get("X-M13-Opening"))||
     h.has("Content-Encoding"))return response(403);
   // The other lanes can only arrive through the origin-checked public service binding.
   if(lane==="lab"&&(h.get("Origin")!==url.origin||h.get("Sec-Fetch-Site")!=="same-origin"||blocked(req)))return response(403);
-  if(lane!=="lab"&&(url.origin!=="https://m13-storefront.internal"||h.get("X-M13-Shop-Edition")!=="orbit-1"))return response(403);
+  if(lane!=="lab"&&(url.origin!=="https://m13-storefront.internal"||!["shelves-2","orbit-1"].includes(h.get("X-M13-Shop-Edition"))))return response(403);
   if(!/^[1-9]\d{0,2}$/.test(h.get("Content-Length")||"")||Number(h.get("Content-Length"))>192)return response(413);
   let packet;
   try{
@@ -283,8 +334,13 @@ export async function receiveOpening(req,env,lane,now=Date.now()){
     packet=JSON.parse(text);
     if(text!==JSON.stringify(packet))return response(400);
   }catch{return response(400)}
+  if(h.get("X-M13-Opening")==="button-ranges-v1"){
+    if(lane!=="lab"&&h.get("X-M13-Shop-Edition")!=="shelves-2")return response(403);
+    return receiveRanges(packet,env.OPENING_DB,lane,now);
+  }
   const delta=readDelta(packet,now);
   if(!delta||h.get("X-M13-Opening")!=="opt-in-v"+packet.v)return response(400);
+  if(lane!=="lab"&&h.get("X-M13-Shop-Edition")==="shelves-2"&&packet.v!==3)return response(403);
   const db=env.OPENING_DB,stamp=crypto.randomUUID();
   try{
     await prepare(db);
@@ -293,7 +349,7 @@ export async function receiveOpening(req,env,lane,now=Date.now()){
     const result=await db.batch([
       ...prune(db,now),...counterStatements(db,packet,delta,lane,stamp,limits[lane])
     ]);
-    return response(204,lane==="shop"?{}:{"X-M13-Counted":String(Number(result.at(-1)?.meta?.changes>0))});
+    return countReply(lane,result.at(-1)?.meta?.changes);
   }catch{return response(503)}
 }
 export async function openingSummary(env,now=Date.now()){
@@ -305,10 +361,17 @@ export async function openingSummary(env,now=Date.now()){
   const {results}=await db.prepare(`SELECT lane,cohort,batches,${sqlColumns} FROM opening_daily
     WHERE cohort BETWEEN ? AND ? ORDER BY cohort DESC`).bind(today-29,today).all();
   const shopping=await shopTotals(db,today);
+  const ranges=await db.prepare("SELECT * FROM opening_buttons WHERE cohort BETWEEN ? AND ?").bind(today-29,today).all();
   return Object.keys(limits).flatMap(lane=>[1,7,30].map(days=>{
     const selected=results.filter(row=>row.lane===lane&&row.cohort>today-days);
     const totals=Object.fromEntries(fields.map(f=>[f,selected.reduce((n,r)=>n+r[f],0)]));
-    return {lane,days,...shopping(lane,days),capped:selected.some(r=>r.batches>=limits[lane]),counts:lane==="shop"&&totals.sessions<10?null:totals};
+    const buttons=[0,1].map(axis=>{
+      const groups=ranges.results.filter(r=>r.lane===lane&&r.axis===axis&&r.cohort>today-days);
+      const counts=roll(groups,["batches","unknown","small","medium","large"]);
+      if(!counts.batches||lane==="shop"&&counts.batches<10)return null;
+      return {...counts,capped:groups.some(r=>r.batches>=rangeLimits[lane])};
+    });
+    return {lane,days,buttons,...shopping(lane,days),capped:selected.some(r=>r.batches>=limits[lane]),counts:lane==="shop"&&totals.sessions<10?null:totals};
   }));
 }
 
@@ -334,7 +397,12 @@ const funnelRows=[
   ["取消收藏","unsavedItem","opted"],["加入购物袋","addedItem","opted"],["曝光后加购","afterCardAdd","cardSeen"],
   ["看详情后加购","afterDetailAdd","inspected"],["增加件数","moreUnits","addedItem"],
   ["减少件数","fewerUnits","opted"],["移除整行","deletedLine","opted"],["打开购物袋","openedBag","opted"],
-  ["前往 Shopify","checkoutStart","opted"],["加购后点击结账","afterAddCheckout","addedItem"],
+  ["点击结账","checkoutStart","opted"],["加购后点击结账","afterAddCheckout","addedItem"],
+  ["普通购物袋点击结账","standardClick","checkoutStart"],["含自选商品的结账请求","configuredStart","checkoutStart"],
+  ["自选购物袋取得有效链接","configuredReady","configuredStart"],["自选购物袋遇到阻碍","configuredStop","configuredStart"],
+  ["库存或款色限制","stockStop","configuredStop"],["价格变化","priceStop","configuredStop"],
+  ["连接或服务异常","networkStop","configuredStop"],["请求中修改购物袋","changedBag","configuredStop"],
+  ["重试后取得有效链接","recovered","configuredStop"],
   ["看到不可售选项","heldView","opted"],["停留 ≥10 秒","atLeast10","opted"],
   ["停留 ≥30 秒","atLeast30","opted"],["停留 ≥2 分钟","atLeast120","opted"],
   ["英语","english","opted"],["西班牙语","spanish","opted"],["美元","usd","opted"],["墨西哥比索","mxn","opted"],
@@ -346,26 +414,37 @@ function shopReport(steps,items){
   const head=[["曝光","impression"],["可售","available"],["不可售","held"],["详情","opened"],["选择","chosen"],
     ["收藏","saved"],["取消收藏","unsaved"],["加购","addSku"],["加量","increaseSku"],["减量","decreaseSku"],["移除","removeLine"],
     ["点击结账","atCheckout"]];
-  const detail=items?.length?`<div class="wide" tabindex="0" role="region" aria-label="按款色统计"><table>
+  const detail=items?.length?`<div class="wide" tabindex="0" role="region" aria-label="按商品与款色统计"><table>
     <thead><tr><th>商品及款色</th>${head.map(([k])=>"<th>"+k+"</th>").join("")}<th>曝光后加购</th><th>详情后加购</th><th>加购后结账</th></tr></thead>
     <tbody>${items.map(r=>`<tr><th scope="row">${products[r.code-1].slice(4).replace("~"," · ")}</th>${head.map(([,k])=>"<td>"+r[k]+"</td>").join("")}
       <td>${percent(r.lookThenAdd,r.impression)}</td><td>${percent(r.detailThenAdd,r.opened)}</td><td>${percent(r.addThenCheckout,r.addSku)}</td></tr>`).join("")}</tbody></table></div>`:"<p>当前没有可显示的款色。</p>";
   return `<h2>购物行为</h2>
-    <p>加购后暂未点击结账的会话约 ${Math.max(0,steps.addedItem-steps.afterAddCheckout)} 次。近期会话可能还在浏览。跳转只计点击，支付和退款以 Shopify 为准。</p>
+    <p>加购后暂未点击结账的会话约 ${Math.max(0,steps.addedItem-steps.afterAddCheckout)} 次。近期会话可能还在浏览。普通购物袋只计点击。自选购物袋在跳转前核对链接，同一会话可能先遇到阻碍再成功。链接就绪不代表页面加载或完成付款，收款和退款以 Shopify 为准。</p>
     <table><thead><tr><th>行为</th><th>会话 / 分母</th><th>占比</th></tr></thead><tbody>${funnelRows.map(([label,key,den])=>
       `<tr><th scope="row">${label}</th><td>${steps[key]}${den?" / "+steps[den]:""}</td><td>${den?percent(steps[key],steps[den]):"—"}</td></tr>`).join("")}</tbody></table>
-    <h2>款色表现</h2><p>可横向滑动。每款每项每次参与最多一次。曝光需商品卡至少一半可见且持续 0.8 秒。可售性按曝光当时的购买资格统计。详情和结账可以来自其他入口，转化比例只计同款先后发生的两步。正式站单款少于 10 次参与时隐藏。</p>${detail}`;
+    <h2>款色表现</h2><p>可横向滑动。每款每项每次参与最多一次。曝光需商品卡至少一半可见且持续 0.8 秒。可售性按曝光当时的购买资格统计，不代表实时库存。自选组合仅按款式或件数统计。详情和结账可以来自其他入口，转化比例只计同款先后发生的两步。正式站单款少于 10 次参与时隐藏。</p>${detail}`;
 }
 
+function buttonReport(buttons){
+  if(!buttons?.some(Boolean))return "";
+  const content=buttons.map((r,i)=>{
+    if(!r)return "";
+    const n=r.small+r.medium+r.large;
+    const rate=x=>n?(100*x/n).toFixed(1)+"%":"—";
+    return `<tr><th scope="row">${i?"高":"宽"}${r.capped?"（已限量）":""}</th><td>${n}</td><td>${rate(r.small)}</td><td>${rate(r.medium)}</td><td>${rate(r.large)}</td><td>${r.unknown}</td></tr>`;
+  }).join("");
+  return `<h2>商品按钮触点范围</h2><p>仅限额外同意的成年人。每次取 4 次触碰，只统计随机选取的宽或高。以下为 CSS 像素范围在有效触碰中的占比，默认值和无读数另列。按接收日汇总，和上面的购物记录分开。每一维不足 10 组时隐藏正式站数据。</p>
+    <div class="wide" tabindex="0"><table><thead><tr><th>维度</th><th>有效触碰</th><th>小于 8</th><th>8 至不足 16</th><th>16 及以上</th><th>无读数</th></tr></thead><tbody>${content}</tbody></table></div>`;
+}
 export function renderReport(summaries,answers=""){
   const name={lab:"预览测试",qa:"正式站测试",shop:"正式站 · 自愿参与"};
-  const body=summaries.map(({lane,days,counts,capped,steps,items})=>{
+  const body=summaries.map(({lane,days,counts,capped,steps,items,buttons})=>{
     const title=name[lane]+" · "+(days===1?"今天":"近 "+days+" 天");
     const table=counts?`<table><thead><tr><th>步骤</th><th>会话 / 分母</th><th>比率</th></tr></thead><tbody>${rows.map(([label,key,den])=>{
       const n=counts[key],total=counts[den],valid=total>0&&n<=total;
       return `<tr><th scope="row">${label}</th><td>${n}${den?" / "+total:""}</td><td>${valid?(n/total*100).toFixed(1)+"%":total&&n>total?"数据不齐":"—"}</td></tr>`;
     }).join("")}</tbody></table>`:"<p>当前时段少于 10 次自愿参与，暂不显示。</p>";
-    return `<details${days===1?" open":""}><summary>${title}</summary>${capped?"<p>达到计数上限，数据不完整。</p>":""}${table}${counts?shopReport(steps,items):""}</details>`;
+    return `<details${days===1?" open":""}><summary>${title}</summary>${capped?"<p>达到计数上限，数据不完整。</p>":""}${table}${counts?shopReport(steps,items):""}${buttonReport(buttons)}</details>`;
   }).join("");
   return new Response(`<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>MISIÓN13 · 开场表现</title><style>

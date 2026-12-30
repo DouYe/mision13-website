@@ -43,7 +43,7 @@ export function recordOpening(b,add,has,visibleMs){
 // visibility and cart state. Never read a URL, scroll coordinate, field value,
 // pointer data, order details or the contents of an account or contact page.
 export function shopSignals(api,options,data,queue,active,clock){
-  const {stages:s,actions:a,products}=options;
+  const {stages:s,actions:a,products,flow}=options;
   const codes=new Map(products.map((name,i)=>[name,i+1]));
   function option(raw){
     if(typeof raw!=="string"||raw.length>83)return 0;
@@ -63,7 +63,8 @@ export function shopSignals(api,options,data,queue,active,clock){
     const id=option(key),prev=data.items[id]||0;
     if(!id)return;
     let step=0,flags=0;
-    const pack=key.startsWith("new-multicolor~")||key.startsWith("new-figure-kit~pick.");
+    const pack=key.startsWith("new-multicolor~")||key.startsWith("new-figure-kit~pick.")||
+      key.startsWith("new-set-")||key.startsWith("new-offer-")||/^new-kit-[a-z]+~[23]$/.test(key);
     switch(type){
       case "in":case "out":
         flags=a.impression|(type==="in"?a.available:a.held);
@@ -90,12 +91,25 @@ export function shopSignals(api,options,data,queue,active,clock){
     const updated=prev|flags|a.reach;
     if(updated!==prev){data.items[id]=updated;queue(2400)}
   }
+  const inShop=()=>!document.body?.dataset?.page||["shop","arrivals"].includes(document.body.dataset.page);
   function signal(type,key){
-    if(!active()||document.hidden||document.body?.dataset?.page&&document.body.dataset.page!=="shop")return;
+    if(!active()||document.hidden||!inShop())return;
+    if(type==="scan"){schedule();return}
     if(type==="bag"){mark(s.openedBag);return}
-    if(type==="checkout"){
+    if(type==="checkout"||type==="configured"){
       mark(s.checkoutStart|(data.shop&s.addedItem?s.afterAddCheckout:0));
       for(const id of key)action("checkout",id);
+      if(flow)data.flow|=type==="configured"?flow.configuredStart:flow.standardClick;
+      queue(type==="configured"?1500:0);
+      return;
+    }
+    if(type==="handoff"){
+      if(!flow||!(data.flow&flow.configuredStart))return;
+      if(key==="ready")data.flow|=flow.configuredReady|(data.flow&flow.configuredStop?flow.recovered:0);
+      else if(["stock","price","network","changed"].includes(key))
+        data.flow|=flow.configuredStop|(key==="stock"?flow.stockStop:key==="price"?flow.priceStop:
+          key==="changed"?flow.changedBag:flow.networkStop);
+      else return;
       queue(0);
       return;
     }
@@ -135,11 +149,19 @@ export function shopSignals(api,options,data,queue,active,clock){
   }
   const scan=on(()=>{
     scanFrame=0;clear();
-    if(!io||!active()||document.hidden||document.querySelector("dialog[open]")||document.body.dataset.page!=="shop")return;
+    if(!io||!active()||document.hidden||document.querySelector("dialog[open]")||!inShop())return;
     for(const card of document.querySelectorAll("#shop-lead article,#grid article")){
       if(!card.id&&!card.dataset.savedChoice)continue;
       const key=card.querySelector(".tile [data-add]")?.dataset.add||card.dataset.savedChoice||api.displayedKey?.(card.id);
       observe(card.querySelector("button.card"),key);
+    }
+    for(const card of document.querySelectorAll("article.arrival-tile[data-arrival]")){
+      const finish=card.querySelector('.arrival-finish [data-finish][aria-pressed="true"]')?.dataset.finish;
+      const photo=card.querySelector("button[data-enlarge] .arrival-image");
+      if(finish&&photo&&!photo.hasAttribute("data-waiting"))observe(photo,"new-kit-"+card.dataset.arrival+"~"+finish);
+    }
+    for(const button of document.querySelectorAll("#grid button[data-mix-set]")){
+      observe(button.querySelector(".bundle-visual")||button,"new-set-"+button.dataset.mixSet);
     }
     for(const button of document.querySelectorAll("#grid button[data-pack-option]")){
       observe(button.querySelector(".bundle-visual")||button,"new-multicolor~"+button.dataset.packOption);
@@ -157,10 +179,22 @@ export function shopSignals(api,options,data,queue,active,clock){
           if(!active()||targets.get(el)!==key||!el.isConnected||document.hidden||document.querySelector("dialog[open]"))return;
           const r=el.getBoundingClientRect();
           if(!r.width||!r.height||!el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return;
-          const [id,choice]=key.split("~");
-          const product=api.byId.get(id);
-          if(!product)return;
-          signal(api.lineLimit(product,choice)>0?"in":"out",key);
+          if(key.startsWith("new-kit-")||key.startsWith("new-set-")){
+            // Public cards reflect purchase eligibility, never a warehouse count.
+            if(key.startsWith("new-kit-")){
+              const tile=el.closest("article[data-arrival]");
+              const c=tile?.querySelector('.arrival-finish [aria-pressed="true"]')?.dataset.finish;
+              const image=el.querySelector("img");
+              if(el.hasAttribute("data-waiting")||!image?.complete||!image.naturalWidth||
+                key!=="new-kit-"+tile.dataset.arrival+"~"+c)return;
+            }
+            signal("in",key);
+          }else{
+            const [id,choice]=key.split("~");
+            const product=api.byId.get(id);
+            if(!product)return;
+            signal(api.lineLimit(product,choice)>0?"in":"out",key);
+          }
           io.unobserve(el);targets.delete(el);
         }),800));
       }
@@ -197,19 +231,63 @@ export function shopSignals(api,options,data,queue,active,clock){
 }
 
 
-export function openingOptIn(api,lane,path,b,create,options,connect){
-  let shop,handedOff=false;
+// Separate optional ergonomics sample. Nothing from the shopping session is
+// put in these requests. Pick only ONE axis, never a width-height pair.
+// Only four primary contacts on catalog buttons, with no movement listeners.
+export function buttonRanges(path,active,claim){
+  if(!window.PointerEvent)return;
+  const axis=Math.random()<.5?0:1,totals=[0,0,0,0];
+  const actions="button[data-detail],button[data-finish],button[data-arrival-buy],button[data-mix-color],button[data-mix-slot],button[data-mix-units],button[data-mix-add],button[data-add],button[data-slide]";
+  let remaining=4,delay=0,limit=0,abort=null,closed=false;
+  const eligible=()=>!closed&&!document.hidden&&["shop","arrivals"].includes(document.body?.dataset?.page)&&active();
+  function stop(){
+    closed=true;document.removeEventListener("pointerdown",tap,true);
+    clearTimeout(delay);clearTimeout(limit);abort?.abort();totals.fill(0);
+  }
+  function submit(){
+    try{
+      if(!eligible()||!claim()){stop();return}
+      const body=JSON.stringify([axis,...totals]);
+      totals.fill(0);
+      abort=new AbortController();
+      limit=setTimeout(stop,4000);
+      // No retry token or visit key, no timestamp, no item, no URL parameters.
+      fetch(path,{method:"POST",credentials:"omit",mode:"same-origin",redirect:"error",
+        referrerPolicy:"no-referrer",cache:"no-store",headers:{"Content-Type":"application/json","X-M13-Opening":"button-ranges-v1"},
+        signal:abort.signal,body}).then(stop,stop);
+    }catch{stop()}
+  }
+  function tap(e){
+    try{
+      if(!remaining||!e.isTrusted||e.pointerType!=="touch"||!e.isPrimary||!eligible())return;
+      if(!e.target?.closest?.(actions)||e.target.closest("form,input,select,textarea,[contenteditable],[data-checkout],[disabled],[aria-disabled=true]"))return;
+      const n=axis===0?e.width:e.height;
+      totals[!Number.isFinite(n)||n<=1?0:n<8?1:n<16?2:3]++;
+      if(--remaining===0){
+        document.removeEventListener("pointerdown",tap,true);
+        delay=setTimeout(submit,1800+Math.floor(Math.random()*3000));
+      }
+    }catch{stop()}
+  }
+  document.addEventListener("pointerdown",tap,{capture:true,passive:true});
+  return stop;
+}
+
+export function openingOptIn(api,lane,path,b,create,options,connect,measure){
+  let shop,stopRanges,handedOff=false;
   const maxItems=options?.products?.length||0;
-  const {tr}=api,qa=lane!=="shop",key="m13-intro-v2-"+lane,ttl=1800000;
+  const {tr}=api,qa=lane!=="shop",modern=!!options?.flow,version=modern?3:2;
+  const key=(modern?"m13-intro-v3-":"m13-intro-v2-")+lane,ttl=1800000,perBatch=modern?4:5;
   const footer=document.querySelector("main footer");
   if(!footer||!crypto.randomUUID||!window.fetch||!window.AbortController)return;
   const optOut=()=>navigator.globalPrivacyControl===true||/^(1|yes)$/i.test(navigator.doNotTrack||window.doNotTrack||"");
   const excluded=()=>optOut()||navigator.webdriver||document.prerendering||window.top!==window||
-    /bot|spider|crawl|preview|headless|facebookexternalhit|whatsapp|curl|wget|lighthouse|synthetic|monitor|pagespeed/i.test(navigator.userAgent||"")||
-    (!qa&&(sessionStorage.getItem("m13-internal-qa")==="1"||new URLSearchParams(location.search).has("qa")));
+    /bot|spider|crawl|preview|headless|facebookexternalhit|whatsapp|curl|wget|lighthouse|synthetic|monitor|pagespeed|MISI[OÓ]N13-QA|playwright|selenium|python-requests/i.test(navigator.userAgent||"")||
+    (!qa&&(sessionStorage.getItem("m13-internal-qa")==="1"||[...new URLSearchParams(location.search).keys()].some(k=>/^(?:qa|introQA|debug|surveyQA|m13_stats|staff|test|preview|design|owner)$/i.test(k))));
   const forget=()=>{try{sessionStorage.removeItem(key)}catch{}};
   try{sessionStorage.removeItem("m13-intro-v1-"+lane)}catch{}
-  if(qa)try{sessionStorage.removeItem("m13-intro-v2-shop")}catch{}
+  if(modern)try{sessionStorage.removeItem("m13-intro-v2-"+lane)}catch{}
+  if(qa)try{sessionStorage.removeItem("m13-intro-v2-shop");sessionStorage.removeItem("m13-intro-v3-shop")}catch{}
   if(excluded()){forget();return}
   // If this browser forbids tab storage, do not show an unusable control.
   sessionStorage.getItem(key);
@@ -220,40 +298,59 @@ export function openingOptIn(api,lane,path,b,create,options,connect){
   status.setAttribute("role","status");
   positive.type=negative.type="button";
   actions.append(positive,negative);
-  details.append(summary,note,actions,status);
+  // Optional, initially unchecked and separate from regular analytics.
+  // Existing sessions never gain permission on an upgrade.
+  const ranges=modern&&measure&&window.PointerEvent?document.createElement("label"):null;
+  const allowRanges=ranges?document.createElement("input"):null;
+  const caption=ranges?document.createElement("span"):null;
+  if(ranges){
+    allowRanges.type="checkbox";allowRanges.checked=false;allowRanges.autocomplete="off";
+    ranges.append(allowRanges,caption);
+    details.append(summary,note,ranges,actions,status);
+  }else details.append(summary,note,actions,status);
   footer.append(details);
-  let data=null,expiry=0,timer=0,observer=null,current=null,attempts=0,paused=false,seenAt=performance.now(),spent=0;
+  const sending=new Map();
+  let data=null,expiry=0,timer=0,observer=null,attempts=0,paused=false,seenAt=performance.now(),spent=0;
   function render(){
     summary.textContent=tr("Shop and animation privacy","Privacidad de la tienda y la animación");
     note.textContent=tr(
-      "Optional for adults 18+. Allow anonymous counts of the opening, time ranges, screen category, language, currency, product views and choices, saves, bag changes and checkout clicks. No account, payment, touch or ad tracking. Your tab keeps its key for 30 minutes. Totals cover 30 days. You can stop here anytime and shop without sharing.",
-      "Opcional para mayores de 18 años. Comparte conteos anónimos de la animación, intervalos de tiempo, tipo de pantalla, idioma, moneda, vistas y opciones de productos, favoritos, cambios en la bolsa y clics para pagar. Sin datos de cuenta, pago, contacto táctil ni publicidad. Tu pestaña guarda su clave 30 minutos. Los totales cubren 30 días. Puedes dejar de compartir aquí y comprar sin participar."
+      "Optional for adults 18+. Allow anonymous counts of the opening, time ranges, screen category, language, currency, product views and choices, saves, bag changes, checkout clicks and whether a checkout link was ready or blocked. No account, payment or ad tracking. Your tab keeps its key for 30 minutes. Totals cover 30 days. You can stop here anytime and shop without sharing.",
+      "Opcional para mayores de 18 años. Comparte conteos anónimos de la animación, intervalos de tiempo, tipo de pantalla, idioma, moneda, vistas y opciones de productos, favoritos, cambios en la bolsa, clics para pagar y si se pudo generar el enlace de pago. Sin datos de cuenta, pago ni publicidad. Tu pestaña guarda su clave 30 minutos. Los totales cubren 30 días. Puedes dejar de compartir aquí y comprar sin participar."
     );
+    if(ranges){
+      ranges.hidden=!!data;
+      caption.textContent=tr("Also share a separate, anonymous tally of touch width or height ranges on product buttons to improve their size. No coordinates or touch history.",
+        "Compartir también un recuento anónimo y separado de rangos de ancho o alto del contacto para ajustar los botones de productos. Sin coordenadas ni historial táctil.");
+    }
     positive.textContent=tr("I’m 18+ · Allow and replay","Soy mayor de edad · Permitir y volver a ver");
     positive.hidden=!!data;
     negative.textContent=data?tr("Stop sharing","Dejar de compartir"):tr("No thanks","No, gracias");
-    status.textContent=data?tr("Sharing is on for this tab.","Activado en esta pestaña."):tr("Sharing is off.","Desactivado.");
+    status.textContent=data?(data.ranges===true?tr("Sharing is on, including anonymous button sizing.","Activado, incluido el recuento anónimo para ajustar los botones."):tr("Sharing is on for this tab.","Activado en esta pestaña.")):tr("Sharing is off.","Desactivado.");
   }
   function stop(){
-    data=null;shop?.stop();shop=null;clearTimeout(timer);timer=0;clearTimeout(expiry);current?.abort();current=null;
+    stopRanges?.();stopRanges=null;if(allowRanges)allowRanges.checked=false;
+    data=null;shop?.stop();shop=null;clearTimeout(timer);timer=0;clearTimeout(expiry);for(const c of sending.values())c.abort();sending.clear();
     observer?.disconnect();observer=null;forget();render();
   }
   const bounded=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<max;
   const validSet=rows=>Array.isArray(rows)&&rows.length===maxItems+1&&rows.every(n=>bounded(n,65536))&&rows[0]===0;
   function read(){
     const x=JSON.parse(sessionStorage.getItem(key)||"null");
-    if(!x||x.v!==2||!bounded(x.shop,2**30)||!bounded(x.shopSent,2**30)||(x.shopSent&x.shop)!==x.shopSent||
+    if(!x||x.v!==version||modern&&(!bounded(x.flow,512)||!bounded(x.flowSent,512)||(x.flowSent&x.flow)!==x.flowSent)||
+       !bounded(x.shop,2**30)||!bounded(x.shopSent,2**30)||(x.shopSent&x.shop)!==x.shopSent||
        !validSet(x.items)||!validSet(x.sentItems)||!x.sentItems.every((n,i)=>(n&x.items[i])===n)||
        !Number.isFinite(x.elapsed)||x.elapsed<0||x.elapsed>ttl||typeof x.local!=="string"||x.local.length!==36||!Number.isSafeInteger(x.since)||
        x.since>Date.now()||Date.now()-x.since>=ttl||!Number.isSafeInteger(x.sent)||!Number.isSafeInteger(x.mask)||
        x.mask<0||x.mask>=2**30||x.sent<0||(x.mask&x.sent)!==x.sent||!Number.isInteger(x.batches)||x.batches<0||x.batches>12)return null;
-    if(x.packet){
-      const p=x.packet,slot=Math.floor(Date.now()/600000);
+    const waiting=[x.packet,x.urgent].filter(Boolean);
+    if((!modern&&x.urgent)||x.batches+waiting.length>12)return null;
+    for(const p of waiting){
+      const slot=Math.floor(Date.now()/600000);
       if(!bounded(p.mask,2**30)||!bounded(p.shop,2**30)||typeof p.nonce!=="string"||
          !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(p.nonce)||
          !Number.isSafeInteger(p.slot)||p.slot>slot||p.slot<slot-1||
-         !Array.isArray(p.items)||p.items.length>5||!p.items.every(r=>Array.isArray(r)&&r.length===2&&
-           bounded(r[0]-1,maxItems)&&bounded(r[1]-1,65535)))return null;
+         modern&&!bounded(p.flow,512)||!Array.isArray(p.items)||p.items.length>perBatch||!p.items.every(r=>Array.isArray(r)&&r.length===2&&
+           bounded(r[0],maxItems+1)&&r[0]>0&&bounded(r[1],65536)&&r[1]>0))return null;
     }
     return x;
   }
@@ -263,12 +360,19 @@ export function openingOptIn(api,lane,path,b,create,options,connect){
   function save(){
     try{data.elapsed=Math.min(ttl,clock());sessionStorage.setItem(key,JSON.stringify(data));return true}catch{stop();return false}
   }
-  const dirty=()=>data.packet||data.mask!==data.sent||data.shop!==data.shopSent||data.items.some((n,i)=>n!==data.sentItems[i]);
+  const dirty=()=>data.packet||data.urgent||data.mask!==data.sent||data.flow!==data.flowSent||data.shop!==data.shopSent||data.items.some((n,i)=>n!==data.sentItems[i]);
   // Preserve room for the end of a long shopping visit. Exposures cannot
   // use up the last bag and checkout reports.
   function readyToSend(){
     if(data.batches>=12||!dirty())return false;
-    if(data.packet||data.batches<9)return true;
+    if(data.packet||data.urgent||data.batches<(modern?8:9))return true;
+    if(modern){
+      const f=options.flow,change=data.flow&~data.flowSent;
+      if(change&(f.configuredReady|f.standardClick|f.configuredStop))return true;
+      if(data.batches>=11)return false;
+      if(change&f.configuredStart)return true;
+      if(data.batches>=10)return false;
+    }
     const changes=data.shop&~data.shopSent;
     const s=options.stages;
     return !!(changes&s.checkoutStart||data.batches<11&&
@@ -276,50 +380,66 @@ export function openingOptIn(api,lane,path,b,create,options,connect){
   }
   function queue(ms){
     if(!ms&&timer){clearTimeout(timer);timer=0}
-    if(!timer&&!current&&data&&readyToSend())timer=setTimeout(flush,
+    if(!timer&&(!sending.size||!ms)&&data&&readyToSend())timer=setTimeout(flush,
       !ms||data.packet||data.batches<4?ms:Math.max(ms,6000));
   }
   function flush(){
     clearTimeout(timer);timer=0;
     if(!data||paused)return;
     if(!valid()){stop();return}
-    if(!save()||current||!readyToSend())return;
-    if(!data.packet){
+    if(!save()||!readyToSend())return;
+    // A redirect can hide the page before a previous request resolves.
+    // Send only new bits on this second lane. Retain both retry tokens in
+    // the tab so restoring or reloading cannot count either packet twice.
+    const previous=data.packet;
+    const f=options?.flow;
+    const urgent=f&&previous&&data.batches<11&&
+      (data.flow&~(data.flowSent|previous.flow)&(f.configuredReady|f.configuredStop|f.standardClick));
+    if(!data.urgent&&(!previous||urgent)){
+      const reserved=new Map(previous?.items||[]);
       const items=[];
       for(let i=1;i<=maxItems;i++){
-        const flags=data.items[i]&~data.sentItems[i];
+        const flags=data.items[i]&~(data.sentItems[i]|(reserved.get(i)||0));
         if(flags)items.push([i,flags]);
       }
       // When the batch is full, prioritize high-intent actions over exposures.
-      if(items.length>5){
+      if(items.length>perBatch){
         const rank=flags=>flags&options.actions.atCheckout?3:flags>=256?2:flags>=16?1:0;
-        items.sort((x,y)=>rank(y[1])-rank(x[1])).splice(5);
+        items.sort((x,y)=>rank(y[1])-rank(x[1])).splice(perBatch);
       }
       items.sort((x,y)=>x[0]-y[0]);
-      data.packet={nonce:crypto.randomUUID(),slot:Math.floor(Date.now()/600000),mask:data.mask&~data.sent,
-        shop:data.shop&~data.shopSent,items};
-      attempts=0;
+      data[urgent?"urgent":"packet"]={nonce:crypto.randomUUID(),slot:Math.floor(Date.now()/600000),
+        mask:data.mask&~(data.sent|previous?.mask),shop:data.shop&~(data.shopSent|previous?.shop),
+        items,...(modern?{flow:data.flow&~(data.flowSent|previous?.flow)}:{})};
+      if(!previous)attempts=0;
     }
     if(!save())return;
-    const state=data,{slot,nonce,mask,shop:steps,items}=state.packet;
-    const body=JSON.stringify({v:2,cohort:Math.floor(state.since/86400000),slot,nonce,mask,shop:steps,items});
+    if(data.packet)send("packet");
+    if(data?.urgent)send("urgent");
+  }
+  function send(name){
+    if(sending.has(name))return;
+    const state=data,{slot,nonce,mask,shop:steps,items,flow}=state[name];
+    const body=JSON.stringify({v:version,cohort:Math.floor(state.since/86400000),slot,nonce,mask,shop:steps,items,flow});
     if(body.length>192){stop();return}
-    const abort=current=new AbortController();
+    const abort=new AbortController();sending.set(name,abort);
     const timeout=setTimeout(()=>abort.abort(),4500);
     // fetch with keepalive can exclude credentials and the referrer, unlike sendBeacon.
-    Promise.resolve().then(()=>fetch(path,{method:"POST",credentials:"omit",mode:"same-origin",redirect:"error",
-      referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json","X-M13-Opening":"opt-in-v2"},
+    Promise.resolve().then(()=>abort.signal.aborted?null:fetch(path,{method:"POST",credentials:"omit",mode:"same-origin",redirect:"error",
+      referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json","X-M13-Opening":modern?"opt-in-v3":"opt-in-v2"},
       keepalive:true,signal:abort.signal,body})).then(res=>{
-        if(!res.ok)throw new Error();
+        if(abort!==sending.get(name))return;
+        if(!res?.ok)throw new Error();
         if(data!==state||paused||!valid())return;
+        if(modern)state.flowSent|=flow;
         state.shopSent|=steps;
         for(const [id,flags] of items)state.sentItems[id]|=flags;
-        state.sent|=mask;state.packet=null;state.batches++;attempts=0;save();
+        state.sent|=mask;state[name]=null;state.batches++;attempts=0;save();
       }).catch(()=>{
         if(data===state&&!paused&&++attempts>=2)stop();
       }).finally(()=>{
         clearTimeout(timeout);
-        if(abort===current)current=null;
+        if(abort===sending.get(name))sending.delete(name);
         if(!paused&&data===state)queue(attempts?4500:1500);
       });
   }
@@ -362,6 +482,15 @@ export function openingOptIn(api,lane,path,b,create,options,connect){
   }
   function begin(){
     shop?.stop();shop=null;handedOff=false;
+    stopRanges?.();stopRanges=null;
+    if(ranges&&data.ranges===true&&data.rangesDone!==true)try{
+      stopRanges=measure(path,()=>!!data&&!paused&&!handedOff&&!optOut()&&Date.now()<data.since+ttl,
+        ()=>{
+          if(!valid()||data.rangesDone||data.ranges!==true)return false;
+          // Save only a collection budget flag. No sizes enter tab storage.
+          data.rangesDone=true;return save();
+        });
+    }catch{}
     spent=data.elapsed||0;seenAt=document.hidden?null:performance.now();
     expiry=setTimeout(stop,Math.max(1,data.since+ttl-Date.now()));
     record("start");
@@ -378,7 +507,7 @@ export function openingOptIn(api,lane,path,b,create,options,connect){
       const target=new URL(location.pathname,location.origin);
       target.searchParams.set("lang",api.lang());target.searchParams.set("currency",api.currency());
       if(qa){target.searchParams.set("qa","1");target.searchParams.set("introQA","1")}
-      const state={v:2,local:crypto.randomUUID(),since:Date.now(),mask:0,sent:0,packet:null,batches:0,
+      const state={v:version,...(allowRanges?.checked===true?{ranges:true}:{}),...(modern?{flow:0,flowSent:0}:{}),local:crypto.randomUUID(),since:Date.now(),mask:0,sent:0,packet:null,batches:0,
         elapsed:0,shop:0,shopSent:0,items:Array(maxItems+1).fill(0),sentItems:Array(maxItems+1).fill(0)};
       sessionStorage.setItem(key,JSON.stringify(state));
       // A new document resets focus and the opening without reading any earlier actions.
@@ -400,10 +529,10 @@ export function openingOptIn(api,lane,path,b,create,options,connect){
     if(document.hidden){spent=clock();seenAt=null;flush()}
     else{if(!valid()){stop();return}seenAt=performance.now()}
   },{passive:true});
-  window.addEventListener("pagehide",()=>{flush();paused=true},{passive:true});
+  window.addEventListener("pagehide",()=>{stopRanges?.();stopRanges=null;flush();paused=true},{passive:true});
   window.addEventListener("pageshow",e=>{
     if(!e.persisted)return;
-    paused=false;current=null;clearTimeout(expiry);
+    paused=false;sending.clear();clearTimeout(expiry);
     const lastTab=data?.local;
     try{data=excluded()?null:read()}catch{data=null}
     if(!data){stop();return}
@@ -419,7 +548,9 @@ const style=`
 #intro-choice p{margin:6px 0;color:inherit}
 #intro-choice div{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin:12px 0}
 #intro-choice button{display:inline-block;font:inherit;font-weight:700;color:inherit;background:none;border:1px solid currentColor;min-height:44px;border-radius:9px;padding:9px 14px;cursor:pointer}
-#intro-choice button[hidden]{display:none}
+#intro-choice button[hidden],#intro-choice label[hidden]{display:none}
+#intro-choice label{display:flex;gap:10px;align-items:flex-start;text-align:left;max-width:448px;cursor:pointer;min-height:44px;margin:12px auto;padding:6px}
+#intro-choice label input{appearance:auto;accent-color:#d91934;flex:0 0 20px;width:20px;height:20px;margin:0}
 #intro-choice :focus-visible{outline:3px solid #59a7ff;outline-offset:2px}
 `;
 export function instrumentOpening(view,lane,path,bits,options){
@@ -441,8 +572,8 @@ export function instrumentOpening(view,lane,path,bits,options){
   }
   const client=`api=>{
     let opt;
-    try{opt=(${openingOptIn})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(options)},${shopSignals})}catch{}
-    const core=(${base})({...api,openingStats:opt?.count});
+    try{opt=(${openingOptIn})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(options)},${shopSignals},${buttonRanges})}catch{}
+    const core=(${base})({...api,openingStats:opt?.count,shopSignal:opt?.shopping});
     return {...core,openingStats:opt?.count,shopSignal:opt?.shopping,mountHeader(...args){
       core.mountHeader(...args);try{opt?.render()}catch{}
     }};
@@ -452,8 +583,8 @@ export function instrumentOpening(view,lane,path,bits,options){
     // Increment only after the shop has accepted a change. These hooks
     // never replace validation, a button, an event, or a checkout URL.
     return code.replace('shopEvent("shop_product",p.id)',s=>s+';ext?.openingStats?.("detail");ext?.shopSignal?.("open",key(p))')
-      .replace('shopEvent(a.add?"shop_add":"shop_remove",slug);',s=>s+'if(a.add&&q<=limit)ext?.openingStats?.("added");if(e.isTrusted&&q<=limit)ext?.shopSignal?.(a.add?(q>1?"raise":"add"):(q>0?"lower":"delete"),id);')
-      .replace('shopEvent("shop_checkout");',s=>s+'if(e.isTrusted&&!e.defaultPrevented)ext?.shopSignal?.("checkout",cart.keys());')
+      .replace('shopEvent(a.add?"shop_add":"shop_remove",slug);',s=>s+'if(a.add&&q<=limit)ext?.openingStats?.("added");if(e.isTrusted&&q>=0&&q<=limit)ext?.shopSignal?.(a.add?(q>1?"raise":"add"):(q>0?"lower":"delete"),id);')
+      .replace('shopEvent("shop_checkout");',s=>s+'if(e.isTrusted&&!e.defaultPrevented&&!e.target.closest?.("[data-mix-checkout]")&&ext?.shopSignal)try{ext?.shopSignal?.("checkout",summary().payload.lines.map(([id])=>id));}catch{}')
       .replace('shopEvent("shop_cart");',s=>s+'if(e.isTrusted)ext?.shopSignal?.("bag");')
       .replace('cart.delete(a.remove);',s=>'if(e.isTrusted&&cart.has(a.remove))ext?.shopSignal?.("delete",a.remove);'+s)
       .replace('const stored=persistWish();',s=>s+'if(e.isTrusted&&row.p)ext?.shopSignal?.(yes?"unsave":"save",row.id);')

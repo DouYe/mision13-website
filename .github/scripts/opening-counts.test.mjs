@@ -56,7 +56,7 @@ test("jump, late entry, static fallback, quick flick and reduced motion cannot c
     assert.ok(!f.has(b.assembled));
   }
 });
-test("only one bounded completion duration is present and no touch metrics exist",()=>{
+test("one bounded completion duration and no touch data in the opening or commerce counters",()=>{
   for(const [timeMs,field] of [[0,"finish2"],[1999,"finish2"],[2000,"finish5"],[5000,"finish10"],[10000,"finish30"],[30000,"finishLater"]]){
     const f=play();
     f.record("frame",0,0);f.record("frame",.3,.45);f.advance(timeMs);f.record("frame",.9,1);
@@ -83,7 +83,8 @@ test("only explicit QA enrollment in preview, internal edition switch in product
     assert.ok(v.client.includes(JSON.stringify(lane)));
     assert.doesNotThrow(()=>new Function("return ("+v.client+")"));
     assert.strictEqual(v.setup.catalog,catalog);
-    assert.equal(v.client.match(/api\.openingStats\?\./g).length,3);
+    assert.equal(v.client.match(/api\.openingStats\?\.\('skip'/g).length,1);
+    assert.equal(v.client.match(/api\.openingStats\?\.\('frame'/g).length,2);
     const controller=v.adaptCatalog('shopEvent("shop_product",p.id);shopEvent(a.add?"shop_add":"shop_remove",slug);');
     assert.match(controller,/q<=limit/);assert.match(controller,/openingStats\?\.\("detail"\)/);
   }

@@ -316,12 +316,28 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       bag.push({kind,id:kind==="kit"||kind==="offer"?id:undefined,colors:[...colors],n});
     }
   }
-  function put(line,dialog){
+  // These hooks are optional, synchronous and observation-only. Only a
+  // single public option or a pack type/size can reach the opt-in counter.
+  function publicChoice(line){
+    if(line.kind==="kit")return "new-kit-"+line.id+"~"+(line.colors.length===1?line.colors[0]:line.colors.length);
+    if(line.kind==="offer")return line.colors.length===1?line.id+(line.colors[0]?"~"+line.colors[0]:""):
+      "new-offer-"+line.id.slice(4)+"~"+line.colors.length;
+    return "new-set-"+line.kind;
+  }
+  function notice(event,type,line){
+    if(!event?.isTrusted||!api.shopSignal)return;
+    try{
+      api.shopSignal(type,publicChoice(line));
+      if(type==="open"||type==="add"||type==="raise")api.openingStats?.(type==="open"?"detail":"added");
+    }catch{}
+  }
+  function put(line,dialog,event){
     if(!fits(line))return false;
     const old=bag.find(e=>e.kind===line.kind&&e.id===line.id&&e.colors.join("/")===line.colors.join("/")&&e.n<9);
     if(old)old.n++;
     else if(bag.length<80)bag.push({...line,colors:[...line.colors]});
     else return false;
+    notice(event,old?"raise":"add",line);
     if(dialog?.open&&dialog!==api.dialog)dialog.close();
     api.reviewBag();
     return true;
@@ -411,7 +427,9 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
     if(!entry||![1,0,-1].includes(step))return;
     e.stopPropagation();
     if(step===1&&(entry.n>=9||!fits({...entry,n:1})))return;
-    if(!step||(entry.n+=step)===0)bag.splice(i,1);
+    const remove=!step||(entry.n+=step)===0;
+    if(remove)bag.splice(i,1);
+    notice(e,remove?"delete":step>0?"raise":"lower",entry);
     if(button.closest("dialog"))api.reviewBag();else api.refreshBag();
   }
   if(typeof document!=="undefined")document.addEventListener("click",events,true);
@@ -430,11 +448,16 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
     if(busy)return;
     const status=button.nextElementSibling;
     const announce=text=>{if(status){status.hidden=false;status.textContent=text}};
+    const resultSignal=reason=>{if(event.isTrusted)try{api.shopSignal?.("handoff",reason)}catch{}};
     busy=true;button.disabled=true;
     announce(tr("Checking your bag…","Verificando tu bolsa…"));
     let timer;
     try{
-      const request=snapshot(api.currentBill());
+      const bill=api.currentBill(),request=snapshot(bill);
+      if(event.isTrusted&&api.shopSignal)try{
+        const keys=bill.payload.lines.filter(([id])=>!id.startsWith("@")).map(([id])=>id);
+        api.shopSignal("configured",[...keys,...bag.map(publicChoice)]);
+      }catch{}
       const controller=new AbortController();
       timer=setTimeout(()=>controller.abort(),22000);
       const path=api.setup.publicStore?"/api/selected-bag":location.pathname.replace(/\/$/,"")+"/try/selected-bag";
@@ -458,14 +481,19 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       };
       const result=response.ok&&data.plan?await adapter.createSelection(data.plan,send,api.setup.accountBase):data;
       if(!unchanged()){
+        resultSignal("changed");
         announce(tr("Your bag changed. Please check it again.","Tu bolsa cambió. Revísala de nuevo."));return;
       }
       if(response.ok&&result.url){
         const url=new URL(result.url);
         if(url.origin!==api.setup.accountBase||url.username||url.password||!/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:cart\/c|checkouts)\//i.test(url.pathname))throw Error("checkout");
         announce(tr("Opening Shopify…","Abriendo Shopify…"));
+        resultSignal("ready");
         location.assign(url.href);return;
       }
+      if(["quantity","selection","availability","component-limit"].includes(result.issue))resultSignal("stock");
+      else if(result.issue==="price")resultSignal("price");
+      else if(result.issue==="stock-check")resultSignal("network");
       if(result.issue==="component-limit"){
         const item=bag[result.row]&&read(bag[result.row]),part=item?.parts[result.slot];
         const name=part?short(part.model)+" · "+part.color.label:item?.title||tr("This item","Este artículo");
@@ -477,7 +505,8 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       else if(result.issue==="quantity")announce(tr("Try a smaller quantity.","Prueba con una cantidad menor."));
       else if(["selection","availability"].includes(result.issue))announce(tr("One selection is unavailable. Check the colors or quantities in your bag.","Una selección no está disponible. Revisa los colores o las cantidades en tu bolsa."));
       else throw Error("checkout");
-    }catch{
+    }catch(error){
+      resultSignal(error?.message==="changed"?"changed":"network");
       announce(tr("Shopify couldn't open. Your bag is saved. Try again.","No se pudo abrir Shopify. Tu bolsa está guardada. Intenta de nuevo."));
     }finally{clearTimeout(timer);busy=false;button.disabled=false}
   }
@@ -515,12 +544,12 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
         <span class="bundle-info"><small>${figures(line.colors.length)}</small><strong>${item.title}</strong><span>${sets[kind].desc()}</span></span>
         <span class="bundle-bill"><span class="bundle-price">${price(item.total)}${item.total<item.regular?`<s>${price(item.regular)}</s>`:""}</span><span>${ship}</span></span>
         <b>${tr("Choose colors","Elegir colores")} <span aria-hidden="true">→</span></b>`;
-      b.onclick=e=>{e.stopPropagation();open(kind)};
+      b.onclick=e=>{e.stopPropagation();open(kind,e)};
       return [b];
     });
   }
   let dialog;
-  function open(kind){
+  function open(kind,event){
     if(!Object.hasOwn(sets,kind))return;
     const line=preset(kind);
     let active=0;
@@ -548,11 +577,12 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       if(!b){if(e.target===dialog)dialog.close();return}
       const a=b.dataset;
       if("mixClose" in a)dialog.close();
-      else if("mixAdd" in a)put(line,dialog);
+      else if("mixAdd" in a)put(line,dialog,e);
       else if(a.mixSlot!==undefined){active=Number(a.mixSlot);draw('[data-mix-slot="'+active+'"]')}
-      else if(a.mixColor){line.colors[active]=a.mixColor;draw('[data-mix-color="'+a.mixColor+'"]')}
+      else if(a.mixColor){line.colors[active]=a.mixColor;notice(e,"select",line);draw('[data-mix-color="'+a.mixColor+'"]')}
     };
     draw();dialog.showModal();dialog.scrollTop=0;
+    notice(event,"open",line);
   }
   function choose(panel,p,code,slug){
     const kit=!!slug,first=kit?family(slug):model(p);
@@ -633,6 +663,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
           parts[0]=key;
         }
         draw('[data-mix-units="'+n+'"]');
+        notice(e,"select",entry(n));
         if(n>1){
           const r=stage.getBoundingClientRect(),top=panel.closest("dialog")?.getBoundingClientRect().top||0;
           if(r.top<top+60)stage.scrollIntoView({block:"start",inline:"nearest"});
@@ -641,9 +672,10 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       else if(a.mixSlot!==undefined){active=Number(a.mixSlot);draw('[data-mix-slot="'+active+'"]')}
       else if(a.mixColor){
         parts[active]=a.mixColor;
+        notice(e,"select",entry(n));
         active=(active+1)%n;
         draw('[data-mix-color="'+a.mixColor+'"]');
-      }else if("mixAdd" in a){if(!put(entry(n),panel.closest("dialog")))draw()}
+      }else if("mixAdd" in a){if(!put(entry(n),panel.closest("dialog"),e))draw()}
     };
     draw();
   }
@@ -653,7 +685,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       for(const [kind,set] of Object.entries(sets)){
         const button=document.createElement("button");
         button.type="button";button.textContent=set.name();button.setAttribute("aria-haspopup","dialog");
-        button.onclick=e=>{e.stopPropagation();open(kind)};
+        button.onclick=e=>{e.stopPropagation();open(kind,e)};
         group.append(button);
       }
       const current=document.createElement("button");
@@ -677,16 +709,20 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       const pay=document.createElement("div");
       pay.className="mix-pay";
       pay.innerHTML=action(item).replace(" · 1<","<");
-      pay.onclick=e=>{if(e.target.closest("button")){e.stopPropagation();put(entry,el.closest("dialog"))}};
+      pay.onclick=e=>{if(e.target.closest("button")){e.stopPropagation();put(entry,el.closest("dialog"),e)}};
       panel.querySelector(".mix-unavailable")?.remove();
       panel.append(pay);return;
     }
     choose(panel,find(products[slug]),key,slug);
   }
-  function addArrival(id,color){
-    return put({kind:"kit",id,colors:[color],n:1});
+  function addArrival(id,color,event){
+    return put({kind:"kit",id,colors:[color],n:1},null,event);
   }
-  return {cards,mount,arrival,addArrival,collection,read,preset,restore,combine,row,checkout,save:()=>bag.slice(),
+  function kitAction(e,type,slug,key){
+    if(type==="scan"){try{api.shopSignal?.("scan")}catch{}return}
+    notice(e,type,{kind:"kit",id:slug,colors:[key]});
+  }
+  return {cards,mount,arrival,addArrival,collection,kitAction,read,preset,restore,combine,row,checkout,save:()=>bag.slice(),
     count:()=>bag.reduce((s,x)=>s+x.colors.length*x.n,0)};
 }
 
