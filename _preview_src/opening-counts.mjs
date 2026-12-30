@@ -375,7 +375,7 @@ async function receiveRanges(values,db,lane,now){
 // Network requests, including preview QA, are restricted to the current
 // anonymous formats. Keep the historical decoder isolated for migration tests.
 export async function receiveOpening(req,env,lane,now=Date.now()){
-  if(!["page-counts-v1","button-bins-v2"].includes(req.headers.get("X-M13-Opening")))return response(403);
+  if(req.headers.get("X-M13-Opening")!=="page-counts-v1")return response(403);
   return decodeOpening(req,env,lane,now);
 }
 export async function decodeOpening(req,env,lane,now=Date.now()){
@@ -509,7 +509,7 @@ function buttonReport(buttons,page=false){
     const rate=x=>n?(100*x/n).toFixed(1)+"%":"—";
     return `<tr><th scope="row">${i?"高":"宽"}${r.capped?"（已限量）":""}</th><td>${n}</td><td>${rate(r.small)}</td><td>${rate(r.medium)}</td><td>${rate(r.large)}</td><td>${r.unknown}</td></tr>`;
   }).join("");
-  return `<h2>商品按钮触点范围</h2><p>${page?"每个符合条件的页面最多一组，进入结账前不足四次的触碰不入统计。":"旧版仅限额外同意的成年人。"}每组 4 次触碰，只统计随机选取的宽或高。以下为 CSS 像素范围在有效触碰中的占比，默认值和无读数另列。按接收日汇总，和上面的购物记录分开。每一维不足 10 组时隐藏正式站数据。</p>
+  return `<h2>商品按钮触点范围</h2><p>${page?"历史数据。已停止采集。":"旧版仅限额外同意的成年人。"}每组 4 次触碰，只统计随机选取的宽或高。以下为 CSS 像素范围在有效触碰中的占比，默认值和无读数另列。按接收日汇总，和上面的购物记录分开。每一维不足 10 组时隐藏正式站数据。</p>
     <div class="wide" tabindex="0"><table><thead><tr><th>维度</th><th>有效触碰</th><th>小于 8</th><th>8 至不足 16</th><th>16 及以上</th><th>无读数</th></tr></thead><tbody>${content}</tbody></table></div>`;
 }
 export function renderReport(summaries,answers=""){
@@ -537,7 +537,7 @@ export function renderReport(summaries,answers=""){
     </style><b>MISIÓN13</b><h1>开场动画与购物表现</h1>
     <p>按 UTC 收到日期统计，含今天。新版从首次打开商店计数，刷新会另计，同一页内每项最多一次，最长 30 分钟。数字表示页面次数，不代表独立访客。拒绝跟踪和测试流量排除。跨日、退出或网络中断可能影响比率。</p>
     <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p><p><a style="color:#ff9ba4" href="opening-check">计数自检</a> · 仅使用隔离样本</p>
-    <p>匿名页面包括美国、墨西哥、秘鲁和智利。西班牙单列基础页面，不记录触点或单款数据。旧版需主动重播，和新版分开统计。</p>
+    <p>匿名页面包括美国、墨西哥、秘鲁和智利。西班牙单列基础页面，不记录单款数据。所有地区均已停止采集触点尺寸。旧版需主动重播，和新版分开统计。</p>
     ${current?"":"<p>正式站匿名页面尚无可展示的汇总。</p>"}${body}${answers}</html>`,{
     headers:{"Cache-Control":"no-store, private","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",
       "X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"DENY",

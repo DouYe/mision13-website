@@ -415,7 +415,7 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   assert.ok(lab.headers.get("Content-Security-Policy").includes(base+"/try/opening-counts"));
   const html=await lab.text();
   assert.ok(html.includes("Privacidad de la tienda"));
-  assert.ok(html.includes('page-counts-v1')&&html.includes('button-bins-v2')&&html.includes('introQA","1"'));
+  assert.ok(html.includes('page-counts-v1')&&!/button-bins-v2|function buttonRanges|device groups four taps/.test(html)&&html.includes('introQA","1"'));
   assert.doesNotMatch(html,/opt-in-v3|m13-intro-v3-/);
   assert.ok(html.includes('api.shopSignal("configured"')&&html.includes('api.shopSignal?.("handoff"'));
   assert.ok(html.includes('api.openingStats?.(type==="open"?"detail":"added")'));
@@ -1935,7 +1935,7 @@ test("public shop uses anonymous totals with separate QA and supports earlier co
       assert.equal(page.status,200,uri);
       const body=await page.text();
       if(!expected){assert.ok(!body.includes("intro-choice"),uri);continue}
-      assert.ok(body.includes('"'+expected+'"')&&body.includes("page-counts-v1")&&body.includes("button-bins-v2")&&
+      assert.ok(body.includes('"'+expected+'"')&&body.includes("page-counts-v1")&&!/button-bins-v2|function buttonRanges|agrupa cuatro toques/.test(body)&&
         !body.includes("m13-intro-v3-")&&!body.includes("opt-in-v3"),uri);
       assert.ok(page.headers.get("Content-Security-Policy").includes("connect-src 'self'"));
       assert.ok(body.includes("new-kit-")&&body.includes('api.shopSignal("configured"')&&body.includes('resultSignal("ready")'));

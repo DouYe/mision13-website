@@ -299,9 +299,9 @@ function pageScope(req){
 async function openingCounts(req,url,env){
   if(!env.STOREFRONT||!HOSTS.has(url.host)||url.protocol!=="https:"||url.search||req.method!=="POST")return reply(404);
   const h=req.headers,kind=h.get("X-M13-Opening"),mode=pageScope(req);
-  // Only current anonymous deltas cross this boundary. Retired opt-in
-  // formats have no country scope and must not reach the counter service.
-  if(!mode||(kind!=="page-counts-v1"&&!(kind==="button-bins-v2"&&mode==="page-buttons")))return reply(403);
+  // "page-buttons" is a compatible route name for catalog actions only.
+  // Stop old contact summaries before reading the body or using the binding.
+  if(!mode||kind!=="page-counts-v1")return reply(403);
   if(h.get("Origin")!==url.origin||h.get("Sec-Fetch-Site")!=="same-origin"||
     !eligibleOpening(req)||h.has("Cookie")||h.has("Authorization")||h.has("Content-Encoding")||
     h.has("Referer")||h.get("Content-Type")!=="application/json")return reply(403);
