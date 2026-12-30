@@ -483,7 +483,7 @@ body[data-gallery][data-page=shop] #grid.shelves .shelf-grid :is(.tile .cta.wide
   border-radius:24px;background:var(--ga-action);color:#fff;font:700 14px/1.25 Inter,sans-serif;
   letter-spacing:-.018em;box-shadow:none;width:100%;margin:11px 0 0;white-space:normal;text-align:center;
 }
-body[data-gallery][data-page=shop] #grid.shelves .shelf-grid :is(.bundle-option>b,.arrival-more){background:var(--ga-chip);color:var(--ga-ink)}
+body[data-gallery][data-page=shop] #grid.shelves .shelf-grid .bundle-option>b{background:var(--ga-chip);color:var(--ga-ink)}
 body[data-gallery][data-page=shop] #grid.shelves .shelf-grid :is(.bundle-option>b,.arrival-more) svg{display:none}
 body[data-gallery] #grid.shelves .shelf-grid .bundle-visual>span{background:none;border:0;color:var(--ga-ink);font:700 17px Chakra,Inter,sans-serif;right:0;top:0}
 body[data-gallery] #grid.shelves .shelf-grid :is(.bundle-info,.bundle-bill){padding:5px 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}

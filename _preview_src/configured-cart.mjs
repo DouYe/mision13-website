@@ -101,10 +101,10 @@ export function buildSelection(input,context){
       attributes.push({key,value:label});
     }
     if(quotes.some(q=>!q))return;
-    const cost=setAmount(quotes,!set&&colors.length>1,dec);
+    const cost=setAmount(quotes,!set&&colors.length>1,dec,kind);
     if(!cost)return;
     gross+=cost.gross*n;
-    manual.push({...setMerchant(kind,id,colors),attributes,quantity:n,unit:cost.gross});
+    manual.push({...setMerchant(kind,id,colors),attributes,quantity:n,unit:cost.unit,...(cost.code?{code:cost.code}:{})});
   }
   if(stock.size&&(![...stock.values()].every(qty)||!accept(resolve([...stock],currency))))return;
   const basis=gross-rates.reduce((s,p)=>s+Math.floor(gross*p.pct/100),0);

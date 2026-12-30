@@ -129,7 +129,7 @@ export function colorPlan(families,previous){
 
 // All amounts below are integer minor units. Shopify applies order offers on
 // the whole set, then grants eligible accounts the existing member reduction.
-export function setAmount(list,extras,dec){
+export function setAmount(list,extras,dec,kind=""){
   if(!list.length||![0,2].includes(dec))return null;
   const k=10**dec,units=x=>Math.round(x*k);
   const first=list[0],regular=list.reduce((s,x)=>s+units(x.regular),0);
@@ -141,11 +141,17 @@ export function setAmount(list,extras,dec){
   // Apply every active percentage to that entire amount, exactly once.
   // This also keeps the pre-member free-shipping basis aligned with checkout.
   if(extras&&(![2,3].includes(list.length)||list.some(q=>units(q.regular)<1)))return null;
-  const gross=extras?units(first.regular)+list.slice(1).reduce((s,x)=>s+Math.ceil(units(x.regular)/2),0):regular;
+  const unit=extras?units(first.regular)+list.slice(1).reduce((s,x)=>s+Math.ceil(units(x.regular)/2),0):regular;
+  // Shopify applies product discounts per unit, then order discounts on
+  // the combined revised subtotal. Never round a bundle rate per cart.
+  const bps=kind==="six"?1112:kind==="bosses"?1974:kind==="squad"?2642:0;
+  if(bps&&extras)return null;
+  const code=bps?"BUNDLE-DISCOUNT-"+kind.toUpperCase():"";
+  const gross=unit-Math.floor(unit*bps/10000);
   const basis=net(gross),member=first.emailApplied===true;
   const total=basis-(member?saved(gross,5):0);
   if(!Number.isSafeInteger(total)||total<1||total>regular)return null;
-  return {regular,gross,basis,total,rates,member};
+  return {regular,unit,code,gross,basis,total,rates,member};
 }
 export function storefrontAdapter(){
   const sorted=v=>[...v].sort((a,b)=>a.key.localeCompare(b.key));
@@ -155,7 +161,7 @@ export function storefrontAdapter(){
     @inContext(country:$cc,language:$language) {
       cartCreate(input:$cart) {
         cart {
-          checkoutUrl totalQuantity
+          checkoutUrl totalQuantity discountCodes { code applicable }
           cost { subtotalAmount {amount currencyCode} totalAmount {amount currencyCode} }
           lines(first:50){pageInfo{hasNextPage} nodes {quantity attributes{key value} merchandise { ... on ProductVariant { id } } }}
         }
@@ -188,7 +194,8 @@ export function storefrontAdapter(){
     const expected=new Map();
     for(const line of lines)lineValue(expected,signature(line),line.quantity);
     if(lines.length>50)return {issue:"quantity"};
-    const options={cc,language,cart:{buyerIdentity:{countryCode:cc},lines}};
+    const codes=[...new Set(manual.map(m=>m.code).filter(Boolean))];
+    const options={cc,language,cart:{buyerIdentity:{countryCode:cc},lines,...(codes.length?{discountCodes:codes}:{})}};
     const result=(await call(createQuery,options))?.cartCreate;
     const cart=result?.cart;
     if(!cart||result.warnings?.length||result.userErrors?.length||cart.lines.pageInfo.hasNextPage||
@@ -199,6 +206,7 @@ export function storefrontAdapter(){
       expected.delete(k);
     }
     if(expected.size)return {issue:"availability"};
+    if(codes.some(code=>!cart.discountCodes?.some(v=>v.code===code&&v.applicable===true)))return {issue:"price"};
     if(units(cart.cost.subtotalAmount)!==gross||units(cart.cost.totalAmount)!==basis)return {issue:"price"};
     const url=cleanShopLink(cart.checkoutUrl,origin);
     return url?{url}:{issue:"retry"};
@@ -266,7 +274,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       }else quotes.push(q);
     }
     if(priceSet&&Array.isArray(quotes[0]?.rows)){
-      const amounts=priceSet(quotes,!set&&parts.length>1,api.setup.rates[api.currency()][2]);
+      const amounts=priceSet(quotes,!set&&parts.length>1,api.setup.rates[api.currency()][2],kind);
       if(!amounts)return;
       if(!set&&parts.length>1){
         // Keep the first price intact and allocate any minor-unit difference
@@ -322,11 +330,28 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
     const basis=gross-rates.reduce((s,p)=>s+Math.floor(gross*p/100),0);
     return {basis,total:basis-(member?Math.floor(gross*5/100):0)};
   }
+  // A Shopify account can already be signed in on the checkout domain even
+  // when this tab is a guest. Show both outcomes without assuming eligibility.
+  function memberOption(payload,gross,applied){
+    const off=Math.floor(gross*5/100);
+    if(applied||!off||!payload.lines.length||!api.setup.shopifyPromoSynced||api.setup.memberRule!=="repeat-v1")return "";
+    return '<div class="member-quote">'+
+      line(tr("With membership (−5%)","Con membresía (−5%)"),"−"+price(off),"positive")+
+      line(tr("Member total","Total de miembro")+" · "+api.currency(),price(payload.total-off),"member-total")+
+      '<small>'+tr("If Shopify recognizes your membership at checkout.","Si Shopify reconoce tu membresía al pagar.")+'</small></div>';
+  }
+  function line(name,value,css=""){
+    return `<div class="row bill ${css}"><span>${name}</span><strong>${value}</strong></div>`;
+  }
   function combine(bill){
-    if(!bag.length)return bill;
+    if(!bag.length){
+      const extra=memberOption(bill.payload,bill.payload.regularSub,bill.payload.subtotal<bill.shippingBasis);
+      return extra?{...bill,totals:bill.totals+extra}:bill;
+    }
     const [fee,threshold]=api.setup.rates[api.currency()],k=scale();
     const payload={...bill.payload,lines:[...bill.payload.lines]};
-    let shippingBasis=bill.shippingBasis,gross=payload.regularSub,rates=null,member=false;
+    let shippingBasis=bill.shippingBasis,gross=payload.regularSub,rows=null,member=false,setsOff=0,extrasOff=0;
+    const lineTotals=[];
     for(const [i,entry] of bag.entries()){
       const item=read(entry);
       if(!item)continue;
@@ -334,28 +359,45 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       payload.subtotal+=item.total*item.n;
       payload.regularSub+=item.regular*item.n;
       shippingBasis+=item.basis*item.n;
-      if(item.rates){gross+=item.gross*item.n;rates=item.rates;member=item.member}
+      if(item.rates){
+        rows=item.quotes[0].rows;
+        member=item.member;
+        // Allocate only the order's rounding remainder, keeping displayed
+        // figure prices and the checkout subtotal in agreement to the cent.
+        const before=discounted(gross,item.rates,member).total;
+        gross+=item.gross*item.n;
+        lineTotals[i]=discounted(gross,item.rates,member).total-before;
+        setsOff+=(item.unit-item.gross)*item.n;
+        extrasOff+=(item.regular-item.unit)*item.n;
+      }
     }
-    if(rates){
-      const order=discounted(gross,rates,member);
+    if(rows){
+      const order=discounted(gross,rows.map(r=>r.pct),member);
       shippingBasis=order.basis;
       payload.subtotal=order.total;
     }
     payload.shipping=shippingBasis>=Math.round(threshold*k)?0:Math.round(fee*k);
     payload.total=payload.subtotal+payload.shipping;
-    const line=(name,value,css="")=>`<div class="row ${css}"><span>${name}</span><strong>${value}</strong></div>`;
-    const totals='<div class="totals">'+(payload.regularSub>payload.subtotal?
-      line(tr("Regular subtotal","Subtotal regular"),price(payload.regularSub))+
-      line(tr("You save","Tu ahorro"),"−"+price(payload.regularSub-payload.subtotal),"positive"):"")+
+    const saving=(label,amount)=>amount>0?line(label,"−"+price(amount),"positive"):"";
+    const discountRows=rows?
+      saving(tr("Bundle discount","Descuento de paquete"),setsOff)+
+      saving(tr("Figures 2 & 3 (−50%)","2.ª y 3.ª figura (−50%)"),extrasOff)+
+      (setsOff||extrasOff?line(tr("After bundle offers","Tras ofertas de paquetes"),price(gross),"adjusted"):"")+
+      rows.map(({ev,pct})=>saving(escape(ev?.name?.[api.lang()]||tr("Sale","Oferta"))+" (−"+pct+"%)",Math.floor(gross*pct/100))).join("")+
+      saving(tr("Member discount (−5%)","Descuento de miembro (−5%)"),shippingBasis-payload.subtotal):
+      saving(tr("You save","Tu ahorro"),payload.regularSub-payload.subtotal);
+    const totals='<div class="totals mix-totals">'+(payload.regularSub>payload.subtotal?
+      line(tr("Regular subtotal","Subtotal regular"),price(payload.regularSub))+discountRows:"")+
       line("Subtotal",price(payload.subtotal))+line(tr("Shipping","Envío"),payload.shipping?price(payload.shipping):tr("Free","Gratis"),"shipping-bill")+
-      line("Total · "+api.currency(),price(payload.total),"grand")+"</div>";
-    return {...bill,combo:true,payload,shippingBasis,totals,gross};
+      line("Total · "+api.currency(),price(payload.total),"grand")+"</div>"+
+      (rows?memberOption(payload,gross,member):"");
+    return {...bill,combo:true,payload,shippingBasis,totals,gross,lineTotals};
   }
-  function row(i){
+  function row(i,allocated){
     const entry=bag[i],item=read(entry);
     if(!item)return "";
     const {parts,n,title,total}=item,withNames=Object.hasOwn(sets,entry.kind)&&sets[entry.kind].models.includes("clone");
-    const lineTotal=item.rates?discounted(item.gross*n,item.rates,item.member).total:total*n;
+    const lineTotal=allocated??(item.rates?discounted(item.gross*n,item.rates,item.member).total:total*n);
     const labels=parts.map(({color,model})=>(withNames?short(model)+" ":"")+color.label).filter(Boolean);
     const step=(value,label,text,off=false)=>`<button type="button" data-mix-line="${i}" data-step="${value}" aria-label="${label} · ${escape(title)}" ${off?"disabled":""}>${text}</button>`;
     return `<div class="item mix-line"><div class="thumb"><img src="${escape(parts[0].color.image)}" alt=""></div><div><strong>${escape(title)}</strong><div class="variant">${entry.id==="stand"?tr("1 stand","1 soporte"):figures(parts.length)}${labels.length?" · "+escape(labels.join(" / ")):""}</div>
@@ -634,7 +676,10 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
     }
     choose(panel,find(products[slug]),key,slug);
   }
-  return {cards,mount,arrival,collection,read,preset,restore,combine,row,checkout,save:()=>bag.slice(),
+  function addArrival(id,color){
+    return put({kind:"kit",id,colors:[color],n:1});
+  }
+  return {cards,mount,arrival,addArrival,collection,read,preset,restore,combine,row,checkout,save:()=>bag.slice(),
     count:()=>bag.reduce((s,x)=>s+x.colors.length*x.n,0)};
 }
 
@@ -652,7 +697,7 @@ export function adaptSelection(start){
     ['function renderSideCart(){','function displayBill(){const bill=summary();return ext?.planner?.combine(bill)||bill}function renderSideCart(){'],
     ['const bill=summary(),{lines,total,shipping}=bill.payload;', 'const bill=displayBill(),{lines,total,shipping}=bill.payload;'],
     ['const total=bag(),bill=retail?summary():null;', 'const total=bag(),bill=retail?displayBill():null;'],
-    ['function bagRow([id,q],held=false,plan=planBag()){','function bagRow([id,q],held=false,plan=planBag()){if(id.startsWith("@"))return ext.planner.row(Number(id.slice(1)));'],
+    ['function bagRow([id,q],held=false,plan=planBag()){','function bagRow([id,q],held=false,plan=planBag(),allocations){if(id.startsWith("@")){const index=Number(id.slice(1));return ext.planner.row(index,allocations?.[index]);}'],
     ['(bill&&lines.length?(ext.bagDebug','(bill&&!bill.combo&&lines.length?(ext.bagDebug'],
     ['function detail(p,reset=true){','function detail(p,reset=true){if(p===packs&&!ext?.isDebug?.())sizes.set(p.id,"9");'],
     ['const sets=p.choices.filter','if(!ext?.isDebug?.())return "";const sets=p.choices.filter'],
@@ -1043,6 +1088,26 @@ export function selectionShelves(start,classic=false,cards=true){
 }
 
 export const selectionStyle=`
+.page-arrivals .arrival-more[data-arrival-buy]{
+  display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;
+  background:var(--ga-action,var(--hot));color:white;border:0;border-radius:24px;padding:9px 5px;
+  font:700 14px/1.25 Inter,sans-serif;text-align:center
+}
+.page-arrivals .arrival-more[data-arrival-buy]:disabled{opacity:.65;cursor:progress}
+.checkout .member-quote{margin-top:10px;border-top:1px solid var(--border);padding:8px 0 2px}
+.checkout .member-quote small{display:block;font:500 11px/1.35 Inter,sans-serif;color:var(--muted);margin:3px 0}
+.checkout .member-quote .member-total{font-weight:750}
+.checkout :is(.member-quote,.mix-totals) .row{gap:6px;align-items:baseline;font-variant-numeric:tabular-nums}
+.checkout :is(.member-quote,.mix-totals) .row strong{white-space:nowrap}
+.checkout .mix-totals .adjusted{margin-bottom:4px}
+#sticky-cart .side-bottom :is(.member-quote,.mix-totals) .row{margin:3px 0;line-height:1.3}
+#sticky-cart .side-bottom .member-quote{padding:5px 0 0;margin:6px 0 0}
+@media (min-width:900px) and (max-height:760px){
+  #sticky-cart .side-lines{flex:1 0 120px}
+  #sticky-cart .side-bottom{flex:0 0 auto}
+  #sticky-cart{overflow-y:auto}
+}
+
 /* Custom lineup and comparison controls are scoped to the preview. */
 html:has(.mix-picker[open]){overflow:hidden}
 body[data-page] dialog.mix-picker{width:min(94vw,485px);max-height:92dvh;margin:auto;padding:0;border:1px solid var(--border-hi);border-radius:23px;color:var(--text);background:var(--surface);overscroll-behavior:contain;scroll-padding-block:68px 78px}

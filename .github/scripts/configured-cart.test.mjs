@@ -6,7 +6,7 @@ import {arrivalCollection} from "../../_preview_src/preview-pages.mjs";
 import {guestCampaignRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
 
 const host="https://preview.mision13.com",shop="https://unit-test.myshopify.com";
-const rates={USD:[5.99,33,2],MXN:[119,669,2],EUR:[4.99,33,2],CLP:[6000,31990,0],PEN:[20,125,2]};
+const rates={USD:[5.99,29,2],MXN:[119,669,2],EUR:[4.99,33,2],CLP:[6000,31990,0],PEN:[20,125,2]};
 const markets=new Map(["US","MX","ES","CL","PE"].map((c,i)=>[c,Object.keys(rates)[i]]));
 const families=arrivalCollection(a=>a);
 const kinds=["squad-base","filo-oscuro","spider-mech","dummy-9","clone-8","action-stand-13"];
@@ -15,8 +15,8 @@ const catalog=families.map((f,i)=>({id:"new-"+kinds[i],type:f.category,limit:i==
   prices:i===0?[19.87,369,17.99,17242,63.67]:i===4?[31.12,579,28.49,28117,110.17]:
     i===5?[9.97,179,9.74,9742,35.9]:[30.74,569,26.99,27367,107.17]}));
 const baseFormats=[{id:"new-multicolor",choices:[{code:"3",prices:[39.74,729,29.99,29242,112.42]},{code:"6",prices:[78.74,1449,52.49,50242,194.92]}]}];
-const promoEvents=[15,10].map(pct=>({pct,startUtc:"2026-12-26T18:51:00Z",endUtc:"2027-01-03T18:51:00Z"}));
-const setup={catalog,baseFormats,rates,promoEvents};
+const promoEvents=[15,10].map(pct=>({pct,name:pct===15?{en:"Launch",es:"Lanzamiento"}:{en:"New Year",es:"Año Nuevo"},startUtc:"2026-12-26T18:51:00Z",endUtc:"2027-01-03T18:51:00Z"}));
+const setup={catalog,baseFormats,rates,promoEvents,memberRule:"repeat-v1",shopifyPromoSynced:true};
 const resolve=lines=>({lines,blocked:[],routed:lines.map(([key,qty])=>({key,qty,variant:"12345678901234"}))});
 const context={cc:"US",setup,resolve,now:Date.parse("2026-12-30T02:00:00Z"),markets,host,shop};
 const duo={kind:"offer",id:"new-squad-base",colors:["red","blue"],n:1};
@@ -73,7 +73,7 @@ test("Selected bag preserves repeats, the exact guest offer and pre-member shipp
     assert.equal(repeated.b.payload.subtotal,three);
     const v=repeated.plan.manual[0].attributes;
     assert.equal(v[0].value,v[1].value);assert.notEqual(v[0].key,v[1].key);
-    assert.equal(capture([duo],cc,true).b.payload.shipping,cc==="US"?599:11900);
+    assert.equal(capture([duo],cc,true).b.payload.shipping,cc==="US"?0:11900);
   }
 });
 test("No partial checkout, arbitrary product keys, stock bypass, price overrides or customer fields",()=>{
@@ -175,6 +175,70 @@ test("Repeated selections use whole-line discount rounding in the cart",()=>{
   for(const input of [duo,{kind:"six",colors:Array(6).fill("red")}]){
     const {b,p}=capture([{...input,n:2}],"US");
     assert.ok(p.row(0).includes("<b>"+b.payload.subtotal/100+"</b>"));
-    if(input.kind==="six")assert.equal(b.payload.subtotal,15750);
+    if(input.kind==="six")assert.equal(b.payload.subtotal,13999);
   }
+});
+
+const named=[
+  {kind:"six",colors:["red","blue","green","yellow","white","black"],n:1},
+  {kind:"bosses",colors:["redblk","blue","red","white"],n:1},
+  {kind:"squad",colors:["red","green","white","redblk","blue","red","gray"],n:1}
+];
+test("Product offer precedes whole-order events and permanent membership on the three named sets",()=>{
+  for(const [i,line] of named.entries()){
+    const {b,plan}=capture([line],"US");
+    assert.equal(plan.manual[0].unit,[10499,16446,21745][i]);
+    assert.equal(plan.manual[0].code,"BUNDLE-DISCOUNT-"+line.kind.toUpperCase());
+    assert.equal(b.gross,[9332,13200,16000][i]);
+    assert.equal(b.payload.total,[7000,9900,12000][i]);
+    assert.equal(capture([line],"US",true).b.payload.total,[6534,9240,11200][i]);
+    assert.match(b.totals,/Bundle discount.*Launch.*New Year.*With membership.*Member total/);
+    const expired=capture([line],"US",true,false).b;
+    assert.doesNotMatch(expired.totals,/Launch|New Year|With membership/);
+    assert.equal(expired.payload.total,b.gross-Math.floor(b.gross*5/100));
+  }
+  const {b}=capture(named,"US");
+  assert.equal(b.payload.total,28900);
+  assert.equal(b.lineTotals.reduce((x,y)=>x+y,0),28900);
+  assert.equal(capture([{...named[0],n:3}],"US").b.gross,27996);
+  assert.match(capture(named,"MX").b.totals,/Descuento de paquete.*Lanzamiento.*Año Nuevo.*Total de miembro/);
+});
+test("Guest and signed-in totals match the US two-pair example, including the rounding cent and free shipping",()=>{
+  const pair={kind:"kit",id:"base",colors:["red","blue"],n:1};
+  const other={kind:"kit",id:"aracno",colors:["black","red"],n:1};
+  for(const member of [false,true]){
+    const {b,p}=capture([pair,other],"US",member);
+    assert.equal(b.payload.regularSub,13496);assert.equal(b.gross,10123);
+    assert.equal(b.shippingBasis,7593);assert.equal(b.payload.subtotal,member?7087:7593);
+    assert.equal(b.payload.shipping,0);
+    assert.equal(b.lineTotals.reduce((x,y)=>x+y,0),b.payload.total);
+    assert.ok(p.row(1,b.lineTotals[1]).endsWith("<b>"+b.lineTotals[1]/100+"</b></div>"));
+    assert.match(b.totals,/33.73.*101.23.*Launch \(−15%\).*−15.18.*New Year \(−10%\).*−10.12.*−5.06.*70.87/);
+    assert.equal(b.totals.includes("member-quote"),!member);
+    assert.equal(b.totals.includes("Member discount (−5%)"),member);
+    const two=capture([pair],"US",member).b;
+    assert.equal(two.shippingBasis,2981);assert.equal(two.payload.total,member?2783:2981);
+    assert.equal(two.payload.shipping,0);
+    assert.equal(capture([{...pair,colors:["red"]}],"US",member).b.payload.shipping,599);
+  }
+});
+test("The selected-bag adapter passes only server-derived product codes once, and refuses missing discounts",async()=>{
+  const {plan}=capture([...named,{...named[0],colors:Array(6).fill("blue")}],"US");
+  const codes=named.map(line=>"BUNDLE-DISCOUNT-"+line.kind.toUpperCase());
+  const amount=n=>({currencyCode:"USD",amount:String(n/100)});
+  const url=shop+"/en/cart/c/bundles";
+  const send=(missing=false)=>async(q,v)=>{
+    if(q.includes("MatchSelections"))return Object.fromEntries(plan.manual.slice(0,3).map((m,i)=>["p"+i,{variants:{nodes:[
+      {id:"gid://shopify/ProductVariant/1234567812345"+i,sku:m.sku,price:amount(m.unit),availableForSale:true}
+    ]}}]));
+    assert.deepEqual(v.cart.discountCodes,codes);
+    return {cartCreate:{cart:{checkoutUrl:url,totalQuantity:4,
+      discountCodes:codes.map(code=>({code,applicable:!missing})),
+      cost:{subtotalAmount:amount(plan.gross),totalAmount:amount(plan.basis)},
+      lines:{pageInfo:{hasNextPage:false},nodes:v.cart.lines.map(x=>({...x,merchandise:{id:x.merchandiseId}}))}}}};
+  };
+  assert.deepEqual(await createSelection(plan,send(),shop),{url});
+  assert.deepEqual(await createSelection(plan,send(true),shop),{issue:"price"});
+  assert.equal(buildSelection({...body,discountCodes:codes},context),undefined);
+  assert.equal(buildSelection({...body,selected:[{...duo,code:codes[0]}]},context),undefined);
 });

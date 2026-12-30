@@ -479,7 +479,7 @@ function storeRecord(slug,option){
     resolveDropOption(slug,option)?.variant;
   return id===record.variant ? record : null;
 }
-const deliveryRates={USD:[5.99,33,2],MXN:[119,669,2],EUR:[4.99,33,2],CLP:[6000,31990,0],PEN:[20,125,2]};
+const deliveryRates={USD:[5.99,29,2],MXN:[119,669,2],EUR:[4.99,33,2],CLP:[6000,31990,0],PEN:[20,125,2]};
 function assembledCard(){
   const text=(en,es)=>({en,es});
   const choices=sampleColors.filter(([key])=>supply||sampleLimit[key]).map(([code,en,es,,photo])=>({

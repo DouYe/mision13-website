@@ -492,8 +492,8 @@ function previewQuantityEdits(){
           '</p>'+byStock.map(line=>bagRow(line,true,bill.plan)).join("")+'</section>'+
           (rest.length?heldNotice({held:rest,plan:{limited:new Set()}}):"");
       }`],
-    ['lines.map(line=>bagRow(line)).join("")+heldNotice(bill)','lines.map(line=>bagRow(line,false,bill.plan)).join("")+heldNotice(bill)'],
-    ['destination+lines.map(line=>bagRow(line)).join("")+held+pay','destination+lines.map(line=>bagRow(line,false,bill?.plan)).join("")+held+pay'],
+    ['lines.map(line=>bagRow(line)).join("")+heldNotice(bill)','lines.map(line=>bagRow(line,false,bill.plan,bill.lineTotals)).join("")+heldNotice(bill)'],
+    ['destination+lines.map(line=>bagRow(line)).join("")+held+pay','destination+lines.map(line=>bagRow(line,false,bill?.plan,bill?.lineTotals)).join("")+held+pay'],
     ['const actionBtn=!lineLimit(p)?',`const inventory=planBag(),room=inventory.check(key(p)),problem=inventory.conflict(custom);
       const actionBtn=problem>=0?'<button class="cta" data-slot="'+problem+'" data-fix-mix>'+tr("Change figure ","Cambia la figura ")+(problem+1)+'</button>':
         room.full&&lineLimit(p)?'<button class="cta" data-open-bag>'+limitLink()+'</button>':!lineLimit(p)?`],
@@ -789,6 +789,12 @@ function previewShelves(classic,cards){
     .replace("El kit para armar incluye soporte y manos adicionales. Revisa la presentación y el contenido antes de agregarla a tu bolsa.",
       "Los dos kits requieren armado. El Kit con soporte incluye el soporte y manos adicionales. En el Kit individual, el soporte se vende por separado.")
     .replace("name=groupLabel(id);",'name=id==="arrivals"?extra.names().arrivals:groupLabel(id);')
+    .replace("grouped[key].push(card);",`// On Home the arrivals shelf already lists Clone 8. Preserve other views.
+      if(browsing&&card.id==="new-clone-8"&&grid.querySelector('[data-catalog-kit="clone"]')){
+        card.remove();
+        continue;
+      }
+      grouped[key].push(card);`)
     .replace(mount,()=>mount+`
     if(!core.isDebug()){
       extra.merchandise(currentFilter,browsing,grid,fillShelf);
@@ -963,14 +969,16 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
       <div class="arrival-color" aria-live="polite"><b>${chosen.label}</b><span data-arrival-price>${priceText(p,chosen,detail)}</span></div>`;
   }
   const picture=(p,c=selection(p))=>`<picture class="arrival-image"><img src="${c.image}" loading="lazy" decoding="async" width="600" height="600" alt="${escape(p.name)} · ${c.label}"></picture>`;
+  const addLabel=(p,c)=>tr("Add to bag","Agregar a la bolsa")+" · "+p.name+" · "+c.label;
   function tile(p){
+    const color=selection(p);
     return `<article class="arrival-tile" data-arrival="${p.slug}">
       <button type="button" data-enlarge aria-haspopup="dialog" aria-label="${tr("Details","Detalles")} · ${escape(p.name)}">${picture(p)}<span>${availableLater()}</span></button>
       <div class="arrival-info"><small>${kitType(p)}</small><h2>${p.name}</h2>${finishes(p)}
-      <button type="button" data-enlarge class="arrival-more" aria-haspopup="dialog">${tr("View details","Ver detalles")} ${arrow}</button></div></article>`;
+      <button type="button" data-arrival-buy class="arrival-more" aria-haspopup="dialog" aria-label="${escape(addLabel(p,color))}" ${quoteArrival(p.slug,color.key)?"":"disabled"}>+ ${tr("Add to bag","Agregar a la bolsa")}</button></div></article>`;
   }
-  // A normal shelf on All, inline cards in Figures and Accessories. Never
-  // assign purchase keys to these controls, even when the finish name matches.
+  // The selected kit is added through the configuration planner, never via
+  // another product's regular Add button or a matching color name.
   function merchandise(active,browsing,grid,fillShelf){
     if(!["all","figures","gear"].includes(active)||grid.querySelector("[data-catalog-kit]"))return;
     const same={clone:"new-clone-8",filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9",stand:"new-action-stand-13"};
@@ -1033,6 +1041,11 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
       if(state==="pending")frame.dataset.waiting=tr("Showing ","Se muestra ")+selection(p).label;
       else delete frame.dataset.waiting;
       const active=state==="error"?selection(p):chosen;
+      const add=el.querySelector("[data-arrival-buy]");
+      if(add){
+        add.disabled=state==="pending"||!quoteArrival(p.slug,active.key);
+        add.setAttribute("aria-label",addLabel(p,active));
+      }
       const line=el.querySelector(".arrival-color");
       line.querySelector("b").textContent=active.label;
       line.querySelector("[data-arrival-price]").innerHTML=priceText(p,active,el.classList.contains("arrival-detail"));
@@ -1122,7 +1135,12 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     if(!slug)return;
     const p=collection(tr).find(p=>p.slug===slug);
     if(!p)return;
-    if(e.target.closest("[data-enlarge]")){
+    const add=e.target.closest("[data-arrival-buy]");
+    if(add){
+      if(add.disabled||pendingPhotos.has(slug))return;
+      if(planner.addArrival(slug,selection(p).key))return;
+    }
+    if(add||e.target.closest("[data-enlarge]")){
       modal.innerHTML=`<div class="arrival-detail" data-arrival="${slug}">
         <button type="button" data-arrival-close autofocus aria-label="${tr("Close","Cerrar")}">×</button>
         ${picture(p)}<div class="arrival-info"><small>${kitType(p)} · ${availableLater()}</small>

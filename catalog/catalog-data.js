@@ -6,7 +6,7 @@ window.MISION13_PREVIEW = {
   // Each market has a single, contiguous pair of standard rates in Shopify.
   // Minimums use the discounted goods total. All seven fixed packs ship free.
   delivery: {
-    USD: { fee: 5.99, threshold: 33 },
+    USD: { fee: 5.99, threshold: 29 },
     MXN: { fee: 119, threshold: 669 },
     EUR: { fee: 4.99, threshold: 33 },
     CLP: { fee: 6000, threshold: 31990 },

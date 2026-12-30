@@ -994,8 +994,9 @@ test("The bag explains free standard shipping at the member boundary in both lan
 test("Shopify shipping bands cover member crossings without giving a below-threshold guest free delivery",async()=>{
   // Shopify Standard rates match the discounted order amount. These are the
   // zero-cost exceptions in minor units. Reconcile the profile whenever the
-  // catalog, quantity caps or discounts change. No exception is needed in MX.
-  const exceptions={USD:[3255],MXN:[],EUR:[3081],CLP:[30087],PEN:[11887]};
+  // catalog, quantity caps or discounts change. Include manual kit crossings.
+  const exceptions={USD:[2783,2787,2792,2801,2802,2872],MXN:[66080,66829],
+    EUR:[3081,3151,3220],CLP:[30078,30087,30787,31330],PEN:[11745,11887,11888,12015,12098,12265]};
   for(const [market,freeAt] of Object.entries(exceptions)){
     const {setup,markets,events}=unpack(await (await get(canonicalWorker,root+"?lang=en&currency="+market+"&qa=1")).text());
     const [,threshold,dec]=setup.rates[market],unit=10**dec,target=Math.round(threshold*unit);
