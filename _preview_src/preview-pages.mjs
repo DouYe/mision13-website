@@ -739,6 +739,14 @@ function adaptCatalog(start) {
 export function previewLabels(setup){
   const rename=label=>typeof label==="string"?label.replaceAll("Base 13","Dummy 13"):label;
   for(const p of [...setup.catalog,...(setup.baseFormats||[])]){
+    if(p.id==="new-multicolor"){
+      const nine=p.choices.find(v=>v.code==="9");
+      if(nine){
+        nine.label={en:"Full Team 9",es:"Equipo completo 9"};
+        nine.description={en:"Nine figures.",es:"Nueve figuras."};
+        p.title=nine.label;p.subtitle=nine.description;
+      }
+    }
     for(const field of [p.title,p.subtitle,p.tag,p.spec]){
       if(field)for(const key of Object.keys(field))field[key]=rename(field[key]);
     }
@@ -774,9 +782,9 @@ function previewShelves(classic,cards){
   return selectionShelves(String(shopPages)
     .replace("const extra=extend?.({tr,",()=>`const planner=(${figurePlanner})(api,escape,(${arrivalCollection}),(${colorPlan}),(${compareFigures}));
     const extra=extend?.({planner,tr,`)
-    .replace("mountHeader,mountPackLadder:null","mountHeader,mountPlanner:planner.mount,mountPackLadder:null")
-    .replace('const row=section.querySelector(".shelf-items");',anchor=>anchor+`
-    if(id==="packs"&&!core.isDebug())row.before(planner.banner());`)
+    .replace("mountHeader,mountPackLadder:null","mountHeader,planner,mountPlanner:planner.mount,shopLink:bill=>bill.combo?planner.checkout():core.shopLink(bill),mountPackLadder:null")
+    .replace("const options=packs.choices.filter(v=>v.count&&v.photo", 'const options=packs.choices.filter(v=>(core.isDebug()||v.code==="9")&&v.count&&v.photo')
+    .replace(/const result=\[\];\s*for\(const v of options\)\{/, "const result=core.isDebug()?[]:planner.cards();for(const v of options){")
     .replace("The DIY kit needs assembly and includes a stand and extra hands. Check the selected format and contents before adding it to your bag.",
       "Both kits require assembly. Kit + stand includes a stand and extra hands. For the Single kit, the stand is sold separately.")
     .replace("El kit para armar incluye soporte y manos adicionales. Revisa la presentación y el contenido antes de agregarla a tu bolsa.",
@@ -1117,7 +1125,7 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
         <button type="button" data-arrival-close autofocus aria-label="${tr("Close","Cerrar")}">×</button>
         ${picture(p)}<div class="arrival-info"><small>${kitType(p)} · ${availableLater()}</small>
         <h2 id="${inShop?"kit-title":"arrival-title"}">${p.name}</h2>${finishes(p,true)}<p>${p.summary}</p>
-        <strong>${tr("Assembly required","Requiere armado")}</strong><p>${tr("Ordering is currently unavailable.","Pedidos no disponibles por el momento.")}</p>${slug==="base"?credit():""}</div></div>`;
+        <strong>${tr("Assembly required","Requiere armado")}</strong><p class="mix-unavailable">${tr("Ordering is currently unavailable.","Pedidos no disponibles por el momento.")}</p>${slug==="base"?credit():""}</div></div>`;
       planner.arrival(modal,slug,selection(p).key);
       modal.showModal();modal.scrollTop=0;
       const job=pendingPhotos.get(slug);

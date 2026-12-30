@@ -121,16 +121,23 @@ test("Preview clock counts total remaining hours with no rollover or extension",
   assert.doesNotMatch(preview.client,/querySelector\("\.shelf-controls"\)\?\.remove/);
 });
 
-test("Lineup editor and comparison appear together on the review host only",()=>{
+test("Customizable sets, pricing and bag stay in the preview with no payment handoff",()=>{
   const preview=build(false),live=build(true);
   assert.match(preview.adaptCatalog(start),/mountPlanner\?\.\(p,selection,/);
-  assert.match(preview.client,/row\.before\(planner\.banner\(\)\)/);
+  assert.match(preview.client,/core\.isDebug\(\)\?\[\]:planner\.cards\(\)/);
+  assert.match(preview.client,/v\.code==="9"/);
+  assert.match(preview.client,/bill\.combo\?planner.checkout\(\):core.shopLink\(bill\)/);
+  assert.match(preview.adaptCatalog(start),/restore\(state.configured\)/);
+  assert.match(preview.adaptCatalog(start),/planner\?\.combine\(bill\)/);
+  assert.match(preview.styles,/data-arrival=base[^\n]+\.arrival-image/);
+  assert.match(preview.styles,/\.mix-n7 button:nth-child\(4\)\{grid-column:1\/span 2/);
   assert.match(preview.client,/planner\.arrival\(modal,slug,selection\(p\).key\)/);
   assert.equal(preview.client.split("function arrivalCollection(").length,2);
   assert.doesNotMatch(live.client+live.styles+live.adaptCatalog(start),/mix-compare|mix-launch|figurePlanner|mountPlanner|data-mix-|compareFigures/);
-  assert.doesNotMatch([figurePlanner,colorPlan,compareFigures].join(""),/data-(?:add|detail|size|pick|checkout|count|slot|bag|wish)\b|fetch\(|localStorage|sessionStorage|\/try\/|sample\b|<form\b/i);
-  assert.match(String(figurePlanner),/Not applied at checkout/);
-  assert.match(String(figurePlanner),/No se aplica al pagar/);
+  assert.doesNotMatch([figurePlanner,colorPlan,compareFigures].join(""),/data-(?:add|detail|size|pick|checkout|count|slot|bag|wish)=|fetch\(|localStorage|sessionStorage|\/try\/|sample\b|<form\b/i);
+  assert.doesNotMatch(String(figurePlanner),/Estimate only|Solo estimación|Keep on this page|Not applied at checkout|Translucent Duo/);
+  assert.match(String(figurePlanner),/data-mix-add/);
+  assert.match(String(figurePlanner),/reviewBag\(\)/);
 });
 
 test("All 18 figure finishes in either language keep their exact images through repeated picks and resizing",()=>{
@@ -158,7 +165,7 @@ test("All 18 figure finishes in either language keep their exact images through 
   }
 });
 
-test("Offer estimate uses one current unit and up to two half-list units, without stacking",()=>{
+test("Offer uses one current unit and up to two half-list units, without stacking",()=>{
   const us=Object.freeze({regular:26.49,finalPrice:19.88});
   assert.deepEqual(compareFigures(us,1,2),{first:19.88,next:13.25,total:19.88,saving:0});
   assert.deepEqual(compareFigures(us,2,2),{first:19.88,next:13.25,total:33.13,saving:6.63});
@@ -169,4 +176,78 @@ test("Offer estimate uses one current unit and up to two half-list units, withou
   for(const n of [0,4,2.1,"2"])assert.equal(compareFigures(us,n,2),null);
   for(const price of [0,NaN,Infinity,30,13,13.25])assert.equal(compareFigures({...us,finalPrice:price},2,2),null);
   assert.equal(compareFigures(us,2,undefined),null);
+});
+
+function cartFixture(es=false){
+  const tr=(a,b)=>es?b:a;
+  const lang=()=>es?"es":"en",currency=()=>es?"MXN":"USD";
+  const catalog=arrivalCollection(tr).map((f,i)=>({
+    id:["new-squad-base","new-filo-oscuro","new-spider-mech","new-dummy-9","new-clone-8","new-action-stand-13"][i],
+    type:f.category,title:{en:f.name,es:f.name},photo:f.colors[0].image,
+    choices:f.colors.map(c=>({code:c.key,photo:c.image,label:{en:c.label,es:c.label}}))
+  }));
+  const api={tr,lang,currency,setup:{catalog,rates:{USD:[5.99,33,2],MXN:[119,669,2]}},byId:new Map(catalog.map(p=>[p.id,p])),
+    lineLimit:(_,key)=>key==="white"?1:9,existingLines:()=>[],money:n=>String(n),
+    quoteItem:(p,code)=>code==="3"?{regular:52.99,finalPrice:39.76}:code==="6"?{regular:104.99,finalPrice:78.76}:
+      es?{regular:492,finalPrice:369}:{regular:26.49,finalPrice:19.88}
+  };
+  return {api,make:()=>figurePlanner(api,String,arrivalCollection,colorPlan,compareFigures)};
+}
+const emptyCart=()=>({shippingBasis:0,payload:{regularSub:0,subtotal:0,lines:[]}});
+
+test("Four bosses include Clone 8 once, and Boss Squad contains exactly three more Dummy 13 figures",()=>{
+  for(const es of [false,true]){
+    const {make}=cartFixture(es),plans=make();
+    const names=["filo","aracno","unidad","clone"];
+    for(const [key,models] of [["glow",Array(3).fill("base")],["six",Array(6).fill("base")],["bosses",names],["squad",["base","base","base",...names]]]){
+      const entry=plans.preset(key);
+      assert.deepEqual(plans.read(entry).parts.map(p=>p.model.slug),models);
+      for(const [i,part] of plans.read(entry).parts.entries()){
+        for(const color of part.model.colors){
+          entry.colors[i]=color.key;
+          assert.equal(plans.read(entry).parts[i].color.image,color.image);
+        }
+      }
+      plans.restore([entry]);
+    }
+    assert.equal(plans.count(),20);
+    assert.equal(plans.read(plans.preset("squad")).total,plans.read(plans.preset("bosses")).total+3976);
+    const reloaded=make();reloaded.restore(JSON.parse(JSON.stringify(plans.save())));
+    assert.deepEqual(reloaded.save(),plans.save());
+    assert.equal(reloaded.combine(emptyCart()).payload.lines.length,4);
+    assert.doesNotMatch(reloaded.checkout(),/href|<button|<form|shopify/i);
+  }
+});
+test("Two and three figure lines accept repeats, combine with regular lines, and reprice on restore",()=>{
+  for(const es of [false,true]){
+    const {make,api}=cartFixture(es);
+    const line={kind:"offer",id:"new-squad-base",colors:["red","red"],n:1,total:1};
+    const plans=make();
+    plans.restore([line,{...line,colors:["red","blue","red"]}]);
+    assert.equal(plans.count(),5);
+    const base={shippingBasis:2000,payload:{regularSub:2500,subtotal:1900,lines:[["regular",1]]}};
+    const out=plans.combine(base);
+    assert.equal(out.payload.total,1900+(es?61500+86100:3313+4638));
+    assert.equal(out.payload.shipping,0);
+    assert.deepEqual(out.payload.lines,[["regular",1],["@0",2],["@1",3]]);
+    assert.deepEqual(base.payload.lines,[["regular",1]]);
+    assert.equal(plans.save()[0].total,undefined);
+    const bad=make();
+    bad.restore([null,{...line,n:-1},{...line,n:10},{...line,colors:["white","white"]},
+      {...line,colors:["red","unknown"]},{...line,kind:"squad"},{...line,kind:"__proto__"}]);
+    assert.equal(bad.count(),0);
+    assert.equal(bad.combine(base),base);
+    api.existingLines=()=>[["new-squad-base~red",8]];
+    bad.restore([line]);assert.equal(bad.count(),0);
+  }
+});
+test("Membership cannot forfeit free shipping on a multi-figure deal",()=>{
+  const {make,api}=cartFixture();
+  api.quoteItem=()=>({regular:26.49,finalPrice:18.56,emailOff:1.32});
+  const plans=make();
+  plans.restore([{kind:"kit",id:"base",colors:["green","green"],n:1}]);
+  const out=plans.combine(emptyCart());
+  assert.equal(out.payload.total,3181);
+  assert.equal(out.shippingBasis,3313);
+  assert.equal(out.payload.shipping,0);
 });
