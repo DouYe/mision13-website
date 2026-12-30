@@ -765,6 +765,10 @@ html:has(.arrival-view[open]){overflow:hidden}
 .arrival-detail .arrival-info{padding:48px 24px 24px}
 .page-arrivals [data-arrival-close]{z-index:1;position:absolute;top:10px;right:10px;width:44px;height:44px;font:400 26px/1 system-ui;display:grid;place-items:center;border-radius:50%;background:#14151de6;border:1px solid #fff4;color:white}
 .arrival-detail .arrival-color{margin:3px 0;min-height:0}
+.page-arrivals .arrival-info .arrival-color{width:100%;margin:4px 0 13px;min-height:0}
+.page-arrivals .arrival-info .arrival-color [data-list-price]{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline;font-size:12px;line-height:1.25;margin-top:7px}
+.page-arrivals .arrival-color [data-list-price] .arrival-amount{margin:0;font:760 clamp(21px,5vw,25px)/1.12 Inter,system-ui,sans-serif;letter-spacing:-.035em;color:var(--ink);font-variant-numeric:tabular-nums}
+.page-arrivals .arrival-detail .arrival-color .arrival-amount{font-size:27px}
 .arrival-detail strong{color:var(--ink);font-size:14px}
 .arrival-tile:hover{border-color:var(--hot)}
 .page-arrivals :focus-visible,.kit-related:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
@@ -784,7 +788,7 @@ html:has(.arrival-view[open]){overflow:hidden}
   .arrival-tile .arrival-info h2{font-size:clamp(16px,4.45vw,20px);min-height:2.36em;margin:3px 0}
   .arrival-tile .arrival-info>small{font-size:10px;letter-spacing:.045em}
   .arrival-tile>button span{font-size:10px;left:6px;top:6px;padding:5px 7px}
-  .arrival-tile[data-arrival=base] .arrival-finish{display:grid;grid-template-columns:repeat(3,1fr)}
+  .arrival-tile[data-arrival=base] .arrival-finish{display:flex;flex-wrap:wrap}
   .arrival-tile .arrival-color{font-size:13px;margin-bottom:7px}
   .arrival-tile .arrival-color small{font-size:11px}
   .page-arrivals .arrival-more{font-size:13px;min-height:42px;padding:3px 0 0}

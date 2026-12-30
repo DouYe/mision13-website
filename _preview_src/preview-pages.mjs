@@ -797,14 +797,19 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   return gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
 }
 
-// The incoming Base and Clone kits are distinct from the assembled offers.
-// Never borrow a price from a different format, or promise a time-limited
-// discount on a future release. Read the current list price in verified markets.
+// The incoming kits have their own presentation and no commerce key.
+// Show the mapped catalog list price, never a current promotion or an
+// implied checkout offer. Each finish is validated against its own family.
 export function arrivalListPrice(api,slug,key){
-  const id={filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9",stand:"new-action-stand-13"}[slug];
-  if(!id||!["USD","MXN"].includes(api.currency()))return "";
+  const id={base:"new-squad-base",clone:"new-clone-8",filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9",stand:"new-action-stand-13"}[slug];
+  const market=api.currency();
+  if(!id||!["USD","MXN","EUR","CLP","PEN"].includes(market))return "";
+  if(slug==="clone"&&!["white","black","gray"].includes(key))return "";
   const product=api.setup.catalog.find(p=>p.id===id);
-  if(!product||(product.choices.length?!product.choices.some(c=>c.code===key):key!=="black"))return "";
+  if(!product||(slug==="stand"?key!=="black"||product.choices.length:!product.choices.some(c=>c.code===key)))return "";
+  const index=api.markets?.indexOf(market)??-1;
+  const prices=product.choices.find(c=>c.code===key)?.prices||product.prices;
+  if((api.markets||!["USD","MXN"].includes(market))&&!(index>=0&&Number.isFinite(prices?.[index])&&prices[index]>0))return "";
   const regular=api.quoteItem(product,product.choices.length?key:undefined).regular;
   return Number.isFinite(regular)&&regular>0?api.money(regular):"";
 }
@@ -892,13 +897,16 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
   const selection=p=>p.colors.find(c=>c.key===choices.get(p.slug))||p.colors[0];
   function priceText(p,chosen){
     const price=listPrice(p.slug,chosen.key);
-    return price?tr("List price ","Precio de lista ")+price:tr("Price pending","Precio por confirmar");
+    if(!price)return "";
+    const name=p.slug==="base"?"Base 13":p.slug==="clone"?"Clone 8":"";
+    const label=name?tr(name+" list price","Precio de lista de "+name):tr("List price","Precio de lista");
+    return '<strong class="arrival-amount">'+escape(price)+'</strong><span>'+escape(label)+'</span>';
   }
   function finishes(p){
     const chosen=selection(p);
     return `<div class="arrival-finish" role="group" aria-label="${escape(p.name)} · Color">${p.colors.map(c=>
       `<button type="button" data-finish="${c.key}" aria-label="${c.label}" title="${c.label}" aria-pressed="${chosen===c}"><i></i></button>`).join("")}</div>
-      <div class="arrival-color" aria-live="polite"><b>${chosen.label}</b><small>${escape(priceText(p,chosen))}</small></div>`;
+      <div class="arrival-color" aria-live="polite"><b>${chosen.label}</b><small data-list-price>${priceText(p,chosen)}</small></div>`;
   }
   const picture=(p,c=selection(p))=>`<picture class="arrival-image"><img src="${c.image}" loading="lazy" decoding="async" width="600" height="600" alt="${escape(p.name)} · ${c.label}"></picture>`;
   function tile(p){
@@ -959,8 +967,14 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
       const active=state==="error"?selection(p):chosen;
       const line=el.querySelector(".arrival-color");
       line.querySelector("b").textContent=active.label;
-      line.querySelector("small").textContent=state==="pending"?tr("Loading…","Cargando…"):priceText(p,active);
+      line.querySelector("[data-list-price]").innerHTML=priceText(p,active);
       line.querySelector("[data-photo-note]")?.remove();
+      if(state==="pending"){
+        const progress=document.createElement("small");
+        progress.dataset.photoNote="";
+        progress.textContent=tr("Loading…","Cargando…");
+        line.append(progress);
+      }
       if(state==="error"){
         const note=document.createElement("small");
         note.dataset.photoNote="";
@@ -1016,13 +1030,14 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     const section=content.querySelector(".page-arrivals");
     if(!section)return;
     section.querySelectorAll("[data-arrival-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.arrivalFilter===category)));
-    section.querySelector(".arrival-grid").innerHTML=tiles();
+    const rail=section.querySelector(".arrival-grid");
+    rail.innerHTML=tiles();rail.scrollLeft=0;
   }
   function arrivals(){
     return `<div class="arrival-head">${lead(arrivalTitle(),tr("Explore the latest figures and accessories.","Descubre las nuevas figuras y accesorios."))}
       <div role="group" aria-label="${tr("Category","Categoría")}" class="arrival-filters">${["all","figures","gear"].map(k=>
        `<button type="button" data-arrival-filter="${k}" aria-pressed="${category===k}">${groupName(k)}</button>`).join("")}</div></div>
-      <div class="arrival-grid">${tiles()}</div>
+      <div class="arrival-grid" role="region" tabindex="0" aria-label="${arrivalTitle()}">${tiles()}</div>
       <dialog class="arrival-view" aria-labelledby="arrival-title"></dialog>
       <div class="arrival-bottom">${link("shop",tr("Back to shop","Volver a la tienda")+arrow)}${credit()}</div>`;
   }

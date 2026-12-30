@@ -104,3 +104,22 @@ test("the shop itself includes the six groups without inventing purchasable vari
     }
   }
 });
+
+test("All 19 display options use matching market list prices even when ordering is disabled",()=>{
+  const ids={base:"squad-base",clone:"clone-8",filo:"filo-oscuro",aracno:"spider-mech",unidad:"dummy-9",stand:"action-stand-13"};
+  const families=arrivalCollection(a=>a);
+  const markets=["USD","MXN","EUR","CLP","PEN"];
+  const catalog=families.map(({slug,colors},i)=>({id:"new-"+ids[slug],limit:0,prices:markets.map((_,j)=>100+i*10+j),choices:slug==="stand"?[]:colors.map(({key})=>({code:key,limit:0}))}));
+  for(const [m,market] of markets.entries()){
+    const api={markets,setup:{catalog},currency:()=>market,money:String,
+      quoteItem:(p,key)=>{assert.ok(p.choices.length?p.choices.some(x=>x.code===key):key===undefined);return {regular:p.prices[m],finalPrice:0}}};
+    let n=0;
+    for(const [i,p] of families.entries())for(const c of p.colors){
+      assert.equal(arrivalListPrice(api,p.slug,c.key),String(100+i*10+m));n++;
+    }
+    assert.equal(n,19);
+    assert.equal(arrivalListPrice(api,"clone","blue"),"");
+    assert.equal(arrivalListPrice(api,"stand","white"),"");
+    assert.equal(arrivalListPrice({...api,currency:()=>"BRL"},"stand","black"),"");
+  }
+});

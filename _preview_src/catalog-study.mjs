@@ -216,47 +216,31 @@ body[data-page=shop] #shop-lead .rig-hinge .picture>img{object-fit:contain;aspec
 @media(max-width:660px){body[data-page=shop] #shop-lead .rig-run{--stage:clamp(195px,31svh,276px)}}
 `;
 export const cardGridStyle=`
-body[data-page=shop] #grid.shelves .shelf-grid{
-  display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;
-  scroll-snap-type:none;overflow:visible;padding:0
+/* Leave empty tracks on short rows. Every collection uses the same footprint. */
+@media(min-width:741px){
+ body[data-page=shop] #grid.shelves .shelf-grid,body[data-page] .page-arrivals .arrival-grid{
+  display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr));gap:16px;
+  justify-content:start;scroll-snap-type:none;overflow:visible;padding:0
+ }
+ body[data-page=shop] #grid.shelves .shelf-grid>*,body[data-page] .page-arrivals .arrival-grid>*{max-width:304px;min-width:0;width:100%;justify-self:start}
 }
-#grid.shelves .shelf-grid>:only-child{max-width:340px}
 #grid.shelves .shelf-grid .tile .wide{min-height:46px;padding:10px;white-space:normal;line-height:1.25}
 #grid.shelves .shelf-grid .card .desc{padding:11px}
 #grid.shelves .shelf-grid .arrival-info h2{overflow-wrap:anywhere}
 #grid.shelves .shelf-grid .card .picture{aspect-ratio:1;height:auto}
-@media(max-width:660px){
- body[data-page=shop] #grid.shelves .shelf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
- body[data-page=shop] #grid.shelves .shelf-grid:has(>:only-child){grid-template-columns:minmax(0,1fr)}
- #grid.shelves .shelf-grid .card .desc :is(small,strong,span){line-height:1.2}
- #grid.shelves .shelf-grid .card .desc small{font-size:10px;letter-spacing:.01em}
- #grid.shelves .shelf-grid .card .desc strong{font-size:16px}
- #grid.shelves .shelf-grid .card .desc>span{font-size:12px}
- #grid.shelves .shelf-grid .card .desc,#grid.shelves .shelf-grid .tile{padding:8px}
- #grid.shelves .shelf-grid .tile{padding-top:0}
- #grid.shelves .shelf-grid .tile .wide{font-size:13px;margin-top:8px;padding:7px 5px;text-align:center;justify-content:center}
- #grid.shelves .shelf-grid .wish{top:4px;right:4px}
- #grid.shelves .shelf-grid .tile .price-wrap{display:flex;flex-flow:column;align-items:start;position:relative}
- #grid.shelves .shelf-grid .price-pair{flex-direction:column;align-items:start;gap:5px}
- #grid.shelves .shelf-grid .final-num{font-size:clamp(15px,4.6vw,21px);overflow-wrap:anywhere;white-space:normal}
- #grid.shelves .shelf-grid .price-reference{font-size:11px}
- #grid.shelves .shelf-grid .tile .price-wrap:has(>.shelf-discount){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}
- #grid.shelves .shelf-grid .price-wrap:has(>.shelf-discount) :is(.final-frame,.price-pair){display:contents}
- #grid.shelves .shelf-grid .price-wrap:has(>.shelf-discount) .final-num{grid-area:1/1/2/3;line-height:1.2}
- #grid.shelves .shelf-grid .price-wrap:has(>.shelf-discount) .price-reference{grid-area:2/1;white-space:normal;overflow-wrap:anywhere;min-width:0}
- #grid.shelves .shelf-grid .shelf-discount{grid-area:2/2;width:42px;min-width:42px;max-width:42px;overflow:visible}
- #grid.shelves .shelf-grid .shelf-discount .ct-pct{font-size:11px;padding:3px 5px;min-width:40px}
- #grid.shelves .shelf-grid .arrival-info{padding:10px}
- #grid.shelves .shelf-grid .arrival-info h2{font-size:16px}
- #grid.shelves .shelf-grid .arrival-info .arrival-finish{display:none}
- #grid.shelves .shelf-grid .arrival-color{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;min-height:0}
- #grid.shelves .shelf-grid .arrival-color small{font-size:12px;white-space:normal;text-align:left}
- #grid.shelves .shelf-grid .arrival-more{font-size:13px;padding-inline:2px}
- #grid.shelves .shelf-grid .bundle-info,#grid.shelves .shelf-grid .bundle-bill{padding:8px}
- #grid.shelves .shelf-grid .bundle-info strong{font-size:16px}
- #grid.shelves .shelf-grid .bundle-option{overflow-wrap:anywhere}
- #grid.shelves .shelf-grid .bundle-bill{display:flex;flex-flow:column;align-items:flex-start}
- #grid.shelves .shelf-grid .bundle-bill strong{font-size:17px}
- #grid.shelves .shelf-grid .bundle-option b{padding-inline:0}
+@media(max-width:740px){
+ body[data-page=shop] #grid.shelves .shelf-grid,body[data-page] .page-arrivals .arrival-grid{
+   grid-template-columns:none;grid-template-rows:auto;grid-auto-flow:column;grid-auto-columns:min(77vw,316px);
+   align-items:stretch;gap:12px;overflow-x:auto;overscroll-behavior-inline:contain;touch-action:pan-x pan-y pinch-zoom;
+   scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:var(--border-hi) transparent;padding:3px 0 9px
+ }
+ .page-arrivals .arrival-grid>*{scroll-snap-align:start;min-width:0}
+ .page-arrivals .arrival-grid:focus-visible{outline:2px solid var(--red-hi);outline-offset:-2px}
+ #grid.shelves .shelf-grid .tile .wide{font-size:15px}
+ #grid.shelves .shelf-grid .card .desc strong{font-size:20px}
+ #grid.shelves .shelf-grid .card .desc>span{font-size:14px}
+ #grid.shelves .shelf-grid .arrival-info{padding:12px}
+ #grid.shelves .shelf-grid .arrival-info h2{font-size:20px}
+ #grid.shelves .shelf-grid .arrival-more{min-height:44px}
 }
 `;

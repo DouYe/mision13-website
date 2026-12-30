@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {adaptSelection,bindSwipes,characterRows,horizontalStep,selectionShelves,sorcererEditions,detailClock} from "../../_preview_src/catalog-select.mjs";
+import {adaptSelection,bindSwipes,characterRows,horizontalStep,selectionShelves,sorcererEditions,detailClock,saleTime,saleStrip} from "../../_preview_src/catalog-select.mjs";
 import {withShopPages} from "../../_preview_src/preview-pages.mjs";
 
 const src=readFileSync(new URL("../../_preview_src/first-drop.mjs",import.meta.url),"utf8").replaceAll("\r\n","\n");
@@ -92,4 +92,31 @@ test("Only real seasonal deadlines share a ticking detail price. Membership alon
   assert.equal(separate.bar.clock.dateTime,times[0]);
   assert.ok(!separate.clocks[0].removed);
   for(const dates of [[],["bad"],[times[0]]])assert.equal(run(dates,Date.parse(times[0])).bar,undefined);
+});
+
+test("Preview clock counts total remaining hours with no rollover or extension",()=>{
+  const now=Date.parse("2026-12-30T00:00:00Z");
+  const iso=offset=>new Date(now+offset*1000).toISOString();
+  const ev={name:{en:"Sale"},pct:15,startUtc:iso(-360),endUtc:iso(106*3600+59)};
+  const countdown=end=>saleTime(end,now);
+  assert.equal(countdown(ev.endUtc),"106:00:59");
+  assert.equal(saleTime(ev.endUtc,now+1000),"106:00:58");
+  assert.equal(countdown(iso(86400)),"24:00:00");
+  assert.equal(countdown(iso(0.1)),"00:00:01");
+  assert.equal(countdown(iso(-2)),"00:00:00");
+  assert.equal(countdown("no date"),"");
+  assert.equal(saleStrip([ev],a=>a,countdown,Date.parse(ev.endUtc)),"");
+  assert.equal(saleStrip([{...ev,startUtc:iso(1)}],a=>a,countdown,now),"");
+  assert.equal(saleStrip([],a=>a,countdown,now),"");
+  assert.match(saleStrip([ev,ev],(a,b)=>b,countdown,now),/La oferta termina en.*106:00:59/);
+  assert.match(saleStrip([ev,{...ev,endUtc:iso(60)}],a=>a,countdown,now),/Next offer ends in.*00:01:00/);
+  const preview=build(false),live=build(true);
+  const script=preview.adaptCatalog(start);
+  assert.match(script,/function saleTime\(/);
+  assert.match(script,/strip.id="catalog-sale"/);
+  assert.doesNotMatch(script,/Math.floor\(seconds\/86400\)/);
+  assert.doesNotMatch(live.adaptCatalog(start)+live.styles,/catalog-sale|function saleTime\(/);
+  assert.match(preview.styles,/repeat\(auto-fill,minmax\(min\(224px,100%\),1fr\)\)/);
+  assert.match(preview.styles,/grid-template-rows:auto;grid-auto-flow:column;grid-auto-columns:min\(77vw,316px\)/);
+  assert.doesNotMatch(preview.client,/querySelector\("\.shelf-controls"\)\?\.remove/);
 });

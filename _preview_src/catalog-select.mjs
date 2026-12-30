@@ -71,6 +71,25 @@ export function detailClock(panel,tr,now){
   box.classList.add("timed-price");
 }
 
+// The catalog and all product dialogs use the same controller tick. Do not
+// start another interval or convert a multi-day campaign to a repeating day.
+export function saleTime(iso,now){
+  const ms=Date.parse(iso)-now;
+  if(!Number.isFinite(ms))return "";
+  const seconds=Math.max(0,Math.ceil(ms/1000));
+  const pad=x=>String(Math.floor(x)).padStart(2,"0");
+  return pad(seconds/3600)+":"+pad(seconds%3600/60)+":"+pad(seconds%60);
+}
+export function saleStrip(offers,tr,timer,now){
+  const ends=offers.filter(e=>e.pct>0&&e.pct<=100&&Number.isFinite(e.pct)&&
+    Date.parse(e.startUtc)<=now&&Date.parse(e.endUtc)>now).map(e=>Date.parse(e.endUtc));
+  if(!ends.length)return "";
+  const iso=new Date(Math.min(...ends)).toISOString();
+  const label=new Set(ends).size===1?tr("Sale ends in","La oferta termina en"):tr("Next offer ends in","La próxima oferta termina en");
+  return '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.9"><circle cx="12" cy="13.5" r="8.3"/><path d="M10 2h4m-2 0v3m0 4.5v4l3 1.5m3-7 2-2"/></svg>'+
+    '<span>'+label+'</span><time role="timer" aria-live="off" datetime="'+iso+'" data-end="'+iso+'">'+timer(iso)+'</time>';
+}
+
 export function adaptSelection(start){
   const anchor='if(filter==="saved")return renderSaved(p,i);';
   const cardName="<small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+label+'";
@@ -78,6 +97,22 @@ export function adaptSelection(start){
   const pressed='if(a.openChoice){';
   const focus='if(opener)document.querySelector(\'button.card[data-detail="\'+opener+\'"]\')?.focus({preventScroll:true});';
   return replaceOnce(start,[
+    [`const timer=iso=>{
+    const seconds=Math.max(0,Math.floor((Date.parse(iso)-now())/1000));
+    const pad=x=>String(Math.floor(x)).padStart(2,"0");
+    return Math.floor(seconds/86400)+"d "+pad(seconds%86400/3600)+":"+pad(seconds%3600/60)+":"+pad(seconds%60);
+  };`,`const timer=iso=>(${saleTime})(iso,now());`],
+    ['const html=dbgBanner||early||promoBanner||simulation;',`const html=dbgBanner||early||promoBanner||simulation;
+      const offer=setup.shopifyPromoSynced&&promoBanner&&!dbgBanner?(${saleStrip})(live,tr,timer,now()):"";
+      let strip=$("#catalog-sale");
+      if(offer){
+        if(!strip){
+          strip=document.createElement("div");
+          strip.id="catalog-sale";
+          $("#filters").before(strip);
+        }
+        strip.innerHTML=offer;
+      }else strip?.remove();`],
     // Use the existing option-specific photograph, quote, wish and add logic.
     [anchor,anchor+`
       if(!ext?.isDebug?.()&&p.type==="anime"){
@@ -395,13 +430,15 @@ export function selectionShelves(start,classic=false,cards=true){
     if(existing){
       existing.prepend(...cards);
       grid.append(existing.closest(".catalog-group"));
+      measureShelf(existing);
       return;
     }`],
-    ['row.addEventListener("scroll",()=>measureShelf(row),{passive:true});',classic||cards?`
-      row.classList.add("shelf-grid");
-      section.querySelector(".shelf-controls")?.remove();
-      row.removeAttribute("aria-roledescription");`:'row.addEventListener("scroll",()=>measureShelf(row),{passive:true});'],
-    ['if(!area)return;\n    const max=row.scrollWidth', 'if(!area||row.classList.contains("shelf-grid"))return;\n    const max=row.scrollWidth'],
+    ['row.addEventListener("scroll",()=>measureShelf(row),{passive:true});',`
+      ${classic||cards?'row.classList.add("shelf-grid");':""}
+      row.addEventListener("scroll",()=>measureShelf(row),{passive:true});`],
+    ['row.tabIndex=max>1?0:-1;',`row.tabIndex=max>1?0:-1;
+    if(max>1)row.setAttribute("aria-roledescription",tr("Carousel","Carrusel"));
+    else row.removeAttribute("aria-roledescription");`],
     [grouping,'const item=api.byId.get(card.dataset.savedItem||card.id);'],
     [marker,`const rail=["figures","anime","gear","packs"].includes(currentFilter);
       if(rail){
@@ -445,6 +482,12 @@ export function selectionShelves(start,classic=false,cards=true){
 }
 
 export const selectionStyle=`
+body[data-page=shop] #catalog-sale{display:flex;align-items:center;gap:9px;min-height:48px;padding:9px 14px;margin:12px 0 5px;border:1px solid color-mix(in srgb,#ef4355 29%,transparent);border-radius:12px;background:linear-gradient(108deg,color-mix(in srgb,#e93248 13%,transparent),color-mix(in srgb,#e93248 4%,transparent));font:640 15px/1.15 Inter,system-ui,sans-serif;color:var(--text);letter-spacing:-.015em}
+#catalog-sale svg{flex:none;color:var(--red-hi,#ff6978)}
+#catalog-sale time{margin-left:auto;color:#ff7885;font:750 clamp(19px,5.3vw,23px)/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.018em;white-space:nowrap}
+html[data-theme=light] :is(#catalog-sale time,#catalog-sale svg),html[data-theme=light] body[data-page] .product .sale-clock{color:#a31b2a}
+@media(max-width:380px){body[data-page=shop] #catalog-sale{padding:9px 10px;gap:6px;font-size:13px}#catalog-sale time{font-size:18px}}
+@media(max-width:337px){#catalog-sale svg{display:none}}
 #shop-lead .lead-offer .tile .ct-table{display:none}
 .style-name{font-size:14px;color:var(--muted);margin:14px 0 8px;line-height:1.35}
 .style-name strong{color:var(--text)}
