@@ -274,7 +274,7 @@ export function buttonRanges(path,active,claim){
 }
 
 export function openingOptIn(api,lane,path,b,create,options,connect,measure){
-  let shop,stopRanges,handedOff=false;
+  let shop,stopRanges,shelfReached=false;
   const maxItems=options?.products?.length||0;
   const {tr}=api,qa=lane!=="shop",modern=!!options?.flow,version=modern?3:2;
   const key=(modern?"m13-intro-v3-":"m13-intro-v2-")+lane,ttl=1800000,perBatch=modern?4:5;
@@ -468,8 +468,8 @@ export function openingOptIn(api,lane,path,b,create,options,connect,measure){
     try{
       if(document.hidden||Date.now()>=data.since+ttl)return;
       record(action,p,frame,shown);
-      if(!handedOff&&(action==="skip"||action==="frame"&&p>=(frame<0 ? .66 : .883))){
-        handedOff=true;shop?.schedule();
+      if(!shelfReached&&(action==="skip"||action==="frame"&&p>=(frame<0 ? .66 : .883))){
+        shelfReached=true;shop?.schedule();
       }
       // Observe from the real photo hand-off, including customers who stop
       // to open the card before reaching the last pixel of the scroll area.
@@ -478,13 +478,16 @@ export function openingOptIn(api,lane,path,b,create,options,connect,measure){
     }catch{/* Measurement failures must never affect the shop. */}
   }
   function shopping(type,key){
-    try{shop?.signal(type,key)}catch{}
+    try{
+      if(type==="configured"||type==="checkout"){stopRanges?.();stopRanges=null}
+      shop?.signal(type,key);
+    }catch{}
   }
   function begin(){
-    shop?.stop();shop=null;handedOff=false;
+    shop?.stop();shop=null;shelfReached=false;
     stopRanges?.();stopRanges=null;
     if(ranges&&data.ranges===true&&data.rangesDone!==true)try{
-      stopRanges=measure(path,()=>!!data&&!paused&&!handedOff&&!optOut()&&Date.now()<data.since+ttl,
+      stopRanges=measure(path,()=>!!data&&!paused&&!optOut()&&Date.now()<data.since+ttl,
         ()=>{
           if(!valid()||data.rangesDone||data.ranges!==true)return false;
           // Save only a collection budget flag. No sizes enter tab storage.

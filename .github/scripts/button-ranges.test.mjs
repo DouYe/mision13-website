@@ -81,7 +81,7 @@ function client({axis=0,pointer=true,gpc=false,fail=false}={}){
   const browser={userAgent:"Mozilla/5.0",globalPrivacyControl:gpc};
   const scope={window:win,document:doc,history:{replaceState(){}},location:{origin:host,pathname:"/",search:"",reload(){}},
     navigator:browser,crypto,performance:{now:()=>20},URL,URLSearchParams,AbortController,
-    Math:Object.assign(Object.create(Math),{random:()=>axis?.8:.2}),
+    Math:Object.assign(Object.create(Math),{random:()=>axis ? .8 : .2}),
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     setTimeout(f){const i=++id;timeouts.set(i,f);return i},clearTimeout:i=>timeouts.delete(i),
     async fetch(url,o){seen.push({url,o});if(fail)throw Error("offline");return {ok:true}}};
@@ -92,7 +92,7 @@ function client({axis=0,pointer=true,gpc=false,fail=false}={}){
   const box=()=>ui.findLast(e=>e.tag==="input");
   begin();
   return {seen,storage,doc,win,browser,box,usages,begin,listeners,ui,scope,
-    allow(yes=false){if(yes)box().checked=true;button("I’m 18+ · Allow and replay").click({isTrusted:true});begin()},
+    allow(yes=false){if(yes)box().checked=true;button("I’m 18+ · Allow and replay").click({isTrusted:true});return begin()},
     revoke(){button("Stop sharing").click({isTrusted:true})},
     point(v,override={}){
       const event={pointerType:"touch",isTrusted:true,isPrimary:true,target:{closest:s=>s.startsWith("button[")},
@@ -138,4 +138,20 @@ test("four product button touches yield one marginal histogram and never a pair,
     x.begin();assert.equal(x.listeners.has("pointerdown"),false);await x.run();assert.equal(x.count(),1);
   }
   assert.doesNotMatch(buttonRanges.toString(),/sessionStorage|localStorage|pointerId|pressure|tilt|clientX|clientY|screenX|screenY|pointermove|nonce|randomUUID|preventDefault|devicePixelRatio/);
+});
+
+test("product controls after assembly or skip still count, starting either checkout cancels pending counts",async()=>{
+  for(const intro of ["scroll","skip"])for(const action of ["browse","configured","checkout"]){
+    const x=client(),ui=x.allow(true);
+    ui.count("frame",0,0,true);
+    if(intro==="skip")ui.count("skip");
+    else{
+      ui.count("frame",.4,.5,true);
+      ui.count("frame",1,1,true);
+    }
+    for(let n=0;n<4;n++)x.point(12);
+    if(action!=="browse")ui.shopping(action,[]);
+    await x.run();
+    assert.equal(x.count(),action==="browse"?1:0,intro+" then "+action);
+  }
 });
