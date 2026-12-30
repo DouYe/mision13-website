@@ -53,5 +53,6 @@ jobs:
           DROP01_DEBUG_OPS: ${{ secrets.DROP01_DEBUG_OPS }}
           M13_MANUAL_CAPS: ${{ secrets.M13_MANUAL_CAPS }}
           M13_OPENING_DB_ID: ${{ vars.M13_OPENING_DB_ID }}
+          M13_RESERVATION_PREVIEW_DB_ID: ${{ github.ref == 'refs/heads/preview/atomic-lab-20261230' && vars.M13_RESERVATION_PREVIEW_DB_ID || '' }}
           DROP01_DEBUG_HASH: ${{ secrets.DROP01_DEBUG_HASH }}
         run: python3 .github/scripts/deploy_cloudflare.py

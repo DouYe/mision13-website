@@ -56,6 +56,35 @@ def verify_opening(site):
         assert bindings["OPENING_DB"]["id"] == fake != bindings["DB"]["id"]
 
 
+def verify_reservation_lab(site):
+    fake = "00000000-0000-4000-8000-000000000005"
+    options = {"GITHUB_REF":"refs/heads/preview/atomic-lab-20261230",
+               "M13_RESERVATION_PREVIEW_DB_ID":fake,
+               "M13_OPENING_DB_ID":"00000000-0000-4000-8000-000000000006",
+               "M13_PREVIEW_MEASUREMENT_DB_ID":"00000000-0000-4000-8000-000000000007"}
+    for ref in ("refs/heads/preview/other", "refs/heads/main", ""):
+        with patch.dict("os.environ", {**options, "GITHUB_REF":ref}, clear=True):
+            assert not deploy.reservation_preview_bindings(deploy.PREVIEW_WORKER)
+    for bad in ("", "invalid", deploy.D1_DATABASE_ID, options["M13_OPENING_DB_ID"], options["M13_PREVIEW_MEASUREMENT_DB_ID"]):
+        with patch.dict("os.environ", {**options, "M13_RESERVATION_PREVIEW_DB_ID":bad}, clear=True):
+            try:
+                deploy.reservation_preview_bindings(deploy.PREVIEW_WORKER)
+            except ValueError:
+                continue
+            raise AssertionError("Reservation preview accepted an unsafe database")
+    with patch.dict("os.environ", options, clear=True), \
+            patch.object(deploy, "cf_request", return_value=(200, {"success": True, "result": {"jwt": "offline"}})), \
+            patch.object(deploy, "build_multipart", wraps=deploy.build_multipart) as upload, \
+            contextlib.redirect_stdout(io.StringIO()):
+        assert not deploy.reservation_preview_bindings(deploy.MAIN_WORKER)
+        deploy.deploy_worker("local", "local", deploy.PREVIEW_WORKER, site, "404-page", True)
+        parts = upload.call_args.args[0]
+        metadata = json.loads(next(value for name, _, _, value in parts if name == "metadata"))
+        databases = {b["name"]:b["id"] for b in metadata["bindings"] if b["type"]=="d1"}
+        assert databases == {"DB":deploy.D1_DATABASE_ID, "OPENING_DB":options["M13_OPENING_DB_ID"], "RESERVATION_PREVIEW_DB":fake}
+        assert not metadata["observability"]["enabled"]
+
+
 def verify_optional_counts(site):
     fake = "00000000-0000-4000-8000-000000000001"
     items = {"M13_PREVIEW_MEASUREMENT":"preview-v1","M13_PREVIEW_MEASUREMENT_DB_ID":fake,
@@ -131,6 +160,7 @@ def verify():
     verify_optional_support(preview)
     verify_optional_counts(preview)
     verify_opening(preview)
+    verify_reservation_lab(preview)
     fixture=b"https://www.aliexpress.us/item/1234567890123456.html"
     for contaminated in [
         (brand[0]+fixture,*brand[1:]),

@@ -15,7 +15,7 @@ const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].
 const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
 const read=n=>{
   const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
-  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure|opening-counts|configured-cart)\.mjs/g,
+  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure|opening-counts|configured-cart|reservation-lab)\.mjs/g,
     path=>new URL("../../_preview_src/"+path,import.meta.url).href):raw;
 };
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
@@ -1952,4 +1952,112 @@ test("public shop uses anonymous totals with separate QA and supports earlier co
     assert.equal(report.find(r=>r.lane==="lab").steps.opted,0);
     assert.equal(report.find(r=>r.lane==="shop").steps,null);
   }finally{db.close()}
+});
+
+test("Reservation rehearsal uses an owner-authenticated, preview-only, physically isolated DB and six synthetic two-request competitions",async()=>{
+  const {disposableDB}=await import("./preview-sqlite.mjs");
+  const db=disposableDB(),primaryDB=disposableDB(),reportDB=disposableDB();
+  const env={RESERVATION_PREVIEW_DB:db,DB:primaryDB,OPENING_DB:reportDB};
+  const path="/try/reservation-check",uri=url+root+path;
+  const request=(init={},e=env,u=uri)=>canonicalWorker.fetch(new Request(u,init),e,{});
+  try{
+    const ok=await request({method:"POST",headers:{Origin:url,"Content-Type":"application/json"},
+      body:JSON.stringify({passcode:dbgPass})},{},url+root+"/try/debug-auth");
+    assert.equal(ok.status,200);
+    const Cookie=ok.headers.get("Set-Cookie").split(";")[0];
+    const headers={Cookie};
+    const post=(input,h={},u=uri)=>{
+      const body=typeof input==="string"?input:JSON.stringify(input);
+      return request({method:"POST",body,headers:{Cookie,Origin:url,"Sec-Fetch-Site":"same-origin","Content-Type":"application/json",
+        "Content-Length":String(Buffer.byteLength(body)),"X-M13-Rehearsal":"v1",...h}},env,u);
+    };
+    assert.equal((await request()).status,404);
+    for(const bad of [undefined,primaryDB,reportDB]){
+      assert.equal((await request({headers},{...env,RESERVATION_PREVIEW_DB:bad})).status,404);
+    }
+    assert.equal((await request({headers},{...env,SHOP_METRICS_DB:db})).status,404);
+    assert.equal((await request({headers},env,uri+"?qa=1")).status,404);
+    assert.equal((await request({headers},env,url+path)).status,404);
+    assert.equal((await request({headers},env,uri.replace(url,"https://mision13.com"))).status,404);
+    const page=await request({headers});
+    assert.equal(page.status,200);
+    assert.match(page.headers.get("Content-Security-Policy"),/frame-ancestors 'none'/);
+    assert.match(page.headers.get("Cache-Control"),/no-store/);
+    const text=await page.text();
+    assert.match(text,/购物袋预留检查/);
+    assert.doesNotMatch(text,/SHOPIFY|shopify|http:|https:|MANUAL_CAPS|opening-counts|analytics|orderId|localStorage/i);
+    assert.equal((text.match(/<output>/g)||[]).length,6);
+    const storefrontPage=await request({},env,url+root+"?lang=es&currency=MXN&qa=1");
+    assert.doesNotMatch(await storefrontPage.text(),/reservation-check|M13-LAB-|rehearsal_v1|模拟交接/);
+    for(const h of [{Origin:"https://mision13.com"},{"Sec-Fetch-Site":"cross-site"},{"Content-Type":"text/plain"},
+      {"X-M13-Rehearsal":"bad"},{"Content-Encoding":"gzip"},{Authorization:"fixture"}]){
+      assert.equal((await post([0,"start",0],h)).status,403);
+    }
+    for(const bad of [null,[0,"start",1],[-1,"start",0],[6,"start",0],[0,"pay",1],
+      [0,"A",0],[0,"A",1,{units:1}],[0,"A",true],{},' [0,"start",0]','{"mode":"real"}']){
+      assert.equal((await post(bad)).status,400);
+    }
+    assert.equal((await post([0,"start",0],{Cookie:"x=1"})).status,404);
+    assert.equal((await post([0,"start",0],{"Content-Length":"2"})).status,413);
+    assert.equal((await post("1".repeat(49))).status,413);
+    const empty=q=>!q.prepare("SELECT 1 FROM sqlite_master WHERE name='rehearsal_v1'").first();
+    assert.ok(empty(db));
+    const send=async p=>{
+      const res=await post(p);
+      assert.equal(res.status,200,p.join(" "));
+      const data=await res.json();
+      assert.doesNotMatch(JSON.stringify(data),/http|@|M13|[0-9]{10}|stock|sku|body|order|address|token|url/i);
+      return data;
+    };
+    for(let i=0;i<6;i++){
+      for(const order of [["A","B"],["B","A"]]){
+        const {generation:g}=await send([i,"start",0]);
+        const promises=order.map(id=>send([i,id,g]));
+        const results=await Promise.all(promises);
+        const win=results.findIndex(r=>r.result!=="unavailable");
+        assert.ok(win>=0);
+        assert.equal(results[1-win].result,"unavailable");
+        assert.equal(results[win].result,i===3?"held":"dispatch");
+        if(i!==3){
+          assert.equal((await send([i,order[win],g])).result,i===4?"in-flight":"reuse");
+        }
+        const report=await send([i,"finish",g]);
+        assert.equal(report.winner,order[win]);
+        assert.equal(report.links,i===3||i===4?0:1);
+        assert.equal(report.review,i>=4);
+        assert.ok(report.checks>=8);
+        assert.deepEqual(await send([i,"finish",g]),report);
+        assert.equal((await send([i,order[1-win],g])).result,"finished");
+        assert.equal((await post([i,"A",g+1])).status,409);
+        if(g>1)assert.equal((await post([i,"B",g-1])).status,409);
+      }
+    }
+    assert.ok(empty(primaryDB)&&empty(reportDB));
+    const rows=db.prepare("SELECT state FROM rehearsal_v1").all().results;
+    assert.equal(rows.length,6);
+    for(const row of rows)assert.doesNotMatch(row.state,/https?|shopify|gid:|M13-|[0-9]{10}|@|token|cookie/i);
+  }finally{db.close();primaryDB.close();reportDB.close()}
+});
+
+test("All incoming choices and packs resolve in the rehearsal through the shared configurator in MX and US, before and after seasonal offers",async()=>{
+  const {rehearsalCart,simulateLink}=await import("../../_preview_src/reservation-lab.mjs");
+  const {arrivalCollection}=await import("../../_preview_src/preview-pages.mjs");
+  const page=await get(canonicalWorker,root+"?qa=1");
+  const {setup}=unpack(await page.text());
+  const all=arrivalCollection(a=>a).flatMap(f=>f.colors.map(c=>[f.slug,c.key]));
+  assert.equal(all.length,19);
+  const active=Date.parse("2026-12-31T17:00:00Z"),after=Date.parse("2027-01-07T17:00:00Z");
+  for(const now of [active,after])for(const mx of [true,false]){
+    for(const [id,c] of all)for(const n of id==="stand"?[1]:[1,2,3]){
+      const {bag,plan}=rehearsalCart(setup,[{kind:"kit",id,colors:Array(n).fill(c),n:2}],mx,now);
+      assert.deepEqual(bag.units,all.map(([slug,color])=>id===slug&&color===c?2*n:0));
+      await simulateLink(plan);
+    }
+    for(const [kind,colors] of [["glow",["red","blue","blue"]],["six",["yellow","red","yellow","blue","blue","white"]],
+      ["bosses",["whtred","red","purple","black"]],["squad",["green","white","green","whtblu","blue","clear","white"]]]){
+      const {bag,plan}=rehearsalCart(setup,[{kind,colors,n:2}],mx,now);
+      assert.equal(bag.units.reduce((a,b)=>a+b,0),colors.length*2);
+      await simulateLink(plan);
+    }
+  }
 });

@@ -24,7 +24,7 @@ from pathlib import Path
 MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
 # Private server modules. Never serve these as static files or bind to main.
-REVIEW_UI = ("configured-cart.mjs", "catalog-gallery.mjs", "catalog-shapes.mjs", "catalog-study.mjs", "catalog-select.mjs", "preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs",
+REVIEW_UI = ("configured-cart.mjs", "reservation-lab.mjs", "reservation-state.mjs", "catalog-gallery.mjs", "catalog-shapes.mjs", "catalog-study.mjs", "catalog-select.mjs", "preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs",
              "preview-measure.mjs", "preview-measure-client.mjs", "opening-counts.mjs", "opening-client.mjs", "back-question.mjs")
 SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs", "shop-picks.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
@@ -593,6 +593,20 @@ def opening_bindings(worker_name):
     return [{"type": "d1", "name": "OPENING_DB", "id": database}]
 
 
+def reservation_preview_bindings(worker_name):
+    """One isolated drill branch. Never reuse a customer, measurement, or reporting store."""
+    ref = "refs/heads/preview/atomic-lab-20261230"
+    if worker_name != PREVIEW_WORKER or os.environ.get("GITHUB_REF") != ref:
+        return []
+    database = os.environ.get("M13_RESERVATION_PREVIEW_DB_ID", "").strip().lower()
+    others = {D1_DATABASE_ID.lower(), *(os.environ.get(key, "").strip().lower() for key in (
+        "M13_OPENING_DB_ID", "M13_PREVIEW_MEASUREMENT_DB_ID"))}
+    if (not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", database) or
+            database in others or not os.environ.get("M13_OPENING_DB_ID", "").strip()):
+        raise ValueError("Reservation rehearsal needs its own preview-only D1")
+    return [{"type":"d1", "name":"RESERVATION_PREVIEW_DB", "id":database}]
+
+
 def preview_support_bindings(worker_name):
     """Explicit preview opt-in only. Send to the existing verified mailbox."""
     if worker_name != PREVIEW_WORKER:
@@ -623,6 +637,7 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     metrics = preview_stats_bindings(worker_name)
     support = preview_support_bindings(worker_name)
     opening = opening_bindings(worker_name)
+    rehearsal = reservation_preview_bindings(worker_name)
     if worker_name==MAIN_WORKER:
         reject_review_links(prepared)
     worker_bytes, manifest, hash_to_file, headers, modules = prepared
@@ -658,13 +673,14 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": COMPATIBILITY_DATE,
-        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening,
-                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening}},
+        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening and not rehearsal,
+                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening and not rehearsal}},
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
             *metrics,
             *opening,
+            *rehearsal,
             *component_bindings(worker_name),
             *support,
         ],

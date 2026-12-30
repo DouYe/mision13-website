@@ -1,6 +1,7 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
 import { combinedPreview, renderFirstDrop, resolveDropOption, firstDropItems, dropCards, retailCatalog, trioPicks } from "./first-drop.mjs";
 import {configuredCheckout} from "./configured-cart.mjs";
+import {reservationLab} from "./reservation-lab.mjs";
 import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
 import {withShopPages,withShopHelp} from "./preview-pages.mjs";
@@ -2030,6 +2031,11 @@ export default {
       return receiveOpening(req,env,"lab");
     if(PREVIEW&&debugOps&&url.origin===reviewHost&&url.pathname==="/try/purchase-reason")
       return previewReason(req,env);
+    if(PREVIEW&&debugOps&&url.origin===reviewHost&&url.pathname==="/try/reservation-check"){
+      const lab=env.RESERVATION_PREVIEW_DB;
+      if(!lab||lab===env.DB||lab===env.OPENING_DB||lab===env.SHOP_METRICS_DB||url.search||!await hasDebugAuth(req))return denyReview();
+      return reservationLab(req,lab,()=>marketReview(false));
+    }
     if(PREVIEW&&debugOps&&url.origin===reviewHost&&url.pathname==="/try/opening-check"){
       if(url.search||!await hasDebugAuth(req))return denyReview();
       return openingCheck(req,env);

@@ -71,6 +71,9 @@ function checkComponents(picks,routed,context){
     lineValue(used,sku,n);
     if(used.get(sku)>caps.limits.get(sku))return {issue:"component-limit",row,slot};
   }
+  // Optional server-side observer for the isolated rehearsal. Never add
+  // component keys or quantities to the plan sent to the browser.
+  context.onValidatedDemand?.(new Map(used));
 }
 
 export function buildSelection(input,context){
