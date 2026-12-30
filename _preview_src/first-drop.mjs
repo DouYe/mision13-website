@@ -48,7 +48,7 @@ export function quoteUnit(prod, currency, live, status, data) {
   const units = Math.round(regular * factor);
   const eligible = prod.promoMarkets.includes(currency);
   const promos = eligible ? live : [];
-  const emailApplied = promos.length > 0 && status === "qualifying";
+  const emailApplied = eligible && (promos.length > 0 || data.repeatMember === true) && status === "qualifying";
   const off = pct => data.shopifyFloor?Math.floor(units*pct/100):Math.round(units * pct / 100);
   const rows = promos.map(ev => ({ ev, pct: ev.pct, off: off(ev.pct)/factor }));
   const emailUnits = emailApplied ? off(data.emailSignupPct) : 0;
@@ -373,7 +373,9 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
   const icon=(path,active=false)=>'<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" fill="'+(active?"currentColor":"none")+'"><path d="'+path+'"/></svg>';
   const heart="M12 21 3.2 12C-2 6.5 6.2 -1 12 6 17.8 -1 26 6.5 20.8 12Z";
   const precision={USD:2,MXN:setup?.shopifyPromoSynced?2:0,EUR:2,CLP:0,PEN:2};
-  const promoData={emailSignupPct:5,shopifyFloor:!!setup?.shopifyPromoSynced,markets:Object.fromEntries(markets.map(c=>[c,{dec:precision[c],threshold:Infinity}]))};
+  // The storefront estimates eligibility. Only Shopify applies the order discount.
+  const repeatMember=canonical&&setup?.shopifyPromoSynced===true&&setup?.memberRule==="repeat-v1";
+  const promoData={emailSignupPct:5,repeatMember,shopifyFloor:!!setup?.shopifyPromoSynced,markets:Object.fromEntries(markets.map(c=>[c,{dec:precision[c],threshold:Infinity}]))};
   const clockOrigins={both:"2026-12-27T19:01:00Z",launch:"2026-12-27T18:42:00Z",later:"2027-01-03T18:42:00Z",expired:"2027-01-03T18:55:00Z",live:null};
   let clock=canonical?"live":"both",identity="signed_out",startTime=Date.now(),activeImage=0;
   const sizes=new Map();
@@ -454,7 +456,9 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
   function quoteItem(p,size=chosen(p)){
     const amounts=p===single&&trio(p,size)?p.sizes[packCount(p,size)]:choice(p,size)?.prices||p.prices;
     const target=amounts[markets.indexOf(m)];
-    if(canonical&&events.length&&promoMode()){
+    // A synchronized catalog stores campaign targets. Preserve the current regular-price
+    // conversion even when old campaign rows are removed. Never rebase to a sale price.
+    if(canonical&&(events.length||repeatMember)&&promoMode()){
       const reg=guestCampaignRegular(target,precision[m]);
       const q=quote({regular:{[m]:reg},promoMarkets:markets},m,pricingEvents(),pricingIdentity(),promoData);
       return {...q,target};
@@ -514,7 +518,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
            '<small class="campaign-pending">'+(memberPreview?tr("Preview member price: ","Precio de miembro de prueba: ")+money(plannedQuote.finalPrice)+tr(" · checkout price below"," · precio real abajo"):tr("Seasonal offers scheduled; member discount is live in Shopify.","Ofertas de temporada programadas; el descuento de miembro está activo en Shopify."))+'</small>'+(liveMemberEstimate?memberPriceDisplay():priceHead(q.finalPrice,regular,tr("Current price","Precio actual"),true))+'</div>';
       }
     }
-    if(retail&&!(canonical&&events.length&&promoMode())){
+    if(retail&&!(canonical&&(events.length||repeatMember)&&promoMode())){
       if(!lineLimit(p))return "";
       const caption=trio(p)?tr("Total · individual kits","Total · kits individuales"):m;
       return canonical?priceHead(quoteItem(p).finalPrice,null,caption):'<div class="retail-price"><strong>'+amount(p)+'</strong><span>'+caption+'</span></div>';
@@ -522,18 +526,23 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     if(!p.prices)return '<div class="price-wrap"><div class="final-frame is-regular"><strong class="final-num">—</strong><span class="final-lbl">'+tr("Price pending","Precio pendiente")+'</span></div></div>';
     if(canonical&&!lineLimit(p)&&!ext?.isDebug?.())return "";
     const q=quoteItem(p);
-    const active=q.promoActive;
+    const active=q.promoActive||q.emailApplied;
+    const memberOnly=repeatMember&&q.eligible&&!q.promoActive;
     const auth=pricingIdentity()==="signed_out"?'<button class="signup-cta-btn" data-auth="'+p.id+'">'+tr("Sign in","Iniciar sesión")+'</button>':
       badge(q.emailApplied?(canonical&&setup.shopifyPromoSynced?tr("At checkout","Al pagar"):tr("Applied","Aplicado")):identity==="redeemed"?tr("Used","Canjeado"):tr("Pending","Pendiente"),q.emailApplied?"":"muted");
     const synced=!!setup.shopifyPromoSynced;
     const regLabel=canonical&&synced?tr("Regular price","Precio regular"):tr("Regular · preview","Regular · simulación");
     const finalLabel=canonical&&synced?(active?(q.emailApplied?tr("Member estimate","Estimación de miembro"):tr("With active offers","Con descuentos")):tr("Regular price","Precio regular")):(active?tr("Preview price","Precio simulado"):tr("Regular · preview","Precio estimado"));
-    return '<div class="price-wrap">'+(active?
+    return '<div class="price-wrap">'+(active||memberOnly?
       '<div class="ct-table">'+(canonical?"":'<div class="ct-row ct-reg"><span class="ct-name">'+regLabel+'</span><s class="ct-reg-val">'+money(q.regular)+'</s></div>')+
       q.rows.map(({ev,pct})=>'<div class="ct-row"><span class="ct-name">'+ev.name[l]+'</span><time class="ct-timer" data-end="'+ev.endUtc+'">'+timer(ev.endUtc)+'</time><span class="ct-pct">−'+pct+'%</span></div>').join("")+
       '<div class="ct-row ct-email'+(q.emailApplied?" is-active":"")+'"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act">'+auth+'</span><span class="ct-pct'+(q.emailApplied?'':' is-muted')+'">−5%</span></div>'+
-      '<div class="ct-row ct-total"><span class="ct-name">'+tr("Total discount","Descuento total")+'</span><strong class="ct-pct is-total">−'+q.totalPct+'%</strong></div></div>':"")+
-      (canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel)+(previewPricing()&&active?'<small class="campaign-pending">'+tr("Preview price · Shopify checkout currently ","Precio de prueba · Precio actual en Shopify ")+money(q.target)+'</small>':""):'<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+finalLabel+'</span></div>')+'</div>';
+      (active?'<div class="ct-row ct-total"><span class="ct-name">'+tr("Total discount","Descuento total")+'</span><strong class="ct-pct is-total">−'+q.totalPct+'%</strong></div>':"")+'</div>':"")+
+      (canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel)+
+       (memberOnly?'<small class="campaign-pending">'+(q.emailApplied?
+         tr("Member estimate. Shopify confirms your 5% at checkout.","Precio estimado para miembros. Shopify confirma el 5 % al pagar."):
+         tr("Eligible Shopify customers save 5% on every order.","Con una cuenta de Shopify elegible, ahorras un 5 % en cada pedido."))+'</small>':"")+
+       (previewPricing()&&active?'<small class="campaign-pending">'+tr("Preview price · Shopify checkout currently ","Precio de prueba · Precio actual en Shopify ")+money(q.target)+'</small>':""):'<div class="final-frame'+(active?"":" is-regular")+'"><strong class="final-num">'+amount(p)+'</strong><span class="final-lbl">'+finalLabel+'</span></div>')+'</div>';
   }
   function login(){
     if(canonical){
@@ -776,7 +785,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       lines.push([id,q]);
     }
     const activeEv=canonical&&promoMode()?pricingEvents():[];
-    if(canonical&&promoMode()&&activeEv.length&&lines.length){
+    if(canonical&&promoMode()&&(activeEv.length||repeatMember)&&lines.length){
       eventOff.clear();
       let savedOrder=0;
       for(const ev of activeEv){

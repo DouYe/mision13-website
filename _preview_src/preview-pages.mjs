@@ -690,7 +690,7 @@ function adaptCatalog(start) {
         const country=region(m)+" ("+m+")";
         const estimate=tr(country+" · Check the delivery country in Shopify or Shop Pay. Your address sets currency, shipping and taxes.",
           country+" · Revisa el país de entrega en Shopify o Shop Pay. Tu dirección determina la moneda, el envío y los impuestos.");
-        return estimate+(setup.shopifyPromoSynced&&pricingIdentity()==="qualifying"&&pricingEvents().length?
+        return estimate+(setup.shopifyPromoSynced&&pricingIdentity()==="qualifying"&&(pricingEvents().length||repeatMember)?
           tr(" Sign in to your eligible Shopify account to confirm the 5% discount."," Inicia sesión en tu cuenta elegible de Shopify para confirmar el 5 % de descuento."):"");
       }
       function renderSideCart(){`],
@@ -709,7 +709,7 @@ function adaptCatalog(start) {
     ["requestAnimationFrame(()=>window.scrollTo(0,y));",
      'requestAnimationFrame(()=>{if(!ext?.returnToPack?.(y))window.scrollTo({top:y,behavior:"instant"})});'],
     ["return {held,totals,targetSub,payload:",
-     `const note=canonical&&setup.shopifyPromoSynced&&lines.length&&activeEv.length
+     `const note=canonical&&setup.shopifyPromoSynced&&lines.length&&(activeEv.length||repeatMember)
         &&["signed_out","qualifying"].includes(pricingIdentity())
         ?(${memberDeliveryNote})(subtotal,regularSub,emailOff,Math.round(fee*scale),Math.round(threshold*scale),
           scale,promoData.emailSignupPct,money,tr):"";
@@ -1518,7 +1518,10 @@ function shopPages(api, core, startMotion, createTools, extend) {
       [0,tr("Can I change or cancel my order?","¿Puedo cambiar o cancelar mi pedido?"),
        tr("Contact us as soon as possible with your order number and the change you need. We’ll check its status. Changes may no longer be possible once preparation or shipping has started.","Escríbenos cuanto antes con el número de pedido y el cambio que necesitas. Revisaremos el estado. Una vez que empiece la preparación o el envío, quizá ya no podamos hacer cambios.")],
       [0,tr("How does the 5% member discount work?","¿Cómo funciona el descuento del 5 % para miembros?"),
-       tr("When the 5% offer is active, the shop shows an estimate. Sign in to your eligible Shopify account at checkout and check the discount before paying. Your MISIÓN13 login alone doesn't confirm eligibility.","Cuando la oferta del 5 % está activa, la tienda muestra una estimación. Al pagar, inicia sesión en tu cuenta elegible de Shopify y comprueba el descuento. Iniciar sesión en MISIÓN13 por sí solo no garantiza el descuento.")],
+       setup.shopifyPromoSynced&&setup.memberRule==="repeat-v1"?
+         tr("Eligible members save 5% on every order, even after seasonal offers end. Prices here are estimates. Sign in to your Shopify account at checkout and check the discount before you pay. Signing in to MISIÓN13 alone doesn't confirm eligibility.",
+            "Los miembros elegibles ahorran un 5 % en cada pedido, incluso después de que terminen las promociones de temporada. Los precios son estimados. Inicia sesión en Shopify al pagar y revisa el descuento antes de confirmar. Iniciar sesión en MISIÓN13 por sí solo no garantiza el descuento."):
+         tr("When the 5% offer is active, the shop shows an estimate. Sign in to your eligible Shopify account at checkout and check the discount before paying. Your MISIÓN13 login alone doesn't confirm eligibility.","Cuando la oferta del 5 % está activa, la tienda muestra una estimación. Al pagar, inicia sesión en tu cuenta elegible de Shopify y comprueba el descuento. Iniciar sesión en MISIÓN13 por sí solo no garantiza el descuento.")],
       [0,tr("Can I choose my currency and language?","¿Puedo elegir la moneda y el idioma?"),
        tr("Open ","Abre ")+link("account")+tr(" to select English or Spanish and USD, MXN, EUR, CLP or PEN. You can change both while signed out. If the currency changes at checkout, check the delivery country in Shopify and any address saved in Shop Pay."," para elegir español o inglés y USD, MXN, EUR, CLP o PEN. Puedes cambiar ambos sin iniciar sesión. Si cambia la moneda al pagar, revisa el país de entrega en Shopify y la dirección guardada en Shop Pay.")],
       [0,tr("Where are my saved figures?","¿Dónde veo mis figuras guardadas?"),

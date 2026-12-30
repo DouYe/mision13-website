@@ -873,15 +873,67 @@ test("Checkout guidance matches the market, with a separate caveat for a member 
   assert.equal(doc.match(/checkoutGuide\(\)/g)?.length,3);
   const r=doc.slice(doc.indexOf("const region=code=>"),doc.indexOf("const unavailableLabel="));
   for(const [m,en,es] of [["USD","United States","Estados Unidos"],["MXN","Mexico","México"],["CLP","Chile","Chile"],["EUR","Spain","España"],["PEN","Peru","Perú"]]){
-    for(const lang of ["en","es"])for(const identity of ["qualifying","signed_out"])for(const active of [true,false]){
+    for(const lang of ["en","es"])for(const identity of ["qualifying","signed_out"])for(const active of [true,false])for(const repeatMember of [true,false]){
       const guide=runInNewContext(r+code+";checkoutGuide()",{
-        tr:(a,b)=>lang==="es"?b:a,m,setup:{shopifyPromoSynced:true},
+        tr:(a,b)=>lang==="es"?b:a,m,setup:{shopifyPromoSynced:true},repeatMember,
         pricingIdentity:()=>identity,pricingEvents:()=>active?[{}]:[]
       });
       assert.ok(guide.includes((lang==="es"?es:en)+" ("+m+")"));
       assert.match(guide,/Shop Pay/);
-      assert.equal(/5 ?%/.test(guide),identity==="qualifying"&&active);
+      assert.equal(/5 ?%/.test(guide),identity==="qualifying"&&(active||repeatMember));
     }
+  }
+});
+
+test("Only qualifying members keep 5% when the seasonal campaigns end",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {setup,events,markets}=unpack(doc);
+  assert.equal(setup.shopifyPromoSynced,true);
+  assert.equal(setup.memberRule,"repeat-v1");
+  const end=Date.parse("2027-01-03T18:51:00Z");
+  const prod={regular:{USD:26.49,MXN:492},promoMarkets:markets};
+  const data={markets:{USD:{dec:2},MXN:{dec:2}},shopifyFloor:true,emailSignupPct:5,repeatMember:true};
+  for(const [m,before,after] of [["USD",18.56,25.17],["MXN",344.4,467.4]]){
+    for(const at of [end-1,end,end+1,end+86400000]){
+      const live=events.filter(e=>Date.parse(e.startUtc)<=at&&at<Date.parse(e.endUtc));
+      const member=quoteUnit(prod,m,live,"qualifying",data);
+      assert.equal(member.totalPct,at<end?30:5);
+      assert.equal(member.finalPrice,at<end?before:after);
+      assert.equal(member.promoActive,at<end);
+      for(const state of ["signed_out","pending",undefined]){
+        const guest=quoteUnit(prod,m,live,state,data);
+        assert.equal(guest.emailApplied,false);
+        assert.equal(guest.totalPct,at<end?25:0);
+        if(at>=end)assert.equal(guest.finalPrice,prod.regular[m]);
+      }
+    }
+    assert.equal(quoteUnit({...prod,promoMarkets:[]},m,[],"qualifying",data).totalPct,0);
+    assert.equal(quoteUnit(prod,m,[],"qualifying",{...data,repeatMember:false}).totalPct,0);
+  }
+});
+
+test("After expiry the cart rounds 5% once per eligible order and excludes held lines",async()=>{
+  const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
+  const {runInNewContext}=await import("node:vm");
+  const {setup,markets}=unpack(doc);
+  const code=doc.slice(doc.indexOf("function summary()"),doc.indexOf("const testNote="));
+  const promoData={markets:{USD:{dec:2}},shopifyFloor:true,emailSignupPct:5,repeatMember:true};
+  const prod={regular:{USD:26.49},promoMarkets:markets};
+  for(const status of ["qualifying","signed_out"]){
+    const bill=runInNewContext(code+";summary()",{
+      setup,canonical:true,m:"USD",l:"en",events:[],repeatMember:true,promoData,
+      byId:new Map([["item",prod]]),cart:new Map([["item~red",3],["item~held",2]]),
+      planBag:()=>({held:new Set(["item~held"])}),
+      tr:en=>en,money:String,promoMode:()=>true,pricingEvents:()=>[],pricingIdentity:()=>status,
+      quoteItem:p=>quoteUnit(p,"USD",[],status,promoData)
+    });
+    assert.equal(bill.held.length,1);
+    assert.equal(bill.payload.lines.length,1);
+    assert.equal(bill.payload.regularSub,7947);
+    assert.equal(bill.payload.subtotal,status==="qualifying"?7550:7947);
+    assert.equal(bill.payload.total,bill.payload.subtotal);
+    assert.equal(bill.totals.includes("Member discount (−5%)"),status==="qualifying");
+    assert.doesNotMatch(bill.totals,/−15%|−10%|−0%/);
   }
 });
 
@@ -1623,7 +1675,8 @@ test("Canonical branded storefront, exact ref01-05 names/photos, Clone 8 MX guar
   const dbgJson=await (await get(canonicalWorker,root+"/try/debug-data",dbgCookie)).json();
   assert.match(dbgJson.nssFreshness,/signed 12:10 Dec 26 CST/);
   assert.doesNotMatch(dbgJson.nssFreshness,/12:00 PT|in transit/i);
-  assert.match(dbgJson.promoSyncStatus,/Dec 27 10:51am PST/);
+  assert.match(dbgJson.promoSyncStatus,/Launch 15% and New Year 10% end Jan 3, 2027 at 10:51 AM PST/);
+  assert.match(dbgJson.promoSyncStatus,/Member 5% has no scheduled end date/);
 });
 
 test("Public storefront service renders clean catalog, denies Debug and rejects incomplete carts",async()=>{

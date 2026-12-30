@@ -196,7 +196,7 @@ const brandContent={
   ],
   faq:{
     en:[
-      {q:"How do seasonal promotions and member discounts work?",a:"When scheduled seasonal events are active in Shopify, eligible discounts apply automatically at checkout and prices revert to regular rates once each fixed deadline passes."},
+      {q:"How do seasonal promotions and member discounts work?",a:"Seasonal discounts end on the dates shown. Eligible members keep 5% off every order. Sign in to Shopify at checkout to confirm the discount."},
       {q:"Assembled Base 13 vs. Kit + stand — what is the difference?",a:"Inside the Base 13 product page you can choose an Assembled figure (pre-assembled out of the box, no stand included), a DIY Kit + stand (ships unassembled with a posing stand and extra hands), or curated multi-figure Packs."},
       {q:"How do shipping, currency and taxes work?",a:"The header currency switcher shows local pricing across USD, MXN, EUR, CLP and PEN. Shopify confirms your final currency, shipping fee and taxes based on your shipping address at checkout."},
       {q:"Where do I see my orders and account profile?",a:"Use the Account button in the top menu to sign in to your Shopify customer account for order history, tracking and profile settings. Your heart-saved wishlist stays local in this browser."},
@@ -204,7 +204,7 @@ const brandContent={
       {q:"Need help with an order?",a:"Email mision13store@outlook.com with your order number and our team will help."}
     ],
     es:[
-      {q:"¿Cómo funcionan las promociones de temporada y descuentos de miembros?",a:"Cuando hay eventos de temporada activos en Shopify, los descuentos elegibles se aplican automáticamente al pagar y los precios regresan a su valor regular al vencer cada fecha límite."},
+      {q:"¿Cómo funcionan las promociones de temporada y descuentos de miembros?",a:"Las promociones de temporada terminan en las fechas indicadas. Los miembros elegibles mantienen el 5 % de descuento en cada pedido. Inicia sesión en Shopify al pagar para confirmarlo."},
       {q:"Base 13 armada vs. Kit con soporte: ¿cuál es la diferencia?",a:"Dentro de la página de Base 13 puedes elegir una figura Armada (lista para posar, sin soporte), un Kit para armar con soporte y manos intercambiables, o Packs con varios colores."},
       {q:"¿Cómo funcionan el envío, la moneda y los impuestos?",a:"El selector superior muestra precios locales en USD, MXN, EUR, CLP y PEN. Shopify confirma la moneda final, el envío y los impuestos según tu dirección de entrega al pagar."},
       {q:"¿Dónde veo mis pedidos y mi perfil?",a:"Usa el botón Cuenta en el menú superior para entrar a tu cuenta de cliente en Shopify y revisar historial de pedidos, envíos y perfil. Los corazones guardados se mantienen solo en este navegador."},
@@ -639,6 +639,7 @@ function marketReview(owner,ops=debugOps){
       previewMember:true,
       promoEvents:canonicalPromoEvents,
       shopifyPromoSynced:true,
+      memberRule:"repeat-v1",
       officialOpening:"2026-12-27T18:51:00Z",
       brand:brandContent,
       catalog:canonicalCatalog(ops),
@@ -818,7 +819,7 @@ async function reviewRoute(req,url,diagnostic,openingReport=false){
     }
     return new Response(JSON.stringify({
       updatedAt:"2026-12-26T11:10:00-08:00",nssFreshness,rightsNotice:debugOps.rightsNotice,
-      promoSyncStatus:"Shopify automatic order discounts saved (Launch 15% + New Year 10% + Member 5% customer account segment) for Dec 27 10:51am PST – Jan 3 10:51am PST; awaiting 68-variant 5-market regular price sync before flipping shopifyPromoSynced=true.",
+      promoSyncStatus:"Launch 15% and New Year 10% end Jan 3, 2027 at 10:51 AM PST. Member 5% has no scheduled end date. Shopify confirms eligibility and final totals.",
       dsersPortal:debugOps.dsersPortal,nssComponents:debugOps.nssComponents,variants:outVariants,
       debugOnlyCatalog:debugOps.debugOnlyCatalog||[],openingReport
     }),{status:200,headers:{...reviewHeaders,"Content-Type":"application/json"}});
@@ -974,7 +975,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       pg.innerHTML='<div class="member-account-card"><small>MISIÓN13</small><h1>'+tr("Your account","Tu cuenta")+'</h1><p>'+tr("Create an account or sign in to see your member benefits.","Crea una cuenta o inicia sesión para ver tus beneficios.")+'</p><button class="cta" data-member-mode="register">'+tr("Create account","Crear cuenta")+'</button> <a href="#new">'+tr("Back to shop","Volver a la tienda")+'</a></div>'+accountSettings();
     }else{
       pg.innerHTML='<div class="member-account-head"><div><small>MISIÓN13 · '+tr("MEMBER ACCOUNT","CUENTA DE MIEMBRO")+'</small><h1>'+esc(memberLabel())+'</h1><p>'+esc(member.email)+'</p></div><button type="button" class="member-signout" data-member-logout>'+tr("Sign out","Cerrar sesión")+'</button></div>'+
-        '<div class="member-account-grid"><section class="member-account-card"><small>'+tr("MEMBER BENEFIT","BENEFICIO DE MIEMBRO")+'</small><h2>'+tr("Extra 5%","5% adicional")+'</h2><p>'+(setup.publicStore?tr("Your member discount is active. Sign in to your Shopify account at checkout to receive it.","Tu descuento de miembro está activo. Inicia sesión en Shopify al pagar para recibirlo."):tr("Your member discount applies automatically in this preview.","Tu descuento de miembro se aplica automáticamente en esta vista previa."))+'</p><span class="signup-confirmed-pill">'+(setup.publicStore?tr("Shopify verification required","Requiere verificación en Shopify"):tr("Active · preview","Activo · prueba"))+'</span></section>'+
+        '<div class="member-account-grid"><section class="member-account-card"><small>'+tr("MEMBER BENEFIT","BENEFICIO DE MIEMBRO")+'</small><h2>'+tr("Extra 5%","5% adicional")+'</h2><p>'+(setup.publicStore?tr("Eligible members save 5% on every order. Sign in to Shopify at checkout to confirm your discount.","Los miembros elegibles ahorran un 5 % en cada pedido. Inicia sesión en Shopify al pagar para confirmar tu descuento."):tr("Your member price is an estimate. Shopify confirms eligibility at checkout.","Tu precio de miembro es una estimación. Shopify confirma si calificas al pagar."))+'</p><span class="signup-confirmed-pill">'+tr("Shopify verification required","Requiere verificación en Shopify")+'</span></section>'+
         '<section class="member-account-card"><small>'+tr("ORDERS","PEDIDOS")+'</small><h2>'+tr("Order history","Historial de pedidos")+'</h2><p>'+(setup.publicStore?tr("Your Shopify orders are managed separately. View your actual orders, tracking and returns in Shopify.","Tus pedidos se gestionan por separado. Consulta tus pedidos, seguimiento y devoluciones en Shopify."):tr("Your Shopify orders aren't synced to this preview account yet. View actual orders, tracking and returns in Shopify.","Tus pedidos de Shopify aún no se sincronizan con esta cuenta de prueba. Consulta tus pedidos, seguimiento y devoluciones en Shopify."))+'</p><a class="cta wide" href="'+esc(accountUrl())+'" target="_blank" rel="noopener noreferrer">'+tr("View orders in Shopify","Ver pedidos en Shopify")+' →</a></section></div>'+accountSettings()+
         '<a class="member-back" href="#new">← '+tr("Back to shop","Volver a la tienda")+'</a>';
     }
@@ -1028,7 +1029,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       [["qualifying",tr("Signed-in member (−30%)","Miembro con sesión iniciada (−30%)")],["pending",tr("Unverified email","Correo sin verificar")],["redeemed",tr("Returning member","Miembro recurrente")],["signed_out",tr("Signed out (−25%)","Sin sesión (−25%)")]]
         .filter(([k])=>k!==idn).map(([k,lbl])=>'<button type="button" data-identity="'+k+'" class="profile'+(k==="qualifying"?" cta":"")+'">'+lbl+'</button>').join("")+'</div>':"";
     show('<div class="inner"><small>'+tr("MEMBER OFFER · EXTRA −5%","OFERTA PARA MIEMBROS · −5% EXTRA")+'</small><h2 id="panel-title">'+tr("Member discount","Descuento para miembros")+'</h2>'+
-      '<p>'+(setup.publicStore&&!setup.shopifyPromoSynced?tr("Sign in to your Shopify account now, then return here to shop. The member offer is scheduled, not active yet.","Inicia sesión en Shopify y vuelve a la tienda. La oferta para miembros está programada y aún no está activa."):tr("Sign in to your Shopify customer account for an extra 5% on every eligible order during the event. No first-order restriction or email subscription is required. If prompted, sign in again at checkout.","Inicia sesión en tu cuenta de Shopify para recibir un 5% adicional en cada pedido elegible durante el evento. No es necesario que sea tu primera compra ni suscribirte al correo. Si se solicita, inicia sesión al pagar."))+'</p>'+
+      '<p>'+(setup.publicStore&&!setup.shopifyPromoSynced?tr("Sign in to your Shopify account now, then return here to shop. The member offer is scheduled, not active yet.","Inicia sesión en Shopify y vuelve a la tienda. La oferta para miembros está programada y aún no está activa."):tr("Sign in to your Shopify customer account for an extra 5% on every eligible order, even after seasonal offers end. No first-order restriction or email subscription is required. If prompted, sign in again at checkout.","Inicia sesión en tu cuenta de Shopify para recibir un 5% adicional en cada pedido elegible, incluso después de las promociones de temporada. No es necesario que sea tu primera compra ni suscribirte al correo. Si se solicita, inicia sesión al pagar."))+'</p>'+
       simButtons+
       '<p class="fine">'+tr("Note: Your Shopify customer account (order history & eligibility) is separate from your local heart-saved wishlist.","Nota: Tu cuenta de cliente en Shopify (pedidos y elegibilidad) es independiente de tu lista local de favoritos.")+'</p>'+
       (setup.accountBase?'<a class="cta wide" href="'+esc(acc)+'" target="_blank" rel="noopener noreferrer">'+tr("Sign in / Create Shopify Account","Entrar / Crear cuenta en Shopify")+' ↗</a>':"")+
