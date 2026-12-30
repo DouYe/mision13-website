@@ -760,6 +760,21 @@ function previewShelves(classic){
     }`),classic);
 }
 
+// A second tap on the header can land on the newly opened modal's backdrop.
+// Keep only the opening time. Close, Back and taps elsewhere stay immediate.
+export function guardBagPress(button,dialog){
+  if(!button||!dialog)return;
+  let opened=-Infinity;
+  button.addEventListener("click",e=>{opened=e.detail>0?e.timeStamp:-Infinity},true);
+  dialog.addEventListener("close",()=>{if(!dialog.open)opened=-Infinity});
+  dialog.addEventListener("click",e=>{
+    const elapsed=e.timeStamp-opened;
+    if(e.target!==dialog||!dialog.open||!e.detail||elapsed<0||elapsed>320||location.hash!=="#bag")return;
+    const r=button.getBoundingClientRect();
+    if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)e.stopPropagation();
+  });
+}
+
 export function withShopPages(overlay,features={},publicPages=false,request=null) {
   if (!overlay?.setup?.canonical || !!overlay.setup.publicStore!==publicPages) return overlay;
   // Serialize only trusted functions selected on the server. An empty public
@@ -771,7 +786,7 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const gallery=publicPages?null:galleryRequest(request);
   const classic=!!gallery||!!mode&&mode.arm!=="B";
   const effects=classic?"()=>null":`opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})})`;
-  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${publicPages?shopPages:previewShelves(classic)})(api,base,${effects},tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
+  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));(${guardBagPress})(api.$("#bag"),api.dialog);return (${publicPages?shopPages:previewShelves(classic)})(api,base,${effects},tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
   if(publicPages)delete setup.services;

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {guardBagPress} from "../../_preview_src/preview-pages.mjs";
 import {firstLook} from "../../_preview_src/preview-motion.mjs";
 
 function visit({width=360,height=800,link="",reduce=false,initial=0}={}){
@@ -270,4 +271,26 @@ test("Revealed controls preserve keyboard skip, route exit and fallback",()=>{
   assert.ok(t.stage.removed);assert.ok(!t.events.has("focusin"));
   assert.equal(t.skips(),["skip","escape"].includes(action)?1:0);
  }
+});
+
+test("Rapid backdrop presses at the bag button cannot undo the first tap",()=>{
+  const button={addEventListener(k,f){this[k]=f},getBoundingClientRect(){return {left:305,right:366,top:83,bottom:127}}};
+  const dialog={open:true,addEventListener(k,f){this[k]=f}},location={hash:"#bag"};
+  runInNewContext("("+guardBagPress+")",{location})(button,dialog);
+  const blocked=(overrides={})=>{
+    let stop=false;
+    dialog.click({target:dialog,detail:1,timeStamp:1060,clientX:348,clientY:105,
+      stopPropagation(){stop=true},...overrides});
+    return stop;
+  };
+  assert.equal(blocked(),false);
+  button.click({detail:1,timeStamp:1000});
+  assert.ok(blocked()&&blocked({timeStamp:1170}));
+  for(const opts of [{target:{}},{clientX:180},{clientY:200},{timeStamp:1321},{detail:0}]){
+    assert.equal(blocked(opts),false);
+  }
+  location.hash="#other";assert.equal(blocked(),false);
+  location.hash="#bag";dialog.open=false;dialog.close();dialog.open=true;
+  assert.equal(blocked(),false);
+  button.click({detail:0,timeStamp:1040});assert.equal(blocked(),false);
 });
