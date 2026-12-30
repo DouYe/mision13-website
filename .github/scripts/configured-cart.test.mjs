@@ -178,3 +178,12 @@ test("Repeated selections use whole-line discount rounding in the cart",()=>{
     if(input.kind==="six")assert.equal(b.payload.subtotal,15750);
   }
 });
+
+test("Staged service leaves the public site's existing prices and handoff intact",()=>{
+  const live={...context,serviceOrigin:"https://m13-storefront.internal"};
+  const legacy={...body,gross:4416,basis:3313};
+  assert.equal(buildSelection(legacy,live).manual[0].sku,"M13-PICK-SQUAD-BASE-2");
+  assert.equal(buildSelection(body,live),undefined);
+  assert.equal(buildSelection(legacy,context),undefined);
+  assert.equal(buildSelection(body,context).manual[0].sku,"M13-PICK-SQUAD-BASE-CORE-2");
+});
