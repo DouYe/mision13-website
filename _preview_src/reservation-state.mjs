@@ -5,10 +5,11 @@ const parts=19,ttl=30,freshFor=600;
 const valid=(x,n=1000000)=>Number.isSafeInteger(x)&&x>=0&&x<=n;
 const assert=(ok,why)=>{if(!ok)throw new Error(why)};
 const vector=()=>Array(parts).fill(0);
-const shape=x=>Array.isArray(x)&&x.length===parts&&x.every(q=>valid(q));
+const shape=x=>Array.isArray(x)&&x.length===parts&&Array.from(x).every(q=>valid(q));
 const fixtureId=x=>typeof x==="string"&&/^[A-Z][0-9]?$/.test(x);
-const validate=s=>assert(shape(s?.available)&&shape(s.occupied)&&shape(s.onHand)&&
-  s.available.every((n,i)=>n+s.occupied[i]===s.onHand[i]),"snapshot");
+const balanced=s=>shape(s?.available)&&shape(s.occupied)&&shape(s.onHand)&&
+  s.available.every((n,i)=>n+s.occupied[i]===s.onHand[i]);
+const validate=s=>assert(balanced(s),"snapshot");
 const signature=b=>{
   assert(shape(b?.units)&&b.units.some(Boolean)&&typeof b.quote==="string"&&
     b.quote.length>0&&b.quote.length<=700&&/^[A-Za-z0-9:_.,~|+-]+$/.test(b.quote),"bag");
@@ -44,13 +45,29 @@ export function step(p,cmd){
   p.at=Math.max(p.at,cmd.at);
   for(const e of Object.values(p.book))if(e.state==="held"&&p.at>=e.expires)e.state="expired";
   if(cmd.action==="tick")return "tick";
-  if(cmd.action==="snapshot")return reconcile(p,cmd);
+  if(cmd.action==="snapshot"){
+    // A failed update may describe a real drop in availability. A previously
+    // fresh balance cannot authorize another link until all versions through
+    // the reported update have been reconciled. Never skip over a gap.
+    const result=reconcile(p,cmd);
+    if(result==="applied"||result==="review"){
+      if(p.version>=p.needsVersion)delete p.needsVersion;
+    }else if(!valid(cmd.version)||cmd.version>p.version){
+      const required=valid(cmd.version)?cmd.version:p.version+1;
+      p.needsVersion=Math.max(p.needsVersion||0,required);
+    }
+    return result;
+  }
   if(cmd.action==="void"){
     assert(fixtureId(cmd.payment),"payment");
     const row=p.paid[cmd.payment];
-    if(!cmd.verified)return "confirmation-required";
+    if(cmd.verified!==true)return "confirmation-required";
     if(!row)return flag(p,"unknown-void");
     if(row.voided)return "duplicate";
+    // Processor reversal alone is not proof that fulfillment stopped. Any
+    // outstanding allocation could still be in flight to the warehouse.
+    if(cmd.warehouseCancelled!==true||cmd.asOf!==p.at||cmd.at!==p.at||cmd.asOf<=row.paidAt)
+      return "confirmation-required";
     // Only unallocated debt drops. Allocated stock is still absent from the
     // warehouse's available balance until a matched release is observed.
     row.voided=true;
@@ -67,7 +84,7 @@ export function step(p,cmd){
     const outcome=matched?"paid":flag(p,entry?.state==="paid"?"second-payment":"unmatched-payment");
     if(matched)entry.state="paid";
     // Distinct late or excess charges are obligations, even when unmatched.
-    p.paid[cmd.payment]={intent:id,sig,units:cmd.bag.units.slice(),covered:vector(),returned:vector(),voided:false};
+    p.paid[cmd.payment]={intent:id,sig,paidAt:p.at,units:cmd.bag.units.slice(),covered:vector(),returned:vector(),voided:false};
     guard(p);
     return outcome;
   }
@@ -103,7 +120,7 @@ export function step(p,cmd){
   if(entry&&entry.sig!==sig)return "different-cart";
   if(entry&&!["held","issued"].includes(entry.state))return entry.state==="sending"?"in-flight":entry.state;
   if(p.flags.length)return "review";
-  if(p.at-p.observed>=freshFor)return "refresh";
+  if(p.needsVersion||p.at-p.observed>=freshFor)return "refresh";
   if(entry?.state==="issued")return "reuse";
   if(!entry){
     const {free}=inventory(p);
@@ -119,10 +136,12 @@ export function step(p,cmd){
 // Every covered unit needs BOTH matching receipt evidence and a consistent
 // fresh snapshot. Warehouse moves are cumulative, never inferred from deltas.
 function reconcile(p,{version,observed,stock,moves=[]}){
-  validate(stock);
+  if(!balanced(stock)||!Array.isArray(moves))return "mismatch";
   if(!valid(version)||version!==p.version+1||observed!==p.at||observed<=p.observed)return "stale";
   const paid=structuredClone(p.paid),delta=vector(),seen=new Set();
-  for(const {payment,part,covered,returned=0} of moves){
+  for(const move of moves){
+    if(!move||typeof move!=="object")return "mismatch";
+    const {payment,part,covered,returned=0}=move;
     if(!fixtureId(payment)||!valid(part,parts-1)||!valid(covered)||!valid(returned))return "mismatch";
     const row=paid[payment],key=payment+":"+part;
     if(!row||seen.has(key)||covered<row.covered[part]||covered>row.units[part]||

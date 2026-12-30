@@ -46,7 +46,7 @@ test("One dispatch under rapid retries, one debt under repeated callbacks, no do
     }));
     assert.deepEqual(await compete(claim()),["dispatch",...Array(5).fill("in-flight")]);
     assert.deepEqual(await compete(paid()),["paid",...Array(5).fill("duplicate")]);
-    assert.deepEqual(await compete({action:"void",payment:"P",verified:true,at:6}),["voided",...Array(5).fill("duplicate")]);
+    assert.deepEqual(await compete({action:"void",payment:"P",verified:true,warehouseCancelled:true,asOf:6,at:6}),["voided",...Array(5).fill("duplicate")]);
     assert.equal((await s.apply(gen,p=>step(p,paid()))).answer,"duplicate");
     assert.equal((await s.apply(gen,p=>step(p,claim()))).answer,"paid");
     assert.deepEqual((await s.apply(gen,p=>inventory(p))).answer.free,snapshot().available);
@@ -134,7 +134,7 @@ test("A partial allocation cannot be inferred from shelf movement, rolled back, 
   assert.equal(change(1,3,4,8,[{...x,covered:0}]),"mismatch");
   assert.equal(change(1,3,4,9,[{...x,returned:1}]),"mismatch");
   assert.equal(change(1,3,4,10,[{...x,payment:"Q"}]),"mismatch");
-  assert.equal(step(p,{action:"void",payment:"P",verified:true,at:11}),"voided");
+  assert.equal(step(p,{action:"void",payment:"P",verified:true,warehouseCancelled:true,asOf:11,at:11}),"voided");
   assert.deepEqual(inventory(p).free.slice(0,2),[2,2]);
   assert.equal(change(2,3,4,12,[{...x,covered:2}]),"mismatch");
   assert.equal(change(0,1,4,13,[{...x,returned:1},{...y,returned:2}]),"applied");
@@ -160,4 +160,44 @@ test("Stale stock, unsupported quantities, invalid snapshots and unmatched oblig
   assert.deepEqual(p.flags,["unmatched-payment","shortage"]);
   assert.equal(inventory(p).free[0],-1);
   assert.equal(step(p,claim("C",multi,602)),"review");
+});
+
+test("a contradictory or skipped update fences all new dispatches through the last missing version",async()=>{
+  const db=disposableDB();
+  try{
+    const store=labStore(db,2),g=await store.begin(snapshot(3));
+    const call=async e=>(await store.apply(g,p=>step(p,e))).answer;
+    const update=(version,at,stock=snapshot(3),moves=[])=>call({action:"snapshot",stock,at,observed:at,version,moves});
+    assert.equal(await call({...claim(),send:false}),"held");
+    const bad=snapshot(3);bad.available[0]=1;
+    assert.equal(await update(2,2,bad),"mismatch");
+    assert.equal(await call(claim("A",bag,3)),"refresh");
+    assert.equal(await call(claim("B",multi,4)),"refresh");
+    assert.equal(await update(4,5),"stale");
+    assert.equal(await update(2,6),"applied");
+    assert.equal(await update(3,7),"applied");
+    assert.equal(await call(claim("A",bag,8)),"refresh");
+    assert.equal(await update(4,9,snapshot(3),[null]),"mismatch");
+    assert.equal(await update(4,10,snapshot(1)),"applied");
+    assert.equal(await call(claim("B",multi,11)),"unavailable");
+    assert.equal(await call(claim("A",bag,12)),"dispatch");
+    assert.equal(await update(2,13),"stale");
+    assert.equal(await call(claim("B",multi,14)),"unavailable");
+  }finally{db.close()}
+});
+
+test("a payment reversal alone never frees an unpaid warehouse obligation",()=>{
+  const p=initialPool(snapshot());
+  assert.equal(step(p,claim()),"dispatch");
+  assert.equal(step(p,paid()),"paid");
+  const cancel={action:"void",payment:"P",at:8,asOf:8,verified:true,warehouseCancelled:true};
+  for(const extra of [{verified:"no"},{warehouseCancelled:1},{warehouseCancelled:false},{asOf:7},{at:7,asOf:7}]){
+    assert.equal(step(p,{...cancel,...extra}),"confirmation-required");
+    assert.equal(inventory(p).free[0],0);
+    assert.equal(step(p,claim("B",multi,8)),"unavailable");
+  }
+  assert.equal(step(p,cancel),"voided");
+  assert.equal(step(p,claim("B",multi,9)),"dispatch");
+  assert.equal(step(p,cancel),"duplicate");
+  assert.equal(inventory(p).free[0],0);
 });

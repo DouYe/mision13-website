@@ -17,7 +17,7 @@ const single=kit("base","yellow"),stand=kit("stand","black");
 const fixtures=[
   ["单件与三件套","同一件黄色人偶只能生成一次付款交接。释放前须核对链接失效和未付款。","base~yellow",1,[single],[glow]],
   ["四人组与七人组","两套都需要灰色 Clone 8。核对付款、重复通知、分配、撤单和实际回库。","clone~gray",1,[bosses],[squad]],
-  ["重复选色与混合购物袋","六件套与双黄加支架都要两件黄色。拆分配货后，撤单只能释放未分配的部分。","base~yellow",2,[kit("base","yellow","yellow"),stand],[six]],
+  ["重复选色与混合购物袋","六件套与双黄加支架都要两件黄色。付款撤销和仓库取消都核实后，才能释放未分配的部分。","base~yellow",2,[kit("base","yellow","yellow"),stand],[six]],
   ["取消与到期","预留尚未发出付款链接。取消立即释放，重试不续期，到期后可重新分配。","base~yellow",1,[single],[glow]],
   ["交接结果不明","响应丢失时保留占用。迟到的付款若与已撤销的链接冲突，暂停新分配。","base~yellow",1,[single],[glow]],
   ["重复扣款与库存差异","相同通知只处理一次。不同付款凭证产生第二笔欠货，进入复核。","stand~black",1,[stand],[single,stand]]
@@ -166,16 +166,21 @@ async function run(db,setup,index,op,generation){
       const moved={...pay,part:target,covered:1};
       check("mismatch","snapshot",9,{...after(0,2,9),moves:[moved]});
       expect(p.version,1);
+      check("refresh","claim",9,lose);
       check("applied","snapshot",10,{...after(1,2,10),moves:[moved]});
       free(0);
       expect(inventory(p).owed[target],available-1);
       check("confirmation-required","void",11,pay);
-      check("voided","void",12,{...pay,verified:true});
-      check("duplicate","void",12,{...pay,verified:true});
+      check("confirmation-required","void",11,{...pay,verified:true});
+      expect(inventory(p).owed[target],available-1);
+      const stopped={...pay,verified:true,warehouseCancelled:true,asOf:12};
+      check("voided","void",12,stopped);
+      check("duplicate","void",12,stopped);
       check("duplicate","pay",13,pay);
       free(available-1);
       check("unavailable","claim",13,lose);
       check("mismatch","snapshot",14,after(0,3,14));
+      check("refresh","claim",14,lose);
       check("applied","snapshot",15,{...after(0,3,15),moves:[{...moved,returned:1}]});
       free(available);
       check("held","claim",16,{...lose,send:false});
@@ -212,6 +217,7 @@ async function run(db,setup,index,op,generation){
       expect(p.flags.includes("shortage"),true);
     }
     expect(p.links||0,[3,4].includes(index)?0:1);
+    expect(!!p.needsVersion,false);
     p.done={winner:id,checks,review:p.flags.length>0,links:p.links||0};
     return p.done;
   });
