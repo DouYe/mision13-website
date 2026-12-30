@@ -20,7 +20,7 @@ const setup={catalog,baseFormats,rates,promoEvents};
 const resolve=lines=>({lines,blocked:[],routed:lines.map(([key,qty])=>({key,qty,variant:"12345678901234"}))});
 const context={cc:"US",setup,resolve,now:Date.parse("2026-12-30T02:00:00Z"),markets,host,shop};
 const duo={kind:"offer",id:"new-squad-base",colors:["red","blue"],n:1};
-const body={currency:"USD",lang:"en",gross:4416,basis:3313,lines:[],selected:[duo]};
+const body={currency:"USD",lang:"en",gross:3974,basis:2981,lines:[],selected:[duo]};
 function capture(entries,cc,member=false,active=true,lines=[]){
   const m=markets.get(cc),lang=cc==="US"?"en":"es",tr=(a,b)=>lang==="es"?b:a;
   const byId=new Map([...catalog,...baseFormats].map(p=>[p.id,p]));
@@ -43,7 +43,7 @@ function capture(entries,cc,member=false,active=true,lines=[]){
   assert.equal(plan.basis,b.shippingBasis);
   assert.equal(b.payload.subtotal,b.shippingBasis-(member?Math.floor(b.gross*5/100):0));
   assert.match(p.checkout(b),/data-mix-checkout/);
-  return {b,plan};
+  return {b,plan,display:p.read(entries[0]),p};
 }
 test("All 19 singles, 2/3, set compositions and regular lines agree in five markets before and after campaign expiry",()=>{
   for(const cc of markets.keys())for(const member of [false,true])for(const active of [true,false]){
@@ -52,7 +52,7 @@ test("All 19 singles, 2/3, set compositions and regular lines agree in five mark
       for(const n of f.slug==="stand"?[1]:[1,2,3]){
         const r=capture([{kind:"kit",id:f.slug,colors:Array(n).fill(c.key),n:1}],cc,member,active);
         assert.equal(r.plan.manual[0].attributes.length,n);
-        assert.equal(r.plan.manual[0].handle.endsWith("-core"),n>1&&!active);
+        assert.equal(r.plan.manual[0].handle.endsWith("-core"),n>1);
       }
       finishes++;
     }
@@ -67,13 +67,13 @@ test("All 19 singles, 2/3, set compositions and regular lines agree in five mark
   }
 });
 test("Selected bag preserves repeats, the exact guest offer and pre-member shipping basis",()=>{
-  for(const [cc,two,three] of [["US",3313,4638],["MX",61500,86100]]){
+  for(const [cc,two,three] of [["US",2981,3976],["MX",55350,73800]]){
     assert.equal(capture([duo],cc).b.payload.subtotal,two);
     const repeated=capture([{...duo,colors:["red","red","blue"]}],cc);
     assert.equal(repeated.b.payload.subtotal,three);
     const v=repeated.plan.manual[0].attributes;
     assert.equal(v[0].value,v[1].value);assert.notEqual(v[0].key,v[1].key);
-    assert.equal(capture([duo],cc,true).b.payload.shipping,cc==="US"?0:11900);
+    assert.equal(capture([duo],cc,true).b.payload.shipping,cc==="US"?599:11900);
   }
 });
 test("No partial checkout, arbitrary product keys, stock bypass, price overrides or customer fields",()=>{
@@ -93,10 +93,10 @@ test("Storefront response must match every requested SKU, color, total, quantity
   const id="gid://shopify/ProductVariant/12345678123456",url=shop+"/en/cart/c/example?key=demo";
   const amount=amount=>({amount,currencyCode:"USD"});
   const node={quantity:1,attributes:plan.manual[0].attributes,merchandise:{id}};
-  const cart={checkoutUrl:url,totalQuantity:1,cost:{subtotalAmount:amount("44.16"),totalAmount:amount("33.13")},
+  const cart={checkoutUrl:url,totalQuantity:1,cost:{subtotalAmount:amount("39.74"),totalAmount:amount("29.81")},
     lines:{pageInfo:{hasNextPage:false},nodes:[node]}};
   const send=(edits={},mods={},alerts=[])=>async(q,v)=>{
-    if(q.includes("MatchSelections"))return {p0:{variants:{nodes:[{id,availableForSale:true,sku:plan.manual[0].sku,price:amount("44.16"),...mods}]}}};
+    if(q.includes("MatchSelections"))return {p0:{variants:{nodes:[{id,availableForSale:true,sku:plan.manual[0].sku,price:amount("39.74"),...mods}]}}};
     assert.deepEqual(v.cart.buyerIdentity,{countryCode:"US"});
     assert.equal(v.cart.lines[0].merchandiseId,id);
     assert.equal(v.cart.lines[0].attributes.length,2);
@@ -104,7 +104,7 @@ test("Storefront response must match every requested SKU, color, total, quantity
   };
   assert.deepEqual(await createSelection(plan,send(),shop),{url});
   for(const v of [{totalQuantity:0},{checkoutUrl:"https://other.example/cart/c/example"},{lines:{...cart.lines,nodes:[]}},
-      {cost:{...cart.cost,totalAmount:amount("33.14")}},{lines:{...cart.lines,nodes:[{...node,attributes:[]}]}}])
+      {cost:{...cart.cost,totalAmount:amount("29.82")}},{lines:{...cart.lines,nodes:[{...node,attributes:[]}]}}])
     assert.ok((await createSelection(plan,send(v),shop)).issue);
   for(const v of [{availableForSale:false},{sku:"OTHER"},{price:amount("1")}])assert.ok((await createSelection(plan,send({},v),shop)).issue);
   assert.ok((await createSelection(plan,send({},{},[{code:"MERCHANDISE_OUT_OF_STOCK"}]),shop)).issue);
@@ -130,4 +130,51 @@ test("Only canonical merchandise leaves the preview preflight, then checkout wor
   assert.equal(res.headers.get("cache-control"),"no-store");
   assert.match(String(figurePlanner),/referrerPolicy:"origin"/);
   assert.match(String(figurePlanner),/mode:"cors",referrerPolicy:"no-referrer",credentials:"omit"/);
+});
+
+test("A $25 figure on sale for $20 costs $30 for two or $40 for three",()=>{
+  for(const [pct,member] of [[[20],false],[[10,10],false],[[15],true],[[15,5],false]]){
+    const q=Object.freeze({regular:25,finalPrice:20,rows:pct.map(pct=>({pct})),emailApplied:member});
+    for(const n of [2,3]){
+      const target=n===2?30:40;
+      assert.equal(compareFigures(q,n,2).total,target);
+      const actual=setAmount(Array(n).fill(q),true,2);
+      // Two .5-cent savings are each floored independently by Shopify.
+      // Customer-visible totals must agree with the exact payable amount.
+      const splitRounding=n===2&&pct[0]===15?1:0;
+      assert.equal(actual.total,target*100+splitRounding);
+    }
+  }
+  assert.equal(setAmount([{regular:25,rows:[{pct:20}]},{regular:30}],true,2).total,3200);
+  assert.equal(setAmount([{regular:25,rows:[{pct:20}]},{regular:30}],false,2).total,4400);
+});
+
+test("CORE handoff matches the discounted UI, member price and Shopify order rounding",()=>{
+  for(const cc of markets.keys())for(const member of [true,false])for(const live of [true,false]){
+    const k=10**rates[markets.get(cc)][2];
+    for(const f of families.filter(f=>f.slug!=="stand"))for(const n of [2,3]){
+      const entry={kind:"kit",id:f.slug,colors:Array.from({length:n},(_,i)=>f.colors[i%2].key),n:1};
+      const {display,plan,b}=capture([entry],cc,member,live);
+      assert.match(plan.manual[0].sku,/-CORE-[23]$/);
+      assert.equal(display.total,b.payload.subtotal);
+      assert.equal(display.total,display.quotes.reduce((sum,q)=>sum+Math.round(k*q.finalPrice),0));
+      const single=capture([{...entry,colors:[entry.colors[0]]}],cc,member,live).b.payload.subtotal;
+      assert.equal(Math.round(display.quotes[0].finalPrice*k),single);
+      // Shopify rounds each percentage once on the entire cart.
+      assert.ok(Math.abs(display.total-single*(n+1)/2)<=3);
+      assert.equal(b.payload.shipping,plan.basis>=Math.round(k*rates[markets.get(cc)][1])?0:Math.round(k*rates[markets.get(cc)][0]));
+    }
+  }
+  assert.equal(capture([duo],"US",true).b.payload.subtotal,2783);
+  assert.equal(capture([duo],"MX",true).b.payload.subtotal,51660);
+  assert.equal(capture([{...duo,colors:["red","red","blue"]}],"MX",true).b.payload.subtotal,68880);
+  assert.equal(buildSelection({...body,gross:4416,basis:3313},context),undefined);
+});
+
+test("Repeated selections use whole-line discount rounding in the cart",()=>{
+  for(const input of [duo,{kind:"six",colors:Array(6).fill("red")}]){
+    const {b,p}=capture([{...input,n:2}],"US");
+    assert.ok(p.row(0).includes("<b>"+b.payload.subtotal/100+"</b>"));
+    if(input.kind==="six")assert.equal(b.payload.subtotal,15750);
+  }
 });

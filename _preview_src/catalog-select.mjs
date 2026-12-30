@@ -90,14 +90,13 @@ export function saleStrip(offers,tr,timer,now){
     '<span>'+label+'</span><time role="timer" aria-live="off" datetime="'+iso+'" data-end="'+iso+'">'+timer(iso)+'</time>';
 }
 
-// Price comparisons stay in the preview. Calculate in market minor units,
-// rounding the discount down like the storefront. Never stack reductions on
-// the extra pieces or increase a lower existing unit price.
+// Extra figures cost half their current, discounted unit price. Shopify
+// rounds each order discount once, so the final breakdown reconciles below.
 export function compareFigures(q,n,precision){
   if(![1,2,3].includes(n)||![0,2].includes(precision)||![q?.regular,q?.finalPrice].every(x=>Number.isFinite(x)&&x>0))return null;
   const k=10**precision,first=Math.round(q.finalPrice*k),regular=Math.round(q.regular*k);
-  if(first>regular||first<=Math.ceil(regular/2))return null;
-  const next=regular-Math.floor(regular/2);
+  if(!Number.isSafeInteger(first)||!Number.isSafeInteger(regular)||first>regular||first<1)return null;
+  const next=Math.ceil(first/2);
   return {first:first/k,next:next/k,total:(first+next*(n-1))/k,saving:((first-next)*(n-1))/k};
 }
 
@@ -138,18 +137,15 @@ export function setAmount(list,extras,dec){
   const saved=(x,p)=>Math.floor(x*p/100);
   const net=x=>x-rates.reduce((s,p)=>s+saved(x,p),0);
   if(!Number.isSafeInteger(regular)||regular<1||rates.some(p=>!Number.isInteger(p)||p<0||p>50))return null;
-  let gross=regular;
-  if(extras){
-    const target=net(units(first.regular))+list.slice(1).reduce((s,x)=>s+Math.ceil(units(x.regular)/2),0);
-    const factor=100-rates.reduce((s,p)=>s+p,0);
-    if(factor<50)return null;
-    const top=Math.round(target*100/factor);
-    gross=0;
-    for(let x=top;x>=top-8;x--)if(net(x)===target){gross=x;break}
-    if(gross<1||gross>regular)return null;
-  }
+  // The existing CORE merchandise already has the 1 + ½ (+ ½) weights.
+  // Apply every active percentage to that entire amount, exactly once.
+  // This also keeps the pre-member free-shipping basis aligned with checkout.
+  if(extras&&(![2,3].includes(list.length)||list.some(q=>units(q.regular)<1)))return null;
+  const gross=extras?units(first.regular)+list.slice(1).reduce((s,x)=>s+Math.ceil(units(x.regular)/2),0):regular;
   const basis=net(gross),member=first.emailApplied===true;
-  return {regular,gross,basis,total:basis-(member?saved(gross,5):0),rates,member};
+  const total=basis-(member?saved(gross,5):0);
+  if(!Number.isSafeInteger(total)||total<1||total>regular)return null;
+  return {regular,gross,basis,total,rates,member};
 }
 export function storefrontAdapter(){
   const sorted=v=>[...v].sort((a,b)=>a.key.localeCompare(b.key));
@@ -265,12 +261,24 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       if(!set&&i>0){
         const offer=compareFigures(q,colors.length,api.setup.rates[api.currency()][2]);
         if(!offer)return;
-        quotes.push({...q,finalPrice:offer.next,emailOff:0});
+        const withoutMember=Math.ceil((units(q.finalPrice)+units(q.emailOff||0))/2);
+        quotes.push({...q,finalPrice:offer.next,emailOff:(withoutMember-units(offer.next))/k});
       }else quotes.push(q);
     }
     if(priceSet&&Array.isArray(quotes[0]?.rows)){
       const amounts=priceSet(quotes,!set&&parts.length>1,api.setup.rates[api.currency()][2]);
-      return amounts?{title,parts,...amounts,quotes,n}:undefined;
+      if(!amounts)return;
+      if(!set&&parts.length>1){
+        // Keep the first price intact and allocate any minor-unit difference
+        // from Shopify's whole-cart rounding across the extra figures.
+        let diff=amounts.total-quotes.reduce((s,q)=>s+units(q.finalPrice),0);
+        for(let i=quotes.length-1;i>0&&diff;i--){
+          const adjust=Math.trunc(diff/i);
+          quotes[i].finalPrice=(units(quotes[i].finalPrice)+adjust)/k;
+          diff-=adjust;
+        }
+      }
+      return {title,parts,...amounts,quotes,n};
     }
     const sum=key=>quotes.reduce((s,q)=>s+units(q?.[key]??0),0);
     const regular=sum("regular"),total=sum("finalPrice"),basis=total+sum("emailOff");
@@ -310,6 +318,10 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
     api.reviewBag();
     return true;
   }
+  function discounted(gross,rates,member){
+    const basis=gross-rates.reduce((s,p)=>s+Math.floor(gross*p/100),0);
+    return {basis,total:basis-(member?Math.floor(gross*5/100):0)};
+  }
   function combine(bill){
     if(!bag.length)return bill;
     const [fee,threshold]=api.setup.rates[api.currency()],k=scale();
@@ -325,8 +337,9 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       if(item.rates){gross+=item.gross*item.n;rates=item.rates;member=item.member}
     }
     if(rates){
-      shippingBasis=gross-rates.reduce((s,p)=>s+Math.floor(gross*p/100),0);
-      payload.subtotal=shippingBasis-(member?Math.floor(gross*5/100):0);
+      const order=discounted(gross,rates,member);
+      shippingBasis=order.basis;
+      payload.subtotal=order.total;
     }
     payload.shipping=shippingBasis>=Math.round(threshold*k)?0:Math.round(fee*k);
     payload.total=payload.subtotal+payload.shipping;
@@ -342,11 +355,12 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
     const entry=bag[i],item=read(entry);
     if(!item)return "";
     const {parts,n,title,total}=item,withNames=Object.hasOwn(sets,entry.kind)&&sets[entry.kind].models.includes("clone");
+    const lineTotal=item.rates?discounted(item.gross*n,item.rates,item.member).total:total*n;
     const labels=parts.map(({color,model})=>(withNames?short(model)+" ":"")+color.label).filter(Boolean);
     const step=(value,label,text,off=false)=>`<button type="button" data-mix-line="${i}" data-step="${value}" aria-label="${label} · ${escape(title)}" ${off?"disabled":""}>${text}</button>`;
     return `<div class="item mix-line"><div class="thumb"><img src="${escape(parts[0].color.image)}" alt=""></div><div><strong>${escape(title)}</strong><div class="variant">${entry.id==="stand"?tr("1 stand","1 soporte"):figures(parts.length)}${labels.length?" · "+escape(labels.join(" / ")):""}</div>
       <div class="qty">${step(-1,tr("Remove one","Quitar uno"),"−")}${n}${step(1,tr("Add one","Agregar uno"),"+",n>=9||!fits({...entry,n:1}))}</div>
-      ${step(0,tr("Remove","Quitar"),tr("Remove","Quitar"))}</div><b>${price(total*n)}</b></div>`;
+      ${step(0,tr("Remove","Quitar"),tr("Remove","Quitar"))}</div><b>${price(lineTotal)}</b></div>`;
   }
   function events(e){
     const button=e.target.closest("[data-mix-line]");
@@ -551,7 +565,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
         return btn("units",num,n===num,`<b>${figures(num)}</b><span>${price(opt.total)}</span>`);
       });
       const formula=multi?(item.member?tr("Member price","Precio de miembro"):item.quotes.map(q=>api.money(q.finalPrice)).join(" + ")):"";
-      box.innerHTML=`<div class="mix-offer-name"><strong>−50%</strong> ${tr("on the 2nd & 3rd figures","en la 2.ª y 3.ª figura")}</div>
+      box.innerHTML=`<div class="mix-offer-name"><strong>−50%</strong> ${tr("on figures 2 & 3 after discounts","en la 2.ª y 3.ª figura tras descuentos")}</div>
         ${group(qty,"mix-units",options.join(""))}${multi?`<div class="mix-formula" aria-live="polite"><span>${formula}</span><b>${price(item.total)}</b></div>`:""}`;
       buy.hidden=!kit&&!multi;
       buy.innerHTML=buy.hidden?"":action(item,fits(entry(n)));

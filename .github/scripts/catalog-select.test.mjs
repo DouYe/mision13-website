@@ -171,16 +171,16 @@ test("All 18 figure finishes in either language keep their exact images through 
   }
 });
 
-test("Offer uses one current unit and up to two half-list units, without stacking",()=>{
+test("Offer halves the already-discounted second and third figure, including the member price",()=>{
   const us=Object.freeze({regular:26.49,finalPrice:19.88});
-  assert.deepEqual(compareFigures(us,1,2),{first:19.88,next:13.25,total:19.88,saving:0});
-  assert.deepEqual(compareFigures(us,2,2),{first:19.88,next:13.25,total:33.13,saving:6.63});
-  assert.deepEqual(compareFigures(us,3,2),{first:19.88,next:13.25,total:46.38,saving:13.26});
-  assert.equal(compareFigures({...us,finalPrice:18.56},3,2).total,45.06);
-  assert.equal(compareFigures({regular:492,finalPrice:369},3,2).total,861);
-  assert.equal(compareFigures({regular:31991,finalPrice:23994},3,0).total,55986);
+  assert.deepEqual(compareFigures(us,1,2),{first:19.88,next:9.94,total:19.88,saving:0});
+  assert.deepEqual(compareFigures(us,2,2),{first:19.88,next:9.94,total:29.82,saving:9.94});
+  assert.deepEqual(compareFigures(us,3,2),{first:19.88,next:9.94,total:39.76,saving:19.88});
+  assert.equal(compareFigures({...us,finalPrice:18.56},3,2).total,37.12);
+  assert.equal(compareFigures({regular:492,finalPrice:369},3,2).total,738);
+  assert.equal(compareFigures({regular:31991,finalPrice:23994},3,0).total,47988);
   for(const n of [0,4,2.1,"2"])assert.equal(compareFigures(us,n,2),null);
-  for(const price of [0,NaN,Infinity,30,13,13.25])assert.equal(compareFigures({...us,finalPrice:price},2,2),null);
+  for(const price of [0,NaN,Infinity,30])assert.equal(compareFigures({...us,finalPrice:price},2,2),null);
   assert.equal(compareFigures(us,2,undefined),null);
 });
 
@@ -234,7 +234,7 @@ test("Two and three figure lines accept repeats, combine with regular lines, and
     assert.equal(plans.count(),5);
     const base={shippingBasis:2000,payload:{regularSub:2500,subtotal:1900,lines:[["regular",1]]}};
     const out=plans.combine(base);
-    assert.equal(out.payload.total,1900+(es?61500+86100:3313+4638));
+    assert.equal(out.payload.total,1900+(es?55350+73800:2982+3976));
     assert.equal(out.payload.shipping,0);
     assert.deepEqual(out.payload.lines,[["regular",1],["@0",2],["@1",3]]);
     assert.deepEqual(base.payload.lines,[["regular",1]]);
@@ -254,7 +254,11 @@ test("Membership cannot forfeit free shipping on a multi-figure deal",()=>{
   const plans=make();
   plans.restore([{kind:"kit",id:"base",colors:["green","green"],n:1}]);
   const out=plans.combine(emptyCart());
-  assert.equal(out.payload.total,3181);
-  assert.equal(out.shippingBasis,3313);
-  assert.equal(out.payload.shipping,0);
+  assert.equal(out.payload.subtotal,2784);
+  assert.equal(out.shippingBasis,2982);
+  assert.equal(out.payload.shipping,599);
+  const withExtra=plans.combine({shippingBasis:400,payload:{lines:[["extra",1]],regularSub:450,subtotal:380}});
+  assert.equal(withExtra.shippingBasis,3382);
+  assert.equal(withExtra.payload.subtotal,3164);
+  assert.equal(withExtra.payload.shipping,0);
 });

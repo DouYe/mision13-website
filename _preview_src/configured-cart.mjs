@@ -12,10 +12,11 @@ const own=(x,k)=>Object.hasOwn(x,k);
 const qty=q=>Number.isSafeInteger(q)&&q>=1&&q<=9;
 const only=(obj,fields)=>obj&&typeof obj==="object"&&!Array.isArray(obj)&&Object.keys(obj).every(k=>fields.includes(k));
 const validCode=c=>typeof c==="string"&&/^[a-z0-9-]{0,28}$/.test(c);
-export const setMerchant=(kind,id,colors,campaign)=>{
+export const setMerchant=(kind,id,colors)=>{
   const group=kind==="kit"?"kit-"+id:kind==="offer"?id.slice(4):"set-"+kind;
   const multi=kind==="offer"||kind==="kit"&&colors.length>1;
-  const stem=group+(multi&&!campaign?"-core":"");
+  // The CORE variant is eligible for seasonal and member discounts on all pieces.
+  const stem=group+(multi?"-core":"");
   const suffix=kind==="kit"&&!multi?colors[0]:String(colors.length);
   return {handle:"m13-pick-"+stem,sku:("M13-PICK-"+stem+"-"+suffix).toUpperCase()};
 };
@@ -103,7 +104,7 @@ export function buildSelection(input,context){
     const cost=setAmount(quotes,!set&&colors.length>1,dec);
     if(!cost)return;
     gross+=cost.gross*n;
-    manual.push({...setMerchant(kind,id,colors,rates.length>0),attributes,quantity:n,unit:cost.gross});
+    manual.push({...setMerchant(kind,id,colors),attributes,quantity:n,unit:cost.gross});
   }
   if(stock.size&&(![...stock.values()].every(qty)||!accept(resolve([...stock],currency))))return;
   const basis=gross-rates.reduce((s,p)=>s+Math.floor(gross*p.pct/100),0);
