@@ -95,10 +95,11 @@ test("the shop itself includes the six groups without inventing purchasable vari
       );
       mount(filter,filter==="all",grid,shelf);
       const eligible=arrivalCollection(a=>a).filter(p=>filter==="all"||filter===p.category);
-      const keep=eligible.filter(p=>!(hasOriginal&&p.slug==="clone"));
-      assert.deepEqual(rows.map(w=>w.dataset.catalogKit),keep.map(p=>p.slug));
+      const keep=filter==="all"?["base","clone","filo","aracno","unidad","stand"]:
+        eligible.filter(p=>!(hasOriginal&&p.slug==="clone")).map(p=>p.slug);
+      assert.deepEqual(rows.map(w=>w.dataset.catalogKit),keep);
       assert.equal(Number(count.textContent),3+keep.length);
-      assert.equal(related.length,eligible.length-keep.length);
+      assert.equal(related.length,Number(hasOriginal&&eligible.some(p=>p.slug==="clone")));
       if(related.length)assert.match(related[0],/data-related="clone".*Kit · 3 colors/);
       assert.deepEqual(ids,filter==="all"?["arrivals","gear"]:[]);
     }

@@ -979,18 +979,19 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
       const original=same[p.slug]&&grid.querySelector("#"+same[p.slug]);
       if(original){
         // Existing variants keep their price, selection and purchase action.
-        // The upcoming kit has a separate, read-only color viewer.
+        // The kit also gets its own card beside Dummy 13 on the arrivals shelf.
         if(!original.querySelector("[data-related]")){
           const title=(p.slug==="clone"?tr("Kit · 3 colors","Kit · 3 colores"):kitType(p))+" · "+availableLater();
           original.insertAdjacentHTML("beforeend",`<button type="button" class="kit-related" data-related="${p.slug}" data-enlarge aria-haspopup="dialog" aria-label="${escape(p.name)} · ${availableLater()}">${title}${arrow}</button>`);
         }
-        continue;
+        if(p.slug!=="clone"||active!=="all")continue;
       }
       const wrap=document.createElement("div");
       wrap.className="page-arrivals";
       wrap.dataset.catalogKit=p.slug;
       wrap.innerHTML=tile(p);
-      cards.push(wrap);
+      if(p.slug==="clone"&&active==="all")cards.splice(1,0,wrap);
+      else cards.push(wrap);
     }
     if(!cards.length)return;
     const count=home.querySelector("#heading h2 sup");
