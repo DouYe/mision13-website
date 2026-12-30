@@ -19,7 +19,8 @@ function fixture(t){
     const body=typeof p==="string"?p:JSON.stringify(p);
     const req=new Request(url,{method:"POST",body,headers:{"User-Agent":"Mozilla/5.0 mobile",
       "Sec-Fetch-Site":"same-origin",Origin:origin,"Content-Type":"application/json",
-      "Content-Length":String(body.length),"X-M13-Opening":sizing,...extra}});
+      "Content-Length":String(body.length),"X-M13-Opening":"button-bins-v2",...extra}});
+    Object.assign(req,{cf:{country:"MX"}});
     return preview?receiveOpening(req,env,"lab",now):edge.fetch(req,gateway,{});
   },summary:(time=now)=>openingSummary(env,time)};
 }
@@ -32,12 +33,12 @@ test("sizing rollups have no visitor, product, session, time of day or receipt k
   for(let i=0;i<9;i++)assert.equal((await send(packet(),"shop")).headers.has("X-M13-Counted"),false);
   const dayOf=(s,k)=>s.find(r=>r.lane===k&&r.days===1);
   const initial=await summary();
-  assert.deepEqual(dayOf(initial,"shop").buttons,[null,null]);
-  assert.equal(dayOf(initial,"lab").buttons[1].batches,1);
-  assert.equal(dayOf(initial,"qa").buttons[0].batches,1);
-  assert.equal(dayOf(initial,"qa").buttons[1],null);
+  assert.deepEqual(dayOf(initial,"pages").buttons,[null,null]);
+  assert.equal(dayOf(initial,"pageLab").buttons[1].batches,1);
+  assert.equal(dayOf(initial,"pageQA").buttons[0].batches,1);
+  assert.equal(dayOf(initial,"pageQA").buttons[1],null);
   await send(packet(),"shop");
-  const all=await summary(),shop=dayOf(all,"shop");
+  const all=await summary(),shop=dayOf(all,"pages");
   assert.deepEqual(shop.buttons,[{batches:10,unknown:10,small:10,medium:20,large:0,capped:false},null]);
   assert.ok((await renderReport(all).text()).includes("商品按钮触点范围"));
   assert.equal(shop.counts,null);assert.equal(shop.steps,null);
@@ -56,7 +57,7 @@ test("the separate range payload cannot carry free-form fields, identity, pairs 
     [0,0,0,0,0],[2,0,1,2,1],[1,1,1,1],[0,1,"1",1,1],[0,1,1,1,1,[]],null,"[0,1, 1,1,1]"]){
     assert.equal((await send(x)).status,400);
   }
-  assert.equal((await send(packet(),"qa",{"X-M13-Opening":"opt-in-v3"})).status,400);
+  assert.equal((await send(packet(),"qa",{"X-M13-Opening":"page-counts-v1"})).status,400);
   assert.equal(readDelta(packet(),now),null);
   for(const lane of ["shop","lab","qa"])for(const headers of [{Cookie:"blocked"},{DNT:"1"},{"Sec-GPC":"1"},
       {Referer:host},{Origin:"https://example.org"},{"User-Agent":"crawler"},{"Sec-Fetch-Site":"cross-site"},
@@ -66,7 +67,7 @@ test("the separate range payload cannot carry free-form fields, identity, pairs 
   await summary();assert.equal(db.prepare("SELECT count(*) n FROM opening_buttons").first().n,0);
   for(let i=0;i<40;i++)assert.equal((await send()).headers.get("X-M13-Counted"),"1");
   assert.equal((await send()).headers.get("X-M13-Counted"),"0");
-  assert.equal((await summary()).find(r=>r.lane==="qa").buttons[0].batches,40);
+  assert.equal((await summary()).find(r=>r.lane==="pageQA").buttons[0].batches,40);
 });
 function client({axis=0,pointer=true,gpc=false,fail=false}={}){
   const seen=[],storage=new Map(),ui=[],listeners=new Map(),timeouts=new Map(),usages=[];

@@ -299,10 +299,12 @@ function pageScope(req){
 async function openingCounts(req,url,env){
   if(!env.STOREFRONT||!HOSTS.has(url.host)||url.protocol!=="https:"||url.search||req.method!=="POST")return reply(404);
   const h=req.headers,kind=h.get("X-M13-Opening"),mode=pageScope(req);
-  if((kind==="page-counts-v1"&&!mode)||(kind==="button-bins-v2"&&mode!=="page-buttons"))return reply(403);
+  // Only current anonymous deltas cross this boundary. Retired opt-in
+  // formats have no country scope and must not reach the counter service.
+  if(!mode||(kind!=="page-counts-v1"&&!(kind==="button-bins-v2"&&mode==="page-buttons")))return reply(403);
   if(h.get("Origin")!==url.origin||h.get("Sec-Fetch-Site")!=="same-origin"||
     !eligibleOpening(req)||h.has("Cookie")||h.has("Authorization")||h.has("Content-Encoding")||
-    h.has("Referer")||h.get("Content-Type")!=="application/json"||!["opt-in-v3","button-ranges-v1","page-counts-v1","button-bins-v2"].includes(kind))return reply(403);
+    h.has("Referer")||h.get("Content-Type")!=="application/json")return reply(403);
   if(!/^[1-9]\d{0,2}$/.test(h.get("Content-Length")||"")||Number(h.get("Content-Length"))>192)return reply(413);
   try{
     if(!req.body)return reply(400);
@@ -317,7 +319,7 @@ async function openingCounts(req,url,env){
     if(n!==body.length)return reply(400);
     const headers={"X-M13-Shop-Edition":RELEASED_SHOP,"X-M13-Opening":h.get("X-M13-Opening"),
       "Content-Type":"application/json","Content-Length":String(body.byteLength)};
-    if(kind==="page-counts-v1"||kind==="button-bins-v2")headers["X-M13-Count-Scope"]=mode;
+    headers["X-M13-Count-Scope"]=mode;
     const target=new URL(url.pathname,"https://m13-storefront.internal");
     const result=await env.STOREFRONT.fetch(new Request(target,{method:"POST",headers,body,redirect:"manual"}));
     if(url.pathname==="/api/opening-counts-qa"&&result.status===204){

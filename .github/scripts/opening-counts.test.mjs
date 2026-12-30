@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {disposableDB} from "./preview-sqlite.mjs";
-import {openingPage,receiveOpening,readDelta,openingSummary,renderReport,openingCheck,bits as b,fields} from "../../_preview_src/opening-counts.mjs";
+import {openingPage,decodeOpening,readDelta,openingSummary,renderReport,openingCheck,bits as b,fields} from "../../_preview_src/opening-counts.mjs";
 import {recordOpening,openingOptIn} from "../../_preview_src/opening-client.mjs";
 import {withShopPages} from "../../_preview_src/preview-pages.mjs";
 
@@ -70,8 +70,10 @@ test("only explicit QA enrollment in preview, internal edition switch in product
   const env={OPENING_DB:disposableDB()},catalog=[];
   const page=pub=>withShopPages({setup:{canonical:true,publicStore:pub,catalog},client:"api=>({})",styles:""},{},pub);
   const prev=page(false),main=page(true);
-  const build=(q,headers={},view=prev,config=env)=>openingPage(view,new Request((view===main?service:origin)+"/"+q,{headers:{"User-Agent":"Mozilla/5.0",...headers}}),config,view!==main,"/test");
-  const qa="?qa=1&introQA=1",live={"X-M13-Opening":"v1"};
+  const build=(q,headers={},view=prev,config=env)=>openingPage(view,Object.assign(new Request((view===main?service:origin)+"/"+q,{headers:{"User-Agent":"Mozilla/5.0",...headers}}),{cf:{country:"US"}}),config,view!==main,"/test");
+  const qa="?qa=1&introQA=1",live={"X-M13-Opening":"page-buttons"};
+  assert.strictEqual(build("",{"X-M13-Opening":"v1"},main),main);
+  assert.strictEqual(openingPage(prev,new Request(origin+"/"+qa,{headers:{"User-Agent":"Mozilla/5.0"}}),env,true,"/test"),prev);
   for(const suffix of ["","?qa=1","?introQA=1","?qa=0&introQA=1"])assert.strictEqual(build(suffix),prev);
   for(const signal of [{DNT:"1"},{"Sec-GPC":"1"},{"User-Agent":"ExampleBot"}])assert.strictEqual(build(qa,signal),prev);
   assert.strictEqual(build("",{},main),main);
@@ -95,29 +97,29 @@ test("unknown keys, raw payloads, unsupported bins, old packets, cookies, bots a
   for(const invalid of [{v:2},{mask:0},{mask:2**30},{mask:-1},{mask:b.finish5},{mask:b.assembled},
     {mask:b.assembled|b.finish10|b.finish30},{slot:slot-2},{slot:slot+1},{cohort:cohort-1},
     {nonce:"x"},{email:"x"},{url:"/"},{id:123},{contactWidth:6},{pressure:.5}])
-    assert.equal((await receiveOpening(post(body(b.sessions,invalid)),env,"lab",time)).status,400);
+    assert.equal((await decodeOpening(post(body(b.sessions,invalid)),env,"lab",time)).status,400);
   for(const extra of [{"Content-Type":"text/plain"},{"Sec-Fetch-Site":"cross-site"},{Origin:"https://example.org"},
     {Cookie:"dummy"},{Authorization:"test"},{Referer:origin},{DNT:"1"},{"Sec-GPC":"1"},{"Sec-Purpose":"prefetch"},
     {"X-M13-Opening":"v2"},{"User-Agent":"lighthouse"},{"X-M13-QA":"yes"}])
-    assert.equal((await receiveOpening(post(body(),extra),env,"lab",time)).status,403);
-  assert.equal((await receiveOpening(post(body(),{"Content-Length":"193"}),env,"lab",time)).status,413);
-  assert.equal((await receiveOpening(post(body(),{},"lab","?x=1"),env,"lab",time)).status,403);
-  assert.equal((await receiveOpening(post(),env,"shop",time)).status,403);
-  assert.equal((await receiveOpening(post(),{DB:env.OPENING_DB},"lab",time)).status,404);
-  assert.equal((await receiveOpening(post(),{OPENING_DB:{batch(){throw Error()},prepare(){}}},"lab",time)).status,503);
+    assert.equal((await decodeOpening(post(body(),extra),env,"lab",time)).status,403);
+  assert.equal((await decodeOpening(post(body(),{"Content-Length":"193"}),env,"lab",time)).status,413);
+  assert.equal((await decodeOpening(post(body(),{},"lab","?x=1"),env,"lab",time)).status,403);
+  assert.equal((await decodeOpening(post(),env,"shop",time)).status,403);
+  assert.equal((await decodeOpening(post(),{DB:env.OPENING_DB},"lab",time)).status,404);
+  assert.equal((await decodeOpening(post(),{OPENING_DB:{batch(){throw Error()},prepare(){}}},"lab",time)).status,503);
   assert.deepEqual(env.OPENING_DB.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'opening_%'").all().results,[]);
   env.OPENING_DB.close();
 });
 test("D1 transactions deduplicate retries, separate lanes and roll up without a session key",async()=>{
   const db=disposableDB(),env={OPENING_DB:db},packet=body(b.sessions|b.viewed|b.quarter);
-  const receipts=await Promise.all(["lab","lab","lab","qa","shop"].map(lane=>receiveOpening(post(packet,{},lane),env,lane,time)));
+  const receipts=await Promise.all(["lab","lab","lab","qa","shop"].map(lane=>decodeOpening(post(packet,{},lane),env,lane,time)));
   assert.deepEqual(receipts.map(r=>r.status),[204,204,204,204,204]);
   assert.equal(receipts.slice(0,3).filter(r=>r.headers.get("X-M13-Counted")==="1").length,1);
   assert.equal(receipts[4].headers.has("X-M13-Counted"),false);
   let report=await openingSummary(env,time);
   assert.equal(report.find(r=>r.lane==="shop").counts,null);
   for(const row of report.filter(r=>r.lane!=="shop"))assert.equal(row.counts.sessions,1);
-  for(let i=0;i<9;i++)await receiveOpening(post(body(),{},"shop"),env,"shop",time);
+  for(let i=0;i<9;i++)await decodeOpening(post(body(),{},"shop"),env,"shop",time);
   report=await openingSummary(env,time);
   assert.equal(report[0].counts.sessions,10);
   assert.deepEqual(db.prepare("PRAGMA table_info(opening_seen)").all().results.map(r=>r.name),["slot","lane","nonce","stamp"]);
@@ -133,7 +135,7 @@ test("D1 transactions deduplicate retries, separate lanes and roll up without a 
 });
 test("quota, midnight cohort, and independent mobile replay receipts",async()=>{
   const db=disposableDB(),env={OPENING_DB:db};
-  for(let i=0;i<182;i++)await receiveOpening(post(),env,"lab",time);
+  for(let i=0;i<182;i++)await decodeOpening(post(),env,"lab",time);
   const totals=(await openingSummary(env,time)).find(r=>r.lane==="lab");
   assert.equal(totals.counts.sessions,180);assert.ok(totals.capped);
   assert.equal(db.prepare("SELECT count(*) n FROM opening_seen").first().n,180);
@@ -208,7 +210,7 @@ test("v2 deliveries are versioned, ordinary language and viewport buckets are ex
   assert.equal(new Set(products).size,products.length);
   assert.equal(stages.length,30);assert.equal(perProduct.length,16);
   assert.ok(products.every(k=>/^new-[a-z0-9-]+(?:~[a-z0-9]+)?$/.test(k)));
-  const send=async(packet,header=opt)=>(await receiveOpening(post(packet,header),env,"lab",time)).status;
+  const send=async(packet,header=opt)=>(await decodeOpening(post(packet,header),env,"lab",time)).status;
   for(const items of [[[0,1]],[[1,0]],[["1",1]],[[products.length+1,1]],[[1,65536]],[[1,-1]],[[1,"2"]],
     [[1,1],[1,2]],[[2,1],[1,1]],[[1,1,"extra"]],[[1,1],[2,1],[3,1],[4,1],[5,1],[6,1]],{},null]){
     assert.equal(await send({...product(),items}),400);
@@ -229,7 +231,7 @@ test("v2 deliveries are versioned, ordinary language and viewport buckets are ex
 });
 test("hero, shopping and per-option totals share one atomic retry. Empty hero deltas are legal for later actions",async()=>{
   const db=disposableDB(),env={OPENING_DB:db};
-  const send=(p,lane="lab")=>receiveOpening(post(p,opt,lane),env,lane,time);
+  const send=(p,lane="lab")=>decodeOpening(post(p,opt,lane),env,lane,time);
   const first=product(),follow={...product(1,a.addSku|a.lookThenAdd,s.addedItem|s.afterCardAdd),mask:0};
   const seen=[];
   for(const packet of [first,first,follow,follow]){
@@ -259,7 +261,7 @@ test("failed rollup cannot consume an envelope or partly count an action",async(
   const db=disposableDB(),env={OPENING_DB:db};
   await openingSummary(env,time);
   db.prepare("CREATE TRIGGER fixture_fail BEFORE INSERT ON opening_products BEGIN SELECT RAISE(ABORT,'fixture'); END").run();
-  const packet=product(),send=()=>receiveOpening(post(packet,opt),env,"lab",time);
+  const packet=product(),send=()=>decodeOpening(post(packet,opt),env,"lab",time);
   assert.equal((await send()).status,503);
   for(const name of ["seen","daily","funnel","products"])assert.equal(db.prepare("SELECT count(*) n FROM opening_"+name).first().n,0);
   db.prepare("DROP TRIGGER fixture_fail").run();
@@ -358,8 +360,8 @@ test("an isolated self-check cannot affect any reporting lane, even if cleanup f
         "Sec-Fetch-Dest":"empty","X-M13-Counter-Check":"run-v2","Content-Length":"0"}});
     const now=Date.now(),packet={...product(),slot:Math.floor(now/600000),cohort:Math.floor(now/86400000)};
     const lanes=["qa","lab","shop"];
-    for(const lane of lanes)assert.equal((await receiveOpening(post(packet,opt,lane),env,lane,now)).status,204);
-    assert.equal((await receiveOpening(post(packet,opt,"lab"),env,"diagnostic",now)).status,404);
+    for(const lane of lanes)assert.equal((await decodeOpening(post(packet,opt,lane),env,lane,now)).status,204);
+    assert.equal((await decodeOpening(post(packet,opt,"lab"),env,"diagnostic",now)).status,404);
     const snapshot=()=>["opening_seen","opening_daily","opening_funnel","opening_products"].map(k=>db.prepare("SELECT * FROM "+k+" ORDER BY lane").all().results);
     const before=snapshot();
     assert.deepEqual(before.map(rows=>rows.map(x=>x.lane)),Array(4).fill(["lab","qa","shop"]));
