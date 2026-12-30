@@ -297,7 +297,7 @@ export default {
           (req.headers.has("Sec-Fetch-Site")&&req.headers.get("Sec-Fetch-Site")!=="same-origin"))return fail(403);
       if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||""))return fail(415);
       if(!req.body||Number(req.headers.get("Content-Length"))>12288)return fail(413);
-      const headers=new Headers({"X-M13-Shop-Edition":RELEASED_SHOP,"Origin":url.origin,
+      const headers=new Headers({"X-M13-Shop-Edition":RELEASED_SHOP,"X-M13-Component-Guard":"v1","Origin":url.origin,
         "Content-Type":"application/json","Sec-Fetch-Site":"same-origin"});
       return env.STOREFRONT.fetch(new Request("https://m13-storefront.internal/api/selected-bag",
         {method:"POST",headers,body:req.body,duplex:"half",redirect:"manual"}));

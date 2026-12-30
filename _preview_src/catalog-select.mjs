@@ -466,7 +466,14 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
         announce(tr("Opening Shopify…","Abriendo Shopify…"));
         location.assign(url.href);return;
       }
-      if(result.issue==="price")announce(tr("The price changed. Refresh to review your bag.","Cambió el precio. Actualiza la página para revisar tu bolsa."));
+      if(result.issue==="component-limit"){
+        const item=bag[result.row]&&read(bag[result.row]),part=item?.parts[result.slot];
+        const name=part?short(part.model)+" · "+part.color.label:item?.title||tr("This item","Este artículo");
+        announce(name+tr(" — not enough for the whole bag. Reduce the quantity or choose another color.",
+          " — no hay suficientes unidades para toda la bolsa. Reduce la cantidad o elige otro color."));
+      }else if(result.issue==="stock-check")announce(tr("We couldn’t verify availability. Your bag is saved. Try again shortly.",
+        "No pudimos confirmar la disponibilidad. Guardamos tu bolsa. Inténtalo de nuevo en un momento."));
+      else if(result.issue==="price")announce(tr("The price changed. Refresh to review your bag.","Cambió el precio. Actualiza la página para revisar tu bolsa."));
       else if(result.issue==="quantity")announce(tr("Try a smaller quantity.","Prueba con una cantidad menor."));
       else if(["selection","availability"].includes(result.issue))announce(tr("One selection is unavailable. Check the colors or quantities in your bag.","Una selección no está disponible. Revisa los colores o las cantidades en tu bolsa."));
       else throw Error("checkout");

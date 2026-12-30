@@ -743,7 +743,9 @@ async function publicShop(req,env,url){
   if(shelves&&url.pathname==="/api/selected-bag"){
     const origin=req.headers.get("Origin");
     if(!["https://mision13.com","https://www.mision13.com"].includes(origin))return denyReview();
+    const release=req.headers.get("X-M13-Component-Guard")==="v1";
     return configuredCheckout(req,{host:origin,serviceOrigin:publicShopOrigin,markets:MARKETS,
+      ...(release?{stockCaps:env.M13_MANUAL_CAPS}:{previousProxy:true}),bom:key=>debugOps.variants?.[key]?.bom,
       setup:marketReview(false),resolve:resolveCanonicalBag});
   }
   if(orbitShop(req,url)&&["/api/opening-counts","/api/opening-counts-qa"].includes(url.pathname))
@@ -792,11 +794,12 @@ async function publicShop(req,env,url){
     "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+(orbitShop(req,url)?"data: ":"")+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com"+(shelves?" "+shopBase+"/api/2026-10/graphql.json":"")+"; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
-async function reviewRoute(req,url,diagnostic,openingReport=false){
+async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
   if(["/try/preview-order","/try/bag","/try/capsule"].includes(url.pathname))return denyReview();
   if(debugOps&&url.pathname==="/try/selected-bag"){
     return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
+      stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
       setup:marketReview(false),resolve:resolveCanonicalBag});
   }
   if(debugOps&&url.pathname==="/try/debug-auth"){
@@ -2041,7 +2044,7 @@ export default {
       return receivePreviewMetrics(req,env,()=>marketReview(false));
     if(debugOps&&url.origin===reviewHost&&url.pathname==="/try/shopify"&&url.searchParams.has("m13_stats"))
       return previewHandoff(req,url,env,ctx,diagnostic=>reviewRoute(req,url,diagnostic));
-    if(url.pathname.startsWith("/try/"))return reviewRoute(req,url,undefined,!!env.OPENING_DB);
+    if(url.pathname.startsWith("/try/"))return reviewRoute(req,url,undefined,!!env.OPENING_DB,env.M13_MANUAL_CAPS);
     if (url.pathname.startsWith("/api/")) {
       try { return await api(req,env,url); }
       catch { console.warn("API storage unavailable"); return reply(503,{error:"storage_unavailable"}); }

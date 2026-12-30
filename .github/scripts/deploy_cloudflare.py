@@ -544,6 +544,44 @@ def preview_stats_bindings(worker_name):
     return result
 
 
+def component_bindings(worker_name, required=False):
+    """Keep the manual quantity ceiling in a private service binding only."""
+    if worker_name != PREVIEW_WORKER:
+        return []
+    raw = os.environ.get("M13_MANUAL_CAPS", "").strip()
+    if not raw and not required:
+        return []
+    invalid = ValueError("A validated, private component snapshot is required")
+    if not raw or len(raw) > 4500:
+        raise invalid
+    try:
+        cfg = json.loads(raw)
+    except (TypeError, ValueError):
+        raise invalid from None
+    if (type(cfg) is not dict or set(cfg) != {"version", "checkedAt", "items"} or
+            type(cfg["version"]) is not int or cfg["version"] != 1 or
+            not isinstance(cfg["checkedAt"], str) or not isinstance(cfg["items"], list)):
+        raise invalid
+    families = {"base":"red blue green white black yellow", "clone":"white gray black",
+                "aracno":"red blue black", "unidad":"red clear purple",
+                "filo":"redblk whtred whtblu", "stand":"black"}
+    missing = {f"{key}~{color}" for key, colors in families.items() for color in colors.split()}
+    skus = set()
+    for row in cfg["items"]:
+        if not isinstance(row, list) or len(row) != 3:
+            raise invalid
+        key, sku, units = row
+        if (not isinstance(key, str) or key not in missing or not isinstance(sku, str) or
+                not re.fullmatch(r"M13-[A-Z0-9-]{3,48}", sku) or sku in skus or
+                type(units) is not int or not 0 <= units <= 1000000):
+            raise invalid
+        missing.remove(key)
+        skus.add(sku)
+    if missing:
+        raise invalid
+    return [{"type":"secret_text", "name":"M13_MANUAL_CAPS", "text":raw}]
+
+
 def opening_bindings(worker_name):
     """The service handles counts, never bind account storage as the counters database."""
     database = os.environ.get("M13_OPENING_DB_ID", "").strip().lower()
@@ -627,6 +665,7 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
             *metrics,
             *opening,
+            *component_bindings(worker_name),
             *support,
         ],
         "assets": {
@@ -795,6 +834,7 @@ def main():
     if options.check:
         print(f"Preflight passed for {len(brand[1])} brand and {len(preview[1])} preview files. No upload.")
         return
+    component_bindings(PREVIEW_WORKER, required=True)
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     if not token or not account_id:

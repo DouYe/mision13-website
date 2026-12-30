@@ -10,6 +10,29 @@ from unittest.mock import patch
 import deploy_cloudflare as deploy
 
 
+def verify_components():
+    # Namespace fixtures are synthetic, with all on-hand quantities private.
+    rows = [group+"~"+c for group, colors in {
+        "base":"red green blue white black yellow", "clone":"white black gray",
+        "aracno":"red blue black", "filo":"whtred redblk whtblu",
+        "unidad":"clear red purple", "stand":"black"}.items() for c in colors.split()]
+    doc = {"version":1, "checkedAt":"2020-09-01T00:00:00Z",
+           "items":[[k, "M13-DUMMY-"+str(i), i] for i, k in enumerate(rows)]}
+    raw = json.dumps(doc)
+    with patch.dict("os.environ", {"M13_MANUAL_CAPS":raw}, clear=True):
+        assert not deploy.component_bindings(deploy.MAIN_WORKER)
+        assert deploy.component_bindings(deploy.PREVIEW_WORKER, True) == [
+            {"name":"M13_MANUAL_CAPS","type":"secret_text","text":raw}]
+    for bad in ["", "{", "null", raw.replace('"stand~black"','"clone~black"'),
+                raw.replace('"M13-DUMMY-1"', '"M13-DUMMY-0"'), raw.replace(', 1]', ', -1]')]:
+        with patch.dict("os.environ", {"M13_MANUAL_CAPS":bad}, clear=True):
+            try:
+                deploy.component_bindings(deploy.PREVIEW_WORKER, True)
+            except ValueError:
+                continue
+            raise AssertionError("Invalid private limit accepted")
+
+
 def verify_opening(site):
     fake = "00000000-0000-4000-8000-000000000002"
     for invalid in ({"M13_OPENING_DB_ID": deploy.D1_DATABASE_ID}, {"M13_OPENING_DB_ID": "not-an-id"},
@@ -100,6 +123,7 @@ def verify_optional_support(site):
 
 
 def verify():
+    verify_components()
     root = Path(__file__).resolve().parents[2]
     configs = deploy.prepare_sites(root)
     # Static, module and worker-level leaks must all stop a release before upload.

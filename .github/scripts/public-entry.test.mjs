@@ -59,6 +59,7 @@ test("Released configured bags allow only same-origin JSON and strip all authent
       calls++;
       assert.equal(r.url,binding+"/api/selected-bag");
       assert.equal(r.headers.get("Origin"),host);
+      assert.equal(r.headers.get("X-M13-Component-Guard"),"v1");
       assert.equal(r.headers.get("X-M13-Shop-Edition"),"shelves-2");
       assert.equal(r.headers.get("Sec-Fetch-Site"),"same-origin");
       for(const name of ["Cookie","Authorization","X-M13-Account-Origin","X-M13-Country"])assert.equal(r.headers.get(name),null);

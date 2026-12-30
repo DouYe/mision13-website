@@ -23,6 +23,56 @@ export const setMerchant=(kind,id,colors)=>{
 const productId=id=>"gid://shopify/ProductVariant/"+id;
 const lineValue=(lines,key,n)=>lines.set(key,n+(lines.get(key)||0));
 
+// Only the server receives this private snapshot. Limits are the available
+// amounts after reservations, never receipt quantities. They apply to the
+// whole validated cart. Do not serialize the snapshot, counts or BOMs.
+export function readStockCaps(raw){
+  if(typeof raw!=="string"||raw.length>4500)return null;
+  try{
+    const value=JSON.parse(raw);
+    if(value?.version!==1||!only(value,["version","checkedAt","items"])||
+      typeof value.checkedAt!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(value.checkedAt)||
+      !Number.isFinite(Date.parse(value.checkedAt))||new Date(value.checkedAt).toISOString().slice(0,19)!==value.checkedAt.slice(0,19)||
+      Date.parse(value.checkedAt)>Date.now()+60000||!Array.isArray(value.items))return null;
+    const expected=new Set(arrivalCollection(a=>a).flatMap(f=>f.colors.map(c=>f.slug+"~"+c.key)));
+    const keys=new Map(),limits=new Map();
+    for(const row of value.items){
+      if(!Array.isArray(row)||row.length!==3)return null;
+      const [key,sku,n]=row;
+      if(!expected.delete(key)||typeof sku!=="string"||!/^M13-[A-Z0-9-]{3,48}$/.test(sku)||
+        limits.has(sku)||!Number.isSafeInteger(n)||n<0||n>1000000)return null;
+      keys.set(key,sku);limits.set(sku,n);
+    }
+    return expected.size?null:{keys,limits};
+  }catch{return null}
+}
+
+function checkComponents(picks,routed,context){
+  if(!picks.length&&!routed.some(part=>part.mode==="nss_primary"))return;
+  const caps=readStockCaps(context.stockCaps);
+  if(!caps)return {issue:"stock-check"};
+  const used=new Map();
+  // Only count resolved physical BOMs. Assembled and DSers items use
+  // separate inventory even if their display colors are identical.
+  for(const part of routed){
+    if(part.mode!=="nss_primary")continue;
+    const bom=context.bom?.(part.opKey);
+    if(!bom||!Object.keys(bom).length)return {issue:"stock-check"};
+    for(const [sku,q] of Object.entries(bom)){
+      if(!caps.limits.has(sku))continue;
+      if(!Number.isSafeInteger(q)||q<1||!qty(part.qty))return {issue:"stock-check"};
+      lineValue(used,sku,q*part.qty);
+      if(used.get(sku)>caps.limits.get(sku))return {issue:"quantity"};
+    }
+  }
+  for(const {key,n,row,slot} of picks){
+    const sku=caps.keys.get(key);
+    if(!sku)return {issue:"stock-check"};
+    lineValue(used,sku,n);
+    if(used.get(sku)>caps.limits.get(sku))return {issue:"component-limit",row,slot};
+  }
+}
+
 export function buildSelection(input,context){
   const {cc,setup,resolve,now}=context;
   if(!only(input,["currency","lang","lines","selected","gross","basis"])||!["en","es"].includes(input.lang)||
@@ -40,7 +90,7 @@ export function buildSelection(input,context){
     if(!Number.isFinite(price)||price<=0)return null;
     return {regular:guestCampaignRegular(price,dec),rows:rates};
   };
-  const stock=new Map(),plain=[],manual=[];
+  const stock=new Map(),plain=[],manual=[],components=[];
   for(const x of input.lines){
     if(!Array.isArray(x)||x.length!==2||!qty(x[1])||typeof x[0]!=="string"||!/^new-[a-z0-9~-][a-z0-9.~\-]{0,90}$/.test(x[0])||stock.has(x[0]))return;
     stock.set(x[0],x[1]);
@@ -94,6 +144,7 @@ export function buildSelection(input,context){
       }else{
         const f=families.get(slug),finish=f?.colors.find(c=>c.key===code);
         if(!finish)return;
+        components.push({key:slug+"~"+code,n,row:manual.length,slot:i});
         label=finish.label;
         if(set&&set.includes("clone"))key+=" · "+f.name.split(" · ")[0];
         if(!set||slug!=="base")quotes.push(quote(catalog.get("new-"+kits[slug]),code));
@@ -106,9 +157,14 @@ export function buildSelection(input,context){
     gross+=cost.gross*n;
     manual.push({...setMerchant(kind,id,colors),attributes,quantity:n,unit:cost.unit,...(cost.code?{code:cost.code}:{})});
   }
-  if(stock.size&&(![...stock.values()].every(qty)||!accept(resolve([...stock],currency))))return;
+  const bill=stock.size&&[...stock.values()].every(qty)?resolve([...stock],currency):null;
+  if(stock.size&&!accept(bill))return;
   const basis=gross-rates.reduce((s,p)=>s+Math.floor(gross*p.pct/100),0);
   if(input.gross!==gross||input.basis!==basis)return;
+  if(own(context,"stockCaps")){
+    const error=checkComponents(components,bill?.routed||[],context);
+    if(error){context.onStockIssue?.(error);return}
+  }
   return {plain,manual,gross,basis,factor,currency,cc,language:lang.toUpperCase()};
 }
 
@@ -119,7 +175,7 @@ export async function configuredCheckout(req,context){
     new URL(req.url).search||!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||"")||
     (req.headers.has("Sec-Fetch-Site")&&req.headers.get("Sec-Fetch-Site")!=="same-origin"))return reply(403,{issue:"origin"});
   if(!req.body||Number(req.headers.get("Content-Length"))>12288)return reply(413,{issue:"quantity"});
-  let plan;
+  let plan,stockIssue;
   try{
     let n=0;
     const parts=[],reader=req.body.getReader();
@@ -131,8 +187,12 @@ export async function configuredCheckout(req,context){
     }
     const body=JSON.parse(await new Blob(parts).text());
     const cc=[...context.markets].find(([,c])=>c===body?.currency)?.[0];
-    plan=buildSelection(body,{...context,cc,now:Date.now()});
+    const params={...context,cc,now:Date.now(),onStockIssue:e=>{stockIssue=e}};
+    // Keep the previous public release unchanged while the new proxy is staged.
+    if(!context.previousProxy)params.stockCaps=context.stockCaps;
+    plan=buildSelection(body,params);
   }catch{}
+  if(stockIssue)return reply(stockIssue.issue==="stock-check"?503:409,stockIssue);
   if(!plan)return reply(409,{issue:"selection"});
   // This public Storefront query only needs canonical merchandise IDs and
   // prices. The buyer's browser talks to Shopify directly, without a token.

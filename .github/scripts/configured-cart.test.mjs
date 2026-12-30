@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildSelection,createSelection,configuredCheckout,cleanShopLink} from "../../_preview_src/configured-cart.mjs";
+import {buildSelection,createSelection,configuredCheckout,cleanShopLink,readStockCaps} from "../../_preview_src/configured-cart.mjs";
 import {setAmount,figurePlanner,compareFigures,colorPlan} from "../../_preview_src/catalog-select.mjs";
 import {arrivalCollection} from "../../_preview_src/preview-pages.mjs";
 import {guestCampaignRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
@@ -43,7 +43,7 @@ function capture(entries,cc,member=false,active=true,lines=[]){
   assert.equal(plan.basis,b.shippingBasis);
   assert.equal(b.payload.subtotal,b.shippingBasis-(member?Math.floor(b.gross*5/100):0));
   assert.match(p.checkout(b),/data-mix-checkout/);
-  return {b,plan,display:p.read(entries[0]),p};
+  return {b,plan,input,display:p.read(entries[0]),p};
 }
 test("All 19 singles, 2/3, set compositions and regular lines agree in five markets before and after campaign expiry",()=>{
   for(const cc of markets.keys())for(const member of [false,true])for(const active of [true,false]){
@@ -241,4 +241,83 @@ test("The selected-bag adapter passes only server-derived product codes once, an
   assert.deepEqual(await createSelection(plan,send(true),shop),{issue:"price"});
   assert.equal(buildSelection({...body,discountCodes:codes},context),undefined);
   assert.equal(buildSelection({...body,selected:[{...duo,code:codes[0]}]},context),undefined);
+});
+
+// Synthetic quantities only. Real limits and physical identifiers stay out of the repository.
+const keys=families.flatMap(f=>f.colors.map(c=>f.slug+"~"+c.key));
+const caps=(override={})=>JSON.stringify({version:1,checkedAt:"2025-01-01T00:00:00Z",
+  items:keys.map((k,i)=>[k,"M13-TEST-"+i,override[k]??100])});
+const repeated=(kind,color,n=1,id)=>({kind,...(id?{id}:{}),colors:Array(kind==="six"?6:kind==="glow"?3:1).fill(color),n});
+const frozen={...context,setup:{...setup,promoEvents:promoEvents.map(p=>({...p,startUtc:"2001-01-01T00:00:00Z",endUtc:"2099-01-01T00:00:00Z"}))}};
+const checkBag=async(input,stockCaps,extras={})=>{
+  const req=new Request(host+"/try/selected-bag",{method:"POST",body:JSON.stringify(input),
+    headers:{Origin:host,"Content-Type":"application/json","Sec-Fetch-Site":"same-origin"}});
+  const response=await configuredCheckout(req,{...frozen,stockCaps,...extras});
+  assert.equal(response.headers.get("cache-control"),"no-store");
+  return {status:response.status,...await response.json()};
+};
+
+test("Each physical finish has its own private ceiling, including zero, in all five markets",()=>{
+  for(const [i,key] of keys.entries()){
+    const [id,color]=key.split("~"),e=repeated("kit",color,2,id);
+    for(const cc of markets.keys())for(const active of [false,true]){
+      const {input,plan}=capture([e],cc,false,active),cfg={...context,cc,now:active?context.now:Date.parse("2027-01-03T18:51:00Z")};
+      assert.deepEqual(buildSelection(input,{...cfg,stockCaps:caps({[key]:2})}),plan);
+      for(const limit of [0,1])assert.equal(buildSelection(input,{...cfg,stockCaps:caps({[key]:limit})}),undefined);
+      assert.deepEqual(buildSelection(input,{...cfg,stockCaps:caps({[keys[(i+1)%keys.length]]:0})}),plan);
+    }
+  }
+});
+test("Server counts repeated slots, restores and line multipliers across singles, trios, sixes and both boss packs",async()=>{
+  const six=repeated("six","yellow",2),limit=caps({"base~yellow":11});
+  const {input}=capture([six],"US");
+  assert.deepEqual(await checkBag(input,limit),{status:409,issue:"component-limit",row:0,slot:5});
+  const split=capture([{...six,n:1},{...six,n:1}],"US");
+  assert.equal((await checkBag(split.input,limit)).status,409);
+  const entries=[repeated("kit","yellow",1,"base"),{kind:"kit",id:"base",colors:["yellow","red","yellow"],n:2},
+    repeated("glow","yellow"),{kind:"bosses",colors:["whtred","red","purple","gray"],n:1},
+    {kind:"squad",colors:["yellow","blue","yellow","whtred","red","clear","gray"],n:2}];
+  const mix=capture(JSON.parse(JSON.stringify(entries)),"MX",true,true,[["new-squad-base~red",1]]);
+  assert.equal((await checkBag(mix.input,limit)).status,409);
+  const exact=caps({"base~yellow":12,"aracno~red":3,"filo~whtred":3,"clone~gray":3});
+  assert.deepEqual(await checkBag(mix.input,exact),{status:200,plan:mix.plan});
+  for(const key of ["aracno~red","filo~whtred","clone~gray"]){
+    const result=await checkBag(mix.input,caps({[key]:2}));
+    assert.equal(result.status,409);
+    assert.equal(result.row,4);
+    assert.deepEqual(Object.keys(result).sort(),["issue","row","slot","status"]);
+  }
+  const stand=repeated("kit","black",1,"stand");
+  assert.equal((await checkBag(capture([stand,stand],"US").input,caps({"stand~black":1}))).status,409);
+});
+test("Unusable inputs stop warehouse selections before handoff and never expose inventory",async()=>{
+  const {input}=capture([repeated("kit","red",1,"base")],"US");
+  const src=JSON.parse(caps()),dup=structuredClone(src);
+  dup.items[0][1]=dup.items[1][1];
+  for(const raw of [undefined,"",null,"{}",caps({"base~red":-1}),caps({"base~red":"7"}),caps({"base~red":2.1}),
+      JSON.stringify(dup),JSON.stringify({...src,items:src.items.slice(1)}),JSON.stringify({...src,checkedAt:"invalid"}),
+      JSON.stringify({...src,checkedAt:"2026-02-31T12:00:00Z"}),JSON.stringify({...src,checkedAt:"0"})]){
+    assert.equal(readStockCaps(raw),null);
+    assert.deepEqual(await checkBag(input,raw),{status:503,issue:"stock-check"});
+  }
+  assert.equal((await checkBag({...input,stockCaps:caps()},caps())).status,409);
+  assert.equal((await checkBag({...input,selected:[{...input.selected[0],limit:10}]},caps())).status,409);
+  assert.equal((await checkBag(body,undefined)).status,200);
+  const classic=capture([duo,repeated("kit","red",1,"base")],"US");
+  const one=caps({"base~red":1});
+  assert.equal((await checkBag(classic.input,one)).status,200);
+  const nss=lines=>({...resolve(lines),routed:resolve(lines).routed.map(r=>({...r,opKey:r.key,mode:"nss_primary"}))});
+  const shared={resolve:nss,bom:k=>k.endsWith("red")?{"M13-TEST-0":1}:{"M13-TEST-1":1}};
+  assert.equal((await checkBag(classic.input,one,shared)).status,409);
+  assert.equal((await checkBag(classic.input,caps({"base~red":2}),shared)).status,200);
+});
+
+test("An offer routed to physical stock checks the same ceiling even without a custom line",async()=>{
+  const shared={resolve:lines=>({...resolve(lines),routed:resolve(lines).routed.map(r=>({...r,opKey:r.key,mode:"nss_primary"}))}),
+    bom:()=>({"M13-TEST-0":1})};
+  const two=caps({"base~red":2}),one=caps({"base~red":1});
+  assert.equal((await checkBag(body,two,shared)).status,200);
+  assert.deepEqual(await checkBag(body,one,shared),{status:409,issue:"quantity"});
+  assert.deepEqual(await checkBag(body,two,{...shared,bom:()=>null}),{status:503,issue:"stock-check"});
+  assert.equal((await checkBag(body,two,{...shared,bom:()=>({"M13-OTHER":1})})).status,200);
 });

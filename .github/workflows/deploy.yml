@@ -33,6 +33,11 @@ jobs:
           LAUNCH_SHEETS_AUTH: ${{ secrets.LAUNCH_SHEETS_AUTH }}
         run: node .github/scripts/check_sheet.mjs
 
+      - name: Validate the private checkout limits
+        env:
+          M13_MANUAL_CAPS: ${{ secrets.M13_MANUAL_CAPS }}
+        run: node .github/scripts/check-stock.mjs
+
       - name: Deploy the static sites and their Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -46,6 +51,7 @@ jobs:
           DROP01_CAPSULE_REVIEW: ${{ secrets.DROP01_CAPSULE_REVIEW }}
           DROP01_EXTRA_MAPPINGS: ${{ secrets.DROP01_EXTRA_MAPPINGS }}
           DROP01_DEBUG_OPS: ${{ secrets.DROP01_DEBUG_OPS }}
+          M13_MANUAL_CAPS: ${{ secrets.M13_MANUAL_CAPS }}
           M13_OPENING_DB_ID: ${{ vars.M13_OPENING_DB_ID }}
           DROP01_DEBUG_HASH: ${{ secrets.DROP01_DEBUG_HASH }}
         run: python3 .github/scripts/deploy_cloudflare.py
