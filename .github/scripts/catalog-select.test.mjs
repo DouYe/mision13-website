@@ -129,6 +129,9 @@ test("Customizable sets, pricing and bag stay in the preview with no payment han
   assert.match(preview.client,/bill\.combo\?planner.checkout\(\):core.shopLink\(bill\)/);
   assert.match(preview.adaptCatalog(start),/restore\(state.configured\)/);
   assert.match(preview.adaptCatalog(start),/planner\?\.combine\(bill\)/);
+  const summary=script=>script.slice(script.indexOf("function summary(){"),script.indexOf("const testNote=",script.indexOf("function summary(){")));
+  assert.equal(summary(preview.adaptCatalog(start)),summary(live.adaptCatalog(start)));
+  assert.equal(preview.adaptCatalog(start).match(/displayBill\(\)/g).length,3);
   assert.match(preview.styles,/data-arrival=base[^\n]+\.arrival-image/);
   assert.match(preview.styles,/\.mix-n7 button:nth-child\(4\)\{grid-column:1\/span 2/);
   assert.match(preview.client,/planner\.arrival\(modal,slug,selection\(p\).key\)/);
