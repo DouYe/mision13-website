@@ -3,6 +3,7 @@ import {account} from "./account.mjs";
 import {privateDemo} from "./private-demo.mjs";
 // The main site keeps hearts in the browser. Only the preview host accepts wishlist votes.
 const PREVIEW = false;
+const RELEASED_SHOP = "shelves-2";
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
 const EVENTS = new Set("page_view click_youtube click_tiktok click_instagram click_episode select_squad switch_language open_faq click_email".split(" "));
@@ -287,12 +288,26 @@ export default {
       for(const key of ["Origin","Cookie","Sec-Fetch-Site","Sec-Fetch-Dest","X-M13-Account","Content-Type","Content-Length"])if(req.headers.has(key))headers.set(key,req.headers.get(key));
       return env.STOREFRONT.fetch(new Request(target,{method:req.method,headers,body:["GET","HEAD"].includes(req.method)?null:req.body,redirect:"manual"}));
     }
+    // Send only a same-origin bag to the service. No account tokens, cookies,
+    // client-supplied routing headers or buyer details enter this path.
+    if(env.STOREFRONT&&HOSTS.has(url.host)&&url.pathname==="/api/selected-bag"){
+      const fail=status=>new Response(null,{status,headers:{"Cache-Control":"no-store"}});
+      if(req.method!=="POST")return fail(405);
+      if(url.search||url.protocol!=="https:"||req.headers.get("Origin")!==url.origin||
+          (req.headers.has("Sec-Fetch-Site")&&req.headers.get("Sec-Fetch-Site")!=="same-origin"))return fail(403);
+      if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||""))return fail(415);
+      if(!req.body||Number(req.headers.get("Content-Length"))>12288)return fail(413);
+      const headers=new Headers({"X-M13-Shop-Edition":RELEASED_SHOP,"Origin":url.origin,
+        "Content-Type":"application/json","Sec-Fetch-Site":"same-origin"});
+      return env.STOREFRONT.fetch(new Request("https://m13-storefront.internal/api/selected-bag",
+        {method:"POST",headers,body:req.body,duplex:"half",redirect:"manual"}));
+    }
     if(env.STOREFRONT&&HOSTS.has(url.host)&&(["/","/index.html","/catalog/","/try/shopify"].includes(url.pathname)||url.pathname.startsWith("/shop-assets/"))){
       const p=url.pathname.startsWith("/shop-assets/")?url.pathname.replace("/shop-assets/","/assets/"):url.pathname==="/catalog/"?"/":url.pathname;
       const target=new URL(p+url.search,"https://m13-storefront.internal");
       // Select the released shop on the service binding only. The browser
       // cannot request another edition, preview identity or unpublished pages.
-      const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req),"X-M13-Shop-Edition":"orbit-1"});
+      const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req),"X-M13-Shop-Edition":RELEASED_SHOP});
       const r=await env.STOREFRONT.fetch(new Request(target,{method:req.method,headers,redirect:"manual"}));
       if(["/","/index.html","/catalog/"].includes(url.pathname)&&req.method==="GET"&&r.headers.get("Content-Type")?.includes("text/html")){
         return new Response((await r.text()).replaceAll("/assets/","/shop-assets/"),{status:r.status,headers:r.headers});

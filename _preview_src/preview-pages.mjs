@@ -3,7 +3,7 @@
 import {galleryRequest,galleryView} from "./catalog-gallery.mjs";
 import {designRequest,layoutComparison,cardGridStyle} from "./catalog-study.mjs";
 import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,colorPlan,compareFigures,setAmount,storefrontAdapter} from "./catalog-select.mjs";
-import {pageStyle,studioStyle} from "./preview-style.mjs";
+import {pageStyle,studioStyle,arrivalStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
 import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
 import {clipLesson,clipIntake} from "./shop-clips-ui.mjs";
@@ -775,8 +775,7 @@ function previewCatalog(start){
     .replace('const id=normalizeId(legacy),p=byId.get(id);','const id=normalizeId(legacy),p=id==="new-mech-stand"&&!ext?.isDebug?.()?null:byId.get(id);');
 }
 
-// The storefronts share a renderer. Keep even the existing public page
-// source unchanged until the catalog is ready for a separate migration.
+// Use the same scroll, card and checkout controls in both released shelves and preview.
 function previewShelves(classic,cards){
   const mount="presentFirst(cards,browsing);";
   return selectionShelves(String(shopPages)
@@ -813,28 +812,30 @@ export function guardBagPress(button,dialog){
   });
 }
 
-export function withShopPages(overlay,features={},publicPages=false,request=null) {
+export function withShopPages(overlay,features={},publicPages=false,request=null,shelves=false) {
   if (!overlay?.setup?.canonical || !!overlay.setup.publicStore!==publicPages) return overlay;
   // Serialize only trusted functions selected on the server. An empty public
   // feature set cannot be extended by visiting an unfinished page directly.
   const shared=`contactEditor:(${contactEditor}),clipLesson:(${clipLesson})`;
   const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
-  const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:opts.planner.collection,quoteArrival:(slug,key)=>(${arrivalQuote})(api,slug,key),arrivalTimer:iso=>(${saleTime})(iso,Date.now())})`;
+  const selected=!publicPages||shelves;
+  const development=publicPages?"null":`(${developmentSections})`;
+  const extensions=!selected?"null":`opts=>(${studioSections})({...opts,collection:opts.planner.collection,quoteArrival:(slug,key)=>(${arrivalQuote})(api,slug,key),arrivalTimer:iso=>(${saleTime})(iso,Date.now())},${development})`;
   const mode=publicPages||overlay.setup.owner?null:designRequest(request);
   const gallery=publicPages?null:galleryRequest(request);
   const classic=!!gallery||!!mode&&mode.arm!=="B";
-  const cards=!publicPages&&!gallery&&!mode?.trial;
+  const cards=selected&&!gallery&&!mode?.trial;
   const effects=classic?"()=>null":`opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})})`;
-  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));(${guardBagPress})(api.$("#bag"),api.dialog);return (${publicPages?shopPages:previewShelves(classic,cards)})(api,base,${effects},tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
+  const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));(${guardBagPress})(api.$("#bag"),api.dialog);return (${selected?previewShelves(classic,cards):shopPages})(api,base,${effects},tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
   if(publicPages)delete setup.services;
   else if(Object.keys(features).length)setup.services=features;
   const sceneStyle=classic?motionStyle.split("\n").filter(s=>!s.includes("#opening-")&&!s.includes("data:image/")).join("\n"):motionStyle;
-  const styles=overlay.styles+sceneStyle+pageStyle+(publicPages?"":studioStyle+selectionStyle+(cards&&!classic?cardGridStyle:""));
-  const view=withShopHelp({...overlay,client,publicPages,adaptCatalog:publicPages?adaptCatalog:previewCatalog,styles,setup});
+  const styles=overlay.styles+sceneStyle+pageStyle+(selected?(publicPages?arrivalStyle:studioStyle)+selectionStyle+(cards&&!classic?cardGridStyle:""):"");
+  const view=withShopHelp({...overlay,client,publicPages,adaptCatalog:selected?previewCatalog:adaptCatalog,styles,setup});
   const result=gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
-  return publicPages?result:{...result,client:result.client.replaceAll("Base 13","Dummy 13")};
+  return !selected?result:{...result,client:result.client.replaceAll("Base 13","Dummy 13")};
 }
 
 // The incoming kits have their own presentation and no commerce key.
@@ -860,7 +861,7 @@ export function arrivalQuote(api,slug,key){
 }
 
 // An editorial collection, intentionally separate from purchase IDs, stock,
-// checkout and saved items. Only the preview controller serializes it.
+// checkout and saved items. The bag validates each selection before checkout.
 export function arrivalCollection(tr){
   const palette={
     red:tr("Red","Rojo"),blue:tr("Blue","Azul"),green:tr("Green","Verde"),
@@ -897,7 +898,7 @@ export function arrivalCollection(tr){
 
 // This entire module stays out of the public controller, including in the
 // footer, direct routes, account and clip challenge links.
-function studioSections({planner,tr,content,services,link,escape,lead,external,collection,quoteArrival,arrivalTimer}){
+function studioSections({planner,tr,content,services,link,escape,lead,external,collection,quoteArrival,arrivalTimer},development){
   const arrivalTitle=()=>tr("New arrivals","Novedades");
   const groupName=key=>key==="gear"?tr("Accessories","Accesorios"):key==="figures"?tr("Figures","Figuras"):tr("All","Todo");
   const choices=new Map(),pendingPhotos=new Map();
@@ -1140,6 +1141,14 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
   }
   home.addEventListener("click",selectKit);
   content.addEventListener("click",selectKit);
+  const paths={arrivals:"M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"};
+  if(development)return development({tr,content,services,link,escape,lead,external,paths,arrivalTitle,arrivals,merchandise,refreshArrivalPrices});
+  return {paths,badge:()=>"",merchandise,refreshArrivalPrices,
+    names:()=>({arrivals:arrivalTitle()}),menu:["arrivals","fan-clips"],renderers:{arrivals}};
+}
+
+// Kept out of the public script entirely, even on an old preview deep link.
+function developmentSections({tr,content,services,link,escape,lead,external,paths:basePaths,arrivalTitle,arrivals,merchandise,refreshArrivalPrices}){
   function game() {
     const screens=[
       ["game-action",tr("Dodge the lasers","Esquiva los láseres"),tr("Red dodges enemy fire on the desk","Rojo esquiva disparos sobre el escritorio")],
@@ -1185,7 +1194,7 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     }
   });
   const paths={
-    arrivals:"M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z",
+    ...basePaths,
     game:"M7 6h10c3 0 4 5 5 10 0 3-3 4-5 1l-2-2H9l-2 2c-2 3-5 2-5-1 1-5 2-10 5-10ZM6 11h4m-2-2v4m7-1h.1M18 10h.1",
     "free-figures":"M3 8h18v4H3zM5 12v9h14v-9m-7-4v13m0-13C2 8 5-2 10 4l2 4c10 0 7-10 2-4z",
   };

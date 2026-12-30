@@ -1,4 +1,4 @@
-// Preview only. The approved storefront renderer and its commercial data are
+// The approved storefront renderer and its commercial data are
 // shared with the live edition. Adapt trusted functions, never product text
 // from a URL. A missing anchor must leave the existing controller usable.
 function replaceOnce(start,parts){
@@ -381,7 +381,8 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       const request=snapshot(api.currentBill());
       const controller=new AbortController();
       timer=setTimeout(()=>controller.abort(),22000);
-      const response=await fetch(location.pathname.replace(/\/$/,"")+"/try/selected-bag",{
+      const path=api.setup.publicStore?"/api/selected-bag":location.pathname.replace(/\/$/,"")+"/try/selected-bag";
+      const response=await fetch(path,{
         method:"POST",mode:"same-origin",referrerPolicy:"origin",credentials:"omit",redirect:"error",headers:{"Content-Type":"application/json"},
         body:request,signal:controller.signal
       });

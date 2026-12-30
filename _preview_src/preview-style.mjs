@@ -630,7 +630,7 @@ body[data-page] #panel .member-panel .fine a{display:inline-flex;align-items:cen
 `;
 
 // Unreleased pages are not included in the customer stylesheet.
-export const studioStyle=`
+const developmentStyle=`
 .studio-mark{display:inline-block;margin-inline-start:2px;font:800 .95em/1 system-ui;color:var(--hot);vertical-align:super}
 .game-stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,94px);align-items:start}
 .game-stage{align-items:center;grid-template-columns:minmax(0,1.18fr) minmax(240px,.82fr);max-width:1020px;margin:auto}
@@ -702,7 +702,8 @@ export const studioStyle=`
   .game-scenes button{transition:background .16s,border-color .16s}
 }
 
-/* Collection browsing has no product form, stock counter or payment actions. */
+`;
+export const arrivalStyle=`
 body[data-page] #top-nav #catalog-links .arrival-link{color:var(--hot);font-weight:750}
 .arrival-bottom a,.arrival-more{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:740}
 .arrival-more svg,.arrival-bottom svg{color:var(--hot);flex:none}
@@ -812,3 +813,5 @@ html:has(.arrival-view[open]){overflow:hidden}
   .arrival-tile>button:hover img:not([src*="/arrival-"]){transform:scale(1.035)}
 }
 `;
+
+export const studioStyle=developmentStyle+arrivalStyle;

@@ -1,4 +1,4 @@
-// Preview-only. New configurations are distinct, manually packed Shopify
+// Custom configurations are distinct, manually packed Shopify
 // products. Resolve merchandise from Shopify. No Admin token or order writes.
 import {arrivalCollection} from "./preview-pages.mjs";
 import {guestCampaignRegular} from "./first-drop.mjs";
@@ -114,7 +114,7 @@ export function buildSelection(input,context){
 export const {createSelection,cleanShopLink}=storefrontAdapter();
 export async function configuredCheckout(req,context){
   const reply=(status,data)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});
-  if(req.method!=="POST"||req.headers.get("Origin")!==context.host||new URL(req.url).origin!==context.host||
+  if(req.method!=="POST"||req.headers.get("Origin")!==context.host||new URL(req.url).origin!==(context.serviceOrigin||context.host)||
     new URL(req.url).search||!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||"")||
     (req.headers.has("Sec-Fetch-Site")&&req.headers.get("Sec-Fetch-Site")!=="same-origin"))return reply(403,{issue:"origin"});
   if(!req.body||Number(req.headers.get("Content-Length"))>12288)return reply(413,{issue:"quantity"});

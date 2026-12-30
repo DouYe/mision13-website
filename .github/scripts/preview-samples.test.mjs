@@ -1868,3 +1868,47 @@ test("The released asset proxy allows assembly media but rejects games, card fro
   }
   assert.equal(calls,18);
 });
+
+test("Released shelves include the complete customer catalog without private pages, QA tools or extra native stock",async()=>{
+  const released={"X-M13-Shop-Edition":"shelves-2"};
+  for(const q of ["?lang=en&currency=USD","?lang=es&currency=MXN&design=A&page=game&version=combined"]){
+    const previous=unpack(await (await storefront("/"+q,edition)).text());
+    const r=await storefront("/"+q,released);
+    assert.equal(r.status,200);
+    const doc=await r.text(),d=unpack(doc);
+    assert.ok(d.setup.publicStore&&!d.setup.debugAvailable&&!d.setup.owner&&!d.setup.services);
+    assert.deepEqual(d.setup.catalog.filter(p=>p.limit>0||p.id===d.setup.baseId)
+      .map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)})),previous.setup.catalog);
+    for(const key of ["baseFormats","rates","promoEvents","memberRule"])assert.deepEqual(d.setup[key],previous.setup[key]);
+    for(const id of ["squad-base","clone-8","spider-mech","filo-oscuro","dummy-9","action-stand-13"])
+      assert.ok(d.setup.catalog.some(p=>p.id==="new-"+id));
+    for(const feature of ["function firstLook(","function arrivalCollection(","function figurePlanner(","function roster(",
+        "function storefrontAdapter(","/api/selected-bag","function storeTools(","CC BY 4.0","Boss Squad","Surprise Six","Glow Trio","Boss Collection"])
+      assert.ok(doc.includes(feature),feature);
+    assert.ok(!/free-figures|function game\(|developmentSections|studio-mark|game-action\.png|game-reward|account-codes|function layoutLab\(|name="robots" content="noindex/.test(doc));
+    const csp=r.headers.get("content-security-policy");
+    assert.ok(csp.includes("https://nmx7ht-xp.myshopify.com/api/2026-10/graphql.json;"));
+    assert.ok(csp.includes("form-action 'none'"));
+    for(const block of doc.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
+  }
+});
+test("Released bag validates selections on the bound service and rejects unknown configurations",async()=>{
+  const headers={"X-M13-Shop-Edition":"shelves-2","Content-Type":"application/json",Origin:"https://mision13.com"};
+  const send=(data,h={})=>storefront("/api/selected-bag",{...headers,...h},{method:"POST",body:JSON.stringify(data)});
+  const setup=unpack(await(await storefront("/?lang=en&currency=USD",headers)).text()).setup;
+  const price=setup.catalog.find(p=>p.id==="new-action-stand-13").prices[0];
+  const gross=Math.round(guestCampaignRegular(price,2)*100);
+  const basis=gross-setup.promoEvents.filter(p=>Date.parse(p.startUtc)<=Date.now()&&Date.parse(p.endUtc)>Date.now())
+    .reduce((sum,p)=>sum+Math.floor(gross*p.pct/100),0);
+  const selected=[{kind:"kit",id:"stand",colors:["black"],n:1}],bag={selected,lines:[],lang:"en",currency:"USD",gross,basis};
+  const valid=await send(bag);
+  assert.equal(valid.status,200);
+  assert.equal(valid.headers.get("Cache-Control"),"no-store");
+  const {plan}=await valid.json();
+  assert.equal(plan.manual[0].sku,"M13-PICK-KIT-STAND-BLACK");
+  assert.equal(plan.basis,basis);
+  assert.equal((await send({...bag,basis:0})).status,409);
+  assert.equal((await send({...bag,email:"invalid"})).status,409);
+  assert.notEqual((await send(bag,{Origin:"https://preview.mision13.com"})).status,200);
+  assert.notEqual((await send(bag,edition)).status,200);
+});

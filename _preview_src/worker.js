@@ -731,11 +731,21 @@ export function retailBag(lines,currency,formats=null){
 }
 // Only the bound storefront proxy chooses the release. URL parameters, cookies
 // and client-supplied headers never grant access to the preview environment.
+function shelfShop(req,url){
+  return url.origin===publicShopOrigin&&req.headers.get("X-M13-Shop-Edition")==="shelves-2";
+}
 function orbitShop(req,url){
-  return url.origin===publicShopOrigin&&req.headers.get("X-M13-Shop-Edition")==="orbit-1";
+  return shelfShop(req,url)||(url.origin===publicShopOrigin&&req.headers.get("X-M13-Shop-Edition")==="orbit-1");
 }
 async function publicShop(req,env,url){
   if(!debugOps)return new Response("Shop temporarily unavailable",{status:503});
+  const shelves=shelfShop(req,url);
+  if(shelves&&url.pathname==="/api/selected-bag"){
+    const origin=req.headers.get("Origin");
+    if(!["https://mision13.com","https://www.mision13.com"].includes(origin))return denyReview();
+    return configuredCheckout(req,{host:origin,serviceOrigin:publicShopOrigin,markets:MARKETS,
+      setup:marketReview(false),resolve:resolveCanonicalBag});
+  }
   if(orbitShop(req,url)&&["/api/opening-counts","/api/opening-counts-qa"].includes(url.pathname))
     return receiveOpening(req,env,url.pathname.endsWith("-qa")?"qa":"shop");
   const member=/^\/api\/member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
@@ -766,16 +776,20 @@ async function publicShop(req,env,url){
   if(!["/","/index.html"].includes(url.pathname))return denyReview();
   const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   const setup={...marketReview(false),publicStore:true,previewMember:true,debugAvailable:false,owner:false};
-  setup.catalog=setup.catalog.filter(p=>p.limit>0||p.id===setup.baseId).map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)}));
+  // Manual kits use the same market quotes as the matching family. Keep
+  // these choices available for pricing without granting native stock.
+  const kits=new Set(shelves?["new-squad-base","new-clone-8","new-filo-oscuro","new-spider-mech","new-dummy-9","new-action-stand-13"]:[]);
+  setup.catalog=setup.catalog.filter(p=>p.limit>0||p.id===setup.baseId||kits.has(p.id))
+    .map(p=>({...p,choices:p.choices.filter(c=>c.limit>0||kits.has(p.id))}));
   const geo=req.headers.get("X-M13-Country")||"XX";
   url.searchParams.delete("version");
   const overlay={setup,client:canonicalUI,styles:sampleStyles};
-  const pages=orbitShop(req,url)?withShopPages(overlay,{},true):withShopHelp(overlay);
+  const pages=orbitShop(req,url)?withShopPages(overlay,{},true,null,shelves):withShopHelp(overlay);
   const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,orbitShop(req,url)?openingPage(pages,req,env):pages);
   return new Response(html,{headers:{
     "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"strict-origin","X-Content-Type-Options":"nosniff",
     "X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin-allow-popups","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
-    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+(orbitShop(req,url)?"data: ":"")+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; style-src 'self' 'unsafe-inline'; img-src 'self' "+(orbitShop(req,url)?"data: ":"")+shopBase+"/cdn/shop/files/; font-src 'self'; connect-src 'self' https://cloudflareinsights.com"+(shelves?" "+shopBase+"/api/2026-10/graphql.json":"")+"; frame-src 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
   }});
 }
 async function reviewRoute(req,url,diagnostic,openingReport=false){
