@@ -128,12 +128,32 @@ export function colorPlan(families,previous){
   return {current,read,choose,models,sizes,resize(n){if(sizes.includes(n))current.count=n}};
 }
 
-// Store only selected options and quantities. Quotes are recalculated for the
-// current market, customer and promotions. No configured item can be serialized
-// into a Shopify checkout until the matching products and offers exist there.
-export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
+// All amounts below are integer minor units. Shopify applies order offers on
+// the whole set, then grants eligible accounts the existing member reduction.
+export function setAmount(list,extras,dec){
+  if(!list.length||![0,2].includes(dec))return null;
+  const k=10**dec,units=x=>Math.round(x*k);
+  const first=list[0],regular=list.reduce((s,x)=>s+units(x.regular),0);
+  const rates=(first.rows||[]).map(r=>r.pct);
+  const saved=(x,p)=>Math.floor(x*p/100);
+  const net=x=>x-rates.reduce((s,p)=>s+saved(x,p),0);
+  if(!Number.isSafeInteger(regular)||regular<1||rates.some(p=>!Number.isInteger(p)||p<0||p>50))return null;
+  let gross=regular;
+  if(extras){
+    const target=net(units(first.regular))+list.slice(1).reduce((s,x)=>s+Math.ceil(units(x.regular)/2),0);
+    const factor=100-rates.reduce((s,p)=>s+p,0);
+    if(factor<50)return null;
+    const top=Math.round(target*100/factor);
+    gross=0;
+    for(let x=top;x>=top-8;x--)if(net(x)===target){gross=x;break}
+    if(gross<1||gross>regular)return null;
+  }
+  const basis=net(gross),member=first.emailApplied===true;
+  return {regular,gross,basis,total:basis-(member?saved(gross,5):0),rates,member};
+}
+export function figurePlanner(api,escape,collection,colorPlan,compareFigures,priceSet){
   const {tr}=api;
-  const products={base:"new-squad-base",clone:"new-clone-8",filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9"};
+  const products={base:"new-squad-base",stand:"new-action-stand-13",clone:"new-clone-8",filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9"};
   const bosses=["filo","aracno","unidad","clone"],trio=["base","base","base"];
   const sets={
     glow:{name:()=>tr("Glow Trio","Trío Glow"),models:trio,pack:"3",desc:()=>tr("3 Dummy 13 figures","3 figuras Dummy 13")},
@@ -145,7 +165,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
   const figures=n=>n+" "+(n===1?tr("figure","figura"):tr("figures","figuras"));
   const find=id=>api.byId.get(id)||api.setup.catalog.find(p=>p.id===id);
   const short=m=>m.name.split(" · ")[0].replace("Aracno Spider-Mech","Aracno");
-  const family=slug=>collection(tr).find(m=>m.slug===slug&&m.category==="figures");
+  const family=slug=>collection(tr).find(m=>m.slug===slug);
   const model=p=>({slug:p.id,name:p.title[api.lang()],colors:p.choices.length?
     p.choices.filter(v=>v.code!=="rig"&&api.lineLimit(p,v.code)>0).map(v=>({key:v.code,image:v.photo||p.photo,label:v.label[api.lang()]})):
     [{key:"",image:p.photo,label:""}]});
@@ -169,6 +189,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
     }else{
       if(colors.length>3||typeof id!=="string")return;
       const item=kind==="kit"&&Object.hasOwn(products,id)?family(id):null;
+      if(item?.slug==="stand"&&colors.length!==1)return;
       const p=kind==="offer"?api.byId.get(id):null;
       if(!item&&(!p||colors.length<2||!["figures","anime"].includes(p.type)||p.formatChoice||p.id==="new-mech-stand"))return;
       list=Array(colors.length).fill(item||model(p));title=list[0].name;
@@ -176,7 +197,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
     const parts=list.map((m,i)=>({model:m,color:m?.colors.find(c=>c.key===colors[i])}));
     if(parts.some(part=>!part.color))return;
     const k=scale(),units=x=>Math.round(k*x);
-    const qAt=i=>api.quoteItem(find(kind==="offer"?id:products[list[i].slug]),colors[i]||undefined);
+    const qAt=i=>api.quoteItem(find(kind==="offer"?id:products[list[i].slug]),list[i].slug==="stand"?undefined:colors[i]||undefined);
     const quotes=[];
     if(set?.pack)quotes.push(api.quoteItem(find("new-multicolor"),set.pack));
     for(let i=0;i<parts.length;i++){
@@ -185,8 +206,12 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
       if(!set&&i>0){
         const offer=compareFigures(q,colors.length,api.setup.rates[api.currency()][2]);
         if(!offer)return;
-        quotes.push({regular:q.regular,finalPrice:offer.next});
+        quotes.push({...q,finalPrice:offer.next,emailOff:0});
       }else quotes.push(q);
+    }
+    if(priceSet&&Array.isArray(quotes[0]?.rows)){
+      const amounts=priceSet(quotes,!set&&parts.length>1,api.setup.rates[api.currency()][2]);
+      return amounts?{title,parts,...amounts,quotes,n}:undefined;
     }
     const sum=key=>quotes.reduce((s,q)=>s+units(q?.[key]??0),0);
     const regular=sum("regular"),total=sum("finalPrice"),basis=total+sum("emailOff");
@@ -230,7 +255,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
     if(!bag.length)return bill;
     const [fee,threshold]=api.setup.rates[api.currency()],k=scale();
     const payload={...bill.payload,lines:[...bill.payload.lines]};
-    let shippingBasis=bill.shippingBasis;
+    let shippingBasis=bill.shippingBasis,gross=payload.regularSub,rates=null,member=false;
     for(const [i,entry] of bag.entries()){
       const item=read(entry);
       if(!item)continue;
@@ -238,6 +263,11 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
       payload.subtotal+=item.total*item.n;
       payload.regularSub+=item.regular*item.n;
       shippingBasis+=item.basis*item.n;
+      if(item.rates){gross+=item.gross*item.n;rates=item.rates;member=item.member}
+    }
+    if(rates){
+      shippingBasis=gross-rates.reduce((s,p)=>s+Math.floor(gross*p/100),0);
+      payload.subtotal=shippingBasis-(member?Math.floor(gross*5/100):0);
     }
     payload.shipping=shippingBasis>=Math.round(threshold*k)?0:Math.round(fee*k);
     payload.total=payload.subtotal+payload.shipping;
@@ -247,7 +277,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
       line(tr("You save","Tu ahorro"),"−"+price(payload.regularSub-payload.subtotal),"positive"):"")+
       line("Subtotal",price(payload.subtotal))+line(tr("Shipping","Envío"),payload.shipping?price(payload.shipping):tr("Free","Gratis"),"shipping-bill")+
       line("Total · "+api.currency(),price(payload.total),"grand")+"</div>";
-    return {...bill,combo:true,payload,shippingBasis,totals};
+    return {...bill,combo:true,payload,shippingBasis,totals,gross};
   }
   function row(i){
     const entry=bag[i],item=read(entry);
@@ -255,7 +285,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
     const {parts,n,title,total}=item,withNames=Object.hasOwn(sets,entry.kind)&&sets[entry.kind].models.includes("clone");
     const labels=parts.map(({color,model})=>(withNames?short(model)+" ":"")+color.label).filter(Boolean);
     const step=(value,label,text,off=false)=>`<button type="button" data-mix-line="${i}" data-step="${value}" aria-label="${label} · ${escape(title)}" ${off?"disabled":""}>${text}</button>`;
-    return `<div class="item mix-line"><div class="thumb"><img src="${escape(parts[0].color.image)}" alt=""></div><div><strong>${escape(title)}</strong><div class="variant">${figures(parts.length)}${labels.length?" · "+escape(labels.join(" / ")):""}</div>
+    return `<div class="item mix-line"><div class="thumb"><img src="${escape(parts[0].color.image)}" alt=""></div><div><strong>${escape(title)}</strong><div class="variant">${entry.id==="stand"?tr("1 stand","1 soporte"):figures(parts.length)}${labels.length?" · "+escape(labels.join(" / ")):""}</div>
       <div class="qty">${step(-1,tr("Remove one","Quitar uno"),"−")}${n}${step(1,tr("Add one","Agregar uno"),"+",n>=9||!fits({...entry,n:1}))}</div>
       ${step(0,tr("Remove","Quitar"),tr("Remove","Quitar"))}</div><b>${price(total*n)}</b></div>`;
   }
@@ -270,9 +300,51 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
     if(button.closest("dialog"))api.reviewBag();else api.refreshBag();
   }
   if(typeof document!=="undefined")document.addEventListener("click",events,true);
-  function checkout(){
-    return '<p role="status" class="cart-fine mix-wait">'+tr("Checkout is unavailable for this combination.","El pago no está disponible para esta combinación.")+"</p>";
+  let busy=false;
+  const snapshot=bill=>JSON.stringify({lines:bill.payload.lines.filter(([id])=>!id.startsWith("@")),
+    selected:bag.map(({kind,id,colors,n})=>({kind,id,colors,n})),gross:bill.gross,basis:bill.shippingBasis,lang:api.lang(),currency:api.currency()});
+  function checkout(bill){
+    if(!bill?.combo||!bag.length)return "";
+    return '<button type="button" class="cta wide shop-checkout" data-mix-checkout data-checkout>'+
+      tr("Checkout with Shopify","Pagar con Shopify")+' <span aria-hidden="true">→</span></button><p role="status" aria-live="polite" class="cart-fine mix-wait" hidden></p>';
   }
+  async function handoff(event){
+    const button=event.target.closest?.("[data-mix-checkout]");
+    if(!button)return;
+    event.preventDefault();
+    if(busy)return;
+    const status=button.nextElementSibling;
+    const announce=text=>{if(status){status.hidden=false;status.textContent=text}};
+    busy=true;button.disabled=true;
+    announce(tr("Checking your bag…","Verificando tu bolsa…"));
+    let timer;
+    try{
+      const request=snapshot(api.currentBill());
+      const controller=new AbortController();
+      timer=setTimeout(()=>controller.abort(),22000);
+      const response=await fetch(location.pathname.replace(/\/$/,"")+"/try/selected-bag",{
+        method:"POST",credentials:"omit",redirect:"error",headers:{"Content-Type":"application/json"},
+        body:request,signal:controller.signal
+      });
+      const result=await response.json();
+      if(!button.isConnected||!button.getClientRects().length||!bag.length||snapshot(api.currentBill())!==request){
+        announce(tr("Your bag changed. Please check it again.","Tu bolsa cambió. Revísala de nuevo."));return;
+      }
+      if(response.ok&&result.url){
+        const url=new URL(result.url);
+        if(url.origin!==api.setup.accountBase||url.username||url.password||!/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:cart\/c|checkouts)\//i.test(url.pathname))throw Error("checkout");
+        announce(tr("Opening Shopify…","Abriendo Shopify…"));
+        location.assign(url.href);return;
+      }
+      if(result.issue==="price")announce(tr("The price changed. Refresh to review your bag.","Cambió el precio. Actualiza la página para revisar tu bolsa."));
+      else if(result.issue==="quantity")announce(tr("Try a smaller quantity.","Prueba con una cantidad menor."));
+      else if(["selection","availability"].includes(result.issue))announce(tr("One selection is unavailable. Check the colors or quantities in your bag.","Una selección no está disponible. Revisa los colores o las cantidades en tu bolsa."));
+      else throw Error("checkout");
+    }catch{
+      announce(tr("Shopify couldn't open. Your bag is saved. Try again.","No se pudo abrir Shopify. Tu bolsa está guardada. Intenta de nuevo."));
+    }finally{clearTimeout(timer);busy=false;button.disabled=false}
+  }
+  if(typeof document!=="undefined")document.addEventListener("click",handoff,true);
   const btn=(attr,value,pressed,html,label="")=>`<button type="button" data-mix-${attr}="${escape(String(value))}" aria-pressed="${pressed}" ${label?`aria-label="${escape(label)}"`:""}>${html}</button>`;
   const group=(label,css,html)=>`<div role="group" aria-label="${label}" class="${css}">${html}</div>`;
   const action=(item,available=true)=>`<button type="button" class="cta mix-buy" data-mix-add ${available?"":"disabled"}><span>${available?tr("Add to bag","Agregar a la bolsa")+" · "+item.parts.length:tr("Change color or quantity","Cambia color o cantidad")}</span><strong>${price(item.total)}</strong></button>`;
@@ -404,7 +476,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
         if(!opt)return "";
         return btn("units",num,n===num,`<b>${figures(num)}</b><span>${price(opt.total)}</span>`);
       });
-      const formula=multi?item.quotes.map(q=>api.money(q.finalPrice)).join(" + "):"";
+      const formula=multi?(item.member?tr("Member price","Precio de miembro"):item.quotes.map(q=>api.money(q.finalPrice)).join(" + ")):"";
       box.innerHTML=`<div class="mix-offer-name"><strong>−50%</strong> ${tr("on the 2nd & 3rd figures","en la 2.ª y 3.ª figura")}</div>
         ${group(qty,"mix-units",options.join(""))}${multi?`<div class="mix-formula" aria-live="polite"><span>${formula}</span><b>${price(item.total)}</b></div>`:""}`;
       buy.hidden=!kit&&!multi;
@@ -459,9 +531,19 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures){
   function arrival(el,slug,key){
     const panel=el.querySelector(".arrival-info");
     if(!panel||!Object.hasOwn(products,slug))return;
-    if(panel.dataset.mixKey===key&&panel.querySelector(".mix-offer"))return;
+    if(panel.dataset.mixKey===key&&panel.querySelector(".mix-offer,.mix-pay"))return;
     panel.dataset.mixKey=key;
     panel.querySelectorAll(".mix-edit,.mix-offer,.mix-pay").forEach(n=>n.remove());
+    if(slug==="stand"){
+      const entry={kind:"kit",id:slug,colors:[key],n:1},item=read(entry);
+      if(!item)return;
+      const pay=document.createElement("div");
+      pay.className="mix-pay";
+      pay.innerHTML=action(item).replace(" · 1<","<");
+      pay.onclick=e=>{if(e.target.closest("button")){e.stopPropagation();put(entry,el.closest("dialog"))}};
+      panel.querySelector(".mix-unavailable")?.remove();
+      panel.append(pay);return;
+    }
     choose(panel,find(products[slug]),key,slug);
   }
   return {cards,mount,arrival,collection,read,preset,restore,combine,row,checkout,save:()=>bag.slice(),
@@ -475,7 +557,7 @@ export function adaptSelection(start){
   const pressed='if(a.openChoice){';
   const focus='if(opener)document.querySelector(\'button.card[data-detail="\'+opener+\'"]\')?.focus({preventScroll:true});';
   return replaceOnce(start,[
-    ['const ext=extend?.({$,tr,panel,dialog,','const ext=extend?.({$,tr,panel,dialog,reviewBag:()=>review(),refreshBag:()=>bag(),existingLines:()=>[...cart],'],
+    ['const ext=extend?.({$,tr,panel,dialog,','const ext=extend?.({$,tr,panel,dialog,reviewBag:()=>review(),refreshBag:()=>bag(),existingLines:()=>[...cart],currentBill:()=>displayBill(),'],
     ['if(state&&Array.isArray(state.lines)){','if(state&&Array.isArray(state.lines)){ext?.planner?.restore(state.configured);'],
     ['JSON.stringify({lines:[...cart],clock,identity,limited:[...pausedLines]})','JSON.stringify({lines:[...cart],clock,identity,limited:[...pausedLines],configured:ext?.planner?.save()})'],
     ['$("#bag").innerHTML=icon','count+=ext?.planner?.count()||0;$("#bag").innerHTML=icon'],

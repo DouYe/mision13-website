@@ -121,23 +121,26 @@ test("Preview clock counts total remaining hours with no rollover or extension",
   assert.doesNotMatch(preview.client,/querySelector\("\.shelf-controls"\)\?\.remove/);
 });
 
-test("Customizable sets, pricing and bag stay in the preview with no payment handoff",()=>{
+test("Only the preview can request a verified Shopify handoff for selected sets",()=>{
   const preview=build(false),live=build(true);
   assert.match(preview.adaptCatalog(start),/mountPlanner\?\.\(p,selection,/);
   assert.match(preview.client,/core\.isDebug\(\)\?\[\]:planner\.cards\(\)/);
   assert.match(preview.client,/v\.code==="9"/);
-  assert.match(preview.client,/bill\.combo\?planner.checkout\(\):core.shopLink\(bill\)/);
+  assert.match(preview.client,/bill\.combo\?planner.checkout\(bill\):core.shopLink\(bill\)/);
   assert.match(preview.adaptCatalog(start),/restore\(state.configured\)/);
   assert.match(preview.adaptCatalog(start),/planner\?\.combine\(bill\)/);
   const summary=script=>script.slice(script.indexOf("function summary(){"),script.indexOf("const testNote=",script.indexOf("function summary(){")));
   assert.equal(summary(preview.adaptCatalog(start)),summary(live.adaptCatalog(start)));
-  assert.equal(preview.adaptCatalog(start).match(/displayBill\(\)/g).length,3);
+  assert.equal(preview.adaptCatalog(start).match(/displayBill\(\)/g).length,4);
   assert.match(preview.styles,/data-arrival=base[^\n]+\.arrival-image/);
   assert.match(preview.styles,/\.mix-n7 button:nth-child\(4\)\{grid-column:1\/span 2/);
   assert.match(preview.client,/planner\.arrival\(modal,slug,selection\(p\).key\)/);
   assert.equal(preview.client.split("function arrivalCollection(").length,2);
   assert.doesNotMatch(live.client+live.styles+live.adaptCatalog(start),/mix-compare|mix-launch|figurePlanner|mountPlanner|data-mix-|compareFigures/);
-  assert.doesNotMatch([figurePlanner,colorPlan,compareFigures].join(""),/data-(?:add|detail|size|pick|checkout|count|slot|bag|wish)=|fetch\(|localStorage|sessionStorage|\/try\/|sample\b|<form\b/i);
+  assert.doesNotMatch([figurePlanner,colorPlan,compareFigures].join(""),/data-(?:add|detail|size|pick|checkout|count|slot|bag|wish)=|localStorage|sessionStorage|sample\b|<form\b/i);
+  assert.match(String(figurePlanner),/\/try\/selected-bag/);
+  assert.match(String(figurePlanner),/credentials:"omit",redirect:"error"/);
+  assert.doesNotMatch(live.client+live.adaptCatalog(start),/selected-bag|data-mix-checkout/);
   assert.doesNotMatch(String(figurePlanner),/Estimate only|Solo estimación|Keep on this page|Not applied at checkout|Translucent Duo/);
   assert.match(String(figurePlanner),/data-mix-add/);
   assert.match(String(figurePlanner),/reviewBag\(\)/);
@@ -218,7 +221,8 @@ test("Four bosses include Clone 8 once, and Boss Squad contains exactly three mo
     const reloaded=make();reloaded.restore(JSON.parse(JSON.stringify(plans.save())));
     assert.deepEqual(reloaded.save(),plans.save());
     assert.equal(reloaded.combine(emptyCart()).payload.lines.length,4);
-    assert.doesNotMatch(reloaded.checkout(),/href|<button|<form|shopify/i);
+    assert.equal(reloaded.checkout(), "");
+    assert.match(reloaded.checkout(reloaded.combine(emptyCart())),/data-mix-checkout.*Shopify/);
   }
 });
 test("Two and three figure lines accept repeats, combine with regular lines, and reprice on restore",()=>{

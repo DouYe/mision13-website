@@ -1,5 +1,6 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
 import { combinedPreview, renderFirstDrop, resolveDropOption, firstDropItems, dropCards, retailCatalog, trioPicks } from "./first-drop.mjs";
+import {configuredCheckout} from "./configured-cart.mjs";
 import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
 import {withShopPages,withShopHelp} from "./preview-pages.mjs";
@@ -780,6 +781,10 @@ async function publicShop(req,env,url){
 async function reviewRoute(req,url,diagnostic,openingReport=false){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
   if(["/try/preview-order","/try/bag","/try/capsule"].includes(url.pathname))return denyReview();
+  if(debugOps&&url.pathname==="/try/selected-bag"){
+    return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
+      setup:marketReview(false),resolve:resolveCanonicalBag});
+  }
   if(debugOps&&url.pathname==="/try/debug-auth"){
     if(req.method!=="POST"||url.search||req.headers.get("Origin")!==reviewHost)return denyReview();
     if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||"")||Number(req.headers.get("Content-Length")||0)>512)return reply(400,{ok:false});
@@ -1824,7 +1829,7 @@ async function previewHome(req,env,url) {
       (req.headers.get("Cookie")||"").split(";").some(part=>[debugCookieName,cookieName].includes(part.trim().split("=",1)[0]))):measured;
     const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
     const dbgBase=reviewHost+(reviewPath||"");
-    const connectSrc=debugOps?(dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":measured!==pages?" "+dbgBase+"/try/opening-counts":"")+(view!==measured&&!url.searchParams.has("qa")?" "+dbgBase+"/try/purchase-reason":"")):"'none'";
+    const connectSrc=debugOps?(dbgBase+"/try/selected-bag "+dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":measured!==pages?" "+dbgBase+"/try/opening-counts":"")+(view!==measured&&!url.searchParams.has("qa")?" "+dbgBase+"/try/purchase-reason":"")):"'none'";
     return new Response(html, {headers:{
       ...reviewHeaders,...catalogDelivery(req,pages?.setup), "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",

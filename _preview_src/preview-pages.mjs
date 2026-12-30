@@ -2,7 +2,7 @@
 // development pages, private service adapters and community experiments.
 import {galleryRequest,galleryView} from "./catalog-gallery.mjs";
 import {designRequest,layoutComparison,cardGridStyle} from "./catalog-study.mjs";
-import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,colorPlan,compareFigures} from "./catalog-select.mjs";
+import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,colorPlan,compareFigures,setAmount} from "./catalog-select.mjs";
 import {pageStyle,studioStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
 import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
@@ -780,9 +780,9 @@ function previewCatalog(start){
 function previewShelves(classic,cards){
   const mount="presentFirst(cards,browsing);";
   return selectionShelves(String(shopPages)
-    .replace("const extra=extend?.({tr,",()=>`const planner=(${figurePlanner})(api,escape,(${arrivalCollection}),(${colorPlan}),(${compareFigures}));
+    .replace("const extra=extend?.({tr,",()=>`const planner=(${figurePlanner})(api,escape,(${arrivalCollection}),(${colorPlan}),(${compareFigures}),(${setAmount}));
     const extra=extend?.({planner,tr,`)
-    .replace("mountHeader,mountPackLadder:null","mountHeader,planner,mountPlanner:planner.mount,shopLink:bill=>bill.combo?planner.checkout():core.shopLink(bill),mountPackLadder:null")
+    .replace("mountHeader,mountPackLadder:null","mountHeader,planner,mountPlanner:planner.mount,shopLink:bill=>bill.combo?planner.checkout(bill):core.shopLink(bill),mountPackLadder:null")
     .replace("const options=packs.choices.filter(v=>v.count&&v.photo", 'const options=packs.choices.filter(v=>(core.isDebug()||v.code==="9")&&v.count&&v.photo')
     .replace(/const result=\[\];\s*for\(const v of options\)\{/, "const result=core.isDebug()?[]:planner.cards();for(const v of options){")
     .replace("The DIY kit needs assembly and includes a stand and extra hands. Check the selected format and contents before adding it to your bag.",
