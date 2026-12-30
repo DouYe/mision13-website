@@ -766,9 +766,17 @@ html:has(.arrival-view[open]){overflow:hidden}
 .page-arrivals [data-arrival-close]{z-index:1;position:absolute;top:10px;right:10px;width:44px;height:44px;font:400 26px/1 system-ui;display:grid;place-items:center;border-radius:50%;background:#14151de6;border:1px solid #fff4;color:white}
 .arrival-detail .arrival-color{margin:3px 0;min-height:0}
 .page-arrivals .arrival-info .arrival-color{width:100%;margin:4px 0 13px;min-height:0}
-.page-arrivals .arrival-info .arrival-color [data-list-price]{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline;font-size:12px;line-height:1.25;margin-top:7px}
-.page-arrivals .arrival-color [data-list-price] .arrival-amount{margin:0;font:760 clamp(21px,5vw,25px)/1.12 Inter,system-ui,sans-serif;letter-spacing:-.035em;color:var(--ink);font-variant-numeric:tabular-nums}
+.page-arrivals .arrival-info .arrival-color [data-arrival-price]{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:baseline;font-size:12px;line-height:1.25;margin-top:7px}
+.page-arrivals .arrival-color [data-arrival-price] .arrival-amount{margin:0;font:760 clamp(21px,5vw,25px)/1.12 Inter,system-ui,sans-serif;letter-spacing:-.035em;color:var(--ink);font-variant-numeric:tabular-nums}
+.page-arrivals .arrival-color [data-arrival-price]:has(s) .arrival-amount{color:var(--green,#52d78c)}
+.page-arrivals .arrival-color .arrival-off{align-self:center;flex:none;border:0;white-space:nowrap;padding:5px 7px;border-radius:6px;font:800 12px/1.1 Inter,system-ui,sans-serif}
+.page-arrivals .arrival-color .price-reference{font-size:12px}
 .page-arrivals .arrival-detail .arrival-color .arrival-amount{font-size:27px}
+.page-arrivals .arrival-expiry,.page-arrivals .arrival-saving{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;flex-basis:100%;gap:4px 9px;font-weight:600}
+.page-arrivals .arrival-expiry{margin:7px 0 3px;background:color-mix(in srgb,#f05545 10%,transparent);padding:9px 11px;border-radius:10px;color:var(--ink);font-size:14px}
+.page-arrivals .arrival-expiry time{font-variant-numeric:tabular-nums;font-weight:800;font-size:16px;color:var(--red-hi,#ff6679)}
+.page-arrivals .arrival-saving{padding:5px 10px;border-bottom:1px solid var(--line);font-size:13px}
+.page-arrivals .arrival-saving b{color:var(--red-hi,#ff6679)}
 .arrival-detail strong{color:var(--ink);font-size:14px}
 .arrival-tile:hover{border-color:var(--hot)}
 .page-arrivals :focus-visible,.kit-related:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}

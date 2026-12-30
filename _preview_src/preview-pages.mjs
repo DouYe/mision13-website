@@ -2,7 +2,7 @@
 // development pages, private service adapters and community experiments.
 import {galleryRequest,galleryView} from "./catalog-gallery.mjs";
 import {designRequest,layoutComparison,cardGridStyle} from "./catalog-study.mjs";
-import {adaptSelection,selectionShelves,selectionStyle} from "./catalog-select.mjs";
+import {adaptSelection,selectionShelves,selectionStyle,saleTime} from "./catalog-select.mjs";
 import {pageStyle,studioStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
 import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
@@ -734,12 +734,37 @@ function adaptCatalog(start) {
   return text;
 }
 
+// Rebrand only the browser's presentation copy. Keep the original identifiers,
+// catalog snapshots, stock checks, stored bag lines and Shopify routing intact.
+export function previewLabels(setup){
+  const rename=label=>typeof label==="string"?label.replaceAll("Base 13","Dummy 13"):label;
+  for(const p of [...setup.catalog,...(setup.baseFormats||[])]){
+    for(const field of [p.title,p.subtitle,p.tag,p.spec]){
+      if(field)for(const key of Object.keys(field))field[key]=rename(field[key]);
+    }
+  }
+  for(const list of Object.values(setup.brand?.faq||{})){
+    if(Array.isArray(list))for(const entry of list){
+      entry.q=rename(entry.q);entry.a=rename(entry.a);
+    }
+  }
+}
+
 function previewCatalog(start){
   const marker='$("#bag").ariaLabel=tr("Your bag","Tu bolsa")+" ("+count+")";';
   // Always offer Accessories in the preview, including markets in which
   // only the new stand can be viewed. The purchase filter remains intact.
   return adaptSelection(adaptCatalog(start).replace('const hasGear=canonical?buyablePool.some(p=>p.type==="gear"):true;', 'const hasGear=true;').replace(marker,()=>marker+`
-    if($("#bag").title)$("#bag").title=$("#bag").ariaLabel;`));
+    if($("#bag").title)$("#bag").title=$("#bag").ariaLabel;`))
+    .replaceAll("Base 13","Dummy 13")
+    .replace("const items=canonical?",()=>`if(canonical)(${previewLabels})(setup);
+  const items=canonical?`)
+    // Retire the duplicate from browsing and old product links, leaving any
+    // pre-existing cart entry attached to its own product, never to Unidad 9.
+    .replace("const subset=filter===", 'const retired=p=>p?.id==="new-mech-stand"&&!ext?.isDebug?.();const subset=filter===')
+    .replace("Array.from(saved,readSaved).filter(Boolean).sort", "Array.from(saved,readSaved).filter(r=>r&&!retired(r.p)).sort")
+    .replace('if(p.group==="drafts"||p.conceptOnly||p.separateTab)', 'if(retired(p)||p.group==="drafts"||p.conceptOnly||p.separateTab)')
+    .replace('const id=normalizeId(legacy),p=byId.get(id);','const id=normalizeId(legacy),p=id==="new-mech-stand"&&!ext?.isDebug?.()?null:byId.get(id);');
 }
 
 // The storefronts share a renderer. Keep even the existing public page
@@ -755,6 +780,7 @@ function previewShelves(classic,cards){
     .replace(mount,()=>mount+`
     if(!core.isDebug()){
       extra.merchandise(currentFilter,browsing,grid,fillShelf);
+      extra.refreshArrivalPrices();
       catalogUpdates.takeRecords();
     }`),classic,cards);
 }
@@ -780,7 +806,7 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   // feature set cannot be extended by visiting an unfinished page directly.
   const shared=`contactEditor:(${contactEditor}),clipLesson:(${clipLesson})`;
   const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
-  const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:(${arrivalCollection}),listPrice:(slug,key)=>(${arrivalListPrice})(api,slug,key)})`;
+  const extensions=publicPages?"null":`opts=>(${studioSections})({...opts,collection:(${arrivalCollection}),quoteArrival:(slug,key)=>(${arrivalQuote})(api,slug,key),arrivalTimer:iso=>(${saleTime})(iso,Date.now())})`;
   const mode=publicPages||overlay.setup.owner?null:designRequest(request);
   const gallery=publicPages?null:galleryRequest(request);
   const classic=!!gallery||!!mode&&mode.arm!=="B";
@@ -794,13 +820,14 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const sceneStyle=classic?motionStyle.split("\n").filter(s=>!s.includes("#opening-")&&!s.includes("data:image/")).join("\n"):motionStyle;
   const styles=overlay.styles+sceneStyle+pageStyle+(publicPages?"":studioStyle+selectionStyle+(cards&&!classic?cardGridStyle:""));
   const view=withShopHelp({...overlay,client,publicPages,adaptCatalog:publicPages?adaptCatalog:previewCatalog,styles,setup});
-  return gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
+  const result=gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
+  return publicPages?result:{...result,client:result.client.replaceAll("Base 13","Dummy 13")};
 }
 
 // The incoming kits have their own presentation and no commerce key.
-// Show the mapped catalog list price, never a current promotion or an
-// implied checkout offer. Each finish is validated against its own family.
-export function arrivalListPrice(api,slug,key){
+// Borrow only the matching finish's shop quote, including member status,
+// campaign expiry, market rounding and currency. Never borrow its buy action.
+export function arrivalQuote(api,slug,key){
   const id={base:"new-squad-base",clone:"new-clone-8",filo:"new-filo-oscuro",aracno:"new-spider-mech",unidad:"new-dummy-9",stand:"new-action-stand-13"}[slug];
   const market=api.currency();
   if(!id||!["USD","MXN","EUR","CLP","PEN"].includes(market))return "";
@@ -810,8 +837,13 @@ export function arrivalListPrice(api,slug,key){
   const index=api.markets?.indexOf(market)??-1;
   const prices=product.choices.find(c=>c.code===key)?.prices||product.prices;
   if((api.markets||!["USD","MXN"].includes(market))&&!(index>=0&&Number.isFinite(prices?.[index])&&prices[index]>0))return "";
-  const regular=api.quoteItem(product,product.choices.length?key:undefined).regular;
-  return Number.isFinite(regular)&&regular>0?api.money(regular):"";
+  const q=api.quoteItem(product,product.choices.length?key:undefined);
+  if(!Number.isFinite(q.regular)||q.regular<=0)return "";
+  const sale=(q.promoActive||q.emailApplied)&&Number.isFinite(q.finalPrice)&&q.finalPrice>0&&
+    q.finalPrice<q.regular&&Number.isFinite(q.totalPct)&&q.totalPct>0&&q.totalPct<=100;
+  const rows=sale?(q.rows||[]).map(({ev,pct})=>({name:ev.name[api.lang()],pct,end:ev.endUtc})):[];
+  if(sale&&q.emailApplied)rows.push({name:api.tr("Member discount","Descuento de miembro"),pct:q.totalPct-rows.reduce((sum,row)=>sum+row.pct,0)});
+  return {price:api.money(sale?q.finalPrice:q.regular),original:sale?api.money(q.regular):"",pct:sale?q.totalPct:0,rows};
 }
 
 // An editorial collection, intentionally separate from purchase IDs, stock,
@@ -828,8 +860,8 @@ export function arrivalCollection(tr){
     return {slug,name,summary,category,colors};
   }
   return [
-    item("base",tr("Base 13 · Single kit","Base 13 · Kit individual"),tr("Build one Base 13 in your chosen color. The kit includes weapons and three pairs of hands. Stand sold separately.",
-      "Arma una figura Base 13 del color que elijas. Incluye armas y tres pares de manos. El soporte se vende por separado."),{
+    item("base",tr("Dummy 13 · Single kit","Dummy 13 · Kit individual"),tr("Build one Dummy 13 in your chosen color. The kit includes weapons and three pairs of hands. Stand sold separately.",
+      "Arma una figura Dummy 13 del color que elijas. Incluye armas y tres pares de manos. El soporte se vende por separado."),{
         red:"/assets/squad-red.jpg",blue:"/assets/squad-blue.jpg",green:"/assets/squad-green.jpg",
         white:"/assets/squad-white.jpg",black:"/assets/real-squad-dark.jpg",yellow:"/assets/squad-yellow.jpg"}),
     item("filo","Filo Oscuro",tr("Build a swordsman in layered armor. Choose a two-tone finish and pose the blade for your next scene.",
@@ -852,7 +884,7 @@ export function arrivalCollection(tr){
 
 // This entire module stays out of the public controller, including in the
 // footer, direct routes, account and clip challenge links.
-function studioSections({tr,content,services,link,escape,lead,external,collection,listPrice}){
+function studioSections({tr,content,services,link,escape,lead,external,collection,quoteArrival,arrivalTimer}){
   const arrivalTitle=()=>tr("New arrivals","Novedades");
   const groupName=key=>key==="gear"?tr("Accessories","Accesorios"):key==="figures"?tr("Figures","Figuras"):tr("All","Todo");
   const choices=new Map(),pendingPhotos=new Map();
@@ -895,18 +927,26 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
   const kitType=p=>p.category==="gear"?tr("Accessory","Accesorio"):tr("Figure kit","Kit para armar");
   const availableLater=()=>tr("Just arrived","Recién llegado");
   const selection=p=>p.colors.find(c=>c.key===choices.get(p.slug))||p.colors[0];
-  function priceText(p,chosen){
-    const price=listPrice(p.slug,chosen.key);
-    if(!price)return "";
-    const name=p.slug==="base"?"Base 13":p.slug==="clone"?"Clone 8":"";
-    const label=name?tr(name+" list price","Precio de lista de "+name):tr("List price","Precio de lista");
-    return '<strong class="arrival-amount">'+escape(price)+'</strong><span>'+escape(label)+'</span>';
+  function priceText(p,chosen,detail=false){
+    const q=quoteArrival(p.slug,chosen.key);
+    if(!q)return "";
+    const amount='<strong class="arrival-amount">'+escape(q.price)+'</strong>';
+    if(!q.pct)return amount;
+    const pair=amount+'<span class="price-reference"><s>'+escape(q.original)+'</s></span>'+
+      '<span class="ct-pct is-total arrival-off">−'+q.pct+'%</span>';
+    if(!detail)return pair;
+    const ends=q.rows.map(row=>Date.parse(row.end)).filter(Number.isFinite);
+    const iso=ends.length?new Date(Math.min(...ends)).toISOString():"";
+    const clock=iso?'<span class="arrival-expiry">'+(new Set(ends).size>1?
+      tr("Next offer ends in","La próxima oferta termina en"):tr("Sale ends in","La oferta termina en"))+
+      '<time role="timer" aria-live="off" data-end="'+iso+'">'+arrivalTimer(iso)+'</time></span>':"";
+    return pair+clock+q.rows.map(row=>'<span class="arrival-saving">'+escape(row.name)+'<b>−'+row.pct+'%</b></span>').join("");
   }
-  function finishes(p){
+  function finishes(p,detail=false){
     const chosen=selection(p);
     return `<div class="arrival-finish" role="group" aria-label="${escape(p.name)} · Color">${p.colors.map(c=>
       `<button type="button" data-finish="${c.key}" aria-label="${c.label}" title="${c.label}" aria-pressed="${chosen===c}"><i></i></button>`).join("")}</div>
-      <div class="arrival-color" aria-live="polite"><b>${chosen.label}</b><small data-list-price>${priceText(p,chosen)}</small></div>`;
+      <div class="arrival-color" aria-live="polite"><b>${chosen.label}</b><span data-arrival-price>${priceText(p,chosen,detail)}</span></div>`;
   }
   const picture=(p,c=selection(p))=>`<picture class="arrival-image"><img src="${c.image}" loading="lazy" decoding="async" width="600" height="600" alt="${escape(p.name)} · ${c.label}"></picture>`;
   function tile(p){
@@ -953,6 +993,19 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
       if(job.section===home)photoStatus(home,collection(tr).find(p=>p.slug===slug),job.chosen,"pending");
     }
   }
+  // The shop may reprice while a kit dialog or the dedicated arrivals
+  // page remains open. Use the existing render tick, including at expiry.
+  function refreshArrivalPrices(){
+    const all=collection(tr);
+    for(const root of [homeDialog,content])for(const el of root.querySelectorAll("[data-arrival]")){
+      const p=all.find(item=>item.slug===el.dataset.arrival);
+      const line=el.querySelector("[data-arrival-price]");
+      if(!p||!line)continue;
+      const chosen=pendingPhotos.get(p.slug)?.chosen||selection(p);
+      const markup=priceText(p,chosen,el.classList.contains("arrival-detail"));
+      if(line.innerHTML!==markup)line.innerHTML=markup;
+    }
+  }
   const credit=()=>`<p class="arrival-credit"><a href="https://www.lucky13toys.com/13-series"${external}>Dummy 13 v1.0 © 2024 Gabriel Rosiak (soozafone), Lucky 13 Toys</a> · <a href="https://creativecommons.org/licenses/by/4.0/"${external}>CC BY 4.0</a>. ${tr("MISIÓN13 adapted the pose and colors of Base 13.","MISIÓN13 adaptó la pose y los colores de Base 13.")}</p>`;
   const tiles=()=>collection(tr).filter(p=>category==="all"||p.category===category).map(tile).join("");
   // Only change the shown product after its new photo can be painted.
@@ -967,7 +1020,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
       const active=state==="error"?selection(p):chosen;
       const line=el.querySelector(".arrival-color");
       line.querySelector("b").textContent=active.label;
-      line.querySelector("[data-list-price]").innerHTML=priceText(p,active);
+      line.querySelector("[data-arrival-price]").innerHTML=priceText(p,active,el.classList.contains("arrival-detail"));
       line.querySelector("[data-photo-note]")?.remove();
       if(state==="pending"){
         const progress=document.createElement("small");
@@ -1057,7 +1110,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
       modal.innerHTML=`<div class="arrival-detail" data-arrival="${slug}">
         <button type="button" data-arrival-close autofocus aria-label="${tr("Close","Cerrar")}">×</button>
         ${picture(p)}<div class="arrival-info"><small>${kitType(p)} · ${availableLater()}</small>
-        <h2 id="${inShop?"kit-title":"arrival-title"}">${p.name}</h2>${finishes(p)}<p>${p.summary}</p>
+        <h2 id="${inShop?"kit-title":"arrival-title"}">${p.name}</h2>${finishes(p,true)}<p>${p.summary}</p>
         <strong>${tr("Assembly required","Requiere armado")}</strong><p>${tr("Ordering is currently unavailable.","Pedidos no disponibles por el momento.")}</p>${slug==="base"?credit():""}</div></div>`;
       modal.showModal();modal.scrollTop=0;
       const job=pendingPhotos.get(slug);
@@ -1125,7 +1178,7 @@ function studioSections({tr,content,services,link,escape,lead,external,collectio
     const status=tr("In development","En desarrollo");
     return `<sup class="studio-mark" title="${status}" role="img" aria-label="${status}">*</sup>`;
   }
-  return {paths,badge,merchandise,
+  return {paths,badge,merchandise,refreshArrivalPrices,
     names:()=>({arrivals:arrivalTitle(),game:tr("Game","Juego"),"free-figures":tr("Free figures","Figuras gratis")}),
     menu:["arrivals","game","fan-clips","free-figures"],
     renderers:{arrivals,game,"free-figures":()=>services.rewards(link,lead)}
