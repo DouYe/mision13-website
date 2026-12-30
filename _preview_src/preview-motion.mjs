@@ -546,6 +546,8 @@ export function firstLook({api,leadCard,reduced}){
   }
   function reveal(e){
     if(!space||done||screen.contains(e.target)||dialog.open||e.target===document.body)return;
+    // Once the header is interactive, focus must not remove its spacer between press and release.
+    if(screen.classList.contains("release"))return;
     // Keyboard users can tab straight on to Help, navigation or the item.
     finish();
   }

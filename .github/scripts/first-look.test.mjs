@@ -2,10 +2,9 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {previewOpening} from "../../_preview_src/preview-pages.mjs";
 import {firstLook} from "../../_preview_src/preview-motion.mjs";
 
-function visit({width=360,height=800,link="",reduce=false,initial=0,preview=false}={}){
+function visit({width=360,height=800,link="",reduce=false,initial=0}={}){
   const images=[],nodes=[],events=new Map(),draws=[],tasks=new Map();
   let next=0,stage,spacer,focus,skips=0;
   const shifts=[];
@@ -38,7 +37,7 @@ function visit({width=360,height=800,link="",reduce=false,initial=0,preview=fals
   const env={document:doc,window:win,location:new URL("https://example.org/shop"+link),URL,atob,
     Image:class{constructor(){this.style={};images.push(this)}remove(){}},
     requestAnimationFrame:fn=>{tasks.set(++next,fn);return next},cancelAnimationFrame:id=>tasks.delete(id)};
-  const run=runInNewContext("("+(preview?previewOpening():firstLook.toString())+")",env);
+  const run=runInNewContext("("+firstLook.toString()+")",env);
   const passage=run({api:{dialog,tr:s=>s},leadCard,reduced:()=>reduce});
   const flush=()=>{for(const [id,fn] of tasks){tasks.delete(id);fn()}};
   const go=(page="shop",found=true)=>{passage.connect(found?tray:null,page);flush()};
@@ -237,16 +236,16 @@ test("The three opening crops and stills keep a bounded payload and a common red
   }
 });
 
-test("Clicking a revealed header must not change geometry between press and click",()=>{
+test("Shared shop and preview keep a revealed header still through repeated presses",()=>{
  for(const [width,height] of [[320,640],[360,800],[390,844],[430,932],[1280,800]]){
   for(const assets of [false,true]){
-   const t=visit({width,height,preview:true});
+   const t=visit({width,height});
    if(assets)t.load();
    for(const p of [.85,.875/.94,.99,1.05,.95,.85]){
     t.scroll(p);
     if(p<1)assert.ok(t.stage.classList.contains("release"));
     const before=t.photo.getBoundingClientRect().top;
-    t.events.get("focusin")({target:{}});
+    for(let press=0;press<3;press++)t.events.get("focusin")({target:{}});
     assert.ok(!t.stage.removed,"do not collapse during interaction at "+width+" px, p="+p);
     assert.equal(t.photo.getBoundingClientRect().top,before);
     t.dialog.open=true;t.go();
@@ -261,7 +260,7 @@ test("Clicking a revealed header must not change geometry between press and clic
 });
 test("Revealed controls preserve keyboard skip, route exit and fallback",()=>{
  for(const action of ["escape","skip","page","missing"]){
-  const t=visit({preview:true});t.load();t.scroll(.935);
+  const t=visit();t.load();t.scroll(.935);
   t.events.get("focusin")({target:{}});
   assert.ok(!t.stage.removed);
   if(action==="escape")t.events.get("keydown")({key:"Escape"});

@@ -735,14 +735,6 @@ function adaptCatalog(start) {
   return text;
 }
 
-// Apply these two changes while selecting the preview controller on the
-// server. Public pages keep the original controller, even on a shared Worker.
-export function previewOpening(){
-  const marker='if(!space||done||screen.contains(e.target)||dialog.open||e.target===document.body)return;';
-  return String(firstLook).replace(marker,()=>marker+`
-    // Once the header is interactive, focus must not remove its spacer between press and release.
-    if(screen.classList.contains("release"))return;`);
-}
 function previewCatalog(start){
   const marker='$("#bag").ariaLabel=tr("Your bag","Tu bolsa")+" ("+count+")";';
   // Always offer Accessories in the preview, including markets in which
@@ -778,7 +770,7 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const mode=publicPages||overlay.setup.owner?null:designRequest(request);
   const gallery=publicPages?null:galleryRequest(request);
   const classic=!!gallery||!!mode&&mode.arm!=="B";
-  const effects=classic?"()=>null":`opts=>(${motion})({...opts,opening:(${publicPages?firstLook:previewOpening()}),illustrate:(${armorStudy})})`;
+  const effects=classic?"()=>null":`opts=>(${motion})({...opts,opening:(${firstLook}),illustrate:(${armorStudy})})`;
   const client = `api=>{const base=(${routedController(overlay.client)})((${memberView})(api));return (${publicPages?shopPages:previewShelves(classic)})(api,base,${effects},tools=>(${publicPages?storeTools:customerTools})({...tools,${addons}}),${extensions});}`;
   const brand = {...overlay.setup.brand, socials:profiles};
   const setup={...overlay.setup,heroImage:"/assets/squad-red.jpg",brand};
