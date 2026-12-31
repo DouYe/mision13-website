@@ -49,7 +49,17 @@ async function openAsset(env,p,q,k){
  const type=new TextDecoder().decode(clear.subarray(0,end));
  const body=clear.subarray(end+1);
  if(type==='text/html; charset=utf-8'&&name.startsWith('/home/')){
-  return {type,bytes:new Response(body).body.pipeThrough(new DecompressionStream('gzip'))};
+  const decoded=new Response(body).body.pipeThrough(new DecompressionStream('gzip'));
+  const market=q.get('currency');
+  // The static shop stores the initial market in two places. Preserve
+  // the URL selection on reload, using only values from the fixed list.
+  if(['EUR','CLP','PEN'].includes(market)){
+   const html=await new Response(decoded).text();
+   if(!html.includes('data-market="MXN"')||!html.includes('"currency":"MXN","lang"'))return;
+   return {type,bytes:html.replace('data-market="MXN"','data-market="'+market+'"')
+         .replace('"currency":"MXN","lang"','"currency":"'+market+'","lang"')};
+  }
+  return {type,bytes:decoded};
  }
  if(!/^(image\/(png|jpeg|webp|avif|gif|svg\+xml)|font\/woff2|video\/mp4)$/.test(type))return;
  return {type,bytes:body};

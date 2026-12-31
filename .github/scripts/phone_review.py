@@ -58,7 +58,8 @@ def unpack(blob, expected):
 
 
 def deploy(blob, expected):
-    digest, manifest, files = unpack(blob, expected)
+    if blob is not None:
+        digest, manifest, files = unpack(blob, expected)
     account = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
     api_key = os.environ["CLOUDFLARE_API_TOKEN"].strip()
     check(re.fullmatch(r"[a-f0-9]{32}", account) and api_key, "Missing deploy credentials")
@@ -87,6 +88,26 @@ def deploy(blob, expected):
     domain = api("/subdomain").get("subdomain", "")
     check(re.fullmatch(r"[a-z0-9-]{1,63}", domain), "Requires existing workers.dev access")
     host = name + "." + domain + ".workers.dev"
+    if blob is None:
+        check(name == "m13-review-c0f8306ba6ee", "Only the original isolated review may be refreshed")
+        status = api(script + "/subdomain")
+        check(status.get("enabled") is True and not status.get("previews_enabled"), "Unexpected destination")
+        metadata = {
+            "main_module": "phone.mjs",
+            "compatibility_date": "2026-12-14",
+            "observability": {"enabled": False, "logs": {"enabled": False}, "traces": {"enabled": False}},
+            "keep_assets": True,
+            "keep_bindings": ["plain_text"],
+            "bindings": [{"name": "ASSETS", "type": "assets"}]
+        }
+        code = Path(__file__).with_name("phone_review.mjs").read_bytes()
+        body, ctype = build_multipart([
+            ("metadata", None, "application/json", json.dumps(metadata).encode()),
+            ("phone.mjs", "phone.mjs", "application/javascript+module", code)
+        ])
+        api(script, "PUT", body, ctype)
+        print("Updated existing isolated review only. Review host:", host, flush=True)
+        return
     check(not any(row.get("id") == name for row in api("/scripts")), "Review already exists; verify it first")
     print("Checked isolated destination and package. Sealed files:", len(files), flush=True)
     session = api(script + "/assets-upload-session", "POST", {"manifest": manifest})
@@ -140,6 +161,8 @@ def main():
         print("Verified sealed, non-executable resource package")
     elif sys.argv[1:] == ["publish"]:
         deploy(bundle.read_bytes(), digest)
+    elif sys.argv[1:] == ["refresh"]:
+        deploy(None, digest)
     else:
         raise RuntimeError("Unknown command")
 

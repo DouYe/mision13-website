@@ -3,7 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       transfer:
-        description: Temporary sealed asset source (hostname label)
+        description: Temporary asset source or reuse to update only the isolated review code
+        default: reuse
         required: true
         type: string
       sha256:
@@ -35,9 +36,17 @@ jobs:
           REVIEW_TRANSFER: ${{ inputs.transfer }}
         run: |
           node --check .github/scripts/phone_review.mjs
-          python3 -B .github/scripts/phone_review.py stage
+          if [ "$REVIEW_TRANSFER" != "reuse" ]; then
+            python3 -B .github/scripts/phone_review.py stage
+          fi
       - name: Publish only to the separate review Worker
         env:
+          REVIEW_TRANSFER: ${{ inputs.transfer }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 -B .github/scripts/phone_review.py publish
+        run: |
+          if [ "$REVIEW_TRANSFER" = "reuse" ]; then
+            python3 -B .github/scripts/phone_review.py refresh
+          else
+            python3 -B .github/scripts/phone_review.py publish
+          fi
