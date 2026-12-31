@@ -5,7 +5,7 @@ import {gzipSync} from "node:zlib";
 import {quoteUnit} from "../../_preview_src/first-drop.mjs";
 import {setAmount} from "../../_preview_src/catalog-select.mjs";
 import {withPreviewCollection,withShopPages} from "../../_preview_src/preview-pages.mjs";
-import {foldLegend,matchLegend,legendRoster,chooseLegend,lineupAction,legendStudio,previewLineup} from "../../_preview_src/legend-shelf.mjs";
+import {foldLegend,matchLegend,legendRoster,chooseLegend,lineupAction,legendStudio,previewLineup,legendCardPrices} from "../../_preview_src/legend-shelf.mjs";
 
 const src=readFileSync(new URL("../../_preview_src/first-drop.mjs",import.meta.url),"utf8").replaceAll("\r\n","\n");
 const controller=src.slice(src.indexOf("function start(quote,"),src.indexOf("const cartLayoutStyles=")).trim();
@@ -19,6 +19,21 @@ const payload=v=>v.styles+v.client+(v.adaptCatalog?.(controller)??"");
 const quote=(dec,member,discounts,price)=>quoteUnit({regular:{USD:price},promoMarkets:["USD"]},
   "USD",discounts.map(pct=>({pct})),member?"qualifying":"signed_out",
   {repeatMember:true,emailSignupPct:5,shopifyFloor:true,markets:{USD:{dec,threshold:29}}});
+
+test("Shelf prices use one quote, including member pricing, and no false strike after the sale",()=>{
+  const usd=n=>"$"+n.toFixed(2),mxn=n=>"MX$"+n.toFixed(2);
+  for(const member of [false,true])for(const alerts of [[15,10],[10],[]]){
+    const q=quote(2,member,alerts,40.99);
+    assert.deepEqual(legendCardPrices(q,usd,2),{price:usd(q.finalPrice),before:member||alerts.length?"$40.99":""});
+  }
+  assert.deepEqual(legendCardPrices({regular:758.66,finalPrice:569.01},mxn,2),{price:"MX$569.01",before:"MX$758.66"});
+  for(const regular of [undefined,NaN,Infinity,9,10,10.004]){
+    assert.deepEqual(legendCardPrices({regular,finalPrice:10},usd,2),{price:"$10.00",before:""});
+  }
+  for(const value of [null,{regular:60,finalPrice:0},{regular:60,finalPrice:NaN}]){
+    assert.deepEqual(legendCardPrices(value,usd,2),{price:"",before:""});
+  }
+});
 
 test("Twenty concepts stay separate from the five commerce cards and styles",()=>{
   assert.equal(rows.length,25);
@@ -173,6 +188,9 @@ test("Review shell only. Excludes the production binding, shared host, gallery, 
     assert.match(page.client,/Math\.round\(pos\/Math\.max\(1,pitch\)\)\*stride\+1/);
     assert.match(page.client,/tile\.replaceChildren\(action\)/);
     assert.match(page.client,/desc\.replaceChildren\(title,unit\)/);
+    assert.match(page.client,/function legendCardPrices\(/);
+    assert.match(page.client,/unit\.append\(old\)/);
+    assert.match(page.styles,/\.lp-unit s\{[^}]*text-decoration:line-through/);
     const code=page.adaptCatalog(controller);
     assert.equal(page.adaptCatalog(controller.replaceAll("\n","\r\n")),code);
     assert.match(code,/openLegendStudy:/);

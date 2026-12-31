@@ -131,9 +131,17 @@ export function lineupAction(origin,selected,nativePack){
   return selected.length===1?"details":"separate";
 }
 
+// Compare values in minor units and use the same quote as the detail and cart.
+export function legendCardPrices(q,format,decimals){
+  if(!Number.isFinite(q?.finalPrice)||q.finalPrice<=0)return {price:"",before:""};
+  const scale=10**decimals,price=format(q.finalPrice);
+  const lower=Number.isFinite(q.regular)&&Math.round(q.regular*scale)>Math.round(q.finalPrice*scale);
+  return {price,before:lower?format(q.regular):""};
+}
+
 // The preview slate is deliberately separate from the orderable cart. There is no SKU, payment
 // URL, shipping calculation or cart persistence for a hypothetical mixed-character set.
-export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,quote,format,decimals,available,showReal,showDesign}){
+export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,quote,format,decimals,available,showReal,showDesign,cardPrices}){
   const index=new Map(catalog.map(r=>[r.key,r])),names=r=>r.names[locale()],line=r=>r.series[locale()];
   const t=(en,es,pt)=>[en,es,pt][locale()];
   const label=()=>t("Legends","Leyendas","Lendas");
@@ -156,19 +164,24 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
   const sign=r=>'<span class="ls-art">'+media(r)+'</span>';
   const icon='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><circle cx="10.4" cy="10.4" r="6.8"/><path d="m16 16 5 5"/></svg>';
   const priceTag=r=>{
-    const price=asPrice(r);
-    return price?'<div class="ls-price"><strong>'+price+'</strong><span>'+unitLabel()+'</span></div>':"";
+    const {price,before}=cardPrices(quote(r),format,decimals());
+    return price?'<div class="ls-price">'+(before?'<s>'+before+'</s>':'')+'<strong>'+price+'</strong><span>'+unitLabel()+'</span></div>':"";
   };
   let query="";
   function compactCard(el,r){
     const open=el.querySelector("button.card"),desc=open?.querySelector(".desc");
     const tile=el.querySelector(".tile"),action=tile?.querySelector("button.cta");
     if(!desc||!action)return;
-    const price=asPrice(r),name=names(r);
+    const {price,before}=cardPrices(quote(r),format,decimals()),name=names(r);
     const title=document.createElement("strong"),unit=document.createElement("span");
-    title.textContent=name;unit.textContent=price;unit.className="lp-unit";
+    title.textContent=name;unit.className="lp-unit";
+    if(before){
+      const old=document.createElement("s");old.textContent=before;unit.append(old);
+    }
+    unit.append(price);
     desc.replaceChildren(title,unit);
-    open.setAttribute("aria-label",[name,r.concept?design():"",price].filter(Boolean).join(" · "));
+    const spoken=before?t("Was","Antes","De")+" "+before+" · "+t("Now","Ahora","Por")+" "+price:price;
+    open.setAttribute("aria-label",[name,r.concept?design():"",r.concept&&price?unitLabel():"",spoken].filter(Boolean).join(" · "));
     // Retain the existing action and identity. An unlinked design can only open its details.
     tile.replaceChildren(action);
     const label=r.concept?t("View details","Ver detalles","Ver detalhes")
@@ -454,7 +467,7 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
   return {shelf,view,remember:()=>rememberStyle?.(),related:(key,root)=>related(index.get(key),root),get:key=>index.get(key),clear:()=>{query=""}};
 }
 
-function bindHosted(api,create,rows,choose,actionFor,fold,match,calc){
+function bindHosted(api,create,rows,choose,actionFor,fold,match,calc,cardPrices){
   const {byId,dialog,panel}=api;
   const kind=(id,code)=>({
     "new-ref-01":"infinity","new-ref-02":code==="dark"?"summoner":"infinity","new-ref-03":"solar","new-ref-04":"apex","new-ref-05":"pocket"
@@ -480,7 +493,7 @@ function bindHosted(api,create,rows,choose,actionFor,fold,match,calc){
     }
   }
   const decimals=()=>api.setup.rates[api.currency()][2];
-  const ui=create({catalog:rows,choose,actionFor,fold,match,calc,format:api.money,
+  const ui=create({catalog:rows,choose,actionFor,fold,match,calc,cardPrices,format:api.money,
     locale:()=>api.lang()==="es"?1:0,decimals,available,
     quote(r){
       const v=r.concept?resolve("new-ref-03","")||resolve("new-ref-04",""):available(r);
@@ -557,7 +570,7 @@ export function withLegendPreview(view,setAmount){
   return {...view, styles:view.styles+legendStyle,
     client:`api=>{
       const legendShelf=(${bindHosted})(api,(${legendStudio}),(${legendRoster})(),(${chooseLegend}),(${lineupAction}),(${foldLegend}),(${matchLegend}),
-        (arr,q,d)=>(${previewLineup})(arr,q,(${setAmount}),d));
+        (arr,q,d)=>(${previewLineup})(arr,q,(${setAmount}),d),(${legendCardPrices}));
       const base=(${client})({...api,legendShelf});
       return {...base,legendShelf};
     }`,
@@ -619,6 +632,7 @@ export const legendStyle=`
 .ls-design .tile{display:grid;gap:10px}
 .ls-price{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;text-align:left}
 .ls-price strong{font:720 20px/1.25 Chakra,Inter,sans-serif;color:var(--text);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ls-price s{color:var(--muted);font:540 14px/1.2 Inter,sans-serif}
 .ls-price span{font:520 12px/1.25 Inter,sans-serif;color:var(--muted)}
 #grid.shelves .ls-design .tile .ls-open{display:flex;align-items:center;justify-content:space-between;background:var(--surface-2);border:1px solid var(--border-hi);color:var(--text)}
 #grid.shelves .ls-design .ls-open:hover{border-color:var(--red-hi)}
@@ -756,7 +770,12 @@ body[data-page=shop] #grid.shelves #shelf-anime[data-legend-rows="2"]:has(>:only
 }
 #grid.shelves #shelf-anime[data-legend-rows="2"] .card .desc .lp-unit{
   font:740 clamp(12px,3.3vw,14px)/1 Inter,system-ui,sans-serif!important;
-  letter-spacing:-.03em;white-space:nowrap!important;display:inline!important;color:var(--green)!important;font-variant-numeric:tabular-nums;
+  letter-spacing:-.03em;white-space:nowrap!important;color:var(--green)!important;font-variant-numeric:tabular-nums;
+  display:grid!important;justify-items:end;gap:3px;text-align:right;line-height:1.03!important
+}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .card .desc .lp-unit s{
+  font:540 clamp(11px,2.9vw,12px)/1.04 Inter,system-ui,sans-serif;color:var(--muted);
+  text-decoration:line-through;text-decoration-thickness:1.2px;letter-spacing:-.015em
 }
 #grid.shelves #shelf-anime[data-legend-rows="2"] .tile{display:block!important;padding:0 8px 8px!important;min-height:0!important;height:auto!important;margin:0!important}
 #grid.shelves #shelf-anime[data-legend-rows="2"] .tile button.cta{
