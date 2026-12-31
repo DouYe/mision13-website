@@ -1,0 +1,153 @@
+"""Deploy an isolated, authenticated read-only review. There are no production paths here."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import urllib.error
+import urllib.request
+
+from deploy_cloudflare import build_multipart
+
+REF = "refs/heads/preview/phone-shop-two-20261231"
+LIMIT = 24 * 1024 * 1024
+
+
+def check(ok, what):
+    if not ok:
+        raise RuntimeError(what)
+
+
+class DenyRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def read(url, method="GET", headers=None, body=None, limit=LIMIT):
+    request = urllib.request.Request(url, method=method, data=body,
+                                     headers={"User-Agent": "Mision13-Isolated-Preview/1", **(headers or {})})
+    with urllib.request.build_opener(DenyRedirect).open(request, timeout=90) as response:
+        result = response.read(limit + 1)
+    check(len(result) <= limit, "Response too large")
+    return result
+
+
+def unpack(blob, expected):
+    check(len(blob) <= LIMIT and hashlib.sha256(blob).hexdigest() == expected, "Digest mismatch")
+    check(blob.startswith(b"PHONE1\n") and blob[71:72] == b"\n", "Invalid package format")
+    digest = blob[7:71].decode("ascii")
+    check(re.fullmatch(r"[0-9a-f]{64}", digest), "Invalid digest")
+    manifest, files, offset = {}, {}, 72
+    while offset < len(blob):
+        check(len(blob) >= offset + 36, "Incomplete file header")
+        key = blob[offset:offset+32].hex()
+        size = int.from_bytes(blob[offset+32:offset+36], "big")
+        offset += 36
+        check(28 < size < 8 * 1024 * 1024 and offset + size <= len(blob), "Invalid asset size")
+        path = "/" + key + ".bin"
+        payload = blob[offset:offset+size]
+        offset += size
+        tag = hashlib.sha256(payload).hexdigest()[:32]
+        check(path not in manifest and tag not in files, "Duplicate asset")
+        manifest[path] = {"hash": tag, "size": size}
+        files[tag] = payload
+    check(len(files) == 197, "Unexpected asset count")
+    return digest, manifest, files
+
+
+def deploy(blob, expected):
+    digest, manifest, files = unpack(blob, expected)
+    account = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+    api_key = os.environ["CLOUDFLARE_API_TOKEN"].strip()
+    check(re.fullmatch(r"[a-f0-9]{32}", account) and api_key, "Missing deploy credentials")
+    root = "https://api.cloudflare.com/client/v4/accounts/" + account + "/workers"
+    name = "m13-review-" + expected[:12]
+    check(re.fullmatch("m13-review-[0-9a-f]{12}", name), "Invalid review name")
+    script = "/scripts/" + name
+
+    def api(path, method="GET", data=None, ctype=None, auth=None):
+        if isinstance(data, dict):
+            data, ctype = json.dumps(data).encode(), "application/json"
+        headers = {"Authorization": "Bearer " + (auth or api_key)}
+        if ctype:
+            headers["Content-Type"] = ctype
+        try:
+            response = json.loads(read(root + path, method, headers, data, limit=4*1024*1024))
+        except urllib.error.HTTPError as exc:
+            try:
+                codes = [int(row["code"]) for row in json.load(exc).get("errors", [])]
+            except Exception:
+                codes = []
+            raise RuntimeError(f"{method} {path}: HTTP {exc.code} {codes}") from None
+        check(response.get("success") is True, "Cloudflare API failure at " + path)
+        return response.get("result")
+
+    domain = api("/subdomain").get("subdomain", "")
+    check(re.fullmatch(r"[a-z0-9-]{1,63}", domain), "Requires existing workers.dev access")
+    host = name + "." + domain + ".workers.dev"
+    check(not any(row.get("id") == name for row in api("/scripts")), "Review already exists; verify it first")
+    print("Checked isolated destination and package. Sealed files:", len(files), flush=True)
+    session = api(script + "/assets-upload-session", "POST", {"manifest": manifest})
+    session_key = completion = session["jwt"]
+    for bucket in session.get("buckets") or []:
+        parts = [(k, k, "application/octet-stream", base64.b64encode(files[k])) for k in bucket]
+        body, content_type = build_multipart(parts)
+        result = api("/assets/upload?base64=true", "POST", body, content_type, session_key)
+        if result and result.get("jwt"):
+            completion = result["jwt"]
+    metadata = {
+        "main_module": "phone.mjs",
+        "compatibility_date": "2026-12-14",
+        "observability": {"enabled": False, "logs": {"enabled": False}, "traces": {"enabled": False}},
+        "bindings": [
+            {"name": "ASSETS", "type": "assets"},
+            {"name": "ACCESS_DIGEST", "type": "plain_text", "text": digest},
+            {"name": "PREVIEW_HOST", "type": "plain_text", "text": host}
+        ],
+        "assets": {"jwt": completion, "config": {
+            "html_handling": "none", "not_found_handling": "none", "run_worker_first": True
+        }}
+    }
+    code = Path(__file__).with_name("phone_review.mjs").read_bytes()
+    body, ctype = build_multipart([
+        ("metadata", None, "application/json", json.dumps(metadata).encode()),
+        ("phone.mjs", "phone.mjs", "application/javascript+module", code)
+    ])
+    api(script, "PUT", body, ctype)
+    print("Uploaded isolated Worker:", name, flush=True)
+    api(script + "/subdomain", "POST", {"enabled": True, "previews_enabled": False})
+    status = api(script + "/subdomain")
+    check(status.get("enabled") is True and not status.get("previews_enabled"), "Check review route")
+    print("Review host:", host, flush=True)
+
+
+def main():
+    check(os.environ.get("GITHUB_REPOSITORY") == "DouYe/mision13-website"
+          and os.environ.get("GITHUB_REF") == REF
+          and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch", "Wrong repository, ref or event")
+    digest = os.environ.get("REVIEW_SHA256", "")
+    check(re.fullmatch("[a-f0-9]{64}", digest), "Invalid review hash")
+    bundle = Path(os.environ["RUNNER_TEMP"]) / "review.bin"
+    if sys.argv[1:] == ["stage"]:
+        source = os.environ.get("REVIEW_TRANSFER", "")
+        check(re.fullmatch("[a-z0-9-]{4,100}", source), "Invalid transfer host")
+        blob = read("https://" + source + ".trycloudflare.com/" + digest + ".bin")
+        unpack(blob, digest)
+        with bundle.open("xb") as out:
+            out.write(blob)
+        print("Verified sealed, non-executable resource package")
+    elif sys.argv[1:] == ["publish"]:
+        deploy(bundle.read_bytes(), digest)
+    else:
+        raise RuntimeError("Unknown command")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except RuntimeError as err:
+        sys.exit(str(err))
+    except Exception as err:
+        sys.exit("Review stopped: " + type(err).__name__)
