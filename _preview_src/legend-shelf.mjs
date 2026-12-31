@@ -329,7 +329,7 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
     const title=t("More from","Más de","Mais de")+" "+line(r);
     block.setAttribute("aria-label",title);
     const team=t("Your selection","Tu selección","Sua seleção");
-    const action=t("Try together","Combinar","Combinar");
+    const action=t("Add","Agregar","Adicionar");
     const next=t("Next","Siguiente","Próximo"),prev=t("Previous","Anterior","Anterior");
     const range=t("First figure at its sale price. Half off figures 2 and 3.","La primera al precio de oferta. La segunda y tercera a mitad de precio.","A primeira pelo preço promocional. A segunda e a terceira pela metade.");
     const hint=t("One or more figures aren’t for sale. Prices are for comparison.","Hay figuras que aún no se venden. Los precios son de referencia.","Há figuras que ainda não estão à venda. Preços para comparação.");
@@ -403,6 +403,7 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
         const rank=active?at:proposed.indexOf(x);
         const orig=asPrice(x),cost=amount(price.amounts[rank]);
         const verb=active?t("Deselect","Deseleccionar","Desmarcar"):full?change(slot):action;
+        b.dataset.lsAction=active?"remove":full?"swap":"add";
         b.setAttribute("aria-pressed",String(active));
         b.setAttribute("aria-label",verb+" · "+names(x));
         b.textContent=active?"✓ "+t("Selected","Elegida","Selecionada"):(full?"↔ ":"+ ")+verb;
@@ -667,6 +668,10 @@ export const legendStyle=`
 .ls-thumb{display:block;aspect-ratio:1.2;background:#090a0e;overflow:hidden;position:relative}
 .ls-thumb img{display:block;object-fit:contain;width:100%;height:100%}
 .ls-toggle{margin:0 6px 7px;border-radius:9px;padding:6px 2px;font-size:13px}
+.ls-related .ls-toggle[data-ls-action="add"]{background:#62e6aa;color:#06251b;border-color:#62e6aa;font-weight:750;min-height:44px}
+@media(hover:hover){.ls-related .ls-toggle[data-ls-action="add"]:hover{background:#89f5c4;border-color:#89f5c4}}
+.ls-related .ls-toggle[data-ls-action="add"]:active{background:#40c68e;border-color:#40c68e}
+.ls-related .ls-toggle[data-ls-pick]:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 .ls-toggle[aria-pressed=true]{background:#bb162e;border-color:transparent;color:white}
 .ls-toggle:disabled{opacity:.52}
 .ls-compare{margin-top:7px;padding:13px}

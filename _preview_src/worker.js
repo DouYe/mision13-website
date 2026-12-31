@@ -870,11 +870,12 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
        !items||items.length>6000||!/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
     const quote=debugOps?resolveCanonicalBag(lines,currency,debugOps):retailBag(lines,currency);
-    const pairs=quote?.[pairKey];
-    if(!pairs)return denyReview();
-    if(diagnostic)diagnostic.partial=!!quote.blocked?.length||quote.lines?.length!==lines.length;
+    // Compare submitted lines before Shopify merges repeated variants or expands kits.
+    // A stale bag must be reviewed in full, even if some items could still ship.
+    if(!quote?.[pairKey]||quote.blocked.length||quote.lines.length!==lines.length)
+      return new Response("Some items are no longer available. Return to the shop and review your cart.",{status:409,headers:{"Cache-Control":"no-store"}});
     // Shopify's advertised cart permalink format selects presentment currency by destination.
-    return redirectReview(shopBase+"/buy/"+pairs+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
+    return redirectReview(shopBase+"/buy/"+quote[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
   }
   if(url.pathname==="/try/enter"&&req.method==="POST"&&!url.search){
     const origin=req.headers.get("Origin");

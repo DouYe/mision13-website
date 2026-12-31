@@ -179,6 +179,10 @@ test("Review shell only. Excludes the production binding, shared host, gallery, 
     const base=mock(),page=render(query,base),plain=withShopPages(base,{},false,req(query));
     assert.deepEqual(page.setup,plain.setup);
     assert.match(page.client,/function legendStudio\(/);
+    assert.ok(page.client.includes('t("Add","Agregar","Adicionar")'));
+    assert.ok(page.client.includes('b.dataset.lsAction=active?"remove":full?"swap":"add"'));
+    assert.match(page.styles,/\.ls-toggle\[data-ls-action="add"\]\{[^}]*background:#62e6aa;[^}]*min-height:44px/);
+    assert.doesNotMatch(payload(page),/9L[\s-]?3D|data-ls-src|Printed Toys Store/i);
     assert.match(page.client,/function firstLook\(/);
     assert.ok(page.styles.includes("#shelf-anime.shelf-grid"));
     assert.match(page.styles,/#shelf-anime\[data-legend-rows="2"\]:not\(\[hidden\]\)\{[^}]*grid-template-rows:repeat\(2,max-content\)!important;[^}]*grid-auto-flow:column!important/);
