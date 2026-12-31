@@ -13,6 +13,13 @@ from deploy_cloudflare import build_multipart
 
 REF = "refs/heads/preview/phone-shop-two-20261231"
 LIMIT = 24 * 1024 * 1024
+# Verify both the sealed resource count and the exact destination before any write.
+# Only package integrity hashes are pinned here. Access keys never enter CI.
+REVIEWS = {
+    "c0f8306ba6ee0809f5e9dd6bf868c58205b02782f18e70239a619e532062609a": ("m13-review-c0f8306ba6ee", 197),
+    "68315ed60e12a74965d4dc432e308da575fc27965f2353e32b226a8b06ea85ee": ("m13-review-68315ed60e12", 134),
+    "cf1332db33e412a4a7afa1d4c6d18ad7a04c7ef631a5eb95147144e9231538f6": ("m13-review-c0f8306ba6ee", 197),
+}
 
 
 def check(ok, what):
@@ -35,6 +42,7 @@ def read(url, method="GET", headers=None, body=None, limit=LIMIT):
 
 
 def unpack(blob, expected):
+    check(expected in REVIEWS, "Unapproved package revision")
     check(len(blob) <= LIMIT and hashlib.sha256(blob).hexdigest() == expected, "Digest mismatch")
     check(blob.startswith(b"PHONE1\n") and blob[71:72] == b"\n", "Invalid package format")
     digest = blob[7:71].decode("ascii")
@@ -53,7 +61,7 @@ def unpack(blob, expected):
         check(path not in manifest and tag not in files, "Duplicate asset")
         manifest[path] = {"hash": tag, "size": size}
         files[tag] = payload
-    check(len(files) == 197, "Unexpected asset count")
+    check(len(files) == REVIEWS[expected][1], "Unexpected asset count")
     return digest, manifest, files
 
 
@@ -64,7 +72,8 @@ def deploy(blob, expected):
     api_key = os.environ["CLOUDFLARE_API_TOKEN"].strip()
     check(re.fullmatch(r"[a-f0-9]{32}", account) and api_key, "Missing deploy credentials")
     root = "https://api.cloudflare.com/client/v4/accounts/" + account + "/workers"
-    name = "m13-review-" + expected[:12]
+    check(expected in REVIEWS, "Unapproved review")
+    name = REVIEWS[expected][0]
     check(re.fullmatch("m13-review-[0-9a-f]{12}", name), "Invalid review name")
     script = "/scripts/" + name
 
@@ -108,7 +117,12 @@ def deploy(blob, expected):
         api(script, "PUT", body, ctype)
         print("Updated existing isolated review only. Review host:", host, flush=True)
         return
-    check(not any(row.get("id") == name for row in api("/scripts")), "Review already exists; verify it first")
+    updating = name == "m13-review-c0f8306ba6ee"
+    if updating:
+        status = api(script + "/subdomain")
+        check(status.get("enabled") is True and not status.get("previews_enabled"), "Unexpected destination")
+    else:
+        check(not any(row.get("id") == name for row in api("/scripts")), "Review already exists; verify it first")
     print("Checked isolated destination and package. Sealed files:", len(files), flush=True)
     session = api(script + "/assets-upload-session", "POST", {"manifest": manifest})
     session_key = completion = session["jwt"]
@@ -138,7 +152,8 @@ def deploy(blob, expected):
     ])
     api(script, "PUT", body, ctype)
     print("Uploaded isolated Worker:", name, flush=True)
-    api(script + "/subdomain", "POST", {"enabled": True, "previews_enabled": False})
+    if not updating:
+        api(script + "/subdomain", "POST", {"enabled": True, "previews_enabled": False})
     status = api(script + "/subdomain")
     check(status.get("enabled") is True and not status.get("previews_enabled"), "Check review route")
     print("Review host:", host, flush=True)
