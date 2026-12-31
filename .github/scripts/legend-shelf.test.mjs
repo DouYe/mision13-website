@@ -5,11 +5,11 @@ import {gzipSync} from "node:zlib";
 import {quoteUnit} from "../../_preview_src/first-drop.mjs";
 import {setAmount} from "../../_preview_src/catalog-select.mjs";
 import {withPreviewCollection,withShopPages} from "../../_preview_src/preview-pages.mjs";
-import {foldLegend,matchLegend,legendRoster,legendArt,legendStudio,previewLineup} from "../../_preview_src/legend-shelf.mjs";
+import {foldLegend,matchLegend,legendRoster,chooseLegend,lineupAction,legendStudio,previewLineup} from "../../_preview_src/legend-shelf.mjs";
 
 const src=readFileSync(new URL("../../_preview_src/first-drop.mjs",import.meta.url),"utf8").replaceAll("\r\n","\n");
 const controller=src.slice(src.indexOf("function start(quote,"),src.indexOf("const cartLayoutStyles=")).trim();
-const rows=legendRoster(), all=rows.filter(r=>r.symbol);
+const rows=legendRoster(), all=rows.filter(r=>r.concept);
 const names=q=>rows.filter(r=>matchLegend(r,q,foldLegend)).map(r=>r.key);
 const team=rows.filter(r=>r.group==="tide");
 const mock=()=>({setup:{canonical:true,publicStore:false,catalog:[{type:"anime",id:"new-ref-03"}]},client:"api=>({})",styles:""});
@@ -23,26 +23,21 @@ const quote=(dec,member,discounts,price)=>quoteUnit({regular:{USD:price},promoMa
 test("Twenty concepts stay separate from the five commerce cards and styles",()=>{
   assert.equal(rows.length,25);
   assert.equal(new Set(rows.map(r=>r.key)).size,25);
-  assert.deepEqual(rows.filter(r=>!r.symbol).map(r=>r.key),["infinity","solar","apex","summoner","pocket"]);
+  assert.deepEqual(rows.filter(r=>!r.concept).map(r=>r.key),["infinity","solar","apex","summoner","pocket"]);
   assert.equal(all.length,20);
   assert.ok(rows.filter(r=>r.group==="veil").length>3);
-  const art=legendArt();
   for(const r of rows){
     assert.match(r.key,/^[a-z-]+$/);
     assert.equal(r.names.length,3);
     assert.equal(r.series.length,3);
-    assert.equal(r.story.length,r.symbol?3:0);
+    assert.equal(r.story.length,r.concept?3:0);
     for(const phrase of [...r.names,...r.series,...r.story]){
       assert.ok(phrase.length>2);
       assert.doesNotMatch(phrase,/[\p{Script=Han}<>]|aliexpress|1688|supplier|officially licensed|best.?sell/iu);
     }
-    if(!r.symbol)continue;
+    if(!r.concept)continue;
     assert.ok(!("sku" in r||"id" in r||"stock" in r||"price" in r));
-    for(const cover of [true,false]){
-      const svg=art.svg(r.symbol,r.tone,cover,r.number);
-      assert.match(svg,/^<svg aria-hidden="true"/);
-      assert.doesNotMatch(svg,/undefined|NaN|<script|<image|onerror|href=/);
-    }
+    assert.ok(!("photo" in r||"symbol" in r||"merchandiseId" in r));
   }
   for(const i of [0,1,2])assert.equal(new Set(rows.map(r=>r.names[i])).size,25);
 });
@@ -89,6 +84,70 @@ test("Mixed comparisons match the actual active planner rounding with and withou
       assert.ok(result.amounts.every(v=>Number.isSafeInteger(v)&&v>0));
     }
   }
+});
+
+test("Related choices replace only the requested extra, follow the new first, and cannot cross a series",()=>{
+  const [a,b,c,d]=team;
+  assert.deepEqual(chooseLegend([a],b),[a,b]);
+  assert.deepEqual(chooseLegend([a,b],c),[a,b,c]);
+  assert.deepEqual(chooseLegend([a,b,c],d),[a,b,d]);
+  assert.deepEqual(chooseLegend([a,b,c],d,"pick",1),[a,d,c]);
+  assert.deepEqual(chooseLegend([a,b,c],a,"remove"),[b,c]);
+  assert.deepEqual(chooseLegend([b,c],a),[b,c,a]);
+  assert.deepEqual(chooseLegend([b],b,"remove"),[]);
+  for(const v of [chooseLegend([a],rows[0]),chooseLegend([a],a),chooseLegend([a,b,c],d,"pick",0),chooseLegend([a,b],d,"remove"),chooseLegend([a,a],b),chooseLegend([a],null)])assert.equal(v,null);
+});
+
+test("No comparison, unconfigured or reference item can fall through to an order action",()=>{
+  const real=rows.filter(r=>!r.concept);
+  assert.equal(real.length,5);
+  for(const origin of rows){
+    const same=rows.filter(r=>r!==origin&&r.group===origin.group);
+    assert.equal(lineupAction(origin,[origin],false),origin.concept?"concept":"native");
+    for(const x of same){
+      assert.equal(lineupAction(origin,[origin,x],false),origin.concept||x.concept?"review":"separate");
+      assert.equal(lineupAction(origin,[x],false),x.concept?"review":"details");
+      if(!origin.concept)assert.equal(lineupAction(origin,[origin,x],true),"pack");
+    }
+  }
+  assert.equal(lineupAction(rows[0],[],false),"blocked");
+  const html=payload(render("lang=es&currency=MXN"));
+  assert.match(html,/ls-mini-price/);
+  assert.match(html,/ls-review/);
+  assert.match(html,/Photo pending/);
+  assert.doesNotMatch(html,/Character emblem|Add Solar Striker only|function legendArt/);
+});
+
+test("Half-price examples preserve per-character pennies on reorder and reprice on changing the lead",()=>{
+  const [a,b,c]=team;
+  const varied=[[2,4099,3049,5599],[2,75867,45399,62950],[0,32190,24599,28000]];
+  for(const x of [1999,2500,3049,4900,5175])for(const y of [2249,2300,2499,4099])for(const z of [1149,2000,3125,4000,5995])varied.push([2,x,y,z]);
+  for(const [dec,...cents] of varied)for(const member of [false,true])for(const discounts of [[15,10],[15],[]]){
+    const k=10**dec;
+    const get=r=>quote(dec,member,discounts,cents[team.indexOf(r)]/k);
+    const calc=order=>previewLineup(order,get,setAmount,dec);
+    for(const order of [[a,b,c],[a,c,b],[b,c],[c,b],[b,c,a],[a,c],[b]]){
+      const price=calc(order);
+      const raw=order.map(r=>cents[team.indexOf(r)]);
+      const base=raw[0]+raw.slice(1).reduce((sum,n)=>sum+Math.ceil(n/2),0);
+      const expected=gross=>gross-[...discounts,...(member?[5]:[])].reduce((sum,p)=>sum+Math.floor(gross*p/100),0);
+      assert.equal(price.total,expected(base));
+      assert.equal(price.amounts[0],expected(raw[0]));
+      assert.equal(price.amounts.reduce((x,y)=>x+y,0),price.total);
+    }
+    const standard=calc([a,b,c]), swapped=calc([a,c,b]);
+    assert.deepEqual(swapped.amounts,[standard.amounts[0],standard.amounts[2],standard.amounts[1]]);
+  }
+});
+
+test("Mixed currency, stale quote, stale event and invalid minor units never show half-off totals",()=>{
+  const [a,b]=team;
+  const current=quote(2,false,[15,10],40.99);
+  for(const change of [{finalPrice:30},{currency:"EUR"},{regular:0},{rows:[null]},{rows:current.rows.map(row=>({...row,ev:{id:"new"}}))}]){
+    assert.equal(previewLineup([a,b],r=>r===a?current:{...current,...change},setAmount,2),null);
+  }
+  assert.equal(previewLineup([a,b],()=>current,setAmount,1),null);
+  assert.equal(previewLineup([a,b],()=>current,(xs,isExtra)=>isExtra?{total:1}:setAmount(xs,false,2),2),null);
 });
 
 test("Review shell only. Excludes the production binding, shared host, gallery, experiment, owner and empty feeds",()=>{
