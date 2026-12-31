@@ -309,14 +309,14 @@ export function legendStudio({catalog,art,fold,match,calc,locale,quote,format,de
     const action=t("Try together","Combinar","Combinar");
     const next=t("Next","Siguiente","Próximo"),prev=t("Previous","Anterior","Anterior");
     const range=t("Try a team with figures 2 and 3 at half the sale price.","Combina figuras. La segunda y la tercera se calculan a mitad del precio de oferta.","Combine figuras. A segunda e a terceira ficam pela metade do preço promocional.");
-    const hint=r.symbol?t("For comparison only. This team stays out of your bag.","Solo para comparar. El equipo no se añade a tu bolsa.","Só para comparar. A equipe não entra na sua sacola."):
-      t("Your bag button adds only the selection above.","El botón de compra solo agrega la selección de arriba.","O botão de compra adiciona apenas a seleção acima.");
+    const hint=t("For comparison only. This team stays out of your bag.","Solo para comparar. El equipo no se añade a tu bolsa.","Só para comparar. A equipe não entra na sua sacola.");
+    const selectOne=t("Choose 1 figure above to compare with other characters.","Elige 1 figura arriba para compararla con otros personajes.","Escolha 1 figura acima para comparar com outros personagens.");
     const canMix=!!calc([r,others[0]],quote,decimals());
     const heading='<div class="ls-heading"><h3>'+title+'</h3><div class="ls-arrows"><button type="button" data-ls-shift="-1" aria-label="'+prev+'">‹</button><button type="button" data-ls-shift="1" aria-label="'+next+'">›</button></div></div>';
     const rail=others.map(x=>'<div class="ls-mini"><button type="button" data-ls-view="'+x.key+'" aria-label="'+names(x)+' · '+(x.symbol?design():t("Details","Detalles","Detalhes"))+'">'+
       '<span class="ls-thumb">'+media(x)+'</span><strong>'+names(x)+'</strong><span>'+(x.symbol?design():t("View details","Ver detalles","Ver detalhes"))+' ↗</span></button>'+
       (canMix&&calc([r,x],quote,decimals())?'<button class="ls-toggle" type="button" data-ls-pick="'+x.key+'"></button>':"")+'</div>').join("");
-    block.innerHTML=heading+(canMix?'<div class="ls-offer"><b>−50%</b><span>'+range+'</span></div>':"")+
+    block.innerHTML=heading+(canMix?'<div class="ls-offer"><b>−50%</b><span>'+range+'</span></div><p class="ls-switch" hidden>'+selectOne+'</p>':"")+
       '<div class="ls-rail" tabindex="0" role="group" aria-label="'+title+'">'+rail+'</div>'+
       (canMix?'<div class="ls-compare"><h4>'+team+'</h4><div class="ls-math" aria-live="polite"></div><p>'+hint+'</p></div>':"");
     const actions=root.querySelector(".actions");
@@ -339,8 +339,17 @@ export function legendStudio({catalog,art,fold,match,calc,locale,quote,format,de
     };
     requestAnimationFrame(measure);
     const chosen=[r];
+    // An actual multi-quantity pack and a comparison must never share a total
+    // or an action. Only observe the existing planner's visibility, not its data.
+    const orderPack=actions?.querySelector(".mix-pay");
     function draw(){
       if(!canMix)return;
+      const packActive=!!orderPack&&!orderPack.hidden;
+      if(packActive)chosen.splice(1);
+      block.querySelector(".ls-switch").hidden=!packActive;
+      block.querySelector(".ls-offer").hidden=packActive;
+      block.querySelector(".ls-compare").hidden=chosen.length===1;
+      block.querySelectorAll("[data-ls-pick]").forEach(btn=>btn.hidden=packActive);
       const result=calc(chosen,quote,decimals());
       if(!result){block.querySelector(".ls-compare").hidden=true;return}
       for(const b of block.querySelectorAll("[data-ls-pick]")){
@@ -369,6 +378,7 @@ export function legendStudio({catalog,art,fold,match,calc,locale,quote,format,de
       const d=b.dataset;
       if(d.lsShift){shift(Number(d.lsShift));return}
       if(d.lsView){view(d.lsView);return}
+      if(orderPack&&!orderPack.hidden)return;
       const x=index.get(d.lsPick||d.lsRemove);
       if(!x||!others.includes(x))return;
       const pos=chosen.indexOf(x);
@@ -377,6 +387,9 @@ export function legendStudio({catalog,art,fold,match,calc,locale,quote,format,de
       draw();
       if(d.lsRemove)block.querySelector('[data-ls-pick="'+x.key+'"]')?.focus({preventScroll:true});
     };
+    if(canMix&&orderPack){
+      new MutationObserver(draw).observe(orderPack,{attributes:true,attributeFilter:["hidden"]});
+    }
     draw();
   }
   return {shelf,view,related:(key,root)=>related(index.get(key),root),get:key=>index.get(key),clear:()=>{query=""}};
@@ -544,6 +557,8 @@ export const legendStyle=`
 .ls-arrows button{border:1px solid var(--border-hi);border-radius:50%}
 .ls-arrows button:disabled{opacity:.35}
 .ls-offer{margin:9px 0;color:var(--text);font:550 13px/1.35 Inter,sans-serif}
+.ls-related [hidden]{display:none!important}
+.ls-related .ls-switch{font:500 13px/1.45 Inter,sans-serif;color:var(--muted);margin:7px 0 12px}
 .ls-offer b{background:#c81830;color:white;padding:7px 9px;border-radius:9px;font:760 17px/1 Chakra,Inter,sans-serif}
 .ls-rail{display:grid;grid-auto-columns:clamp(140px,43%,174px);grid-auto-flow:column;gap:10px;overflow-x:auto;overscroll-behavior-inline:contain;touch-action:pan-x pan-y pinch-zoom;scroll-snap-type:x mandatory;scrollbar-width:thin;scrollbar-color:var(--border-hi) transparent;padding:4px 0 10px}
 .ls-rail:focus-visible,.ls-rail button:focus-visible{outline:2px solid var(--red-hi);outline-offset:-3px}
