@@ -160,6 +160,23 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
     return price?'<div class="ls-price"><strong>'+price+'</strong><span>'+unitLabel()+'</span></div>':"";
   };
   let query="";
+  function compactCard(el,r){
+    const open=el.querySelector("button.card"),desc=open?.querySelector(".desc");
+    const tile=el.querySelector(".tile"),action=tile?.querySelector("button.cta");
+    if(!desc||!action)return;
+    const price=asPrice(r),name=names(r);
+    const title=document.createElement("strong"),unit=document.createElement("span");
+    title.textContent=name;unit.textContent=price;unit.className="lp-unit";
+    desc.replaceChildren(title,unit);
+    open.setAttribute("aria-label",[name,r.concept?design():"",price].filter(Boolean).join(" · "));
+    // Retain the existing action and identity. An unlinked design can only open its details.
+    tile.replaceChildren(action);
+    const label=r.concept?t("View details","Ver detalles","Ver detalhes")
+      :action.hasAttribute("data-add")?t("Add to bag","Agregar a la bolsa","Adicionar à sacola")
+      :r.key==="infinity"?t("Choose style","Elegir estilo","Escolher estilo"):action.textContent.trim();
+    action.textContent=label;
+    action.setAttribute("aria-label",label+" · "+name);
+  }
   function candidate(r){
     const el=document.createElement("article");
     el.className="ls-design";
@@ -170,6 +187,7 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
     return el;
   }
   function shelf(cards,section,row,measure){
+    row.dataset.legendRows="2";
     const originals=new Map(),other=[];
     for(const el of cards){
       const r=catalog.find(r=>!r.concept&&available(r)?.element===el);
@@ -179,6 +197,7 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
       const el=r.concept?candidate(r):originals.get(r.key);
       if(!el)return [];
       el.dataset.lsKey=r.key;
+      compactCard(el,r);
       return [{r,el}];
     });
     const field=document.createElement("div");
@@ -194,6 +213,21 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
       '<span>'+t("Try a shorter name or search for a series.","Prueba con un nombre más corto o busca una serie.","Tente um nome mais curto ou procure uma série.")+'</span>'+
       '<button type="button">'+t("Show all","Mostrar todo","Mostrar tudo")+'</button>';
     const heading=section.querySelector(".shelf-heading");
+    // A direct phone link lands on the shelf title once the opening has settled.
+    // Never pull a shopper back if they started scrolling or opened a detail.
+    if(document.readyState!=="complete"&&document.querySelector('#filters [data-filter="anime"][aria-pressed="true"]')){
+      const stop=new AbortController();
+      for(const event of ["pointerdown","touchstart","wheel","keydown"]){
+        window.addEventListener(event,()=>stop.abort(),{once:true,passive:true,signal:stop.signal});
+      }
+      window.addEventListener("load",()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(!stop.signal.aborted&&heading.isConnected&&heading.offsetWidth&&!document.querySelector("dialog[open]")){
+          const gap=heading.getBoundingClientRect().top-Math.max(58,document.querySelector("header")?.offsetHeight||0)-8;
+          if(gap>0&&gap<window.innerHeight)window.scrollBy({top:gap,behavior:"instant"});
+        }
+        stop.abort();
+      })),{once:true,signal:stop.signal});
+    }
     const deal=document.createElement("span");
     deal.className="ls-deal";
     deal.innerHTML="<b>"+t("50% off","−50%","−50%")+"</b> "+t("2nd & 3rd","2.ª y 3.ª","2ª e 3ª");
@@ -511,8 +545,15 @@ export function withLegendPreview(view,setAmount){
   const original=view.adaptCatalog;
   const mount="row.append(...cards);";
   if(view.client.split(mount).length!==2)return view;
+  // A single horizontal step advances two figures. The first two siblings share an X.
   const client=view.client.replace(mount,()=>`if(id==="anime"&&!core.isDebug())api.legendShelf?.shelf(cards,section,row,()=>measureShelf(row));
-    ${mount}`);
+    ${mount}`)
+    .replace("const pitch=row.children[1].offsetLeft-row.children[0].offsetLeft;",`const stride=row.dataset.legendRows==="2"&&row.children.length>2?2:1;
+      const pitch=row.children[stride].offsetLeft-row.children[0].offsetLeft;`)
+    .replace("Math.round(pos/Math.max(1,pitch))+1","Math.round(pos/Math.max(1,pitch))*stride+1")
+    .replace('catalog.scrollIntoView({block:"start",behavior:"instant"});',`const heading=target?.dataset.filter==="anime"&&grid.querySelector('[data-shelf="anime"] .shelf-heading');
+      if(heading)window.scrollBy({top:heading.getBoundingClientRect().top-Math.max(58,document.querySelector("header")?.offsetHeight||0)-12,behavior:"instant"});
+      else catalog.scrollIntoView({block:"start",behavior:"instant"});`);
   return {...view, styles:view.styles+legendStyle,
     client:`api=>{
       const legendShelf=(${bindHosted})(api,(${legendStudio}),(${legendRoster})(),(${chooseLegend}),(${lineupAction}),(${foldLegend}),(${matchLegend}),
@@ -677,4 +718,101 @@ export const legendStyle=`
  #grid.shelves [data-shelf=anime] .ls-deal{padding-inline:6px}
  #panel .ls-review strong{font-size:15px}
 }
+/* Two rows on phones and desktop. Apply to the preview Legends shelf only. */
+body[data-page=shop] #grid.shelves #shelf-anime[data-legend-rows="2"]:not([hidden]){
+  --lp-card:clamp(192px,min(60vw,27svh),256px);
+  --lp-shot:clamp(128px,min(50vw,21svh),216px);
+  display:grid!important;grid-template-columns:none!important;grid-template-rows:repeat(2,max-content)!important;
+  grid-auto-columns:var(--lp-card)!important;grid-auto-flow:column!important;align-items:start!important;
+  overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;
+  gap:11px 12px!important;padding:0 0 5px!important;margin:0!important;scroll-padding-inline:0;
+  touch-action:auto;scrollbar-width:thin;container-type:normal
+}
+body[data-page=shop] #grid.shelves #shelf-anime[data-legend-rows="2"]:has(>:only-child){grid-template-rows:max-content!important}
+#grid.shelves #shelf-anime[data-legend-rows="2"]>article{
+  display:flex!important;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  width:100%!important;min-width:0!important;min-height:0!important;height:auto!important;margin:0!important;
+  padding:0!important;scroll-snap-align:none start!important;border-radius:15px;overflow:hidden;
+  background:var(--surface);border:1px solid var(--border);box-shadow:none;
+}
+#grid.shelves #shelf-anime[data-legend-rows="2"]>article .card{
+  padding:0!important;margin:0!important;display:block!important;gap:0!important;background:transparent;
+  min-height:0!important;flex:none!important;height:auto!important;width:100%;border:0;box-shadow:none;
+}
+#grid.shelves #shelf-anime[data-legend-rows="2"]>article .card .picture{
+  display:block;width:100%!important;max-width:none!important;min-height:0!important;
+  height:var(--lp-shot)!important;max-height:none!important;aspect-ratio:auto!important;
+  margin:0!important;padding:0!important;border-radius:0!important;overflow:hidden!important;background:#08090c
+}
+#grid.shelves #shelf-anime .picture img{display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important;transform:none!important;max-height:none!important}
+#grid.shelves #shelf-anime .picture .ls-art{display:block;width:100%;height:100%;aspect-ratio:auto}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .card .desc{
+  display:grid!important;align-items:center!important;grid-template-columns:minmax(0,1fr) auto;
+  padding:3px 9px!important;gap:5px!important;height:43px!important;min-height:0!important;text-align:left
+}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .card .desc strong{
+  font:710 clamp(13px,3.7vw,15px)/1.06 Inter,system-ui,sans-serif!important;letter-spacing:-.028em;
+  white-space:normal!important;text-wrap:balance;overflow-wrap:anywhere;margin:0!important;color:var(--text)!important
+}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .card .desc .lp-unit{
+  font:740 clamp(12px,3.3vw,14px)/1 Inter,system-ui,sans-serif!important;
+  letter-spacing:-.03em;white-space:nowrap!important;display:inline!important;color:var(--green)!important;font-variant-numeric:tabular-nums;
+}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .tile{display:block!important;padding:0 8px 8px!important;min-height:0!important;height:auto!important;margin:0!important}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .tile button.cta{
+  width:100%!important;border:0!important;border-radius:10px!important;background:var(--red,#d51b32)!important;color:white!important;cursor:pointer;
+}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .tile button.cta{
+  font:725 13px/1.15 Inter,system-ui,sans-serif!important;display:flex;align-items:center;justify-content:center!important;gap:6px;
+  min-height:42px!important;height:42px!important;margin:0!important;padding:5px 8px!important;letter-spacing:-.01em;
+}
+#grid.shelves #shelf-anime[data-legend-rows="2"] button.cta:hover{filter:brightness(1.12)}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .tile button.cta[disabled]{background:var(--surface-2)!important;opacity:.72;cursor:default}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .wish{width:34px!important;min-width:34px!important;min-height:34px!important;height:34px!important;top:6px;right:6px;padding:6px;background:#121520dd}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .wish svg{width:17px;height:17px}
+#grid.shelves #shelf-anime button:focus-visible{outline:2px solid #ffd72e!important;outline-offset:-3px}
+#grid.shelves [data-shelf=anime] .shelf-heading{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:8px!important;justify-content:flex-start!important;margin-bottom:6px}
+#grid.shelves [data-shelf=anime] .shelf-heading .ls-deal{display:flex!important;color:var(--text);background:rgba(231,37,57,.12);border-radius:9px;flex-shrink:0;align-items:center}
+#grid.shelves [data-shelf=anime] .ls-find{margin-left:0;flex:1 1 auto;min-width:0}
+#grid.shelves [data-shelf=anime] .shelf-controls{margin-left:auto}
+#grid.shelves [data-shelf=anime] .ls-summary:not(:empty){position:static!important;font-size:11px;white-space:nowrap;flex-shrink:0;text-align:right}
+#grid.shelves [data-shelf=anime] .ls-has-query h2{display:block!important}
+#grid.shelves [data-shelf=anime] .ls-find input{font-size:16px}
+@media(max-width:760px){
+  #grid.shelves [data-shelf=anime] .shelf-heading .ls-deal{flex-direction:column!important;gap:1px;font-size:10px;line-height:1.15;padding:3px 7px}
+  #grid.shelves [data-shelf=anime] .shelf-heading .ls-deal b{font-size:14px}
+  #grid.shelves [data-shelf=anime] .shelf-heading h2{font-size:20px!important}
+  #grid.shelves [data-shelf=anime] .ls-find .ls-input{min-height:40px;gap:4px;padding-left:8px}
+  #grid.shelves [data-shelf=anime] .ls-summary:not(:empty){position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #grid.shelves [data-shelf=anime] .ls-find .ls-input input{padding-inline:0}
+}
+@media(max-width:360px){
+  #grid.shelves [data-shelf=anime] .shelf-heading{gap:5px!important}
+  #grid.shelves [data-shelf=anime] .shelf-heading h2{font-size:17px!important}
+  #grid.shelves [data-shelf=anime] .ls-find .ls-input svg{width:15px}
+}
+@media(min-width:741px){
+  body[data-page=shop] #grid.shelves #shelf-anime[data-legend-rows="2"]:not([hidden]){--lp-card:min(245px,calc((100% - (var(--lp-cols,1) - 1) * 12px) / var(--lp-cols,1)));--lp-shot:clamp(142px,20svh,210px)}
+  @container legends (min-width:414px){#shelf-anime{--lp-cols:2}}
+  @container legends (min-width:627px){#shelf-anime{--lp-cols:3}}
+  @container legends (min-width:840px){#shelf-anime{--lp-cols:4}}
+  @container legends (min-width:1053px){#shelf-anime{--lp-cols:5}}
+  @container legends (min-width:1266px){#shelf-anime{--lp-cols:6}}
+  @container legends (min-width:1479px){#shelf-anime{--lp-cols:7}}
+  @container legends (min-width:1692px){#shelf-anime{--lp-cols:8}}
+}
+@media(min-width:470px) and (max-width:740px){
+  body[data-page=shop] #grid.shelves #shelf-anime[data-legend-rows="2"]:not([hidden]){--lp-card:clamp(189px,42vw,248px)}
+}
+@media(max-height:700px) and (max-width:740px){
+  body[data-page=shop] #grid.shelves #shelf-anime[data-legend-rows="2"]:not([hidden]){--lp-shot:clamp(112px,20.6svh,144px)}
+}
+@media(max-width:740px){
+  #grid.shelves #shelf-anime[data-legend-rows="2"] .tile button.cta{height:44px!important;min-height:44px!important}
+}
+#grid.shelves [data-shelf=anime]:has([data-legend-rows="2"]){container:legends / inline-size}
+#grid.shelves #shelf-anime[data-legend-rows="2"]>.ls-design .tile button.ls-open{background:var(--surface-2)!important;color:var(--text)!important;border:1px solid var(--border-hi)!important}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .ls-design .ls-pending span:first-child{display:block;font-size:11px}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .ls-design .ls-pending span:last-child{font-size:13px;font-weight:550;color:#c4cedd}
+#grid.shelves #shelf-anime[data-legend-rows="2"] .ls-design .ls-pending b{display:block;font-size:clamp(18px,4vw,22px);letter-spacing:-.04em;line-height:1.05}
 `;

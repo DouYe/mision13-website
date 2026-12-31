@@ -166,6 +166,13 @@ test("Review shell only. Excludes the production binding, shared host, gallery, 
     assert.match(page.client,/function legendStudio\(/);
     assert.match(page.client,/function firstLook\(/);
     assert.ok(page.styles.includes("#shelf-anime.shelf-grid"));
+    assert.match(page.styles,/#shelf-anime\[data-legend-rows="2"\]:not\(\[hidden\]\)\{[^}]*grid-template-rows:repeat\(2,max-content\)!important;[^}]*grid-auto-flow:column!important/);
+    assert.match(page.styles,/height:44px!important;min-height:44px!important/);
+    assert.match(page.client,/row\.dataset\.legendRows="2"/);
+    assert.match(page.client,/const pitch=row\.children\[stride\]\.offsetLeft/);
+    assert.match(page.client,/Math\.round\(pos\/Math\.max\(1,pitch\)\)\*stride\+1/);
+    assert.match(page.client,/tile\.replaceChildren\(action\)/);
+    assert.match(page.client,/desc\.replaceChildren\(title,unit\)/);
     const code=page.adaptCatalog(controller);
     assert.equal(page.adaptCatalog(controller.replaceAll("\n","\r\n")),code);
     assert.match(code,/openLegendStudy:/);
