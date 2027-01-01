@@ -578,7 +578,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
   function details(p){
     const opt=choice(p),custom=selectedUnits(p);
     const titles=[tr("Contents","Contenido"),tr("Format","Formato"),tr("Before choosing","Antes de elegir")];
-    const spec=opt?.spec||p.spec;
+    const spec=l==="pt"&&p.specPt?p.specPt.flatMap(text=>[text,text]):opt?.spec||p.spec;
     const contents=custom?quantityLabel(custom.length)+tr(" · individual kits with stands"," · kits individuales con soportes"):
       p===packs?chosenText(p):tr(spec[0],spec[1]);
     const data=[contents,tr(spec[2],spec[3]),p===packs&&opt?.description?opt.description[l]:tr(spec[4],spec[5])];
@@ -706,14 +706,17 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       '<div class="tile">'+offerBox(p)+(ext?.cartStatus?.(p,chosen(p))||"")+(ext?.costTag?.(p,chosen(p))||"")+quickAdd+'</div></article>';
     };
     $("#grid").innerHTML=subset.map(renderTile).join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
-    // In the Legends-only view, reuse the regular card without putting a
-    // second product on the shelf until the shopper submits a matching term.
+    // Keep a single copy of each arrival. Search in the Legends-only view
+    // can reuse the same tile, item key and price without another shelf.
+    const arrivals=items.filter(p=>p.arrivalSearch&&lineLimit(p));
+    for(const item of arrivals)document.getElementById(item.id)?.setAttribute("data-preview-figure","");
     if(filter==="anime"&&canonical){
       const kit=byId.get("new-prototype-1006");
-      if(kit&&lineLimit(kit)){
+      const searchable=kit&&lineLimit(kit)?[kit,...arrivals]:arrivals;
+      if(searchable.length){
         const template=document.createElement("template");
         template.dataset.kitSearch="";
-        template.innerHTML=renderTile(kit,1);
+        template.innerHTML=searchable.map(p=>renderTile(activeProduct(p),6)).join("");
         $("#grid").append(template);
       }
     }
@@ -770,9 +773,9 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     resetLink(link,true);
     const pictures=photos(p);
     if(activeImage>=pictures.length)activeImage=0;
-    const showsGroup=(p.formatChoice&&option.count===1)||(p===packs&&(option.code==="surprise"||option.code==="6"||!option.photos&&activeImage>0))||
+    const showsGroup=(p.formatChoice&&option?.count===1)||(p===packs&&(option.code==="surprise"||option.code==="6"||!option.photos&&activeImage>0))||
       (p.id==="new-hoodie"&&activeImage>0)||(p===single&&chosen(p)==="rig"&&activeImage>0)||(p.id==="new-mech-stand"&&activeImage>0);
-    const caption=p.diagram?tr("Reference diagram","Diagrama de referencia"):p.formatChoice&&option.count===1?tr("1 of 4 · random","1 de 4 · al azar"):showsGroup?tr("For reference","Referencia"):tr("Product photo","Foto del producto");
+    const caption=p.diagram?tr("Reference diagram","Diagrama de referencia"):p.formatChoice&&option?.count===1?tr("1 of 4 · random","1 de 4 · al azar"):showsGroup?tr("For reference","Referencia"):tr("Product photo","Foto del producto");
     const g=custom||p.diagram?"":'<div class="strip">'+(pictures.length>1?pictures.map((file,i)=>'<button aria-label="'+tr("View ","Vista ")+(i+1)+'" data-slide="'+i+'" aria-pressed="'+(i===activeImage)+'">'+photoTag(file,"",true)+'</button>').join(""):"")+'<span>'+caption+'</span></div>';
     const stage=p.diagram?'<div class="picture diagram-stage">'+p.diagram+'</div>':custom?'<div class="trio-stage line-'+custom.length+'">'+custom.map((c,i)=>'<button class="pose" data-slot="'+i+'" aria-pressed="'+(i===slot)+'" aria-label="'+tr("Select figure ","Elegir figura ")+(i+1)+'">'+cellPhoto(c)+'<b>'+(i+1)+'</b></button>').join("")+'<button class="zoom-pick expand" data-full aria-label="'+tr("Enlarge image","Ampliar imagen")+'">⤢</button></div>':
       '<button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>';

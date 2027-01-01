@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
 import {trioPicks,renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
-import {savedChoice,memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits} from "../../_preview_src/preview-pages.mjs";
+import {savedChoice,memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits,matchArrival} from "../../_preview_src/preview-pages.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -1569,7 +1569,7 @@ test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, a
   assert.equal(data.items.length,0);
   assert.equal(data.setup.canonical,true);
   assert.equal(data.setup.debugAvailable,true);
-  assert.equal(data.setup.catalog.length,23);
+  assert.equal(data.setup.catalog.length,28);
   const kit=data.setup.catalog.find(p=>p.id==="new-prototype-1006");
   assert.deepEqual(kit.choices.map(c=>c.code),["prototype","test-subject"]);
   assert.equal(new Set(kit.choices.map(c=>c.photo)).size,2);
@@ -1832,6 +1832,56 @@ const published="https://m13-storefront.internal";
 const edition={"X-M13-Shop-Edition":"orbit-1"};
 const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
   new Request(published+path,{headers,...options}),env,{});
+
+const reviewItems=[
+  ["new-spartan-117","60013115572390","Halo","Jefe Maestro","Chefe Mestre","Cortana"],
+  ["new-blue-dash","60015871590566","Sonic the Hedgehog","Sonic el erizo","Sonic o Ouriço","Tails"],
+  ["new-web-runner","60013235241126","Spider-Man","El Hombre Araña","Homem-Aranha","Miles Morales"],
+  ["new-backstage-bunny","60015865626790","Bonnie","Bonnie con guitarra","Bonnie com guitarra","Five Nights at Freddy’s"],
+  ["new-frostback","60013235437734","Godzilla","Godzilla azul","Godzilla rei dos monstros","MonsterVerse"]
+];
+test("The five individual arrivals follow the building kit, with localized search and distinct images",async()=>{
+  const {catalog}=unpack(await (await get(canonicalWorker,root+"?lang=es&currency=MXN")).text()).setup;
+  assert.deepEqual(catalog.slice(0,8).map(x=>x.id),["new-squad-base","new-prototype-1006",...reviewItems.map(x=>x[0]),"new-clone-8"]);
+  const photos=new Set();
+  for(const [id,variant,en,es,pt,related] of reviewItems){
+    const p=catalog.find(item=>item.id===id);
+    assert.equal(p.choices.length,0);
+    assert.ok(p.limit>0&&p.title.pt&&p.subtitle.pt&&p.specPt.length===3);
+    assert.deepEqual(p.regularPrices,[52.83,955.99,44.98,48694,167.76]);
+    assert.deepEqual(p.prices,[39.63,717.01,33.75,36521,125.83]);
+    assert.equal(new URL(p.photo).hostname,"nmx7ht-xp.myshopify.com");
+    photos.add(p.photo);
+    assert.ok(!JSON.stringify(p).includes(variant));
+    for(const term of [en,es,pt,...Object.values(p.title)])assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact"},term);
+    assert.deepEqual(matchArrival(related,catalog),{id,kind:"series"});
+  }
+  assert.equal(photos.size,5);
+  assert.equal(matchArrival("FNAF",catalog).id,"new-backstage-bunny");
+  for(const term of ["","???","unrelated","Prototype 1006"])assert.equal(matchArrival(term,catalog),null);
+});
+test("Only the review host resolves these five DSers variants, alone and in a mixed checkout",async()=>{
+  const opts={"X-M13-Shop-Edition":"shelves-2","X-M13-Country":"US"};
+  const live=await (await storefront("/?lang=en&currency=USD",opts)).text();
+  assert.ok(unpack(live).setup.catalog.some(p=>p.id==="new-prototype-1006"));
+  for(const [id,variant] of reviewItems){
+    assert.ok(!live.includes(id)&&!live.includes(variant));
+    const res=await get(canonicalWorker,nativeUrl(id+":1"));
+    assert.equal(res.status,303);
+    assert.equal(new URL(res.headers.get("Location")).pathname,"/buy/"+variant+":1");
+    assertCartConflict(await storefront("/try/shopify?lang=en&currency=USD&items="+id+":1",opts));
+    assertCartConflict(await get(canonicalWorker,nativeUrl(id+"~red:1")));
+  }
+  const lines=reviewItems.map(([id])=>id+":1").join(",")+",new-prototype-1006~prototype:1";
+  const res=await get(canonicalWorker,nativeUrl(lines).replace("USD","MXN").replace("lang=en","lang=es"));
+  assert.equal(res.status,303);
+  const dest=new URL(res.headers.get("Location"));
+  assert.equal(dest.pathname,"/buy/"+reviewItems.map(([,v])=>v+":1").join(",")+",59998300831910:1");
+  assert.equal(dest.searchParams.get("context/address_country"),"MX");
+  assert.equal(dest.searchParams.get("context/language"),"es");
+  assertCartConflict(await get(canonicalWorker,nativeUrl(lines+",new-not-a-product:1")));
+  assertCartConflict(await storefront("/try/shopify?lang=en&currency=USD&items="+encodeURIComponent(lines),opts));
+});
 
 test("Shopify language follows an explicit choice for orders, policies, the cart and an unavailable item",async()=>{
   const opts={"X-M13-Shop-Edition":"shelves-2"};

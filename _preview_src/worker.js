@@ -126,6 +126,81 @@ export function bindBuildingKit(ops){
   }
 }
 bindBuildingKit(debugOps);
+// The public service binding also runs this Worker. Keep the direct-link
+// assortment in a separate table, never in the shared product index.
+const reviewFigures=[
+  {
+    slug:"spartan-117",product:"16463719694502",variant:"60013115572390",image:"M13-Spartan-117.png",
+    title:["Spartan 117","Spartan 117","Spartan 117"],
+    edition:["Mark VI","Mark VI","Mark VI"],
+    description:["Olive armor, a gold visor and a translucent blue blade. The 117 marking sits on the chest plate.",
+      "Armadura verde oliva, visor dorado y espada azul translúcida. El número 117 aparece en la placa del pecho.",
+      "Armadura verde-oliva, visor dourado e espada azul translúcida. O número 117 fica na placa do peito."],
+    contents:["One armored figure and blue blade","Una figura con armadura y espada azul","Uma figura com armadura e espada azul"],
+    detail:["Boxed edition","Edición con caja","Edição com caixa"],
+    aliases:"halo|haloinfinite|halomasterchief|masterchief|masterchief117|masterchiefhalo|jefemaestro|chefemestre|john117|spartan|117|markvi|mjolnir|mjolnirmarkvi|spartan117markvi",
+    related:"cortana|arbiter|halo3|haloreach|halowars|haloce"
+  },
+  {
+    slug:"blue-dash",product:"16463890645158",variant:"60015871590566",image:"M13-Blue-Dash.png",
+    title:["Blue Dash","Rayo Azul","Raio Azul"],
+    edition:["Blue edition","Edición azul","Edição azul"],
+    description:["White gloves and red sneakers stand out against the blue spikes. Bend the elbows and knees to set up a sprint.",
+      "Los guantes blancos y los tenis rojos contrastan con las púas azules. Dobla los codos y las rodillas para darle una pose de carrera.",
+      "As luvas brancas e os tênis vermelhos contrastam com os espinhos azuis. Dobre os cotovelos e os joelhos para criar uma pose de corrida."],
+    contents:["One blue figure","Una figura azul","Uma figura azul"],
+    detail:["Single figure, sold separately","Una sola figura, se vende por separado","Figura avulsa, vendida separadamente"],
+    aliases:"sonic|sonicthehedgehog|sonicelerizo|sonicoourico|sonicazul|bluesonic|sonicblue|sonic3d|sonict13|sonichedgehog|erizoazul|ouricoazul",
+    related:"sonic2|sonic3|shadow|shadowthehedgehog|sonicshadow|shadowsonic|knuckles|tails|amyrose|eggman|metalsonic|supersonic|sonicprime"
+  },
+  {
+    slug:"web-runner",product:"16463725756582",variant:"60013235241126",image:"Sc08c28962ab34bf69e2504e1f5c33db99.webp",
+    title:["Web Runner","Corredor Arácnido","Corredor Aranha"],
+    edition:["Red & blue","Rojo y azul","Vermelho e azul"],
+    description:["An 18 cm figure with a raised web pattern and white eye lenses. Pose the arms for a double web shot.",
+      "Una figura de 18 cm con telarañas en relieve y ojos blancos. Coloca los brazos para lanzar dos telarañas a la vez.",
+      "Figura de 18 cm com teias em relevo e olhos brancos. Posicione os braços para lançar duas teias ao mesmo tempo."],
+    contents:["One 18 cm figure","Una figura de 18 cm","Uma figura de 18 cm"],
+    detail:["Classic red and blue suit","Traje clásico rojo y azul","Traje clássico vermelho e azul"],
+    aliases:"spiderman|spidey|peterparker|hombrearana|elhombrearana|homemaranha|ohomemaranha|spidermanbrandnewday|brandnewday|spidermant13|spiderman18cm|tomholland|spidermanpeterparker",
+    related:"milesmorales|spiderverse|spidergwen|spidermiles|ironspider|spiderman2099|spidermannowayhome|spidermanmilesmorales|universoaranha"
+  },
+  {
+    slug:"backstage-bunny",product:"16463885467814",variant:"60015865626790",image:"M13-Backstage-Bunny.png",
+    title:["Backstage Bunny","Conejo del Escenario","Coelho do Palco"],
+    edition:["Guitar edition","Edición con guitarra","Edição com guitarra"],
+    description:["A purple rabbit with a bright red bow tie. Swap the hands to change the way the figure holds its guitar.",
+      "Un conejo morado con moño rojo. Cambia las manos para ajustar la forma en que sostiene la guitarra.",
+      "Um coelho roxo com gravata-borboleta vermelha. Troque as mãos para mudar o jeito de segurar a guitarra."],
+    contents:["One figure, a guitar and two extra hands","Una figura, una guitarra y dos manos extra","Uma figura, uma guitarra e duas mãos extras"],
+    detail:["Purple rabbit with red guitar","Conejo morado con guitarra roja","Coelho roxo com guitarra vermelha"],
+    aliases:"bonnie|bonny|bonni|bonnie1p|bonniethebunny|bonnieguitar|guitarbonnie|bonnieconguitarra|bonniecomguitarra|fnafbonnie|bonniefnaf|bonniepurple|purplebonnie|bonniemorado|bonnieroxo|fivenightsatfreddysbonnie",
+    related:"fnaf|fnaf1|fnaf2|fnaf3|fnaf4|fnafsecuritybreach|fivenightsatfreddys|fivenightsatfreddy|5nightsatfreddys|cinconochesenfreddys|cinconochesconfreddy|cinconoitesnofreddy|freddyfazbear|freddy|chica|foxy|springtrap|nightmarebonnie|toybonnie"
+  },
+  {
+    slug:"frostback",product:"16463725953190",variant:"60013235437734",image:"M13-Frostback.png",
+    title:["Frostback","Lomo Glacial","Dorso Glacial"],
+    edition:["Blue spines","Espinas azules","Espinhos azuis"],
+    description:["A long curved tail balances a row of ice-blue plates. The textured charcoal scales extend from the snout to the tail.",
+      "Una cola larga y curva equilibra la hilera de placas azul hielo. Las escamas color carbón van del hocico a la cola.",
+      "A cauda longa e curva equilibra uma fileira de placas azul-gelo. As escamas cor de carvão vão do focinho até a cauda."],
+    contents:["One monster figure","Una figura de monstruo","Uma figura de monstro"],
+    detail:["24 cm edition with blue spines","Versión de 24 cm con espinas azules","Versão de 24 cm com espinhos azuis"],
+    aliases:"godzilla|godzila|gojira|godzillablue|godzillaazul|godzilla24cm|godzillakingofthemonsters|godzillareydelosmonstruos|godzillareidosmonstros|godzilla2019",
+    related:"kaiju|monsterverse|godzillavskong|godzillaxkong|godzillaminusone|shingodzilla|mechagodzilla|godzillaevolved|kingghidorah|mothra"
+  }
+];
+function reviewOperations(base){
+  if(!PREVIEW||!base?.variants)return base;
+  const variants={...base.variants};
+  for(const {slug,product,variant} of reviewFigures){
+    if(Object.hasOwn(variants,slug))throw Error("Duplicate preview product");
+    variants[slug]={fallback:{product,variant,provider:"DSers",equivalentVerified:true,stock:null}};
+  }
+  return {...base,variants,reviewFigures};
+}
+const reviewOps=reviewOperations(debugOps);
+const reviewBag=(lines,currency)=>resolveCanonicalBag(lines,currency,reviewOps);
 const debugHash=/* DROP01_DEBUG_HASH */ "";
 const debugCookieName="__Host-m13-debug";
 const reviewPath=supply?.path||"";
@@ -269,6 +344,19 @@ export function canonicalCatalog(ops=debugOps){
     const factor=index===3?1:100,cents=Math.round(value*factor);
     return (cents-canonicalPromoEvents.reduce((n,e)=>n+Math.floor(cents*e.pct/100),0))/factor;
   });
+  const arrivals=(ops?.reviewFigures||[]).map(f=>{
+    // All five have the same fixed Shopify market prices as the building kit.
+    const image=shopBase+"/cdn/shop/files/"+f.image+"?width=832";
+    const specs=[f.contents,["Articulated figure","Figura articulada","Figura articulada"],f.detail];
+    const localized=([en,es,pt])=>({en,es,pt});
+    return card(f.slug,"figures",f.title[0],f.title[1],f.edition[0],f.edition[1],
+      f.description[0],f.description[1],campaign.slice(),[image],
+      specs.flatMap(v=>v.slice(0,2)),[],{
+        title:localized(f.title),tag:localized(f.edition),subtitle:localized(f.description),
+        specPt:specs.map(v=>v[2]),regularPrices:regularPrices.slice(),formatChoice:true,
+        arrivalSearch:{aliases:f.aliases.split("|"),related:f.related.split("|")}
+      });
+  });
   return [
     card("squad-base","figures","Base 13","Base 13","Choose your format","Elige la presentación",
       "Choose an assembled figure or build your own from a kit.",
@@ -288,6 +376,7 @@ export function canonicalCatalog(ops=debugOps){
       [opt("prototype-1006","prototype","Prototype","Prototipo",prototype,{photos:views}),
        opt("prototype-1006","test-subject","Test Subject","Sujeto de prueba",subject,{photos:subjectViews})],
       {regularPrices,formatChoice:true})]:[]),
+    ...arrivals,
     card("clone-8","figures","Clone 8","Clone 8","Tactical edition","Edición táctica",
       "Armored tactical figure with interchangeable gear. Choose your finish.",
       "Figura táctica con armadura y equipo intercambiable. Elige tu acabado.",
@@ -851,7 +940,7 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
   if(debugOps&&url.pathname==="/try/selected-bag"){
     return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
       stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
-      setup:marketReview(false),resolve:resolveCanonicalBag});
+      setup:marketReview(false,reviewOps),resolve:reviewBag});
   }
   if(debugOps&&url.pathname==="/try/debug-auth"){
     if(req.method!=="POST"||url.search||req.headers.get("Origin")!==reviewHost)return denyReview();
@@ -919,7 +1008,7 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
     if(req.method!=="GET"||qs.size!==3||!["es","en","pt"].includes(locale)||!cc||
        !items||items.length>6000||!/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
-    const quote=debugOps?resolveCanonicalBag(lines,currency,debugOps):retailBag(lines,currency);
+    const quote=debugOps?reviewBag(lines,currency):retailBag(lines,currency);
     // Compare submitted lines before Shopify merges repeated variants or expands kits.
     // A stale bag must be reviewed in full, even if some items could still ship.
     if(!quote?.[pairKey]||quote.blocked.length||quote.lines.length!==lines.length)
@@ -1886,7 +1975,7 @@ function catalogDelivery(req,setup){
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-    const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req)),client:debugOps?canonicalUI:sampleUI,styles:sampleStyles}:null;
+    const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req),reviewOps),client:debugOps?canonicalUI:sampleUI,styles:sampleStyles}:null;
     const notes=debugOps?null:listingNotes(url);
     if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
     // publicShop() above serves the production service binding. Decorate only
