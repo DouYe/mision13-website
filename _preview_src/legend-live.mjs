@@ -1940,6 +1940,8 @@ function hasLegends(bill){
       if(state==="pending")for(const control of el.querySelectorAll("[data-mix-add],[data-mix-units]"))control.disabled=true;
       if(add){`]
 ];
+// The same list the live shelf searches, for the private search report only.
+export const liveLegends=()=>[...shelf.matchAll(/^(\{"key":".*\}),?$/gm)].map(m=>JSON.parse(m[1]));
 export function finishLegends(html,nonce){
   const start=html.indexOf('const legendShelf=(function bindHosted');
   const end=html.indexOf('const base=(',start);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
 import {searchBrand,searchShop,searchFlag,passcode,read} from "./search-fixture.mjs";
-import {receiveSearch,searchSummary,searchReport,renderSearches,normalizeSearch} from "../../_preview_src/search-demand.mjs";
+import {receiveSearch,searchSummary,searchReport,renderSearches,normalizeSearch,searchHint} from "../../_preview_src/search-demand.mjs";
 import {previewReport} from "../../_preview_src/opening-counts.mjs";
 import {pageCounts,searchDemand} from "../../_preview_src/opening-client.mjs";
 
@@ -153,6 +153,17 @@ test("email addresses and phone numbers are never stored, while figure names wit
   assert.equal((await view(db)).submissions,0);
   for(const q of ["Android 17","Dummy 13","2099","@gojo","Goku 2027"])await direct(db,[q,0]);
   assert.equal((await view(db)).submissions,5);
+});
+
+test("misses are labeled as a likely misspelling, a name to source, or a manual check",()=>{
+  for(const q of ["Gojoo","GOJOO "," gjoo","Satoru Gojoo","Narutoo"])assert.equal(searchHint(q).kind,"similar",q);
+  assert.ok(searchHint("Gojoo").names.includes("Infinity Sorcerer"));
+  for(const q of ["Pikachu","Batman","Zero","Spider Man","zzzz"])assert.equal(searchHint(q).kind,"none",q);
+  assert.equal(searchHint("Gojo").kind,"listed");
+  for(const q of ["五条悟","!!!","Gojo 悟"])assert.equal(searchHint(q).kind,"manual",q);
+  const html=renderSearches([{lane:"shop",days:1,submissions:2,spellings:2,misses:2,missRate:100,rows:[
+    {query:"Gojoo",results:0,searches:1},{query:"<b>Pikachu",results:0,searches:1}]}]);
+  assert.match(html,/可能是拼写差异，已有：Infinity Sorcerer/);assert.match(html,/没有相近名称/);assert.ok(!html.includes("<b>Pikachu"));
 });
 
 // Run the shipped form controller with a small stand-in for its elements.

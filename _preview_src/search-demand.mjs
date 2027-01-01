@@ -1,6 +1,8 @@
 // Exact submitted shop searches, added up by day. One row is one spelling with
 // one result count. No visitor, address, country, time, account or order is
 // received or stored, and the text is never written to a log.
+import {liveLegends} from "./legend-live.mjs";
+import {foldLegend} from "./legend-shelf.mjs";
 const dayMs=86400000,keepDays=30,maxText=62,maxBody=512,maxResults=9999;
 // Storage guard against scripted junk, not sampling. Known spellings keep
 // counting after it is reached, and the report says when it was.
@@ -85,17 +87,76 @@ export async function searchSummary(db,now=Date.now()){
   })));
 }
 
+// Tell a likely spelling miss from a name the shop does not carry. This is a
+// hint made while reading the report. It is never stored or sent to the shop.
+let names=null;
+function vocabulary(){
+  if(names)return names;
+  const words=new Map(),rows=liveLegends().map(row=>{
+    const text=foldLegend([...row.names,...row.series,row.aliases].join(" "));
+    return {...row,text,joined:text.replaceAll(" ","")};
+  });
+  for(const row of rows)for(const word of new Set(foldLegend([...row.names,row.aliases,...(row.phrases||[])].join(" ")).split(" "))){
+    if(word.length<4)continue;
+    const list=words.get(word[0])||words.set(word[0],new Map()).get(word[0]);
+    list.set(word,[...(list.get(word)||[]),row]);
+  }
+  return names={rows,words};
+}
+// One edit for short words, two for long ones. Swapped letters count as one.
+// Four-letter names differ by one letter too often (Zero, Zoro) to replace any.
+function near(a,b){
+  const max=a.length<7?1:2;
+  if(a.length===4&&b.length===4&&[...a].sort().join()!==[...b].sort().join())return false;
+  if(Math.abs(a.length-b.length)>max)return false;
+  let old=[],prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+    const row=[i];
+    for(let j=1;j<=b.length;j++){
+      row[j]=Math.min(prev[j]+1,row[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])row[j]=Math.min(row[j],old[j-2]+1);
+    }
+    old=prev;prev=row;
+  }
+  return prev[b.length]<=max;
+}
+export function searchHint(raw){
+  const {rows,words}=vocabulary(),folded=foldLegend(raw);
+  // Other scripts cannot be compared with the Latin names in the shop.
+  if(!folded||/[^\p{Script=Latin}\p{N}\p{M}\p{P}\p{S}\s]/u.test(raw))return {kind:"manual"};
+  const pick=(kind,list)=>({kind,names:[...new Set(list.map(r=>r.names[0]))].slice(0,3)});
+  // Same rule as the live shelf, with the names prepared once.
+  const parts=folded.split(" "),has=(r,word)=>r.text.includes(word)||r.joined.includes(word);
+  const now=rows.filter(r=>r.phrases?.some(p=>p.startsWith(folded))||parts.every(word=>has(r,word)));
+  if(now.length)return pick("listed",now);
+  const like=word=>{
+    const found=new Set();
+    for(const [known,list] of words.get(word[0])||[])if(word.length>3&&near(word,known))for(const row of list)found.add(row);
+    return found;
+  };
+  // Every word must fit the same figure. Also try names split by a space.
+  const sets=parts.map(word=>new Set([...like(word),...rows.filter(r=>has(r,word))]));
+  const close=rows.filter(r=>sets.every(s=>s.has(r)));
+  const joined=close.length||parts.length<2?[]:[...like(parts.join(""))];
+  return close.length||joined.length?pick("similar",close.length?close:joined):{kind:"none"};
+}
+function hintText(raw){
+  const {kind,names:found=[]}=searchHint(raw),list=found.join("、");
+  return kind==="listed"?"商店现已能搜到："+list:kind==="similar"?"可能是拼写差异，已有："+list:
+    kind==="manual"?"非拉丁文字，需人工核对":"没有相近名称，可能未上架";
+}
+
 const escape=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 export function renderSearches(views){
   return `<style>.searches .q{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}.searches .miss{color:#ff9ba4}</style>
     <section class="searches"><h2>顾客搜索</h2>
     <p>逐次统计主动提交的搜索，重复提交另计。保留顾客输入的原文，包括空格和拼写。无结果的搜索排在最前。拒绝跟踪和测试流量排除。疑似邮箱或电话的内容不保存，也不计入总数。原文仍可能含有其他个人信息，请勿外传。</p>
-    <p>无结果只表示搜索没有匹配，不等于缺货。采购前请先核对是否为已有角色的别名、译名或拼写差异。</p>
+    <p>无结果只表示搜索没有匹配，不等于缺货。「初步判断」由程序把原文和现有角色名称、别名比对得出，仅供参考，采购前请人工确认。</p>
     ${views.map(v=>`<details${v.days===1&&v.lane==="shop"?" open":""}><summary>${lanes[v.lane]} · 搜索 · ${v.days===1?"今天":"近 "+v.days+" 天"}</summary>
       <p>提交 ${v.submissions} 次 · 不同写法 ${v.spellings} 种 · 无结果 ${v.misses} 次 · 无结果率 ${v.submissions?v.missRate.toFixed(1)+"%":"—"}</p>
       ${v.capped?`<p>有日期达到每日 ${dailyRows} 种写法的存储上限，当天新写法可能未计入。</p>`:""}
-      ${v.rows.length?`<table><thead><tr><th>搜索原文</th><th>结果数</th><th>次数</th></tr></thead><tbody>${v.rows.map(r=>
-        `<tr><th scope="row" class="q"><bdi>${escape(r.query)}</bdi></th><td${r.results?"":' class="miss"'}>${escape(r.results)}</td><td>${escape(r.searches)}</td></tr>`).join("")}</tbody></table>`:"<p>暂无搜索。</p>"}
+      ${v.rows.length?`<table><thead><tr><th>搜索原文</th><th>初步判断</th><th>结果数</th><th>次数</th></tr></thead><tbody>${v.rows.map(r=>
+        `<tr><th scope="row" class="q"><bdi>${escape(r.query)}</bdi></th><td class="q">${r.results?"":escape(hintText(r.query))}</td><td${r.results?"":' class="miss"'}>${escape(r.results)}</td><td>${escape(r.searches)}</td></tr>`).join("")}</tbody></table>`:"<p>暂无搜索。</p>"}
       ${v.more?`<p>仅列出前 ${shown} 行，合计包含全部搜索。</p>`:""}</details>`).join("")}</section>`;
 }
 // A search problem must not hide the other reports.
