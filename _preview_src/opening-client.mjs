@@ -155,6 +155,10 @@ export function shopSignals(api,options,data,queue,active,clock){
       const key=card.querySelector(".tile [data-add]")?.dataset.add||card.dataset.savedChoice||api.displayedKey?.(card.id);
       observe(card.querySelector("button.card"),key);
     }
+    // Most Legends have their own card without a shop item ID.
+    for(const card of document.querySelectorAll("#grid article[data-ls-key]")){
+      if(!card.id)observe(card.querySelector("button.card"),"new-legend-"+card.dataset.lsKey);
+    }
     for(const card of document.querySelectorAll("article.arrival-tile[data-arrival]")){
       const finish=card.querySelector('.arrival-finish [data-finish][aria-pressed="true"]')?.dataset.finish;
       const photo=card.querySelector("button[data-enlarge] .arrival-image");
@@ -179,7 +183,7 @@ export function shopSignals(api,options,data,queue,active,clock){
           if(!active()||targets.get(el)!==key||!el.isConnected||document.hidden||document.querySelector("dialog[open]"))return;
           const r=el.getBoundingClientRect();
           if(!r.width||!r.height||!el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return;
-          if(key.startsWith("new-kit-")||key.startsWith("new-set-")){
+          if(key.startsWith("new-kit-")||key.startsWith("new-set-")||key.startsWith("new-legend-")){
             // Public cards reflect purchase eligibility, never a warehouse count.
             if(key.startsWith("new-kit-")){
               const tile=el.closest("article[data-arrival]");

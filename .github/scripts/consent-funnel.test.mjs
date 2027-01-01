@@ -4,7 +4,7 @@ import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
 import site from "../../worker.js";
 import {openingOptIn,recordOpening,shopSignals} from "../../_preview_src/opening-client.mjs";
-import {bits as b,stages,products,perProduct,handoffs,openingSummary,decodeOpening,readDelta,renderReport} from "../../_preview_src/opening-counts.mjs";
+import {bits as b,stages,products,perProduct,handoffs,openingSummary,decodeOpening,readDelta,previewReport} from "../../_preview_src/opening-counts.mjs";
 
 const bits=labels=>Object.fromEntries(labels.map((k,i)=>[k,2**i]));
 const s=bits(stages),a=bits(perProduct),h=bits(handoffs);
@@ -37,7 +37,7 @@ function archiveFixture(t){
   };
   return {db,send,
     summary:(lane="qa",days=1,at=now)=>openingSummary(inner,at).then(all=>all.find(r=>r.lane===lane&&r.days===days)),
-    report:()=>openingSummary(inner,now).then(all=>renderReport(all).text())};
+    report:()=>previewReport(inner,now).then(page=>page.text())};
 }
 test("archived opt-in rows have independent QA, shop and preview totals",async t=>{
   const {send,summary,report}=archiveFixture(t),p=sample();

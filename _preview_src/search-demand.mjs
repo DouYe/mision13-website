@@ -8,7 +8,7 @@ const dayMs=86400000,keepDays=30,maxText=62,maxBody=512,maxResults=9999;
 // counting after it is reached, and the report says when it was.
 const dailyRows=5000;
 const shown=500;
-const lanes={shop:"正式站",qa:"正式站测试"};
+const lanes={shop:true,qa:true};
 const schema=`CREATE TABLE IF NOT EXISTS opening_searches(
   cohort INTEGER NOT NULL,lane TEXT NOT NULL,query TEXT NOT NULL,results INTEGER NOT NULL,
   normalized TEXT NOT NULL,searches INTEGER NOT NULL,
@@ -140,27 +140,20 @@ export function searchHint(raw){
   const joined=close.length||parts.length<2?[]:[...like(parts.join(""))];
   return close.length||joined.length?pick("similar",close.length?close:joined):{kind:"none"};
 }
-function hintText(raw){
-  const {kind,names:found=[]}=searchHint(raw),list=found.join("、");
-  return kind==="listed"?"商店现已能搜到："+list:kind==="similar"?"可能是拼写差异，已有："+list:
-    kind==="manual"?"非拉丁文字，需人工核对":"没有相近名称，可能未上架";
-}
-
-const escape=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-export function renderSearches(views){
-  return `<style>.searches .q{text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}.searches .miss{color:#ff9ba4}</style>
-    <section class="searches"><h2>顾客搜索</h2>
-    <p>逐次统计主动提交的搜索，重复提交另计。保留顾客输入的原文，包括空格和拼写。无结果的搜索排在最前。拒绝跟踪和测试流量排除。疑似邮箱或电话的内容不保存，也不计入总数。原文仍可能含有其他个人信息，请勿外传。</p>
-    <p>无结果只表示搜索没有匹配，不等于缺货。「初步判断」由程序把原文和现有角色名称、别名比对得出，仅供参考，采购前请人工确认。</p>
-    ${views.map(v=>`<details${v.days===1&&v.lane==="shop"?" open":""}><summary>${lanes[v.lane]} · 搜索 · ${v.days===1?"今天":"近 "+v.days+" 天"}</summary>
-      <p>提交 ${v.submissions} 次 · 不同写法 ${v.spellings} 种 · 无结果 ${v.misses} 次 · 无结果率 ${v.submissions?v.missRate.toFixed(1)+"%":"—"}</p>
-      ${v.capped?`<p>有日期达到每日 ${dailyRows} 种写法的存储上限，当天新写法可能未计入。</p>`:""}
-      ${v.rows.length?`<table><thead><tr><th>搜索原文</th><th>初步判断</th><th>结果数</th><th>次数</th></tr></thead><tbody>${v.rows.map(r=>
-        `<tr><th scope="row" class="q"><bdi>${escape(r.query)}</bdi></th><td class="q">${r.results?"":escape(hintText(r.query))}</td><td${r.results?"":' class="miss"'}>${escape(r.results)}</td><td>${escape(r.searches)}</td></tr>`).join("")}</tbody></table>`:"<p>暂无搜索。</p>"}
-      ${v.more?`<p>仅列出前 ${shown} 行，合计包含全部搜索。</p>`:""}</details>`).join("")}</section>`;
-}
-// A search problem must not hide the other reports.
-export async function searchReport(db,now){
-  try{return renderSearches(await searchSummary(db,now))}
-  catch{return '<section class="searches"><h2>顾客搜索</h2><p>搜索统计暂时无法读取。</p></section>'}
+// Search totals, the spelling hint for each miss, and the stored daily rows.
+const sourceRows=5000;
+export async function searchData(db,now=Date.now()){
+  if(!db)return null;
+  const views=await searchSummary(db,now),today=Math.floor(now/dayMs),range=[today-keepDays+1,today];
+  const [daily,rows]=await Promise.all([
+    db.prepare(`SELECT cohort,lane,SUM(searches) AS searches,SUM(CASE WHEN results=0 THEN searches ELSE 0 END) AS misses
+      FROM opening_searches WHERE cohort BETWEEN ? AND ? GROUP BY cohort,lane ORDER BY cohort`).bind(...range).all(),
+    db.prepare(`SELECT cohort,lane,query,results,searches FROM opening_searches WHERE cohort BETWEEN ? AND ?
+      ORDER BY cohort DESC,searches DESC,query,results LIMIT ?`).bind(...range,sourceRows+1).all()
+  ]);
+  const hints=new Map(),hint=text=>hints.get(text)||hints.set(text,searchHint(text)).get(text);
+  return {limit:dailyRows,shown,more:rows.results.length>sourceRows,
+    views:views.map(v=>({...v,rows:v.rows.map(r=>r.results?r:{...r,hint:hint(r.query)})})),
+    daily:daily.results.map(r=>[r.cohort,r.lane,r.searches,r.misses]),
+    rows:rows.results.slice(0,sourceRows).map(r=>[r.cohort,r.lane,r.query,r.results,r.searches])};
 }

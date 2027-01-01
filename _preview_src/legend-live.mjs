@@ -595,14 +595,24 @@ function studyBag(){
    const result=netOffer(parts,(_,i)=>values[i].q,decimals(),null,true);
    return result&&{...result,parts,values,sources:group};
  }
+ // The public code of one figure for the anonymous shop counts. A counting
+ // problem must never reach the bag, the sheet or the checkout.
+ const countKey=pick=>index.get(pick.k)?.concept?'new-legend-'+pick.k:pick.ordinary||String(pick.s||'').replace(/~$/,'');
+ function tally(type,keys){
+   try{for(const key of keys)labApi.shopSignal?.(type,key)}catch{}
+ }
  function add(selection){
    const snapshot=selection.map(r=>({k:r.key,s:sku(r)}));
    if(entries.length>=40||!read(snapshot))return false;
     if(selection.length===1&&!selection[0].concept){
       const id=snapshot[0].s.replace(/~$/,'');
-      return labApi.addExactLegend(id);
+      const added=labApi.addExactLegend(id);
+      if(added){tally('add',[id]);try{labApi.openingStats?.('added')}catch{}}
+      return added;
     }
-   entries.push(snapshot);save();labApi.reviewBag();return true;
+   entries.push(snapshot);save();labApi.reviewBag();
+   tally('add',snapshot.map(countKey));try{labApi.openingStats?.('added')}catch{}
+   return true;
  }
  function count(){return entries.reduce((n,g)=>n+(read(g)?g.length:0),0)}
  function eventName(r){
@@ -678,11 +688,12 @@ function studyBag(){
    }
    const [n,j]=b.dataset.lpDrop.split('-').map(Number);
    const src=rowsForDisplay[n]?.[j];if(!src)return;
-   if(src.ordinary)labApi.removeLegendUnit(src.ordinary);
+   if(src.ordinary){labApi.removeLegendUnit(src.ordinary);tally('delete',[countKey(src)])}
    else {
      const original=entries[src.row]?.[src.index];
      if(!original||original.k!==src.k||original.s!==src.s)return;
      entries[src.row].splice(src.index,1);if(!entries[src.row].length)entries.splice(src.row,1);
+     tally('delete',[countKey(src)]);
    }
    save();
    if(labApi.dialog.open){
@@ -701,7 +712,7 @@ function studyBag(){
           rates:item.rates.map(x=>x.pct).sort((a,b)=>b-a),groupBasis:item.preMember}));
      })
    }
-   return {row,add,count,combine,receipt,checkoutRows,selectionState};
+   return {row,add,count,combine,receipt,checkoutRows,selectionState,countKey,tally};
 }
 const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
 
@@ -1027,7 +1038,10 @@ function candidate(r){
       '</dt><dd>'+line(r)+'</dd></div><div><dt>'+t("Photo","Foto","Foto")+'</dt><dd>'+(r.key==='instinct'?pending():t('Selected edition','Edición elegida','Edição selecionada'))+'</dd></div></dl></section>'+
       '<div class="actions"></div></div>';
     const root=showDesign(r,html);
-    if(root){installLocal(root,r);related(r,root)}
+    if(root){
+      installLocal(root,r);related(r,root);
+      lab.tally('open',['new-legend-'+r.key]);try{labApi.openingStats?.('detail')}catch{}
+    }
     return true;
   }
   // Only restore a comparison across an explicit edition change on this
@@ -1712,9 +1726,19 @@ function paymentUI(){
     e.preventDefault();e.stopImmediatePropagation();
     if(busy||element.disabled||!element.dataset.photoPay)return;
     busy=true;element.disabled=true;
-    const announce=key=>{if(element.previousElementSibling)element.previousElementSibling.textContent=text(key)};
+    const counted=(type,key)=>{if(e.isTrusted)try{ext?.shopSignal?.(type,key)}catch{}};
+    const announce=key=>{
+      if(element.previousElementSibling)element.previousElementSibling.textContent=text(key);
+      if(key!=='check'&&key!=='ready')counted('handoff',key==='price'||key==='changed'?key:
+        ['selection','quantity','component-limit','stock-check','availability','pending','notlisted'].includes(key)?'stock':'network');
+    };
+    if(e.isTrusted)try{
+      const lab=ext?.legendShelf?.lab;
+      counted('configured',[...[...cart.keys()].filter(id=>!photoMerchant.retail.has(id)),
+        ...(lab?.selectionState?.()?.picks||[]).map(lab.countKey)]);
+    }catch{}
     try{
-      await openPayment({read,element,announce,go:url=>location.assign(url),send:(...args)=>fetch(...args),adapter:photoAdapter,endpoint:photoURL,shop:photoShop});
+      await openPayment({read,element,announce,go:url=>{counted('handoff','ready');location.assign(url)},send:(...args)=>fetch(...args),adapter:photoAdapter,endpoint:photoURL,shop:photoShop});
     }finally{busy=false;element.disabled=false}
   },true);
   return button;

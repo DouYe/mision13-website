@@ -4,7 +4,7 @@ import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
 import edge from "../../worker.js";
 import {pageCounts,recordOpening,shopSignals} from "../../_preview_src/opening-client.mjs";
-import {bits as b,stages,products,perProduct,handoffs,receiveOpening,openingSummary,renderReport} from "../../_preview_src/opening-counts.mjs";
+import {bits as b,stages,products,perProduct,handoffs,receiveOpening,openingSummary,previewReport} from "../../_preview_src/opening-counts.mjs";
 const day=86400000,now=day*21000,host="https://mision13.com",preview="https://preview.mision13.com";
 const counts="page-counts-v1",bins="button-bins-v2",start=[b.sessions|b.viewed,1,0,[]],hist=[1,1,1,1,1];
 const dict=names=>Object.fromEntries(names.map((k,i)=>[k,2**i]));
@@ -77,7 +77,7 @@ test("page totals retain thresholds and 30-day cleanup while contact packets can
   const shown=await summary("pages");
   assert.equal(shown.counts.sessions,10);assert.equal(shown.items[0].reach,10);
   assert.deepEqual(shown.buttons,[null,null]);
-  assert.match(await renderReport(await openingSummary(env,now)).text(),/正式站 · 匿名页面/);
+  assert.match(await (await previewReport(env,now)).text(),/正式站 · 匿名页面/);
   assert.equal((await summary("pageQA")).counts.sessions,1);
   assert.deepEqual((await summary("pageLab")).buttons,[null,null]);
   assert.equal(db.prepare("SELECT count(*) n FROM opening_seen").first().n,0);
@@ -192,6 +192,16 @@ test("no impressions in a background page; basic scope never reads geometry or t
   const data=p.events[0].data;
   assert.deepEqual(data.slice(2),[0,[]]);assert.ok(data[1]<options.stages.english);
   assert.equal((await f.send(data,{cc:"ES"})).status,204);assert.equal((await f.summary("basicQA")).steps.addedItem,1);
+});
+test("a Legend with its own card counts views, opens, adds and checkout like any other product",async t=>{
+  const f=fixture(t),p=browser(),key="new-legend-captain";
+  for(const type of ["in","open","add","delete"])p.hooks.shopping(type,key);
+  p.hooks.shopping("configured",[key]);p.hooks.shopping("handoff","ready");
+  for(const e of p.events)assert.equal((await f.send(e.data)).status,204);
+  const {items,steps}=await f.summary("pageQA"),row=items.find(r=>products[r.code-1]===key);
+  for(const k of ["impression","opened","addSku","removeLine","atCheckout","lookThenAdd","detailThenAdd","addThenCheckout"])assert.equal(row[k],1,k);
+  for(const k of ["cardSeen","inspected","addedItem","checkoutStart","afterAddCheckout","configuredReady"])assert.equal(steps[k],1,k);
+
 });
 test("no retries on network failure, volume bounded, and capacity reserved for a purchase handoff",async()=>{
   const p=browser({offline:true});

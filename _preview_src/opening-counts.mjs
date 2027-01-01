@@ -1,8 +1,9 @@
 // Separate anonymous shop counters. No raw touches, persistent visitor key,
 // customer identifiers or join with the customer or order database.
 import {instrumentOpening} from "./opening-client.mjs";
-import {receiveReason,purchaseQuestion,reasonSummary} from "./back-question.mjs";
-import {searchReport} from "./search-demand.mjs";
+import {receiveReason,purchaseQuestion,reasonData} from "./back-question.mjs";
+import {searchData} from "./search-demand.mjs";
+import {reportPage} from "./report-page.mjs";
 
 // Keep the pilot on the disposable measurement binding. It never reads the
 // account database or shares anything with the session counters above.
@@ -12,10 +13,13 @@ export function previewQuestion(view,req,env,prefix,debug){
 export function previewReason(req,env){
   return blocked(req)?response(403):receiveReason(req,enabled(env)?env.OPENING_DB:null);
 }
-export function previewReport(env){
+export async function previewReport(env,now=Date.now()){
   const db=enabled(env)?env.OPENING_DB:null;
-  return Promise.all([openingSummary(env),reasonSummary(db),searchReport(db)])
-    .then(([stats,answers,searches])=>renderReport(stats,answers,searches));
+  // A problem in one source must not hide the others. The page names it.
+  const safe=read=>read().catch(()=>null);
+  const [counts,answers,searches]=await Promise.all([
+    openingHistory(env,now),safe(()=>reasonData(db,now)),safe(()=>searchData(db,now))]);
+  return reportPage({...counts,answers,searches,now});
 }
 
 const minute=60000,dayMs=1440*minute,packetMs=10*minute;
@@ -107,7 +111,20 @@ export const products=Object.freeze([
   ...["glow","six","bosses","squad"].map(k=>"new-set-"+k),
   ...["base","clone","filo","aracno","unidad"].flatMap(k=>[2,3].map(n=>"new-kit-"+k+"~"+n)),
   ...["squad-base","figure-kit","clone-8","cloak","silver-knight","robot-dog","ref-01","ref-03","ref-04"]
-    .flatMap(k=>[2,3].map(n=>"new-offer-"+k+"~"+n))
+    .flatMap(k=>[2,3].map(n=>"new-offer-"+k+"~"+n)),
+  // Legends with their own card. Stored rows refer to a position in this list,
+  // so a new figure goes at the very end and nothing is ever moved or removed.
+  ...`
+    captain spiral three-blades king sun-blade hunter rival commander silent
+    solar-burst navigator guardian flame frost hammer psychic conqueror night
+    monarch vessel storm-fire after-class white-king sky-regent midnight-mic ash-king solstice
+    cupcake ink-king blue-eclipse night-watch jade-spear wild-gauntlet ratio daybreak volcanic
+    onyx-sun cursed-bond scarlet-watch snow-fang sun-mask shadow-fang red-sight night-orbit razor-crest
+    rush ivory-shade hooded-blue classic-flight polar-star iron-sentinel silver-cadet high-marshal ghost-flight
+    resistance midnight-flight star-force solar-armor neon-watch crimson-speed blue-phantom twin-cannon pink-light
+    wild-crown azure-titan polar-guard ember-core single-eye copper-sentry ivory-veteran frost-steel golden-sight
+    azure-sight polar-strike green-reactor golden-flight tidal-runner bronze-regent
+  `.trim().split(/\s+/).map(k=>"new-legend-"+k)
 ]);
 export const stages=Object.freeze(["opted","cardSeen","inspected","optionChange","packView","packAdd",
   "savedItem","unsavedItem","addedItem","moreUnits","fewerUnits","deletedLine","openedBag",
@@ -170,8 +187,8 @@ async function shopTotals(db,today){
   const [stagesByDay,items,flow]=await Promise.all(shopperTables.map(([table])=>db.prepare(
     `SELECT * FROM ${table} WHERE cohort BETWEEN ? AND ? ORDER BY cohort DESC`
   ).bind(today-29,today).all()));
-  return (lane,days)=>{
-    const within=r=>r.lane===lane&&r.cohort>today-days;
+  const totals=(lane,days,skip=0)=>{
+    const within=r=>r.lane===lane&&r.cohort>today-skip-days&&r.cohort<=today-skip;
     const steps={...roll(stagesByDay.results.filter(within),stages),...roll(flow.results.filter(within),handoffs)};
     if(isPublic(lane)&&steps.opted<10)return {steps:null,items:[]};
     const grouped=new Map();
@@ -185,6 +202,7 @@ async function shopTotals(db,today){
       .sort((a,b)=>b.addSku-a.addSku||b.impression-a.impression||a.code-b.code);
     return {steps,items:list};
   };
+  return {totals,rows:{opening_funnel:stagesByDay.results,opening_products:items.results,opening_handoffs:flow.results}};
 }
 
 // No time, item, browser, account, nonce or session key. Each row is one
@@ -430,7 +448,7 @@ export async function decodeOpening(req,env,lane,now=Date.now()){
     return countReply(lane,result.at(-1)?.meta?.changes);
   }catch{return response(503)}
 }
-export async function openingSummary(env,now=Date.now()){
+async function loadCounts(env,now){
   if(!enabled(env))throw new Error("opening_off");
   const db=env.OPENING_DB;
   await prepare(db);
@@ -443,111 +461,40 @@ export async function openingSummary(env,now=Date.now()){
   const allLimits={...limits,...pageLimits};
   const channels=Object.keys(allLimits).filter(lane=>Object.hasOwn(limits,lane)||
     results.some(row=>row.lane===lane)||ranges.results.some(row=>row.lane===lane));
-  return channels.flatMap(lane=>[1,7,30].map(days=>{
-    const selected=results.filter(row=>row.lane===lane&&row.cohort>today-days);
+  // Skip moves the window back, for a comparison with the days before it.
+  const period=(lane,days,skip=0)=>{
+    const within=r=>r.lane===lane&&r.cohort>today-skip-days&&r.cohort<=today-skip;
+    const selected=results.filter(within);
     const totals=Object.fromEntries(fields.map(f=>[f,selected.reduce((n,r)=>n+r[f],0)]));
     const buttons=[0,1].map(axis=>{
-      const groups=ranges.results.filter(r=>r.lane===lane&&r.axis===axis&&r.cohort>today-days);
+      const groups=ranges.results.filter(r=>r.axis===axis&&within(r));
       const counts=roll(groups,["batches","unknown","small","medium","large"]);
       if(!counts.batches||isPublic(lane)&&counts.batches<10)return null;
       return {...counts,capped:groups.some(r=>r.batches>=rangeLimits[lane])};
     });
-    return {lane,days,buttons,...shopping(lane,days),capped:selected.some(r=>r.batches>=allLimits[lane]),counts:isPublic(lane)&&totals.sessions<10?null:totals};
-  }));
+    return {lane,days,buttons,...shopping.totals(lane,days,skip),capped:selected.some(r=>r.batches>=allLimits[lane]),counts:isPublic(lane)&&totals.sessions<10?null:totals};
+  };
+  return {today,channels,period,rows:{opening_daily:results,...shopping.rows,opening_buttons:ranges.results}};
 }
+const everyPeriod=({channels,period})=>channels.flatMap(lane=>[1,7,30].map(days=>period(lane,days)));
+export const openingSummary=async(env,now=Date.now())=>everyPeriod(await loadCounts(env,now));
 
-const rows=[
-  ["参加的会话","sessions"],["看到开场 · 0%","viewed","sessions"],["开始滚动 · ≥5%","engaged","viewed"],
-  ["滚过 25%","quarter","viewed"],["滚过 50%","half","viewed"],["滚过 75%","thirdQuarter","viewed"],
-  ["走完滚动区 · 100%","endTrack","viewed"],["看到动画中间帧","animated","viewed"],
-  ["看到拼装完成","assembled","viewed"],["回滚 ≥20 个百分点","backscroll","viewed"],
-  ["完成后重新播放","replay","assembled"],["跳至商店 · 按钮或 Esc","shopJump","viewed"],
-  ["进入首件商品","productVisible","viewed"],["完成后进入商品","assemblyToShelf","assembled"],
-  ["跳过后进入商品","skippedToShelf","shopJump"],["打开任意商品详情","detail","viewed"],
-  ["首件曝光后浏览详情","shelfDetail","productVisible"],["浏览详情后加购","detailAdd","detail"],
-  ["首件曝光后加购","shelfAdd","productVisible"],["完成后加购","completedAdd","assembled"],
-  ["跳过后加购","jumpAdd","shopJump"],["实际加购","added","viewed"],
-  ["静态交接","fallback","endTrack"],["进入时已跳过开头","lateStart","sessions"],
-  ["选择减少动态效果","reduced","sessions"],
-  ...["不足 2 秒","2 至不足 5 秒","5 至不足 10 秒","10 至不足 30 秒","30 秒及以上"].map((label,i)=>[label,duration[i],"assembled"])
-];
-const funnelRows=[
-  ["主动参加购物统计","opted"],["商品卡曝光","cardSeen","opted"],["浏览详情","inspected","opted"],
-  ["曝光后进详情","afterCardDetail","cardSeen"],["选择款色或规格","optionChange","opted"],
-  ["查看组合","packView","opted"],["组合加购","packAdd","opted"],["添加收藏","savedItem","opted"],
-  ["取消收藏","unsavedItem","opted"],["加入购物袋","addedItem","opted"],["曝光后加购","afterCardAdd","cardSeen"],
-  ["看详情后加购","afterDetailAdd","inspected"],["增加件数","moreUnits","addedItem"],
-  ["减少件数","fewerUnits","opted"],["移除整行","deletedLine","opted"],["打开购物袋","openedBag","opted"],
-  ["点击结账","checkoutStart","opted"],["加购后点击结账","afterAddCheckout","addedItem"],
-  ["普通购物袋点击结账","standardClick","checkoutStart"],["含自选商品的结账请求","configuredStart","checkoutStart"],
-  ["自选购物袋取得有效链接","configuredReady","configuredStart"],["自选购物袋遇到阻碍","configuredStop","configuredStart"],
-  ["库存或款色限制","stockStop","configuredStop"],["价格变化","priceStop","configuredStop"],
-  ["连接或服务异常","networkStop","configuredStop"],["请求中修改购物袋","changedBag","configuredStop"],
-  ["重试后取得有效链接","recovered","configuredStop"],
-  ["看到不可售选项","heldView","opted"],["停留 ≥10 秒","atLeast10","opted"],
-  ["停留 ≥30 秒","atLeast30","opted"],["停留 ≥2 分钟","atLeast120","opted"],
-  ["英语","english","opted"],["西班牙语","spanish","opted"],["美元","usd","opted"],["墨西哥比索","mxn","opted"],
-  ["其他币种","otherMarket","opted"],["窄屏","phone","opted"],["中屏","tablet","opted"],["大屏","desktop","opted"]
-];
-function shopReport(steps,items,page=false,basic=false){
-  if(!steps)return "";
-  const percent=(n,total)=>total>=n&&total>0?(100*n/total).toFixed(1)+"%":n>total?"数据不齐":"—";
-  const head=[["曝光","impression"],["可售","available"],["不可售","held"],["详情","opened"],["选择","chosen"],
-    ["收藏","saved"],["取消收藏","unsaved"],["加购","addSku"],["加量","increaseSku"],["减量","decreaseSku"],["移除","removeLine"],
-    ["点击结账","atCheckout"]];
-  const label=page?"页面":"会话";
-  const measures=basic?funnelRows.filter(([,key])=>stages.includes(key)&&options.stages[key]<options.stages.english):funnelRows;
-  const detail=items?.length?`<div class="wide" tabindex="0" role="region" aria-label="按商品与款色统计"><table>
-    <thead><tr><th>商品及款色</th>${head.map(([k])=>"<th>"+k+"</th>").join("")}<th>曝光后加购</th><th>详情后加购</th><th>加购后结账</th></tr></thead>
-    <tbody>${items.map(r=>`<tr><th scope="row">${products[r.code-1].slice(4).replace("~"," · ")}</th>${head.map(([,k])=>"<td>"+r[k]+"</td>").join("")}
-      <td>${percent(r.lookThenAdd,r.impression)}</td><td>${percent(r.detailThenAdd,r.opened)}</td><td>${percent(r.addThenCheckout,r.addSku)}</td></tr>`).join("")}</tbody></table></div>`:"<p>当前没有可显示的款色。</p>";
-  return `<h2>购物行为</h2>
-    <p>加购后暂未点击结账的${label}约 ${Math.max(0,steps.addedItem-steps.afterAddCheckout)} 次。顾客可能还在浏览。${basic?"本组只计汇总操作。":"普通购物袋只计点击，自选购物袋另计链接就绪与阻碍。"}收款和退款以 Shopify 为准。</p>
-    <table><thead><tr><th>行为</th><th>${label} / 分母</th><th>占比</th></tr></thead><tbody>${measures.map(([title,key,den])=>
-      `<tr><th scope="row">${page&&key==="opted"?"购物页面加载":title}</th><td>${steps[key]}${den?" / "+steps[den]:""}</td><td>${den?percent(steps[key],steps[den]):"—"}</td></tr>`).join("")}</tbody></table>
-    ${basic?"":`<h2>款色表现</h2><p>可横向滑动。每款每项每个${label}最多一次。曝光需商品卡至少一半可见且持续 0.8 秒。可售性按曝光当时的购买资格统计，不代表实时库存。自选组合仅按款式或件数统计。详情和结账可以来自其他入口，转化比例只计同款先后发生的两步。正式站单款少于 10 次触达时隐藏。</p>${detail}`}`;
-}
-
-function buttonReport(buttons,page=false){
-  if(!buttons?.some(Boolean))return "";
-  const content=buttons.map((r,i)=>{
-    if(!r)return "";
-    const n=r.small+r.medium+r.large;
-    const rate=x=>n?(100*x/n).toFixed(1)+"%":"—";
-    return `<tr><th scope="row">${i?"高":"宽"}${r.capped?"（已限量）":""}</th><td>${n}</td><td>${rate(r.small)}</td><td>${rate(r.medium)}</td><td>${rate(r.large)}</td><td>${r.unknown}</td></tr>`;
-  }).join("");
-  return `<h2>商品按钮触点范围</h2><p>${page?"历史数据。已停止采集。":"旧版仅限额外同意的成年人。"}每组 4 次触碰，只统计随机选取的宽或高。以下为 CSS 像素范围在有效触碰中的占比，默认值和无读数另列。按接收日汇总，和上面的购物记录分开。每一维不足 10 组时隐藏正式站数据。</p>
-    <div class="wide" tabindex="0"><table><thead><tr><th>维度</th><th>有效触碰</th><th>小于 8</th><th>8 至不足 16</th><th>16 及以上</th><th>无读数</th></tr></thead><tbody>${content}</tbody></table></div>`;
-}
-export function renderReport(summaries,answers="",searches=""){
-  const name={pages:"正式站 · 匿名页面",basic:"正式站 · 基础页面",pageQA:"正式站测试 · 匿名页面",pageLab:"预览测试 · 匿名页面",
-    basicQA:"正式站测试 · 基础页面",basicLab:"预览测试 · 基础页面",lab:"旧版预览测试",qa:"旧版正式站测试",shop:"旧版正式站 · 自愿参与"};
-  const order=Object.keys(name);
-  const current=summaries.some(row=>row.lane==="pages");
-  const body=[...summaries].sort((a,b)=>order.indexOf(a.lane)-order.indexOf(b.lane)||a.days-b.days).map(({lane,days,counts,capped,steps,items,buttons})=>{
-    const title=name[lane]+" · "+(days===1?"今天":"近 "+days+" 天");
-    const page=Object.hasOwn(pageLimits,lane),unit=page?"页面":"会话";
-    const table=counts?`<table><thead><tr><th>步骤</th><th>${unit} / 分母</th><th>比率</th></tr></thead><tbody>${rows.map(([label,key,den])=>{
-      const n=counts[key],total=counts[den],valid=total>0&&n<=total;
-      return `<tr><th scope="row">${page&&key==="sessions"?"页面加载":label}</th><td>${n}${den?" / "+total:""}</td><td>${valid?(n/total*100).toFixed(1)+"%":total&&n>total?"数据不齐":"—"}</td></tr>`;
-    }).join("")}</tbody></table>`:`<p>当前时段少于 10 次${page?"页面加载":"自愿参与"}，暂不显示。</p>`;
-    return `<details${days===1&&(isPublic(lane)&&page||!current&&!page)?" open":""}><summary>${title}</summary>${capped?"<p>达到计数上限，数据不完整。</p>":""}${table}${counts?shopReport(steps,items,page,isBasic(lane)):""}${buttonReport(buttons,page)}</details>`;
-  }).join("");
-  return new Response(`<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>MISIÓN13 · 开场表现</title><style>
-    .wide{max-width:100%;overflow-x:auto}.wide:focus-visible{outline:2px solid #ff7580}.wide th,.wide td{white-space:nowrap;padding:7px}.wide tr>:first-child{position:sticky;left:0;background:#1d1e22;border-right:1px solid #303039}
-    h2{margin-top:1.6rem;font-size:19px}
-    body{max-width:990px;margin:2rem auto;padding:0 15px;color:#f9f9fb;background:#101012;font:15px/1.6 system-ui,sans-serif}
-    b{color:#ff7580;letter-spacing:.1em}h1{margin:.4rem 0;font-size:28px}p{color:#bbbcc3}details{margin:12px 0;padding:10px;background:#1d1e22;border-radius:13px}
-    summary{cursor:pointer;font-weight:750;line-height:2.7}table{width:100%;border-collapse:collapse;font-size:clamp(12px,3.5vw,15px);font-variant-numeric:tabular-nums}
-    td,th{padding:8px 2px;border-top:1px solid #35363b;text-align:right}td,thead th{white-space:nowrap}tr>:first-child{text-align:left;font-weight:500}td:last-child{color:#a4ebca}
-    </style><b>MISIÓN13</b><h1>开场动画与购物表现</h1>
-    <p>按 UTC 收到日期统计，含今天。新版从首次打开商店计数，刷新会另计，同一页内每项最多一次，最长 30 分钟。数字表示页面次数，不代表独立访客。拒绝跟踪和测试流量排除。跨日、退出或网络中断可能影响比率。</p>
-    <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p><p><a style="color:#ff9ba4" href="opening-check">计数自检</a> · 仅使用隔离样本</p>
-    <p>匿名页面包括美国、墨西哥、秘鲁和智利。西班牙单列基础页面，不记录单款数据。所有地区均已停止采集触点尺寸。旧版需主动重播，和新版分开统计。</p>
-    ${current?"":"<p>正式站匿名页面尚无可展示的汇总。</p>"}${searches}${body}${answers}</html>`,{
-    headers:{"Cache-Control":"no-store, private","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",
-      "X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"DENY",
-      "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
-  });
+// Everything the report draws from the counters: period totals, the same
+// length of time just before, and each stored daily row. Public rows under ten
+// keep their day but not their numbers, the same floor the totals use.
+const floor=10;
+export async function openingHistory(env,now=Date.now()){
+  const data=await loadCounts(env,now),{today,channels,period,rows}=data;
+  const first=lane=>Math.min(...rows.opening_daily.filter(r=>r.lane===lane).map(r=>r.cohort));
+  const before=channels.flatMap(lane=>[1,7].filter(days=>first(lane)<=today-2*days+1).map(days=>period(lane,days,days)));
+  const enough={opening_daily:r=>r.sessions,opening_funnel:r=>r.opted,opening_products:r=>r.reach,opening_buttons:r=>r.batches};
+  const shown=new Set(rows.opening_funnel.filter(r=>r.opted>=floor).map(r=>r.lane+r.cohort));
+  const visible=(table,r)=>!isPublic(r.lane)||(table==="opening_handoffs"?shown.has(r.lane+r.cohort):enough[table](r)>=floor);
+  const columns={opening_daily:fields,opening_funnel:stages,opening_handoffs:handoffs,opening_products:perProduct,
+    opening_buttons:["batches","unknown","small","medium","large"]};
+  const lead={opening_products:["product"],opening_buttons:["axis"]};
+  const sources=Object.entries(columns).map(([id,names])=>({id,keys:lead[id]||[],columns:names,
+    rows:rows[id].map(r=>[r.cohort,r.lane,...(lead[id]||[]).map(k=>r[k]),...names.map(k=>visible(id,r)?r[k]:null)])}));
+  return {today,summaries:everyPeriod(data),before,sources,products,
+    lanes:channels.map(id=>({id,page:Object.hasOwn(pageLimits,id),basic:isBasic(id),public:isPublic(id),cap:({...limits,...pageLimits})[id]}))};
 }

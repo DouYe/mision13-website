@@ -25,7 +25,8 @@ MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
 # Private server modules. Never serve these as static files or bind to main.
 REVIEW_UI = ("configured-cart.mjs", "legend-shelf.mjs", "legend-live.mjs", "catalog-gallery.mjs", "catalog-shapes.mjs", "catalog-study.mjs", "catalog-select.mjs", "preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs",
-             "preview-measure.mjs", "preview-measure-client.mjs", "opening-counts.mjs", "opening-client.mjs", "back-question.mjs", "search-demand.mjs")
+             "preview-measure.mjs", "preview-measure-client.mjs", "opening-counts.mjs", "opening-client.mjs", "back-question.mjs", "search-demand.mjs",
+             "report-page.mjs", "report-client.mjs", "report-metrics.mjs")
 SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs", "shop-picks.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
 COMPATIBILITY_DATE = "2026-12-14"

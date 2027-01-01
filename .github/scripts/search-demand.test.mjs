@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
 import {searchBrand,searchShop,searchFlag,passcode,read} from "./search-fixture.mjs";
-import {receiveSearch,searchSummary,searchReport,renderSearches,normalizeSearch,searchHint} from "../../_preview_src/search-demand.mjs";
+import {receiveSearch,searchSummary,searchData,normalizeSearch,searchHint} from "../../_preview_src/search-demand.mjs";
+import {reportData} from "./report-fixture.mjs";
+import {reportClient} from "../../_preview_src/report-client.mjs";
 import {previewReport} from "../../_preview_src/opening-counts.mjs";
 import {pageCounts,searchDemand} from "../../_preview_src/opening-client.mjs";
 
@@ -30,10 +32,9 @@ test("Gojoo twice without results and Gojo once with a match: two spellings, thr
   const v=await view(db);
   assert.deepEqual([v.spellings,v.submissions,v.misses,v.missRate.toFixed(1)],[2,3,2,"66.7"]);
   assert.deepEqual(v.rows.map(r=>[r.query,r.results,r.searches]),[["Gojoo",0,2],["Gojo",1,1]]);
-  const html=renderSearches(await searchSummary(db,now));
-  assert.match(html,/提交 3 次 · 不同写法 2 种 · 无结果 2 次 · 无结果率 66\.7%/);
-  assert.match(html,/不等于缺货/);
-  assert.ok(html.indexOf("<bdi>Gojoo</bdi>")<html.indexOf("<bdi>Gojo</bdi>"));
+  const found=await searchData(db,now),today=Math.floor(now/day);
+  assert.deepEqual(found.daily,[[today,"shop",3,2]]);
+  assert.deepEqual(found.rows,[[today,"shop","Gojoo",0,2],[today,"shop","Gojo",1,1]]);
 });
 
 test("original text is kept exactly, with a separate normalized key and one atomic row per spelling and result count",async t=>{
@@ -161,9 +162,6 @@ test("misses are labeled as a likely misspelling, a name to source, or a manual 
   for(const q of ["Pikachu","Batman","Zero","Spider Man","zzzz"])assert.equal(searchHint(q).kind,"none",q);
   assert.equal(searchHint("Gojo").kind,"listed");
   for(const q of ["五条悟","!!!","Gojo 悟"])assert.equal(searchHint(q).kind,"manual",q);
-  const html=renderSearches([{lane:"shop",days:1,submissions:2,spellings:2,misses:2,missRate:100,rows:[
-    {query:"Gojoo",results:0,searches:1},{query:"<b>Pikachu",results:0,searches:1}]}]);
-  assert.match(html,/可能是拼写差异，已有：Infinity Sorcerer/);assert.match(html,/没有相近名称/);assert.ok(!html.includes("<b>Pikachu"));
 });
 
 // Run the shipped form controller with a small stand-in for its elements.
@@ -233,17 +231,24 @@ test("the shop privacy control and browser signals stop search reports, includin
 test("the protected report escapes every query and survives a search storage failure",async t=>{
   const db=disposableDB();t.after(()=>db.close());
   for(const q of ['<img src=x onerror="alert(1)">',"</bdi><script>1</script>","a&b'c"])await direct(db,[q,0],{at:Date.now()});
-  const html=await (await previewReport({OPENING_DB:db})).text();
-  assert.ok(html.includes("顾客搜索")&&html.includes("&#60;img src=x onerror=&#34;alert(1)&#34;&#62;")&&html.includes("a&#38;b&#39;c"));
-  assert.doesNotMatch(html,/<img|<script>1/);
-  assert.match(await searchReport({prepare(){throw Error()},batch(){}}),/暂时无法读取/);
+  const page=await previewReport({OPENING_DB:db}),{html,data}=await reportData(page);
+  // The text arrives whole as data, and no character of it can open a tag.
+  assert.deepEqual(data.searches.rows.map(r=>r[2]).sort(),['<img src=x onerror="alert(1)">',"</bdi><script>1</script>","a&b'c"].sort());
+  assert.doesNotMatch(html,/<img|<script>1/);assert.equal(html.match(/<\/script>/g).length,2);
+  const nonce=html.match(/<script nonce="(\w+)">/)[1];
+  assert.ok(page.headers.get("Content-Security-Policy").startsWith("default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"';"));
+  // The client only ever writes plain text and never contacts anything.
+  assert.doesNotMatch(String(reportClient),/innerHTML|outerHTML|insertAdjacent|document\.write|fetch\(|XMLHttp|sendBeacon|eval\(/);
+  const broken={batch:s=>db.batch(s),prepare(q){if(q.includes("opening_searches"))throw Error("fixture");return db.prepare(q)}};
+  const partial=(await reportData(await previewReport({OPENING_DB:broken}))).data;
+  assert.equal(partial.searches,null);assert.ok(partial.summaries.length);
   const preview="https://preview.mision13.com",url=preview+"/try/opening-report",env={OPENING_DB:db};
   const denied=await storefront.fetch(new Request(url),env,{});
-  assert.equal(denied.status,404);assert.doesNotMatch(await denied.text(),/顾客搜索/);
+  assert.equal(denied.status,404);assert.doesNotMatch(await denied.text(),/report-data/);
   const login=await storefront.fetch(new Request(preview+"/try/debug-auth",{method:"POST",body:JSON.stringify({passcode}),
     headers:{"Content-Type":"application/json",Origin:preview}}),env,{});
   const owner=await storefront.fetch(new Request(url,{headers:{Cookie:login.headers.get("Set-Cookie").split(";")[0]}}),env,{});
-  assert.equal(owner.status,200);assert.match(await owner.text(),/正式站 · 搜索 · 今天/);
+  assert.equal(owner.status,200);assert.equal((await reportData(owner)).data.searches.rows.length,3);
 });
 test("the daily storage guard keeps counting known spellings and is stated in the report",async t=>{
   const db=disposableDB();t.after(()=>db.close());
@@ -254,5 +259,5 @@ test("the daily storage guard keeps counting known spellings and is stated in th
   await direct(db,["known",0]);await direct(db,["new one",0]);
   const v=await view(db);
   assert.equal(v.submissions,5001);assert.ok(v.capped&&v.more);assert.equal(v.rows[0].query,"known");assert.equal(v.rows.length,500);
-  assert.match(renderSearches([v]),/每日 5000 种写法/);
+  const {limit,rows,more}=await searchData(db,now);assert.equal(limit,5000);assert.equal(rows.length,5000);assert.equal(more,false);
 });

@@ -447,10 +447,10 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   assert.equal(result.status,200);
   assert.ok(result.headers.get("Cache-Control").includes("no-store"));
   const reportHtml=await result.text();
-  assert.ok(reportHtml.includes("开场动画与购物表现")&&reportHtml.includes("购物行为")&&reportHtml.includes("款色表现"));
+  assert.ok(reportHtml.includes('id="report-data"')&&reportHtml.includes("Path to checkout")&&reportHtml.includes("购买路径"));
   const owner=await req("/try/debug-data",{Cookie});
   assert.equal((await owner.json()).openingReport,true);
-  assert.ok(reportHtml.includes('href="opening-check"'));
+  assert.ok(reportHtml.includes('href:"opening-check"'));
   const probe="/try/opening-check",post={method:"POST"};
   const h={Cookie,Origin:url,"Sec-Fetch-Site":"same-origin","Sec-Fetch-Mode":"same-origin",
     "Sec-Fetch-Dest":"empty","X-M13-Counter-Check":"run-v2","Content-Length":"0"};

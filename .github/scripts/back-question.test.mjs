@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
-import {watchReturn,reasonSummary,purchaseQuestion} from "../../_preview_src/back-question.mjs";
+import {watchReturn,reasonData,purchaseQuestion} from "../../_preview_src/back-question.mjs";
 import {previewReason,previewQuestion} from "../../_preview_src/opening-counts.mjs";
 
 const host="https://preview.mision13.com",api=host+"/review/try/purchase-reason";
@@ -61,16 +61,16 @@ test("Daily answer counts are capped, suppressed below ten and expire after 30 U
   const db=disposableDB(),env={OPENING_DB:db};
   try{
     for(let i=0;i<9;i++)assert.equal((await previewReason(post(String(i%6+1)),env)).status,204);
-    assert.match(await reasonSummary(db),/少于 10/);
+    assert.deepEqual(await reasonData(db),{n:0,few:true});
     for(let i=9;i<180;i++)assert.equal((await previewReason(post(String(i%6+1)),env)).status,204);
     assert.equal((await previewReason(post("3"),env)).status,429);
-    const result=await reasonSummary(db);
-    assert.match(result,/达到上限/);
-    assert.equal(result.split("30 / 180").length,7);
+    const result=await reasonData(db);
+    assert.equal(result.capped,true);assert.equal(result.n,180);
+    assert.deepEqual(result.answers,{price:30,shipping:30,payment:30,undecided:30,soldOut:30,other:30});
     const rows=db.prepare("SELECT * FROM preview_purchase_reasons").all().results;
     assert.equal(rows.length,1);assert.deepEqual(Object.keys(rows[0]),["day","n","p","s","m","w","u","o"]);
     assert.deepEqual(Object.values(rows[0]).slice(1),[180,30,30,30,30,30,30]);
-    await reasonSummary(db,Date.now()+30*86400000);
+    await reasonData(db,Date.now()+30*86400000);
     assert.equal(db.prepare("SELECT COUNT(*) n FROM preview_purchase_reasons").first().n,0);
   }finally{db.close()}
 });

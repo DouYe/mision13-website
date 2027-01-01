@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
 import {openingOptIn,recordOpening,buttonRanges} from "../../_preview_src/opening-client.mjs";
-import {bits,openingSummary,renderReport,decodeOpening,readDelta} from "../../_preview_src/opening-counts.mjs";
+import {bits,openingSummary,openingHistory,decodeOpening,readDelta} from "../../_preview_src/opening-counts.mjs";
 
 const day=86400000,now=Date.parse("2026-12-30T18:00:00Z"),host="https://mision13.com";
 const path="/api/opening-counts-qa",testHost="https://preview.mision13.com";
@@ -40,7 +40,7 @@ test("historical sizing rollups have no visitor, product, session, time of day o
   await send(packet(),"shop");
   const all=await summary(),shop=dayOf(all,"pages");
   assert.deepEqual(shop.buttons,[{batches:10,unknown:10,small:10,medium:20,large:0,capped:false},null]);
-  assert.ok((await renderReport(all).text()).includes("商品按钮触点范围"));
+  assert.ok((await openingHistory({OPENING_DB:db},now)).sources.find(s=>s.id==="opening_buttons").rows.some(r=>r[1]==="pages"&&r[3]===10));
   assert.equal(shop.counts,null);assert.equal(shop.steps,null);
   for(const k of ["daily","seen","funnel","products","handoffs"])
     assert.equal(db.prepare("SELECT count(*) n FROM opening_"+k).first().n,0);

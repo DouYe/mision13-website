@@ -1,8 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {disposableDB} from "./preview-sqlite.mjs";
-import {openingPage,decodeOpening,readDelta,openingSummary,renderReport,openingCheck,bits as b,fields} from "../../_preview_src/opening-counts.mjs";
+import {openingPage,decodeOpening,readDelta,openingSummary,previewReport,openingCheck,bits as b,fields} from "../../_preview_src/opening-counts.mjs";
 import {recordOpening,openingOptIn} from "../../_preview_src/opening-client.mjs";
+import {reportData} from "./report-fixture.mjs";
 import {withShopPages} from "../../_preview_src/preview-pages.mjs";
 
 const origin="https://preview.mision13.com",service="https://m13-storefront.internal";
@@ -123,10 +124,11 @@ test("D1 transactions deduplicate retries, separate lanes and roll up without a 
   report=await openingSummary(env,time);
   assert.equal(report[0].counts.sessions,10);
   assert.deepEqual(db.prepare("PRAGMA table_info(opening_seen)").all().results.map(r=>r.name),["slot","lane","nonce","stamp"]);
-  const html=renderReport(report);
-  assert.equal(html.headers.get("Cache-Control"),"no-store, private");
-  const text=await html.text();
-  assert.ok(text.includes("30")&&text.includes("10.0%")&&!text.includes(packet.nonce));
+  const page=await previewReport(env,time);
+  assert.equal(page.headers.get("Cache-Control"),"no-store, private");
+  const {html,data}=await reportData(page);
+  assert.equal(data.summaries[0].counts.sessions,10);assert.equal(data.summaries[0].counts.quarter,1);
+  assert.ok(!html.includes(packet.nonce));
   report=await openingSummary(env,time+20*60000);
   assert.equal(db.prepare("SELECT count(*) n FROM opening_seen").first().n,0);
   report=await openingSummary(env,time+30*86400000);
@@ -251,8 +253,12 @@ test("hero, shopping and per-option totals share one atomic retry. Empty hero de
   totals=(await openingSummary(env,time)).find(row=>row.lane==="shop");
   assert.deepEqual(totals.items.map(r=>r.code),[1]);
   assert.equal(totals.items[0].reach,10);
-  const html=await renderReport([totals]).text();
-  assert.ok(html.includes("squad-base · red")&&!html.includes("squad-base · blue")&&!html.includes(first.nonce));
+  const {html,data}=await reportData(await previewReport(env,time));
+  const shown=data.summaries.find(r=>r.lane==="shop").items.map(r=>data.products[r.code-1].name);
+  assert.deepEqual(shown,["Squad Base · red"]);assert.ok(!html.includes(first.nonce));
+  // The daily rows follow the same floor as the totals.
+  const rows=data.sources.find(s=>s.id==="opening_products").rows.filter(r=>r[1]==="shop");
+  for(const r of rows)assert.equal(r.slice(3).every(v=>v===null),r[2]!==1);
   await openingSummary(env,time+30*86400000);
   for(const name of ["seen","daily","funnel","products"])assert.equal(db.prepare("SELECT count(*) n FROM opening_"+name).first().n,0);
   db.close();

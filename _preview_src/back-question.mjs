@@ -36,22 +36,17 @@ export async function receiveReason(req,db,now=Date.now()){
     return reply(answer.success&&answer.meta?.changes===1?204:429);
   }catch{return reply(503)}
 }
-export async function reasonSummary(db,now=Date.now()){
-  if(!db)return "";
-  const head="<details><summary>暂未购买的原因 · 预览 · 近 30 天</summary>";
-  const foot="<p>只统计主动选择，不记录弹出或关闭次数。此处比例以回答总数为分母。专用演示不计入，每天最多接受 180 份。</p></details>";
-  try{
-    const day=Math.floor(now/DAY);
-    await ensure(db);
-    await expire(db,day).run();
-    const row=await db.prepare("SELECT SUM(n) AS n,MAX(n) AS high,"+keys.map(k=>"SUM("+k+") AS "+k).join(",")+
-      " FROM preview_purchase_reasons WHERE day BETWEEN ? AND ?").bind(day-29,day).first();
-    if(!row||row.n<10)return head+"<p>少于 10 份回答，暂不展示分布。</p>"+foot;
-    const names=["价格","运费或配送","付款","还没决定","想买的款缺货","其他"];
-    return head+(row.high>=CAP?"<p>有日期达到上限，结果可能不完整。</p>":"")+
-      "<table><thead><tr><th>原因</th><th>回答 / 总数</th><th>占比</th></tr></thead><tbody>"+
-      keys.map((k,i)=>`<tr><th scope="row">${names[i]}</th><td>${+row[k]} / ${+row.n}</td><td>${(100*row[k]/row.n).toFixed(1)}%</td></tr>`).join("")+"</tbody></table>"+foot;
-  }catch{return head+"<p>暂时无法读取。</p></details>"}
+// Totals for the private report. Fewer than ten answers show only that fact.
+export async function reasonData(db,now=Date.now()){
+  if(!db)return null;
+  const day=Math.floor(now/DAY);
+  await ensure(db);
+  await expire(db,day).run();
+  const row=await db.prepare("SELECT SUM(n) AS n,MAX(n) AS high,"+keys.map(k=>"SUM("+k+") AS "+k).join(",")+
+    " FROM preview_purchase_reasons WHERE day BETWEEN ? AND ?").bind(day-29,day).first();
+  if(!row||!(row.n>=10))return {n:0,few:true};
+  const names=["price","shipping","payment","undecided","soldOut","other"];
+  return {n:+row.n,capped:row.high>=CAP,limit:CAP,answers:Object.fromEntries(keys.map((k,i)=>[names[i],+row[k]]))};
 }
 
 // Neither QA entry point has a send URL. The regular pilot only runs on the
