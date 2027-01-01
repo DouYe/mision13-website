@@ -15,8 +15,8 @@ REF = "refs/heads/preview/phone-shop-two-20261231"
 LIMIT = 24 * 1024 * 1024
 # Verify both the sealed resource count and the exact destination before any write.
 # Only package integrity hashes are pinned here. Access keys never enter CI.
-SHOP_ONE = "9702034c31814c1d2d8fa17a2e04c2499d40cfcff2ad306b8589ef2b80307b77"
-PREVIOUS_ONE = "37249724ea1b3726c6def528e47bff56f15a47f67472b7fa3ec1366407c401b9"
+SHOP_ONE = "358f1493a8f05dc9b5699ddd324742525d4462104b8b53abb507ce94c4ee5dff"
+PREVIOUS_ONE = "9702034c31814c1d2d8fa17a2e04c2499d40cfcff2ad306b8589ef2b80307b77"
 TEST_DIGEST = "d686b9673d2fad3a8c6bbddd9253abf080313b642f5547864e20c0a799a8362b"
 REVIEWS = {
     SHOP_ONE: ("m13-review-68315ed60e12", 134),
