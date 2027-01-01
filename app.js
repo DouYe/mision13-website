@@ -87,16 +87,20 @@
   /* ------------------------------------------------------------------------
      2. Language Detection (URL ?lang= > saved choice > browser language > ES default)
      ------------------------------------------------------------------------ */
+  const supportsPt = !!document.querySelector('[data-lang-block="pt"]');
   function detectInitialLang() {
     const params = new URLSearchParams(window.location.search);
     const q = (params.get("lang") || "").toLowerCase();
+    if (supportsPt && /^pt(?:[-_]br)?$/.test(q)) return "pt";
     if (q === "en" || q === "es") return q;
     try {
       const saved = localStorage.getItem(languageKey);
+      if (supportsPt && saved === "pt") return "pt";
       if (saved === "en" || saved === "es") return saved;
     } catch (_) {}
     if (cfg.autoDetectBrowserLang && typeof navigator !== "undefined") {
       const navLang = (navigator.language || (navigator.languages && navigator.languages[0]) || "").toLowerCase();
+      if (supportsPt && navLang.startsWith("pt")) return "pt";
       if (navLang.startsWith("en")) return "en";
     }
     return cfg.defaultLang === "en" ? "en" : "es";
@@ -314,14 +318,14 @@
      6. Apply Language & Bind Links / Click Tracking
      ------------------------------------------------------------------------ */
   function applyLang(lang, isManualSwitch) {
-    currentLang = lang === "en" ? "en" : "es";
+    currentLang = supportsPt && lang === "pt" ? "pt" : lang === "en" ? "en" : "es";
     if (isManualSwitch) {
       try {
         localStorage.setItem(languageKey, currentLang);
       } catch (_) {}
       trackEvent("switch_language", { lang: currentLang });
     }
-    document.documentElement.lang = currentLang;
+    document.documentElement.lang = currentLang === "pt" ? "pt-BR" : currentLang;
     // Carry the language across the two sites without passing any other visitor data.
     document.querySelectorAll("a[data-collection], a[href]").forEach(link => {
       const raw = link.getAttribute("href");
@@ -330,6 +334,8 @@
       if (link.hasAttribute("data-collection") ||
           (url.origin === location.origin && ["/", "/privacy/", "/privacy/data-deletion/", "/terms/"].includes(url.pathname))) {
         url.searchParams.set("lang",currentLang);
+        const currency = new URLSearchParams(location.search).get("currency");
+        if (url.origin === location.origin && ["USD","MXN","CLP","PEN","EUR"].includes(currency)) url.searchParams.set("currency",currency);
         if (qaMode) url.searchParams.set("qa","1");
         if (location.origin==="https://www.mision13.com" && url.origin===location.origin &&
             new URLSearchParams(location.search).get("previous")==="1") url.searchParams.set("previous","1");
@@ -342,10 +348,14 @@
       try { history.replaceState(history.state,"",url); } catch {}
     }
 
-    const dict = cfg.copy[currentLang] || cfg.copy.es;
+    const dict = currentLang === "pt" ? {
+      footerCopyright:"© 2026 MISIÓN13 Studio. Todos os direitos reservados.",
+      footerPrivacy:"Política de privacidade",footerTerms:"Termos de uso"
+    } : cfg.copy[currentLang] || cfg.copy.es;
 
     // Use the selected language for controls and image descriptions too.
-    const pair = (es,en) => currentLang === "en" ? en : es;
+    const ptLabels = {Language:"Idioma","Official and legal links":"Links oficiais e jurídicos"};
+    const pair = (es,en) => currentLang === "pt" ? ptLabels[en] || es : currentLang === "en" ? en : es;
     for (const [selector,es,en] of [
       [".lang-toggle","Idioma","Language"],
       ["#links","Enlaces oficiales","Official links"],
@@ -367,8 +377,8 @@
     }
 
     document.querySelectorAll("[data-lang-switch]").forEach((btn) => {
-      btn.lang = btn.dataset.langSwitch;
-      btn.setAttribute("aria-label",btn.lang === "en" ? "English" : "Español");
+      btn.lang = btn.dataset.langSwitch === "pt" ? "pt-BR" : btn.dataset.langSwitch;
+      btn.setAttribute("aria-label",btn.lang === "pt-BR" ? "Português (Brasil)" : btn.lang === "en" ? "English" : "Español");
       const isActive = btn.dataset.langSwitch === currentLang;
       btn.classList.toggle("is-active", isActive);
       btn.setAttribute("aria-pressed", String(isActive));
@@ -386,6 +396,7 @@
 
     document.querySelectorAll("[data-lang-block]").forEach((block) => {
       block.classList.toggle("hidden", block.dataset.langBlock !== currentLang);
+      if (block.dataset.langBlock === currentLang && block.querySelector("h1")) document.title = block.querySelector("h1").textContent + " · MISIÓN13";
     });
 
     renderEpisodes();

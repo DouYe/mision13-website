@@ -116,7 +116,7 @@ export function shopSignals(api,options,data,queue,active,clock){
     action(type,key);
   }
   if(!(data.shop&s.opted)){
-    const lang=api.lang()==="es"?s.spanish:s.english;
+    const lang=api.lang()==="pt"?0:api.lang()==="es"?s.spanish:s.english;
     const currency=api.currency()==="MXN"?s.mxn:api.currency()==="USD"?s.usd:s.otherMarket;
     const width=window.matchMedia?.("(max-width: 740px)").matches?s.phone:
       window.matchMedia?.("(max-width: 1050px)").matches?s.tablet:s.desktop;

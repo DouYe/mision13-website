@@ -1,3 +1,4 @@
+import {ptBR} from "./pt-br.mjs";
 import {finishLegends} from "./legend-live.mjs";
 // Share the catalog, motion and navigation shell. Only the preview gets
 // development pages, private service adapters and community experiments.
@@ -32,7 +33,7 @@ function storeHelp({$,tr,lang,setup}) {
   const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const actions=()=>{
     const subject=encodeURIComponent(tr("[MISIÓN13] Store help","[MISIÓN13] Ayuda con la tienda"));
-    const orders=setup.accountBase+(lang()==="es"?"/es/account":"/en/account");
+    const orders=setup.accountBase+(lang()==="pt"?"/pt-br/account":lang()==="es"?"/es/account":"/en/account");
     return `<div class="help-actions">
       <section>
         <h3>${tr("Where’s my order?","¿Dónde está mi pedido?")}</h3>
@@ -320,9 +321,9 @@ export function memberDeliveryNote(subtotal,regular,applied,fee,threshold,pct,tr
   if(!saving||basis<threshold||basis-saving>=threshold||basis<saving)return "";
   const sentence=applied?
     tr("You keep free standard shipping with your "+pct+"% member discount.",
-       "Conservas el envío estándar gratis con tu descuento de miembro del "+pct+" %."):
+       "Conservas el envío estándar gratis con tu descuento de miembro del "+pct+" %.","Você mantém o frete padrão grátis com o desconto de "+pct+"% de membro."):
     tr("The "+pct+"% member discount keeps your free standard shipping.",
-       "Con el descuento de miembro del "+pct+" % conservas el envío estándar gratis.");
+       "Con el descuento de miembro del "+pct+" % conservas el envío estándar gratis.","O desconto de "+pct+"% de membro mantém seu frete padrão grátis.");
   return '<p class="member-delivery-note">'+sentence+'</p>';
 }
 
@@ -341,7 +342,8 @@ export function offerHeadline(active,language,timer) {
   }
   const earliest=Math.min(...ends);
   const iso=new Date(earliest).toISOString();
-  const label=language==="es"?(ends.size>1?"La próxima oferta termina en":"Termina en"):
+  const label=language==="pt"?(ends.size>1?"A próxima oferta termina em":"Termina em"):
+    language==="es"?(ends.size>1?"La próxima oferta termina en":"Termina en"):
     (ends.size>1?"Next offer ends in":"Ends in");
   return titles.join(" + ")+" · "+label+' <time data-end="'+iso+'">'+timer(iso)+'</time>';
 }
@@ -367,7 +369,7 @@ export function optionRecovery({p,code,related,format,formats=[],lang,market,lim
   const reason=blocked?
     tr("This product is unavailable for this destination.","Este producto no está disponible para este destino."):
     requested?tr("This option is currently unavailable.","Esta opción no está disponible por ahora."):
-    other?tr(label+" isn’t available in this format.",label+" no está disponible en esta presentación."):
+    other?tr(label+" isn’t available in this format.",label+" no está disponible en esta presentación.",label+" não está disponível neste formato."):
     canSwitch?tr("Choose a format and an option.","Elige una presentación y una opción."):
     code==="choose"?tr("Choose an option for this saved item.","Elige una opción para este artículo guardado."):
     tr("This link no longer matches an option.","Este enlace ya no corresponde a una opción.");
@@ -480,8 +482,8 @@ function previewQuantityEdits(){
     ['if(!lineLimit(p,size)){held.push([id,q]);continue}', 'if(plan.held.has(id)){held.push([id,q]);continue}'],
     ['function bagRow([id,q],held=false){','function bagRow([id,q],held=false,plan=planBag()){'],
     ['p=byId.get(slug),limit=lineLimit(p,size);','p=byId.get(slug),limit=plan.check(id).max;'],
-    ['tr("Limit of "+limit+" per order","Máximo "+limit+" por pedido")',
-     '(limit<lineLimit(p,size)?tr("Up to "+limit+" with this mix","Máximo "+limit+" con esta selección"):tr("Limit of "+limit+" per order","Máximo "+limit+" por pedido"))'],
+    ['tr("Limit of "+limit+" per order","Máximo "+limit+" por pedido","Limite de "+limit+" por pedido")',
+     '(limit<lineLimit(p,size)?tr("Up to "+limit+" with this mix","Máximo "+limit+" con esta selección","Até "+limit+" com esta combinação"):tr("Limit of "+limit+" per order","Máximo "+limit+" por pedido","Limite de "+limit+" por pedido"))'],
     ['+(held?unavailableLabel(p):money(q*quoteItem(p,size).finalPrice))',
      '+(held&&plan.limited.has(id)?tr("On hold ×","En espera ×")+q:held?unavailableLabel(p):money(q*quoteItem(p,size).finalPrice))'],
     ['if(!bill?.held?.length)return "";',`if(!bill?.held?.length)return "";
@@ -518,7 +520,7 @@ function previewQuantityEdits(){
       const extra=problem<0?null:inventory.left(custom[problem]);
       const issue=problem>=0?'<p class="mix-issue" role="status">'+custom[problem].label[l]+' · '+
         (extra===0?tr("None left to add.","No quedan más para agregar."):
-          tr("You can add up to "+extra+".","Puedes agregar hasta "+extra+"."))+
+          tr("You can add up to "+extra+".","Puedes agregar hasta "+extra+".","Você pode adicionar até "+extra+"."))+
         ' '+tr("Change the color of figure ","Cambia el color de la figura ")+(problem+1)+'.</p>':"";
       const colors=palette.map(v=>`],
     ['+v.code+\'" title="\'+v.label[l]',`+v.code+'" '+(inventory.canPick(custom,slot,v)?"":"disabled ")+'title="'+v.label[l]`],
@@ -581,7 +583,7 @@ function previewSavedEdits(){
         }
         const buyable=!choose&&lineLimit(p,code)>0;
         const label=choose?tr("Choose an option","Elige una opción"):
-          chosenText(p,code)||p.spec?.[l==="es"?1:0]||p.tag[l];
+          chosenText(p,code)||tr(p.spec?.[0],p.spec?.[1])||p.tag[l];
         const open='data-detail="'+p.id+'" data-open-choice="'+id+'"';
         const examples=choose?p.choices.filter(v=>v.photo&&lineLimit(p,v.code)>0).slice(0,3):[];
         const picture=choose?(examples.length>1?'<span class="saved-range">'+examples.map(v=>photoTag(v.photo,"",i<4)).join("")+'</span>':photoTag(examples[0]?.photo||p.photo,"",i<4)):image(p,i<4,code);
@@ -690,7 +692,7 @@ function adaptCatalog(start) {
      `function checkoutGuide(){
         const country=region(m)+" ("+m+")";
         const estimate=tr(country+" · Check the delivery country in Shopify or Shop Pay. Your address sets currency, shipping and taxes.",
-          country+" · Revisa el país de entrega en Shopify o Shop Pay. Tu dirección determina la moneda, el envío y los impuestos.");
+          country+" · Revisa el país de entrega en Shopify o Shop Pay. Tu dirección determina la moneda, el envío y los impuestos.",country+" · Confira o país de entrega na Shopify ou no Shop Pay. Seu endereço define a moeda, o frete e os impostos.");
         return estimate+(setup.shopifyPromoSynced&&pricingIdentity()==="qualifying"&&(pricingEvents().length||repeatMember)?
           tr(" Sign in to your eligible Shopify account to confirm the 5% discount."," Inicia sesión en tu cuenta elegible de Shopify para confirmar el 5 % de descuento."):"");
       }
@@ -718,7 +720,7 @@ function adaptCatalog(start) {
     ["const reg=guestCampaignRegular(target,precision[m]);",
      `const reg=(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
-     'const caption=p===packs&&activeImage===0&&["2","3"].includes(option.code)?tr("1 of "+option.count+" shown","1 de "+option.count+" en foto"):p.diagram?'],
+     'const caption=p===packs&&activeImage===0&&["2","3"].includes(option.code)?tr("1 of "+option.count+" shown","1 de "+option.count+" en foto","1 de "+option.count+" na foto"):p.diagram?'],
     ["if(a.detail){opener=a.detail;detail(byId.get(a.detail))}",
      `if(a.packOption&&packs&&choice(packs,a.packOption)&&lineLimit(packs,a.packOption)){
         sizes.set(packs.id,a.packOption);opener=null;detail(packs);return;
@@ -840,8 +842,15 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   if(publicPages)delete setup.services;
   else if(Object.keys(features).length)setup.services=features;
   const sceneStyle=classic?motionStyle.split("\n").filter(s=>!s.includes("#opening-")&&!s.includes("data:image/")).join("\n"):motionStyle;
-  const styles=overlay.styles+sceneStyle+pageStyle+(selected?(publicPages?arrivalStyle:studioStyle)+selectionStyle+(cards&&!classic?cardGridStyle:""):"");
-  const view=withShopHelp({...overlay,client,publicPages,adaptCatalog:selected?previewCatalog:adaptCatalog,styles,setup});
+  const styles=overlay.styles+sceneStyle+pageStyle+`
+  .shop-language{max-width:100%;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:9px;min-height:44px;padding:6px 10px}
+  .shop-language option{color:CanvasText;background:Canvas}
+  #top-nav .shop-language{display:none}
+  @media(max-width:1080px){body[data-page] #top-nav .shop-language{display:block;width:100%;flex-shrink:0;font-size:16px}}
+  :lang(pt-BR) .account-options label{min-width:0}
+  :lang(pt-BR) .account-options select{min-width:0;max-width:100%}
+  `+(selected?(publicPages?arrivalStyle:studioStyle)+selectionStyle+(cards&&!classic?cardGridStyle:""):"");
+  const view=withShopHelp({...overlay,ptBR,client,publicPages,adaptCatalog:selected?previewCatalog:adaptCatalog,styles,setup});
   const result=gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
   if(publicPages&&shelves&&setup.catalog?.some(p=>p.type==="anime"&&p.id.startsWith("new-ref-"))){
     const legends=withLegendPreview({...result,client:result.client.replaceAll("Base 13","Dummy 13")},setAmount);
@@ -1283,7 +1292,7 @@ function memberView(api) {
     form.querySelector("small").textContent=tr("MISIÓN13 · MEMBER ACCOUNT","MISIÓN13 · CUENTA DE MIEMBRO");
     form.querySelector("h2 + p").textContent=tr("Sign in here or shop as a guest. Shopify verifies your identity separately before displaying orders.","Inicia sesión aquí o compra como invitado. Shopify verifica tu identidad por separado antes de mostrar tus pedidos.");
     const note=form.querySelector("p.fine:last-child");
-    if(note)note.innerHTML=tr("Use a unique password. Creating a password does not verify your email. ","Usa una contraseña única. Crear una contraseña no verifica tu correo. ")+'<a href="https://mision13.com/privacy/" target="_blank" rel="noopener noreferrer">'+tr("Privacy policy","Política de privacidad")+'</a>';
+    if(note)note.innerHTML=tr("Use a unique password. Creating a password does not verify your email. ","Usa una contraseña única. Crear una contraseña no verifica tu correo. ")+'<a href="https://mision13.com/privacy/?lang='+(api.lang?.()||"es")+'" target="_blank" rel="noopener noreferrer">'+tr("Privacy policy","Política de privacidad")+'</a>';
   }};
 }
 
@@ -1369,7 +1378,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
   const extra=extend?.({tr,content,services,link,escape,lead,external});
   const destinations = ["shop","videos",...(extra?.menu||["fan-clips"]),"faq","feedback","account"];
   const names=()=>({
-    shop:tr("Shop","Tienda"),videos:"Videos",faq:tr("FAQ","Preguntas"),
+    shop:tr("Shop","Tienda"),videos:tr("Videos","Videos"),faq:tr("FAQ","Preguntas"),
     ...extra?.names(),"fan-clips":tr("Fan clips","Clips de fans"),
     feedback:tr("Contact","Contacto"),account:tr("Account","Cuenta")
   });
@@ -1619,13 +1628,27 @@ function shopPages(api, core, startMotion, createTools, extend) {
     themeLabel();
     footerNav.setAttribute("aria-label",tr("More at MISIÓN13","Más de MISIÓN13"));
     footerNav.innerHTML=destinations.map(p=>link(p)).join("")+policyLinks();
+    const picker=document.createElement("select");
+    picker.className="shop-language";
+    picker.setAttribute("aria-label",tr("Language","Idioma"));
+    for(const [code,label] of [["es","Español"],["en","English"],["pt","Português (Brasil)"]]){
+      const option=document.createElement("option");
+      option.value=code;option.textContent=label;option.selected=lang()===code;picker.append(option);
+    }
+    picker.onchange=()=>{api.setPreferences(picker.value,currency());footerNav.querySelector(".shop-language")?.focus({preventScroll:true})};
+    footerNav.append(picker);
+    const compact=picker.cloneNode(true);
+    compact.value=lang();
+    compact.onchange=()=>{api.setPreferences(compact.value,currency());menu.focus({preventScroll:true})};
+    nav.append(compact);
     channels();toggleMenu(false);syncCatalogLinks();
   }
   const policyLinks=()=>[
     ["https://nmx7ht-xp.myshopify.com/policies/shipping-policy",tr("Shipping","Envíos")],
     ["https://nmx7ht-xp.myshopify.com/policies/refund-policy",tr("Returns","Devoluciones")],
-    ["https://mision13.com/privacy/",tr("Privacy","Privacidad")]
-  ].map(([url,text])=>'<a href="'+url+'"'+external+'>'+text+'</a>').join("");
+    ["https://mision13.com/privacy/?lang="+lang()+"&amp;currency="+currency(),tr("Privacy","Privacidad")],
+    ["https://mision13.com/terms/?lang="+lang()+"&amp;currency="+currency(),tr("Terms","Términos")]
+  ].map(([url,text])=>'<a href="'+url.replace("/policies/",lang()==="pt"?"/pt-br/policies/":lang()==="en"?"/en/policies/":"/policies/")+'"'+external+'>'+text+'</a>').join("");
   function videos() {
     const episodes=[
       [tr("Red’s black arm","El brazo negro de Rojo"),tr("Why does Red have one arm that belongs to Black?","¿Por qué Rojo tiene un brazo de Negro?")],
@@ -1659,7 +1682,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
             "Los miembros elegibles ahorran un 5 % en cada pedido, incluso después de que terminen las promociones de temporada. Los precios son estimados. Inicia sesión en Shopify al pagar y revisa el descuento antes de confirmar. Iniciar sesión en MISIÓN13 por sí solo no garantiza el descuento."):
          tr("When the 5% offer is active, the shop shows an estimate. Sign in to your eligible Shopify account at checkout and check the discount before paying. Your MISIÓN13 login alone doesn't confirm eligibility.","Cuando la oferta del 5 % está activa, la tienda muestra una estimación. Al pagar, inicia sesión en tu cuenta elegible de Shopify y comprueba el descuento. Iniciar sesión en MISIÓN13 por sí solo no garantiza el descuento.")],
       [0,tr("Can I choose my currency and language?","¿Puedo elegir la moneda y el idioma?"),
-       tr("Open ","Abre ")+link("account")+tr(" to select English or Spanish and USD, MXN, EUR, CLP or PEN. You can change both while signed out. If the currency changes at checkout, check the delivery country in Shopify and any address saved in Shop Pay."," para elegir español o inglés y USD, MXN, EUR, CLP o PEN. Puedes cambiar ambos sin iniciar sesión. Si cambia la moneda al pagar, revisa el país de entrega en Shopify y la dirección guardada en Shop Pay.")],
+       tr("Open ","Abre ")+link("account")+tr(" to select English, Spanish or Brazilian Portuguese and USD, MXN, EUR, CLP or PEN. You can change both while signed out. If the currency changes at checkout, check the delivery country in Shopify and any address saved in Shop Pay."," para elegir español, inglés o portugués de Brasil y USD, MXN, EUR, CLP o PEN. Puedes cambiar ambos sin iniciar sesión. Si cambia la moneda al pagar, revisa el país de entrega en Shopify y la dirección guardada en Shop Pay.")],
       [0,tr("Where are my saved figures?","¿Dónde veo mis figuras guardadas?"),
        tr("Tap a heart to save a figure in this browser. Find your list under Catalog → Saved. Clearing site data can erase it.","Toca el corazón para guardar una figura en este navegador. Abre Catálogo → Guardados para ver tu lista. Si borras los datos del sitio, se puede perder.")],
       [2,tr("What if a figure arrives damaged or a part is missing?","¿Qué hago si la figura llega dañada o le falta una pieza?"),
@@ -1694,7 +1717,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
       el.hidden=(selected!=="-1"&&selected!==el.dataset.answer)||!words.every(w=>text.includes(w));
       if(!el.hidden)n++;
     }
-    $(".answer-count").textContent=n===1?tr("1 answer","1 respuesta"):n?tr(n+" answers",n+" respuestas"):tr("No match. Try another word or contact us below.","Sin resultados. Prueba otra palabra o escríbenos aquí abajo.");
+    $(".answer-count").textContent=n===1?tr("1 answer","1 respuesta"):n?tr(n+" answers",n+" respuestas",n+" respostas"):tr("No match. Try another word or contact us below.","Sin resultados. Prueba otra palabra o escríbenos aquí abajo.");
   }
   content.addEventListener("input",e=>{if(e.target.id==="answer-search")findAnswers()});
   function contact(clips){
@@ -1703,7 +1726,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
   }
   function account() {
     const select = (key,label,options,v)=>`<label>${label}<select id="member-${key}">${options.map(([k,text])=>`<option value="${escape(k)}"${v===k?" selected":""}>${escape(text)}</option>`).join("")}</select></label>`;
-    const url=setup.accountBase+"/"+lang()+"/account";
+    const url=setup.accountBase+"/"+(lang()==="pt"?"pt-br":lang())+"/account";
     return `<div class="account-box">
       <div class="account-top"><div>${kicker(tr("MISIÓN13 account","Cuenta MISIÓN13"))}<h1 tabindex="-1">${memberName?escape(memberName):tr("Your account","Tu cuenta")}</h1></div>
       ${core.isMember()?`<button type="button" class="pages-quiet" data-member-logout>${tr("Sign out","Cerrar sesión")}</button>`:
@@ -1713,7 +1736,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
       ${services.accountGift?.(link)||""}
       <a class="account-saved" href="${escape(categoryHref("saved"))}" data-browse="saved">
         ${glyph("saved")} <span>${tr("Saved in this browser","Guardados en este navegador")}</span><strong data-local-total>${localSavedCount()}</strong> ${glyph("next")}</a>
-      <div class="account-options">${select("language",tr("Language","Idioma"),[["en","English"],["es","Español"]],lang())}
+      <div class="account-options">${select("language",tr("Language","Idioma"),[["en","English"],["es","Español"],["pt","Português (Brasil)"]],lang())}
       ${select("currency",tr("Currency","Moneda"),markets.map(c=>[c,c]),currency())}</div></div>`;
   }
   const renderers={videos,faq,account,...extra?.renderers,"fan-clips":()=>contact(true),feedback:()=>contact(false)};
@@ -1901,7 +1924,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
       const formats=tr(" kits to build"," kits para armar");
       const palette={"2":["clear","ice"],"3":["red","black","glow"],mono:["black","white","gray"],mix:["split","red","white"]}[v.code];
       const dots=palette?`<i class="bundle-colors" aria-hidden="true">${palette.map(hue=>`<i class="sw-${hue}"></i>`).join("")}</i>`:"";
-      const sample=["2","3"].includes(v.code)?`<span class="one-shown">${tr("1 of "+v.count+" shown","1 de "+v.count+" en foto")}</span>`:"";
+      const sample=["2","3"].includes(v.code)?`<span class="one-shown">${tr("1 of "+v.count+" shown","1 de "+v.count+" en foto","1 de "+v.count+" na foto")}</span>`:"";
       const price=api.money(q.finalPrice);
       button.innerHTML=`<span class="bundle-visual"><img width="320" height="320" src="${escape(v.photo)}" alt="" loading="lazy" decoding="async">
         <span aria-hidden="true">×${v.count}</span></span>
@@ -2207,7 +2230,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
       else a.removeAttribute("aria-current");
     }
     const watch=hero.querySelector('a[href="#videos"]');
-    if(watch){watch.textContent="Videos";watch.href=href("videos");watch.dataset.pageLink="videos";}
+    if(watch){watch.textContent=tr("Videos","Videos");watch.href=href("videos");watch.dataset.pageLink="videos";}
     const browse=hero.querySelector('a[href="#new"],a[data-catalog-link]');
     if(browse){browse.href=href("shop","new");browse.dataset.catalogLink="";}
     const label=$("#preview-label");

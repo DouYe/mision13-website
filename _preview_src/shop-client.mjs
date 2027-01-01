@@ -124,7 +124,7 @@ export function customerTools({api,core,content,escape,contactEditor,clipLesson,
     try{
       const r=await post("orders/recent");
       if(!valid()||!Array.isArray(r.orders)||!(r.seconds>0))return;
-      const fmt=new Intl.DateTimeFormat(lang()==="es"?"es-MX":"en-US",{dateStyle:"medium",timeZone:"UTC"});
+      const fmt=new Intl.DateTimeFormat(lang()==="pt"?"pt-BR":lang()==="es"?"es-MX":"en-US",{dateStyle:"medium",timeZone:"UTC"});
       for(const row of r.orders){
         const li=document.createElement("li"),heading=document.createElement("strong"),body=document.createElement("span");
         heading.textContent="#"+row.number+" · "+fmt.format(new Date(row.date+"T00:00:00Z"));

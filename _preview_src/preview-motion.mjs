@@ -320,7 +320,7 @@ export function armorStudy({grid,enabled,schedule,locale}) {
     if(next){target=next;watch.observe(target)}
   }
   function label(){
-    tag.textContent=locale()==="es"?"Ilustración 3D":"3D illustration";
+    tag.textContent=locale()==="pt"?"Ilustração 3D":locale()==="es"?"Ilustración 3D":"3D illustration";
   }
   function reject(){failed=true;release()}
   function load(){

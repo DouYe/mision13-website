@@ -33,6 +33,7 @@
     <div role="group" aria-label="Idioma / Language">
       <button type="button" lang="es" aria-pressed="true">ES</button>
       <button type="button" lang="en" aria-pressed="false">EN</button>
+      <button type="button" lang="pt-BR" aria-label="Português (Brasil)" aria-pressed="false">PT</button>
     </div>
   </nav>
   <article>
@@ -55,16 +56,20 @@
   const en=["Redemption is closed","This QR identifies a card design. It does not authenticate the card or activate discounts or rewards.",
     "Keep your card. Never share codes, photos of your card or personal details. If you need help, ask an adult to visit our official site.",
     "Visit MISIÓN13","Privacy","Terms"];
+  const pt=["Resgates indisponíveis","Este código QR identifica o modelo do cartão. Ele não comprova a autenticidade nem ativa descontos ou prêmios.",
+    "Guarde seu cartão. Não compartilhe códigos, fotos do cartão ou dados pessoais. Se precisar de ajuda, peça a um adulto que visite o site oficial.",
+    "Ir para a MISIÓN13","Privacidade","Termos"];
   function show(lang) {
-    const english=lang==="en";
-    root.lang=english?"en":"es";
-    const title=[english?"Collection":"Colección",english?"Red":"Rojo",english?"Blue":"Azul",english?"Green":"Verde","Filo Oscuro","Aracno","Unidad 9"][id];
+    const english=lang==="en",portuguese=/^pt(?:[-_]br)?$/i.test(lang);
+    root.lang=portuguese?"pt-BR":english?"en":"es";
+    const title=[portuguese?"Coleção":english?"Collection":"Colección",portuguese?"Vermelho":english?"Red":"Rojo",english?"Blue":"Azul",english?"Green":"Verde","Filo Oscuro","Aracno",portuguese?"Unidade 9":"Unidad 9"][id];
+    document.querySelector('nav [role="group"]').setAttribute("aria-label",english?"Language":"Idioma");
     item("collection").style.setProperty("--ink",["#ff7883","#ff7883","#72bdff","#5fe197","#fdb667","#c8d0dd","#cd9aff"][id]);
-    item("series").textContent=id?(english?"CARD":"TARJETA")+" 0"+id+" / 06":"MISIÓN13";
+    item("series").textContent=id?(portuguese?"CARTÃO":english?"CARD":"TARJETA")+" 0"+id+" / 06":"MISIÓN13";
     item("design").textContent=title;
     document.title="MISIÓN13 · "+title;
     document.querySelectorAll("i").forEach((el,n)=>el.classList.toggle("mark",n===id-1));
-    original.forEach(([key,label],n)=>item(key).textContent=english?en[n]:label);
+    original.forEach(([key,label],n)=>item(key).textContent=portuguese?pt[n]:english?en[n]:label);
     document.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.lang===root.lang)));
     for(const key of ["brand","home","privacy","terms"]) {
       const url=new URL(item(key).href);
@@ -74,7 +79,12 @@
     }
   }
   const query=new URLSearchParams(location.search).get("lang");
-  show(["es","en"].includes(query)?query:root.dataset.initial);
-  document.querySelectorAll("button").forEach(b=>b.onclick=()=>show(b.lang));
+  show(["es","en"].includes(query)||/^pt(?:[-_]br)?$/i.test(query)?query:root.dataset.initial);
+  document.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    show(b.lang);
+    const url=new URL(location.href);
+    url.searchParams.set("lang",root.lang);
+    try{history.replaceState(history.state,"",url)}catch{}
+  });
 </script>
 </body></html>

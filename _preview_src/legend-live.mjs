@@ -450,7 +450,7 @@ const shelf=`const legendShelf=(function bindHosted(api,create,rows,choose,actio
     if(!fallback[r.key].some(v=>v[0]===id&&v[1]===code))return;
     return resolve(id,code);
   },catalog:rows,choose,actionFor,fold,match,calc,format:api.money,
-    locale:()=>api.lang()==="es"?1:0,decimals,available,
+    locale:()=>api.lang()==="pt"?2:api.lang()==="es"?1:0,decimals,available,
     quote(r){
       const v=r.concept?resolve("new-ref-03","")||resolve("new-ref-04",""):available(r);
       return v?api.quoteItem(v.p,v.code||undefined):null;
@@ -808,7 +808,7 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
 "bronze-regent":[["m13p2-53-bronze-regent-1.jpg?v=1798788428&width=800"]]
 };function localName(r,i){
  const sets={spiral:[['Spiral effect','Efecto espiral'],['Standard','Estándar']],king:[['Four arms','Cuatro brazos'],['Flame effect','Efecto de fuego']],guardian:[['20 cm','20 cm'],['13 cm','13 cm']],'three-blades':[['Standard','Estándar'],['Violet effect','Efecto violeta']],flame:[['Hat & flames','Sombrero y llamas'],['Without hat','Sin sombrero']],'sun-blade':[['Standard','Estándar'],['Flame ring','Aro de fuego']],'solar-burst':[['Black and gold · Blue blast','Negro y dorado · Descarga azul']]};
- const vals=sets[r.key]?.[i];return vals?t(vals[0],vals[1],vals[1]):t('Standard','Estándar','Padrão');
+ const vals=sets[r.key]?.[i];return vals?labApi.tr(vals[0],vals[1]):t('Standard','Estándar','Padrão');
 } function optionsHTML(r){
  const options=localPics[r.key];
  if(!options)return "";
@@ -1385,7 +1385,7 @@ function candidate(r){
   return {regular,unit,code,gross,basis,total,rates,member};
 }),d));`;
 const changes=[
-  ["  const ext=extend?.({$,tr,panel,dialog,reviewBag:()=>review(),refreshBag:()=>bag(),existingLines:()=>[...cart],currentBill:()=>displayBill(),currency:()=>m,lang:()=>l,markets,setPreferences:(nextLang,nextCurrency)=>{if([\"en\",\"es\"].includes(nextLang))l=nextLang;if(markets.includes(nextCurrency))m=nextCurrency;try{localStorage.setItem(\"m13-preview-preferences\",JSON.stringify({lang:l,currency:m}));}catch{}resetLink(location.hash.slice(1));render();},setup,byId,items,show,render,detailById:id=>{const p=byId.get(id);if(p)detail(p);},openLegendStudy:(slug,html)=>{selected=null;resetLink(slug,true);show(html)},", `  const ext=extend?.({$,tr,panel,dialog,reviewBag:()=>review(),refreshBag:()=>bag(),
+  ["  const ext=extend?.({$,tr,panel,dialog,reviewBag:()=>review(),refreshBag:()=>bag(),existingLines:()=>[...cart],currentBill:()=>displayBill(),currency:()=>m,lang:()=>l,markets,setPreferences:(nextLang,nextCurrency)=>{if([\"en\",\"es\",\"pt\"].includes(nextLang))l=nextLang;if(markets.includes(nextCurrency))m=nextCurrency;try{localStorage.setItem(\"m13-preview-preferences\",JSON.stringify({lang:l,currency:m}));}catch{}resetLink(location.hash.slice(1));render();},setup,byId,items,show,render,detailById:id=>{const p=byId.get(id);if(p)detail(p);},openLegendStudy:(slug,html)=>{selected=null;resetLink(slug,true);show(html)},", `  const ext=extend?.({$,tr,panel,dialog,reviewBag:()=>review(),refreshBag:()=>bag(),
     memberOption:(payload,gross,applied)=>ext?.planner?.memberOption(payload,gross,applied)||'',
     unpackOffer:line=>{
       const n=photoMerchant.unpack(line);if(!n)return false;
@@ -1399,7 +1399,7 @@ const changes=[
       const step=planBag().check(key),next=(cart.get(key)||0)+1;
       if(step.full||next>step.max||!step.max)return false;
       cart.set(key,next);review();return true;
-    },existingLines:()=>[...cart],currentBill:()=>displayBill(),currency:()=>m,lang:()=>l,markets,setPreferences:(nextLang,nextCurrency)=>{if(["en","es"].includes(nextLang))l=nextLang;if(markets.includes(nextCurrency))m=nextCurrency;try{localStorage.setItem("m13-preview-preferences",JSON.stringify({lang:l,currency:m}));}catch{}resetLink(location.hash.slice(1));render();refreshPhotoBag();},setup,byId,items,show,render,detailById:id=>{const p=byId.get(id);if(p)detail(p);},openLegendStudy:(slug,html)=>{selected=null;resetLink(slug,true);show(html)},`],
+    },existingLines:()=>[...cart],currentBill:()=>displayBill(),currency:()=>m,lang:()=>l,markets,setPreferences:(nextLang,nextCurrency)=>{if(["en","es","pt"].includes(nextLang))l=nextLang;if(markets.includes(nextCurrency))m=nextCurrency;try{localStorage.setItem("m13-preview-preferences",JSON.stringify({lang:l,currency:m}));}catch{}resetLink(location.hash.slice(1));render();refreshPhotoBag();},setup,byId,items,show,render,detailById:id=>{const p=byId.get(id);if(p)detail(p);},openLegendStudy:(slug,html)=>{selected=null;resetLink(slug,true);show(html)},`],
   ["    count+=ext?.planner?.count()||0;$(\"#bag\").innerHTML=icon(\"M4 8H20L21 21H3ZM8 9V7a4 4 0 0 1 8 0v2\")+' '+count;", `    count+=ext?.planner?.count()||0;count+=ext?.legendShelf?.lab?.count()||0;$("#bag").innerHTML=icon("M4 8H20L21 21H3ZM8 9V7a4 4 0 0 1 8 0v2")+' '+count;`],
   ["  function summary(){", `  function summary(skip){`],
   ["      if(plan.held.has(id)){held.push([id,q]);continue}", `      if(plan.held.has(id)){held.push([id,q]);continue}if(skip?.has(id))continue;`],
@@ -1640,7 +1640,7 @@ function fullBag(bill,cart,configured,groups,lang,currency){
   const basis=bill.shippingBasis;
   if(!Number.isSafeInteger(gross)||gross<1||!Number.isSafeInteger(basis)||basis<1)return blocked('price');
   const projected=groups.length||packs.length;
-  const request={lines:[...normal],selected,gross:routedGross,basis:projected?photoMerchant.net(routedGross,rates):basis,lang:lang==='es'?'es':'en',currency};
+  const request={lines:[...normal],selected,gross:routedGross,basis:projected?photoMerchant.net(routedGross,rates):basis,lang:lang==='pt'?'pt':lang==='es'?'es':'en',currency};
   if(projected&&(!Number.isSafeInteger(routedGross)||routedGross<0||gross!==request.gross+packs.reduce((sum,x)=>sum+x.after*x.quantity,0)||
       basis!==photoMerchant.net(gross,rates)||basis-(pricingIdentity()==="qualifying"?Math.floor(gross*5/100):0)!==bill.payload.subtotal||
       (!!(normal.size||selected.length)!==!!request.gross)))return blocked('price');
@@ -1668,10 +1668,10 @@ async function openPayment({read,element,announce,send,go,adapter,endpoint,shop}
     const [cc,factor]=photoMerchant.markets[request.currency]||[];
     if(!cc||!factor)throw Error('selection');
     const {plan}=request.lines.length||request.selected.length?await post(endpoint,request):{
-      plan:{plain:[],manual:[],cc,factor,gross:0,basis:0,language:request.lang.toUpperCase(),currency:request.currency}
+      plan:{plain:[],manual:[],cc,factor,gross:0,basis:0,language:(request.lang==="pt"?"PT_BR":request.lang.toUpperCase()),currency:request.currency}
     };
     if(!plan||plan.gross!==initial.request.gross||plan.basis!==initial.request.basis||plan.currency!==initial.request.currency||
-      plan.language!==initial.request.lang.toUpperCase()||!Array.isArray(plan.plain)||!Array.isArray(plan.manual)||
+      plan.language!==(initial.request.lang==="pt"?"PT_BR":initial.request.lang.toUpperCase())||!Array.isArray(plan.plain)||!Array.isArray(plan.manual)||
       plan.manual.length!==initial.request.selected.length||plan.plain.length<initial.request.lines.length||
       (!initial.request.lines.length&&plan.plain.length)||!plan.plain.length&&!plan.manual.length&&!packs.length||
       plan.cc!==cc||plan.factor!==factor)throw Error('selection');
@@ -1766,7 +1766,9 @@ const photoURL="/api/selected-bag",photoShop="https://nmx7ht-xp.myshopify.com",p
     // Keep a small storefront query even if the catalogue grows beyond 100.
     const names=Object.keys(vars).filter(s=>/^h\\d+$/.test(s)),data={};
     for(let start=0;start<names.length;start+=8){
-     const batch=names.slice(start,start+8),v={cc:vars.cc,language:vars.language};
+     const batch=names.slice(start,start+8),v={cc:vars.cc,language:"ES"};
+     // Match immutable catalog entries using the original product captions.
+     // cartCreate below retains the buyer's actual checkout language.
      const decl=batch.map(s=>'$'+s+':String!').join(',');
      const blocks=batch.map(s=>{
       v[s]=vars[s];

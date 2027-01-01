@@ -53,7 +53,7 @@ function oldShopLink(req, url) {
     /(?:^|;\s*)__Host-m13-site=[^;]+/.test(req.headers.get("Cookie") || "");
   const dest = new URL(target, returning ? url.origin : "https://mision13.com");
   const language = [url.searchParams.get("lang"), url.searchParams.get("locale"), locale]
-    .find(v => v && /^(es|en)(-[a-z]{2}|-\d{3})?$/i.test(v));
+    .find(v => v && /^(es|en|pt)(-[a-z]{2}|-\d{3})?$/i.test(v));
   if (language) dest.searchParams.set("lang", language.slice(0,2).toLowerCase());
   if (url.searchParams.get("qa") === "1") dest.searchParams.set("qa", "1");
   return new Response(null, {status:302, headers:{
@@ -118,7 +118,8 @@ async function collector(req, env, ctx, url, id) {
   const scriptHash = btoa(String.fromCharCode(...new Uint8Array(sha)));
   const lang = url.searchParams.get("lang");
   const first = req.headers.get("Accept-Language") || "";
-  const language = ["en","es"].includes(lang) ? lang : /^en\b/i.test(first) ? "en" : "es";
+  const language = /^pt(?:[-_]br)?$/i.test(lang || "") ? "pt" : ["en","es"].includes(lang) ? lang :
+    /^pt\b/i.test(first) ? "pt" : /^en\b/i.test(first) ? "en" : "es";
   const automated = /bot|spider|crawl|preview|headless|facebookexternalhit|whatsapp|curl|wget|lighthouse/i.test(req.headers.get("User-Agent") || "") ||
     ["purpose","sec-purpose","x-purpose"].some(k=>/prefetch|prerender|preview/i.test(req.headers.get(k)||""));
   if (id && req.method === "GET" && !automated && HOSTS.has(url.host) && !url.searchParams.has("qa")) {
@@ -205,7 +206,7 @@ async function api(req,env,url) {
     }
     data=JSON.parse(await new Blob(chunks).text());
   } catch { return reply(400); }
-  if (!data || !["es","en"].includes(data.lang)) return reply(400);
+  if (!data || !["es","en","pt"].includes(data.lang)) return reply(400);
   if (wish) return wishlist(env.DB,req,data);
   if (!EVENTS.has(data.event)) return reply(400);
   const path=["/privacy/","/terms/","/"].includes(data.path) ? data.path : "/";
@@ -375,7 +376,7 @@ export default {
     const url=new URL(req.url);
     if(url.pathname==="/api/opening-counts"||url.pathname==="/api/opening-counts-qa")return openingCounts(req,url,env);
     if(url.pathname==="/api/search-demand"||url.pathname==="/api/search-demand-qa")return searchDemand(req,url,env);
-    if(env.STOREFRONT&&HOSTS.has(url.host)&&!url.search&&(/^\/api\/member\/(session|register|login|logout|challenge|google|button\/(en|es))$/.test(url.pathname)||url.pathname==="/account-member-google.js")){
+    if(env.STOREFRONT&&HOSTS.has(url.host)&&!url.search&&(/^\/api\/member\/(session|register|login|logout|challenge|google|button\/(en|es|pt))$/.test(url.pathname)||url.pathname==="/account-member-google.js")){
       const target=new URL(url.pathname,"https://m13-storefront.internal");
       const headers=new Headers({"X-M13-Account-Origin":url.origin,"CF-Connecting-IP":req.headers.get("CF-Connecting-IP")||"unknown"});
       for(const key of ["Origin","Cookie","Sec-Fetch-Site","Sec-Fetch-Dest","X-M13-Account","Content-Type","Content-Length"])if(req.headers.has(key))headers.set(key,req.headers.get(key));

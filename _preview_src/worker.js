@@ -754,7 +754,7 @@ async function publicShop(req,env,url){
   if(shelves&&["/api/search-demand","/api/search-demand-qa"].includes(url.pathname))
     return receiveSearch(req,countsEnabled(env)?env.OPENING_DB:null,url.pathname.endsWith("-qa")?"qa":"shop");
   const member=/^\/api\/member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
-  const frame=/^\/api\/member\/button\/(en|es)$/.exec(url.pathname);
+  const frame=/^\/api\/member\/button\/(en|es|pt)$/.exec(url.pathname);
   if(!url.search&&(member||frame||url.pathname==="/account-member-google.js")){
     const origin=req.headers.get("X-M13-Account-Origin");
     if(!["https://mision13.com","https://www.mision13.com"].includes(origin))return denyReview();
@@ -767,13 +767,13 @@ async function publicShop(req,env,url){
   if(url.pathname==="/try/shopify"){
     const qs=url.searchParams,locale=qs.get("lang"),currency=qs.get("currency"),items=qs.get("items");
     const cc=Array.from(MARKETS).find(([,code])=>code===currency)?.[0];
-    if(req.method!=="GET"||qs.size!==3||!["es","en"].includes(locale)||!cc||!items||items.length>6000||
+    if(req.method!=="GET"||qs.size!==3||!["es","en","pt"].includes(locale)||!cc||!items||items.length>6000||
        !/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
     const bill=resolveCanonicalBag(lines,currency,debugOps);
     if(!bill?.[pairKey]||bill.blocked.length||bill.lines.length!==lines.length)
       return new Response("Some items are no longer available. Return to the shop and review your cart.",{status:409,headers:{"Cache-Control":"no-store"}});
-    return redirectReview(shopBase+"/buy/"+bill[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
+    return redirectReview(shopBase+"/buy/"+bill[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+(locale==="pt"?"pt-BR":locale));
   }
   if(/^\/assets\/(?:upcoming\/)?[\w.-]+\.(?:webp|png|jpe?g|svg|woff2|avif)$/i.test(url.pathname)){
     return env.ASSETS.fetch(new Request(new URL(url.pathname,reviewHost),{method:req.method}));
@@ -862,7 +862,7 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
     const qs=url.searchParams;
     const locale=qs.get("lang"),currency=qs.get("currency")||"USD",items=qs.get("items"),layer=qs.get("layer")||"primary";
     const cc=Array.from(MARKETS).find(([,code])=>code===currency)?.[0];
-    if(!["es","en"].includes(locale)||!cc||!["primary","fallback"].includes(layer)||!items||items.length>2000||
+    if(!["es","en","pt"].includes(locale)||!cc||!["primary","fallback"].includes(layer)||!items||items.length>2000||
        !/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const pairs=[];
     for(const entry of items.split(",")){
@@ -870,13 +870,13 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
       if(!rec?.variant)return denyReview();
       pairs.push(rec.variant+":"+n);
     }
-    return redirectReview(shopBase+"/buy/"+pairs.join(",")+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
+    return redirectReview(shopBase+"/buy/"+pairs.join(",")+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+(locale==="pt"?"pt-BR":locale));
   }
   if((supply||debugOps)&&url.pathname==="/try/shopify"){
     const qs=url.searchParams;
     const locale=qs.get("lang"),currency=qs.get("currency"),items=qs.get("items");
     const cc=Array.from(MARKETS).find(([,code])=>code===currency)?.[0];
-    if(req.method!=="GET"||qs.size!==3||!["es","en"].includes(locale)||!cc||
+    if(req.method!=="GET"||qs.size!==3||!["es","en","pt"].includes(locale)||!cc||
        !items||items.length>6000||!/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
     const quote=debugOps?resolveCanonicalBag(lines,currency,debugOps):retailBag(lines,currency);
@@ -885,7 +885,7 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
     if(!quote?.[pairKey]||quote.blocked.length||quote.lines.length!==lines.length)
       return new Response("Some items are no longer available. Return to the shop and review your cart.",{status:409,headers:{"Cache-Control":"no-store"}});
     // Shopify's advertised cart permalink format selects presentment currency by destination.
-    return redirectReview(shopBase+"/buy/"+quote[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
+    return redirectReview(shopBase+"/buy/"+quote[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+(locale==="pt"?"pt-BR":locale));
   }
   if(url.pathname==="/try/enter"&&req.method==="POST"&&!url.search){
     const origin=req.headers.get("Origin");
@@ -943,7 +943,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
   let debugOn=false,promoPreview=false,debugData=null,debugErr="",busy=false,squadIdx=0;
   const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
   const opKey=(p,code)=>p.id.slice(4)+(code?"~"+code:"");
-  const accountUrl=()=>(setup.accountBase||"")+"/"+lang()+"/account";
+  const accountUrl=()=>(setup.accountBase||"")+"/"+(lang()==="pt"?"pt-br":lang())+"/account";
   const recLink=(slug,opt,layer,label)=>'<a class="dbg-link" href="'+route+'/try/record?item='+encodeURIComponent(slug)+'&amp;option='+encodeURIComponent(opt||'default')+'&amp;layer='+layer+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
   const extLink=(href,label)=>'<a class="dbg-link" href="'+esc(href)+'" target="_blank" rel="external noopener noreferrer nofollow" referrerpolicy="no-referrer">'+esc(label)+' ↗</a>';
   const modeMeta=m=>({
@@ -1027,7 +1027,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
       '<label for="member-password">'+tr("Password","Contraseña")+'</label><input id="member-password" class="dbg-input" type="password" autocomplete="'+(registering?"new-password":"current-password")+'" minlength="12" maxlength="128" placeholder="'+tr("At least 12 characters","Al menos 12 caracteres")+'">'+
       '<p id="member-status" class="fine" role="status"></p><button type="button" class="cta wide" data-member-submit="'+mode+'">'+(registering?tr("Create account","Crear cuenta"):tr("Sign in","Iniciar sesión"))+'</button>'+
       '<button type="button" class="continue member-switch" style="font-size:12px;font-weight:500;margin:8px auto;min-height:36px" data-member-mode="'+(registering?"login":"register")+'">'+(registering?tr("Already have an account? Sign in here","¿Ya tienes cuenta? Inicia sesión aquí"):tr("Create an account","Crear una cuenta"))+'</button>'+
-      '<button type="button" class="continue" data-back>'+tr("Continue shopping","Seguir comprando")+'</button><p class="fine">'+(setup.publicStore?tr("Use a unique password. Email ownership is not verified yet. See our ","Usa una contraseña única. El correo aún no está verificado. Consulta nuestra ")+'<a href="/privacy/">'+tr("privacy policy","política de privacidad")+'</a>':tr("Use a unique test password. Do not reuse a real password.","Usa una contraseña de prueba única. No reutilices una contraseña real."))+'</p></div>');
+      '<button type="button" class="continue" data-back>'+tr("Continue shopping","Seguir comprando")+'</button><p class="fine">'+(setup.publicStore?tr("Use a unique password. Email ownership is not verified yet. See our ","Usa una contraseña única. El correo aún no está verificado. Consulta nuestra ")+'<a href="/privacy/?lang='+lang()+'">'+tr("privacy policy","política de privacidad")+'</a>':tr("Use a unique test password. Do not reuse a real password.","Usa una contraseña de prueba única. No reutilices una contraseña real."))+'</p></div>');
   }
   async function submitMember(mode){
     const email=panel.querySelector("#member-email")?.value.trim()||"",input=panel.querySelector("#member-password");
@@ -2016,7 +2016,7 @@ export default {
       if(url.pathname.startsWith(servicePrefix))return shopServices(req,env,{origin:reviewHost,path:reviewPath,
         pickList:()=>canonicalCatalog(debugOps).filter(p=>p.limit>0&&!p.draftOnly&&!p.testOnly&&!p.rightsPending).map(p=>p.id)});
       const member=/^\/api\/preview-member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
-      const frame=/^\/api\/preview-member\/button\/(en|es)$/.exec(url.pathname);
+      const frame=/^\/api\/preview-member\/button\/(en|es|pt)$/.exec(url.pathname);
       if(member&&!url.search)return memberPreview(req,env.DB,member[1]);
       if(frame&&!url.search)return googleFrame(req,frame[1]);
       if(url.pathname==="/account-preview-google.js"&&req.method==="GET")return env.ASSETS.fetch(req);

@@ -1,5 +1,6 @@
 // Custom configurations are distinct, manually packed Shopify
 // products. Resolve merchandise from Shopify. No Admin token or order writes.
+import {ptBR} from "./pt-br.mjs";
 import {arrivalCollection} from "./preview-pages.mjs";
 import {guestCampaignRegular} from "./first-drop.mjs";
 import {setAmount,storefrontAdapter} from "./catalog-select.mjs";
@@ -78,12 +79,12 @@ function checkComponents(picks,routed,context){
 
 export function buildSelection(input,context){
   const {cc,setup,resolve,now}=context;
-  if(!only(input,["currency","lang","lines","selected","gross","basis"])||!["en","es"].includes(input.lang)||
+  if(!only(input,["currency","lang","lines","selected","gross","basis"])||!["en","es","pt"].includes(input.lang)||
     !cc||!own(setup.rates,input.currency)||!Array.isArray(input.lines)||!Array.isArray(input.selected)||
     (!input.selected.length&&(!context.photoOrder||!input.lines.length))||input.lines.length+input.selected.length>40||
     !Number.isSafeInteger(input.gross)||input.gross<=0||!Number.isSafeInteger(input.basis)||input.basis<=0)return;
   const {currency,lang,selected}=input;
-  const en=lang==="en",tr=(a,b)=>en?a:b;
+  const tr=(en,es)=>lang==="pt"?(ptBR[en]??en):lang==="en"?en:es;
   const dec=setup.rates[currency][2],factor=10**dec,m=Object.keys(setup.rates).indexOf(currency);
   const rates=setup.promoEvents.filter(e=>now>=Date.parse(e.startUtc)&&now<Date.parse(e.endUtc)).map(e=>({pct:e.pct}));
   const families=new Map(arrivalCollection(tr).map(f=>[f.slug,f]));
@@ -141,7 +142,8 @@ export function buildSelection(input,context){
         if(!p||!p.limit||p.formatChoice||p.rightsPending||p.draftOnly||p.testOnly)return;
         const option=p.choices.find(c=>c.code===code);
         if(p.choices.length?!option?.limit||code==="rig":code!=="")return;
-        label=option?option.label[lang]:p.title[lang];
+        const text=option?option.label:p.title;
+        label=tr(text.en,text.es);
         lineValue(stock,slug+(code?"~"+code:""),n);
         quotes.push(quote(p,code));
       }else{
@@ -168,7 +170,7 @@ export function buildSelection(input,context){
     const error=checkComponents(components,bill?.routed||[],context);
     if(error){context.onStockIssue?.(error);return}
   }
-  return {plain,manual,gross,basis,factor,currency,cc,language:lang.toUpperCase()};
+  return {plain,manual,gross,basis,factor,currency,cc,language:lang==="pt"?"PT_BR":lang.toUpperCase()};
 }
 
 export const {createSelection,cleanShopLink}=storefrontAdapter();

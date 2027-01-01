@@ -729,7 +729,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
 export function adaptSelection(start){
   const anchor='if(filter==="saved")return renderSaved(p,i);';
   const cardName="<small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+label+'";
-  const spec="const data=[contents,spec[l===\"es\"?3:2],p===packs&&opt?.description?";
+  const spec="const data=[contents,tr(spec[2],spec[3]),p===packs&&opt?.description?";
   const pressed='if(a.openChoice){';
   const focus='if(opener)document.querySelector(\'button.card[data-detail="\'+opener+\'"]\')?.focus({preventScroll:true});';
   return replaceOnce(start,[
@@ -846,7 +846,7 @@ export function adaptSelection(start){
     ['if(canonical&&!setup.publicStore){ext?.mountPackLadder',`if(setup.shopifyPromoSynced&&!ext?.isDebug?.())(${detailClock})(panel,tr,now());
     if(!ext?.isDebug?.())ext?.mountPlanner?.(p,selection,panel.querySelector(".inner.product"));
     if(canonical&&!setup.publicStore){ext?.mountPackLadder`],
-    [spec,`const data=[contents,spec[l==="es"?3:2],singleEdition(p)?tr("One figure in the edition shown.","Una figura en la edición que se muestra."):p===packs&&opt?.description?`],
+    [spec,`const data=[contents,tr(spec[2],spec[3]),singleEdition(p)?tr("One figure in the edition shown.","Una figura en la edición que se muestra."):p===packs&&opt?.description?`],
     ["<h2 id=\"panel-title\">'+p.title[l]+'</h2>'+",`<h2 id="panel-title">'+(styleOf(p)?.title||(singleEdition(p)?option.label[l].split(" · ")[0]:p.title[l]))+'</h2>'+`],
     ["+p.tag[l]+'</small><h2 id=\"panel-title\">'",`+(singleEdition(p)?tr("Collector series","Serie coleccionista"):p.tag[l])+'</small><h2 id="panel-title">'`],
     ["formatSwitch(p)+(custom||built&&",`formatSwitch(p)+(styleOf(p)||singleEdition(p)||custom||built&&`],

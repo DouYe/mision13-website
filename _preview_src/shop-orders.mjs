@@ -16,7 +16,7 @@ export const orderReady=env=>typeof env.SHOPIFY_CUSTOMER_CLIENT_ID==="string"&&/
 const callbackURL=ctx=>ctx.origin+ctx.prefix+"orders/callback";
 
 async function start(req,env,ctx,data){
-  if(!onlyKeys(data,["lang","currency"])||!["en","es"].includes(data.lang)||!["USD","MXN","CLP","PEN","EUR"].includes(data.currency))return failure(400,"request");
+  if(!onlyKeys(data,["lang","currency"])||!["en","es","pt"].includes(data.lang)||!["USD","MXN","CLP","PEN","EUR"].includes(data.currency))return failure(400,"request");
   const db=env.DB, member=await currentMember(req,db);
   if(!member)return failure(401,"sign_in");
   if(!await limit(env,"oauth",[["ip",sourceIp(req),32],["member",member.secret,6]]))return failure(429,"retry");
@@ -31,7 +31,7 @@ async function start(req,env,ctx,data){
   const url=new URL(issuer+"/oauth/authorize");
   url.search=new URLSearchParams({client_id:env.SHOPIFY_CUSTOMER_CLIENT_ID,response_type:"code",
     scope:"openid email customer-account-api:full",redirect_uri:callbackURL(ctx),state,nonce,
-    code_challenge_method:"S256",code_challenge:await digest(verifier),locale:data.lang}).toString();
+    code_challenge_method:"S256",code_challenge:await digest(verifier),locale:data.lang==="pt"?"pt-BR":data.lang}).toString();
   const headers=baseHeaders();
   // Only this cookie crosses the top-level Shopify return. The existing
   // membership cookie remains Strict and is checked on the next local POST.
