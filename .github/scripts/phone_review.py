@@ -15,7 +15,10 @@ REF = "refs/heads/preview/phone-shop-two-20261231"
 LIMIT = 24 * 1024 * 1024
 # Verify both the sealed resource count and the exact destination before any write.
 # Only package integrity hashes are pinned here. Access keys never enter CI.
+SHOP_ONE = "37249724ea1b3726c6def528e47bff56f15a47f67472b7fa3ec1366407c401b9"
+TEST_DIGEST = "d686b9673d2fad3a8c6bbddd9253abf080313b642f5547864e20c0a799a8362b"
 REVIEWS = {
+    SHOP_ONE: ("m13-review-68315ed60e12", 134),
     "c0f8306ba6ee0809f5e9dd6bf868c58205b02782f18e70239a619e532062609a": ("m13-review-c0f8306ba6ee", 197),
     "68315ed60e12a74965d4dc432e308da575fc27965f2353e32b226a8b06ea85ee": ("m13-review-68315ed60e12", 134),
     "cf1332db33e412a4a7afa1d4c6d18ad7a04c7ef631a5eb95147144e9231538f6": ("m13-review-c0f8306ba6ee", 197),
@@ -97,6 +100,39 @@ def deploy(blob, expected):
     domain = api("/subdomain").get("subdomain", "")
     check(re.fullmatch(r"[a-z0-9-]{1,63}", domain), "Requires existing workers.dev access")
     host = name + "." + domain + ".workers.dev"
+    if blob is None and expected == SHOP_ONE:
+        check(name == "m13-review-68315ed60e12", "Unexpected review name")
+        status = api(script + "/subdomain")
+        check(status.get("enabled") is True and not status.get("previews_enabled"), "Unexpected destination")
+        details = next((s for s in api("/scripts") if s.get("id")==name), None)
+        check(details is not None, "Missing isolated Worker")
+        tag = details.get("migration_tag")
+        check(tag in (None, "", "test-counts-v1"), "Unrecognized migration")
+        current=api(script+"/settings")
+        public={row["name"]:row.get("text") for row in current.get("bindings",[]) if row.get("type")=="plain_text"}
+        check(public.get("PHOTO_CHECKOUT")=="on" and public.get("PREVIEW_HOST")==host and
+              re.fullmatch("[a-f0-9]{64}",public.get("ACCESS_DIGEST","")), "Release first photo shop before enabling review counts")
+        # Only the opt-in testing secret's digest is stored. No user data,
+        # access keys, existing shop services or customer database are bound.
+        metadata = {
+            "main_module":"phone.mjs","compatibility_date":"2026-12-14",
+            "observability":{"enabled":False,"logs":{"enabled":False},"traces":{"enabled":False}},
+            "keep_assets":True,
+            "bindings":[{"type":"assets","name":"ASSETS"},
+                        *[{"type":"plain_text","name":k,"text":public[k]} for k in ("ACCESS_DIGEST","PREVIEW_HOST","PHOTO_CHECKOUT")],
+                        {"type":"plain_text","name":"TESTER_DIGEST","text":TEST_DIGEST},
+                        {"type":"durable_object_namespace","name":"REVIEW_COUNTS","class_name":"ReviewCounts"}]
+        }
+        if not tag:
+            metadata["migrations"]={"new_tag":"test-counts-v1","steps":[{"new_sqlite_classes":["ReviewCounts"]}]}
+        code=Path(__file__).with_name("phone_review.mjs").read_bytes()
+        body,ctype=build_multipart([
+            ("metadata", None, "application/json", json.dumps(metadata).encode()),
+            ("phone.mjs", "phone.mjs", "application/javascript+module", code)
+        ])
+        api(script,"PUT",body,ctype)
+        print("Enabled isolated first-shop search tests only.",flush=True)
+        return
     if blob is None:
         check(name == "m13-review-c0f8306ba6ee", "Only the original isolated review may be refreshed")
         status = api(script + "/subdomain")
@@ -117,10 +153,18 @@ def deploy(blob, expected):
         api(script, "PUT", body, ctype)
         print("Updated existing isolated review only. Review host:", host, flush=True)
         return
-    updating = name == "m13-review-c0f8306ba6ee"
+    updating = name == "m13-review-c0f8306ba6ee" or expected == SHOP_ONE
     if updating:
         status = api(script + "/subdomain")
         check(status.get("enabled") is True and not status.get("previews_enabled"), "Unexpected destination")
+        if expected == SHOP_ONE:
+            current=api(script + "/settings")
+            rows=current.get("bindings",[])
+            # Never rotate or disclose the access capability or disturb a different service.
+            check(any(r.get("name")=="ACCESS_DIGEST" and r.get("text")==digest for r in rows)
+                  and any(r.get("name")=="PREVIEW_HOST" and r.get("text")==host for r in rows)
+                  and not any(r.get("type") not in ("plain_text","assets") for r in rows),
+                  "Review access or bindings changed")
     else:
         check(not any(row.get("id") == name for row in api("/scripts")), "Review already exists; verify it first")
     print("Checked isolated destination and package. Sealed files:", len(files), flush=True)
@@ -139,7 +183,8 @@ def deploy(blob, expected):
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "ACCESS_DIGEST", "type": "plain_text", "text": digest},
-            {"name": "PREVIEW_HOST", "type": "plain_text", "text": host}
+            {"name": "PREVIEW_HOST", "type": "plain_text", "text": host},
+            *([{"name":"PHOTO_CHECKOUT","type":"plain_text","text":"on"}] if expected==SHOP_ONE else [])
         ],
         "assets": {"jwt": completion, "config": {
             "html_handling": "none", "not_found_handling": "none", "run_worker_first": True
