@@ -15,10 +15,12 @@ REF = "refs/heads/preview/phone-shop-two-20261231"
 LIMIT = 24 * 1024 * 1024
 # Verify both the sealed resource count and the exact destination before any write.
 # Only package integrity hashes are pinned here. Access keys never enter CI.
-SHOP_ONE = "37249724ea1b3726c6def528e47bff56f15a47f67472b7fa3ec1366407c401b9"
+SHOP_ONE = "9702034c31814c1d2d8fa17a2e04c2499d40cfcff2ad306b8589ef2b80307b77"
+PREVIOUS_ONE = "37249724ea1b3726c6def528e47bff56f15a47f67472b7fa3ec1366407c401b9"
 TEST_DIGEST = "d686b9673d2fad3a8c6bbddd9253abf080313b642f5547864e20c0a799a8362b"
 REVIEWS = {
     SHOP_ONE: ("m13-review-68315ed60e12", 134),
+    PREVIOUS_ONE: ("m13-review-68315ed60e12", 134),
     "c0f8306ba6ee0809f5e9dd6bf868c58205b02782f18e70239a619e532062609a": ("m13-review-c0f8306ba6ee", 197),
     "68315ed60e12a74965d4dc432e308da575fc27965f2353e32b226a8b06ea85ee": ("m13-review-68315ed60e12", 134),
     "cf1332db33e412a4a7afa1d4c6d18ad7a04c7ef631a5eb95147144e9231538f6": ("m13-review-c0f8306ba6ee", 197),
@@ -153,18 +155,26 @@ def deploy(blob, expected):
         api(script, "PUT", body, ctype)
         print("Updated existing isolated review only. Review host:", host, flush=True)
         return
-    updating = name == "m13-review-c0f8306ba6ee" or expected == SHOP_ONE
+    first = expected in (SHOP_ONE, PREVIOUS_ONE)
+    updating = name == "m13-review-c0f8306ba6ee" or first
     if updating:
         status = api(script + "/subdomain")
         check(status.get("enabled") is True and not status.get("previews_enabled"), "Unexpected destination")
-        if expected == SHOP_ONE:
+        if first:
             current=api(script + "/settings")
             rows=current.get("bindings",[])
-            # Never rotate or disclose the access capability or disturb a different service.
-            check(any(r.get("name")=="ACCESS_DIGEST" and r.get("text")==digest for r in rows)
-                  and any(r.get("name")=="PREVIEW_HOST" and r.get("text")==host for r in rows)
-                  and not any(r.get("type") not in ("plain_text","assets") for r in rows),
-                  "Review access or bindings changed")
+            # Preserve the same host-only access, original isolated review namespace,
+            # and opt-in key. No database migration, counter read or public Worker.
+            expected_keys={"ACCESS_DIGEST":digest,"PREVIEW_HOST":host,
+                           "TESTER_DIGEST":TEST_DIGEST,"PHOTO_CHECKOUT":"on"}
+            actual_keys={r.get("name"):r.get("text") for r in rows if r.get("type")=="plain_text"}
+            other=[r for r in rows if r.get("type")!="plain_text"]
+            check(name=="m13-review-68315ed60e12" and actual_keys==expected_keys and
+                  len(rows)==6 and len(other)==2 and
+                  any(r.get("type")=="assets" and r.get("name")=="ASSETS" for r in other) and
+                  any(r.get("type")=="durable_object_namespace" and r.get("name")=="REVIEW_COUNTS"
+                      and r.get("class_name")=="ReviewCounts" and r.get("script_name") in (None,"",name)
+                      for r in other), "Review access or bindings changed")
     else:
         check(not any(row.get("id") == name for row in api("/scripts")), "Review already exists; verify it first")
     print("Checked isolated destination and package. Sealed files:", len(files), flush=True)
@@ -184,7 +194,10 @@ def deploy(blob, expected):
             {"name": "ASSETS", "type": "assets"},
             {"name": "ACCESS_DIGEST", "type": "plain_text", "text": digest},
             {"name": "PREVIEW_HOST", "type": "plain_text", "text": host},
-            *([{"name":"PHOTO_CHECKOUT","type":"plain_text","text":"on"}] if expected==SHOP_ONE else [])
+            *([{"name":"PHOTO_CHECKOUT","type":"plain_text","text":"on"},
+               {"name":"TESTER_DIGEST","type":"plain_text","text":TEST_DIGEST},
+               {"name":"REVIEW_COUNTS","type":"durable_object_namespace","class_name":"ReviewCounts"}]
+              if first else [])
         ],
         "assets": {"jwt": completion, "config": {
             "html_handling": "none", "not_found_handling": "none", "run_worker_first": True
