@@ -1,6 +1,6 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
 import { combinedPreview, renderFirstDrop, resolveDropOption, firstDropItems, dropCards, retailCatalog, trioPicks } from "./first-drop.mjs";
-import {configuredCheckout} from "./configured-cart.mjs";
+import {configuredCheckout,photoCheckout} from "./configured-cart.mjs";
 import {reservationLab} from "./reservation-lab.mjs";
 import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
@@ -798,6 +798,11 @@ async function publicShop(req,env,url){
 async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
   if(["/try/preview-order","/try/bag","/try/capsule"].includes(url.pathname))return denyReview();
+  if(debugOps&&url.pathname==="/try/photo-plan"){
+    return photoCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
+      stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
+      setup:marketReview(false),resolve:resolveCanonicalBag});
+  }
   if(debugOps&&url.pathname==="/try/selected-bag"){
     return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
       stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
