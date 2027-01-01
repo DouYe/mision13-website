@@ -8,9 +8,10 @@ const RELEASED_SHOP = "shelves-2";
 // owner on January 1, 2027. Set to false to stop collection. The QA address
 // (?qa=1&introQA=1) records to its own separate totals either way.
 const SEARCH_LIVE = true;
-// Touch size on shop buttons. Keep this off while the published privacy notice
-// says touch width and height are not measured. Change the notice first.
-const TOUCH_LIVE = false;
+// Touch size on shop buttons, in four broad groups. Enabled by the owner on
+// January 1, 2027, together with the matching text in the privacy notice. Set
+// to false to stop collection, and change the notice at the same time.
+const TOUCH_LIVE = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
 const EVENTS = new Set("page_view click_youtube click_tiktok click_instagram click_episode select_squad switch_language open_faq click_email".split(" "));

@@ -800,6 +800,7 @@ export const ptBR = Object.freeze({
   "We count page views, scrolling, shop actions and the exact text of searches you submit in daily totals, without a visitor ID.": "Contabilizamos diariamente as visualizações de página, a rolagem, as ações na loja e o texto exato das buscas enviadas, sem identificar o visitante.",
   "We count page views, scrolling and shop actions in daily totals, without a visitor ID.": "Contabilizamos diariamente as visualizações de página, a rolagem e as ações na loja, sem identificar o visitante.",
   "Resume on next visit": "Reativar na próxima visita",
+  " We also count the approximate touch size on shop buttons, in four broad groups, separately from everything else.": " Também contamos o tamanho aproximado do toque nos botões da loja, em quatro grupos amplos e separadamente de todo o resto.",
   "Stop anonymous counts": "Desativar as contagens anônimas",
   "Off on this page.": "Desativadas nesta página.",
   "Off in this browser.": "Desativadas neste navegador.",

@@ -16,7 +16,7 @@ async function build(path,values){
   return (await import("data:text/javascript;base64,"+Buffer.from(text).toString("base64"))).default;
 }
 export const searchBrand=live=>build("worker.js",live?[]:[[searchFlag,"const SEARCH_LIVE = false;"]]);
-export const touchBrand=()=>build("worker.js",[["const TOUCH_LIVE = false;","const TOUCH_LIVE = true;"]]);
+export const touchBrand=live=>build("worker.js",live?[]:[["const TOUCH_LIVE = true;","const TOUCH_LIVE = false;"]]);
 export const searchShop=()=>build("_preview_src/worker.js",[
   ["/* DROP01_DEBUG_OPS */ null",JSON.stringify({variants:{},nssComponents:{},debugOnlyCatalog:[]})],
   ['/* DROP01_DEBUG_HASH */ ""',JSON.stringify(createHash("sha256").update(passcode).digest("hex"))]]);

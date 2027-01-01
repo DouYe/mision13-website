@@ -1995,7 +1995,7 @@ test("public shop uses anonymous totals with separate QA and supports earlier co
       // These pages report submitted searches, never page counts.
       if(expected==="search-only"){assert.ok(body.includes('"searchOnly":true')&&body.includes('"/api/search-demand"'),uri);continue}
       assert.ok(!body.includes('"searchOnly":true'),uri);
-      assert.ok(body.includes('"'+expected+'"')&&body.includes("page-counts-v1")&&!/button-bins-v2|function buttonRanges|agrupa cuatro toques/.test(body)&&
+      assert.ok(body.includes('"'+expected+'"')&&body.includes("page-counts-v1")&&body.includes("function buttonRanges")&&body.includes('"touch":true')&&!/agrupa cuatro toques/.test(body)&&
         !body.includes("m13-intro-v3-")&&!body.includes("opt-in-v3"),uri);
       assert.ok(page.headers.get("Content-Security-Policy").includes("connect-src 'self'"));
       assert.ok(body.includes("new-kit-")&&body.includes('api.shopSignal("configured"')&&body.includes('resultSignal("ready")'));

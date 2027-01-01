@@ -64,7 +64,7 @@ export const sourceNames={
   opening_handoffs:[["Checkout links by day","每日结账链接"],["Whether the shop could prepare a Shopify checkout for bags with Legends or custom sets.","含 Legends 或自选组合的购物袋能否取得 Shopify 结账链接。"]],
   opening_countries:[["Countries by day","每日国家分布"],["Page loads and main steps per country, from Jan 1, 2027. Page loads always show. The steps need ten page loads.","各国页面加载与主要步骤，自 2027 年 1 月 1 日起。页面加载始终显示，其余步骤需满 10 次。"]],
   opening_searches:[["Searches by day","每日搜索"],["The exact text people submitted, with the results they saw.","顾客提交的搜索原文及当时的结果数。"]],
-  opening_buttons:[["Button touch ranges","商品按钮触点范围"],["Groups of four taps, never linked to a visit. Collection is off.","每 4 次触碰为一组，不关联任何访问。目前未采集。"]]
+  opening_buttons:[["Button touch ranges","商品按钮触点范围"],["Groups of four taps, never linked to a visit. US, Mexico, Chile and Peru only, from January 1, 2027.","每 4 次触碰为一组，不关联任何访问。自 2027 年 1 月 1 日起，仅限美国、墨西哥、智利和秘鲁。"]]
 };
 export const laneNames={
   live:["All countries","正式站 · 全部国家"],pages:["US, Mexico, Chile, Peru (full detail)","正式站 · 匿名页面（美国、墨西哥、智利、秘鲁）"],basic:["Other countries (basic)","正式站 · 基础页面（其他国家）"],

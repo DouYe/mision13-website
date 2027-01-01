@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
-import edge from "../../worker.js";
-import {touchBrand,searchShop} from "./search-fixture.mjs";
+import live from "../../worker.js";
+import {touchBrand,searchShop,read} from "./search-fixture.mjs";
 import {reportData} from "./report-fixture.mjs";
 import {pageCounts,recordOpening,shopSignals} from "../../_preview_src/opening-client.mjs";
 import {bits as b,stages,products,perProduct,handoffs,receiveOpening,openingSummary,previewReport} from "../../_preview_src/opening-counts.mjs";
+// The public Worker with touch sizes switched off. The released one is "live".
+const edge=await touchBrand(false);
 const day=86400000,now=day*21000,host="https://mision13.com",preview="https://preview.mision13.com";
 const counts="page-counts-v1",bins="button-bins-v2",start=[b.sessions|b.viewed,1,0,[]],hist=[1,1,1,1,1];
 const dict=names=>Object.fromEntries(names.map((k,i)=>[k,2**i]));
@@ -237,7 +239,7 @@ test("every country is counted once per page, with steps hidden under ten and th
 });
 test("touch sizes need the switch in the public Worker, stay in the four countries and carry no country",async t=>{
   const db=disposableDB();t.after(()=>db.close());
-  const inner=await searchShop(),on=await touchBrand(),seen=[];
+  const inner=await searchShop(),on=live,seen=[];
   const env={STOREFRONT:{fetch:r=>{seen.push(r);return inner.fetch(r,{OPENING_DB:db},{})}}};
   const page=async(brand,cc)=>(await brand.fetch(withCountry(new Request(host+"/?lang=en",{headers:{"User-Agent":"Mozilla/5.0","X-M13-Touch":"on"}}),cc),env,{})).text();
   for(const [brand,cc,want] of [[edge,"MX",false],[on,"MX",true],[on,"ES",false],[on,"CO",false]]){
@@ -250,6 +252,34 @@ test("touch sizes need the switch in the public Worker, stay in the four countri
   assert.equal((await post(edge,"MX")).status,403);assert.equal((await post(on,"CO")).status,403);
   assert.equal((await post(on,"MX")).status,204);assert.equal(seen.at(-1).headers.has("X-M13-Count-Country"),false);
   assert.deepEqual({...db.prepare("SELECT lane,axis,batches FROM opening_buttons").first()},{lane:"pages",axis:1,batches:1});
+});
+test("released touch sizes reject pairs, raw values, identifiers and every opt-out",async t=>{
+  const db=disposableDB();t.after(()=>db.close());
+  let reached=0;
+  const env={STOREFRONT:{fetch:r=>{reached++;return receiveOpening(r,{OPENING_DB:db},"shop",now)}}};
+  const post=(data,extra={},cc="MX")=>{
+    const body=JSON.stringify(data);
+    return live.fetch(withCountry(new Request(host+"/api/opening-counts",{method:"POST",body,headers:{Origin:host,"Sec-Fetch-Site":"same-origin",
+      "User-Agent":"Mozilla/5.0","Content-Type":"application/json","Content-Length":String(body.length),"X-M13-Opening":bins,...extra}}),cc),env,{});
+  };
+  for(const bad of [null,[1,3,3,3,3],[1,1.5,1,1,.5],[2,1,1,1,1],[0,1,2,1,0,0],[0,[1,2],1,1,0],[1,0,0,0,0],{width:2,height:1}])
+    assert.equal((await post(bad)).status,400);
+  reached=0;
+  for(const extra of [{"Sec-GPC":"1"},{DNT:"1"},{"User-Agent":"crawler"},{Cookie:"test=1"},{Authorization:"test"},{Referer:host},
+    {Origin:preview},{"Sec-Fetch-Site":"cross-site"},{"X-M13-Opening":"button-ranges-v1"}])assert.equal((await post(hist,extra)).status,403);
+  for(const cc of ["ES","FR","CO","BR","XX",""])assert.equal((await post(hist,{},cc)).status,403);
+  assert.equal(reached,0);
+  for(const cc of ["US","MX","CL","PE"])assert.equal((await post(hist,{},cc)).status,204);
+  assert.deepEqual({...db.prepare("SELECT * FROM opening_buttons").first()},
+    {cohort:Math.floor(now/day),lane:"pages",axis:1,batches:4,unknown:4,small:4,medium:4,large:4});
+});
+test("the privacy notice and shop note describe touch sizes while the switch is on",()=>{
+  assert.ok(read("worker.js").includes("const TOUCH_LIVE = true;"));
+  const notice=read("privacy/index.html");
+  assert.doesNotMatch(notice,/do not measure touch|no miden el ancho|não medem largura/);
+  for(const title of ["Touch size.","Tamaño del toque.","Tamanho do toque."])assert.equal(notice.split("<strong>"+title+"</strong>").length,2,title);
+  const note=read("_preview_src/opening-client.mjs").match(/tr\("( We also count the approximate touch size[^"]+)"/)[1];
+  assert.ok(read("_preview_src/pt-br.mjs").includes(JSON.stringify(note)+":"));
 });
 test("unscoped formats never reach storage, even for an old tab or preview QA",async t=>{
   const {send,db,forward}=fixture(t);

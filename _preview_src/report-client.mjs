@@ -399,7 +399,7 @@ export function reportClient(){
       const limits=h("p",{class:"note",text:t("Phones measure this differently and many report nothing, so it can’t tell anyone’s finger size or age.","不同手机的测量方式不同，很多不提供读数，因此无法推断手指大小或年龄。")});
       const sides=(v.now?.buttons||[]).map((b,i)=>b&&h("div",null,h("h3",{text:(i?t("Height","高度"):t("Width","宽度"))+" · "+num(b.batches*4)+t(" taps"," 次触碰")}),
         split(["small","medium","large","unknown"].map((k,j)=>({label:name(k),value:b[k],color:`var(--c${j+1})`}))))).filter(Boolean);
-      return sides.length?[sides,limits]:[empty(t("Nothing recorded. Collection is off, because the public privacy notice says touch size isn’t measured.","暂无记录。公开的隐私说明写明不测量触点大小，因此目前未采集。")),limits];
+      return sides.length?[sides,limits]:[empty(t("Nothing recorded yet. Collection began on January 1, 2027, in the US, Mexico, Chile and Peru.","暂无记录。自 2027 年 1 月 1 日起在美国、墨西哥、智利和秘鲁采集。")),limits];
     }},
     {id:"data",menu:["Source data","源数据"],title:["Everything that’s stored","全部存储数据"],lead:["Every daily row behind this page, for 30 days. Filter it here or download it for a spreadsheet.","本页背后的每日数据，保留 30 天。可在此筛选或下载。"],draw(){
       const list=allSources();if(!list.some(x=>x.id===state.source))state.source=list[0].id;
