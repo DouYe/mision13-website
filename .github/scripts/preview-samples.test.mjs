@@ -275,16 +275,20 @@ test("All five retail markets use local fixed prices and explicit Shopify countr
     }
   }
 });
-test("Only in-stock SKUs are included in a mixed bag. Held stock cannot redirect or be billed on its own",async()=>{
+function assertCartConflict(res){
+  assert.equal(res.status,409);
+  assert.equal(res.headers.get("location"),null);
+  assert.equal(res.headers.get("cache-control"),"no-store");
+}
+test("Quotes can separate held lines for review but checkout cannot silently omit them",async()=>{
   for(const key of ["new-clone-8~black","new-squad-base~red","new-bastion-knights","new-hoodie~black","new-assembled~green","new-figure-kit~pick.red.red.red.red.red.red","new-ref-01","new-ref-02~grey","new-ref-05","new-joint-kit"]){
     const q=quote([key,1],["new-trail-bike",1]);
     assert.equal(q.items,"new-trail-bike:1",key);
     assert.equal(q.blocked[0].key,key);
     assert.equal(q.total,4499);
-    assert.equal((await get(routed,nativeUrl(key+":1"))).status,404);
-    const mixed=await get(routed,nativeUrl(key+":1,new-trail-bike:1"));
-    assert.equal(mixed.status,303);
-    assert.equal(new URL(mixed.headers.get("location")).pathname,"/buy/"+fake(520)+":1");
+    assertCartConflict(await get(routed,nativeUrl(key+":1")));
+    assertCartConflict(await get(routed,nativeUrl(key+":1,new-trail-bike:1")));
+    assertCartConflict(await get(routed,nativeUrl("new-trail-bike:1,"+key+":1")));
     assert.equal((await get(routed,sampleCartUrl(key+":1"))).status,404);
   }
   for(const color of ["gray","yellow","red","blue"]){
@@ -293,7 +297,8 @@ test("Only in-stock SKUs are included in a mixed bag. Held stock cannot redirect
     const res=await get(routed,nativeUrl(bag.items));
     assert.equal(new URL(res.headers.get("location")).pathname,"/buy/"+catalog["clone-8"].variants[color]+":1");
   }
-  for(const qs of ["lang=es&items=new-trail-bike:1","lang=en&currency=CAD&items=new-trail-bike:1","lang=en&lang=es&items=new-trail-bike:1","lang=es&currency=MXN&items=new-trail-bike:1&price=1","lang=es&currency=MXN&items=new-capsule-03~single:1"]){
+  assertCartConflict(await get(routed,root+"/try/shopify?lang=es&currency=MXN&items=new-capsule-03~single:1"));
+  for(const qs of ["lang=es&items=new-trail-bike:1","lang=en&currency=CAD&items=new-trail-bike:1","lang=en&lang=es&items=new-trail-bike:1","lang=es&currency=MXN&items=new-trail-bike:1&price=1"]){
     assert.equal((await get(routed,root+"/try/shopify?"+qs)).status,404);
   }
   const doc=await (await get(routed,root)).text();
@@ -315,7 +320,10 @@ test("Only in-stock SKUs are included in a mixed bag. Held stock cannot redirect
   assert.equal((await get(routed,root+"/try/record?item=ref-05&option=default")).status,404);
   assert.equal((await get(routed,root+"/try/record?item=joint-kit&option=default")).status,404);
   assert.equal((await get(routed,sampleCartUrl("new-joint-kit:1"))).status,404);
-  for(const unsafe of ["new-assembled~green:1","new-no-such-item:1","new-joint-kit:1","new-trail-bike:2,new-trail-bike:1",fake(230)+":1","new-trail-bike:0","new-multicolor~notvalid:1"]){
+  for(const invalid of ["new-assembled~green:1","new-no-such-item:1","new-joint-kit:1","new-trail-bike:2,new-trail-bike:1","new-multicolor~notvalid:1"]){
+    assertCartConflict(await get(routed,nativeUrl(invalid)));
+  }
+  for(const unsafe of [fake(230)+":1","new-trail-bike:0"]){
     assert.equal((await get(routed,nativeUrl(unsafe))).status,404);
   }
 });
@@ -1578,12 +1586,14 @@ test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, a
 });
 
 test("Dynamic routing enforces NSS primary -> vetted equivalent DSers fallback -> unavailable and prevents double fulfillment",async()=>{
-  // 1. NSS=0 -> vetted DSers fallback for Base 13 Red & Clone 8 Gray; direct DSers for licensed anime; 404 for OOS/no-fallback
-  const fb=await get(canonicalWorker,nativeUrl("new-squad-base~red:1,new-clone-8~gray:1,new-ref-02~grey:1,new-capsule-03~single:1"));
+  // 1. Valid fallbacks can ship together. An unavailable fourth item stops the whole cart.
+  const valid="new-squad-base~red:1,new-clone-8~gray:1,new-ref-02~grey:1";
+  assertCartConflict(await get(canonicalWorker,nativeUrl(valid+",new-capsule-03~single:1")));
+  const fb=await get(canonicalWorker,nativeUrl(valid));
   assert.equal(fb.status,303);
   assert.equal(new URL(fb.headers.get("location")).pathname,"/buy/"+[fake(2101)+":1",fake(2201)+":1",fake(2601)+":1"].join(","));
   for(const bad of ["new-capsule-03~single:1","new-capsule-03~four:1","new-squad-base~green:1","new-squad-base~white:2","new-clone-8~black:1","new-pack-trio-rgb:1","new-filo-oscuro~redblk:1","new-hoodie~black:1"]){
-    assert.equal((await get(canonicalWorker,nativeUrl(bad))).status,404,bad);
+    assertCartConflict(await get(canonicalWorker,nativeUrl(bad)));
   }
   // 2. NSS Primary when stock > 0 + Bundle + Mixed NSS/DSers basket with BOM pool deduction & zero double fulfillment
   const stockedOps=structuredClone(dbgOpsFixture);
@@ -1651,7 +1661,9 @@ test("Saved kits, preset packs and assembled colors stay distinct when the catal
   assert.equal(b.lines.length,4);
   assert.equal(b.blocked.length,2);
   const link=nativeUrl(cart.map(([key,n])=>key+":"+n).join(",")).replace("USD","MXN");
-  const res=await get(canonicalWorker,link);
+  assertCartConflict(await get(canonicalWorker,link));
+  // Only a new request with the reviewed cart may continue.
+  const res=await get(canonicalWorker,nativeUrl(b.items).replace("USD","MXN"));
   assert.equal(res.status,303);
   const to=new URL(res.headers.get("location"));
   assert.equal(to.pathname,"/buy/"+[fake(500)+":1",fake(550)+":1",fake(2101)+":1",fake(2201)+":1"].join(","));
@@ -1659,7 +1671,7 @@ test("Saved kits, preset packs and assembled colors stay distinct when the catal
   const custom=await get(canonicalWorker,nativeUrl("new-figure-kit~pick.red.red.white:1,new-figure-kit~white:1,new-multicolor~mono:1"));
   assert.equal(new URL(custom.headers.get("location")).pathname,"/buy/"+[fake(500)+":2",fake(501)+":2",fake(510)+":1"].join(","));
   for(const bad of ["new-figure-kit~pick.green.gray:1","new-multicolor~fake:1","new-assembled~invalid:1"]){
-    assert.equal((await get(canonicalWorker,nativeUrl(bad))).status,404);
+    assertCartConflict(await get(canonicalWorker,nativeUrl(bad)));
   }
 });
 test("Owner Debug endpoints require server-side passcode auth and lock operational data when unauthenticated",async()=>{
@@ -1881,8 +1893,13 @@ test("Released shelves include the complete customer catalog without private pag
     assert.equal(r.status,200);
     const doc=await r.text(),d=unpack(doc);
     assert.ok(d.setup.publicStore&&!d.setup.debugAvailable&&!d.setup.owner&&!d.setup.services);
-    assert.deepEqual(d.setup.catalog.filter(p=>p.limit>0||p.id===d.setup.baseId)
-      .map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)})),previous.setup.catalog);
+    const manual=p=>/^new-ref-0[1-5]$/.test(p.id);
+    assert.deepEqual(d.setup.catalog.filter(p=>!manual(p)&&(p.limit>0||p.id===d.setup.baseId))
+      .map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)})),previous.setup.catalog.filter(p=>!manual(p)));
+    assert.equal(d.setup.catalog.filter(manual).length,5);
+    for(const p of d.setup.catalog.filter(manual))assert.ok(p.limit===9&&p.choices.every(x=>x.limit===9));
+    for(const t of ["function individualMerchant(","function fullBag(","data-legends-submit","function paymentUI(","function withIndividualChecks(","m13p1-","/api/selected-bag"])assert.ok(doc.includes(t),t);
+    assert.doesNotMatch(doc,/Private preview|Vista privada|\/try\/photo-plan|\/references\/|data-ls-src|9l[\s-]?3d/i);
     for(const key of ["baseFormats","rates","promoEvents","memberRule"])assert.deepEqual(d.setup[key],previous.setup[key]);
     for(const id of ["squad-base","clone-8","spider-mech","filo-oscuro","dummy-9","action-stand-13"])
       assert.ok(d.setup.catalog.some(p=>p.id==="new-"+id));

@@ -1,9 +1,9 @@
 // Both Workers use the same D1. Only the preview host accepts new wishlist choices.
 import { combinedPreview, renderFirstDrop, resolveDropOption, firstDropItems, dropCards, retailCatalog, trioPicks } from "./first-drop.mjs";
-import {configuredCheckout} from "./configured-cart.mjs";
+import {configuredCheckout,photoCheckout} from "./configured-cart.mjs";
 import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
-import {withShopPages,withShopHelp} from "./preview-pages.mjs";
+import {withShopPages,withShopHelp,withPreviewCollection} from "./preview-pages.mjs";
 import {shopFeatures,shopServices,servicePrefix} from "./shop-services.mjs";
 import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff,tallyEnabled} from "./preview-measure.mjs";
 import {openingPage,receiveOpening,openingCheck,previewQuestion,previewReason,previewReport} from "./opening-counts.mjs";
@@ -744,7 +744,7 @@ async function publicShop(req,env,url){
     const origin=req.headers.get("Origin");
     if(!["https://mision13.com","https://www.mision13.com"].includes(origin))return denyReview();
     const release=req.headers.get("X-M13-Component-Guard")==="v1";
-    return configuredCheckout(req,{host:origin,serviceOrigin:publicShopOrigin,markets:MARKETS,
+    return configuredCheckout(req,{host:origin,serviceOrigin:publicShopOrigin,photoOrder:true,markets:MARKETS,
       ...(release?{stockCaps:env.M13_MANUAL_CAPS}:{previousProxy:true}),bom:key=>debugOps.variants?.[key]?.bom,
       setup:marketReview(false),resolve:resolveCanonicalBag});
   }
@@ -781,13 +781,16 @@ async function publicShop(req,env,url){
   // Manual kits use the same market quotes as the matching family. Keep
   // these choices available for pricing without granting native stock.
   const kits=new Set(shelves?["new-squad-base","new-clone-8","new-filo-oscuro","new-spider-mech","new-dummy-9","new-action-stand-13"]:[]);
+  // The Legends selection uses a separate manually fulfilled Shopify variant for each edition.
+  if(shelves)setup.catalog=setup.catalog.map(p=>/^new-ref-0[1-5]$/.test(p.id)?{...p,limit:9,choices:p.choices.map(c=>({...c,limit:9}))}:p);
   setup.catalog=setup.catalog.filter(p=>p.limit>0||p.id===setup.baseId||kits.has(p.id))
     .map(p=>({...p,choices:p.choices.filter(c=>c.limit>0||kits.has(p.id))}));
   const geo=req.headers.get("X-M13-Country")||"XX";
   url.searchParams.delete("version");
   const overlay={setup,client:canonicalUI,styles:sampleStyles};
   const pages=orbitShop(req,url)?withShopPages(overlay,{},true,null,shelves):withShopHelp(overlay);
-  const html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,orbitShop(req,url)?openingPage(pages,req,env):pages);
+  let html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,orbitShop(req,url)?openingPage(pages,req,env):pages);
+  if(html&&pages.finishLegends)html=pages.finishLegends(html,nonce);
   return new Response(html,{headers:{
     "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"strict-origin","X-Content-Type-Options":"nosniff",
     "X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin-allow-popups","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
@@ -797,6 +800,11 @@ async function publicShop(req,env,url){
 async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
   if(!PREVIEW||url.origin!==reviewHost)return denyReview();
   if(["/try/preview-order","/try/bag","/try/capsule"].includes(url.pathname))return denyReview();
+  if(debugOps&&url.pathname==="/try/photo-plan"){
+    return photoCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
+      stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
+      setup:marketReview(false),resolve:resolveCanonicalBag});
+  }
   if(debugOps&&url.pathname==="/try/selected-bag"){
     return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
       stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
@@ -869,11 +877,12 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
        !items||items.length>6000||!/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
     const quote=debugOps?resolveCanonicalBag(lines,currency,debugOps):retailBag(lines,currency);
-    const pairs=quote?.[pairKey];
-    if(!pairs)return denyReview();
-    if(diagnostic)diagnostic.partial=!!quote.blocked?.length||quote.lines?.length!==lines.length;
+    // Compare submitted lines before Shopify merges repeated variants or expands kits.
+    // A stale bag must be reviewed in full, even if some items could still ship.
+    if(!quote?.[pairKey]||quote.blocked.length||quote.lines.length!==lines.length)
+      return new Response("Some items are no longer available. Return to the shop and review your cart.",{status:409,headers:{"Cache-Control":"no-store"}});
     // Shopify's advertised cart permalink format selects presentment currency by destination.
-    return redirectReview(shopBase+"/buy/"+pairs+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
+    return redirectReview(shopBase+"/buy/"+quote[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+locale);
   }
   if(url.pathname==="/try/enter"&&req.method==="POST"&&!url.search){
     const origin=req.headers.get("Origin");
@@ -1839,7 +1848,7 @@ async function previewHome(req,env,url) {
     if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
     // publicShop() above serves the production service binding. Decorate only
     // the canonical storefront reached through the review hostname.
-    const pages = overlay?.setup.canonical ? withShopPages(overlay,url.searchParams.has("qa")?{}:shopFeatures(env),false,req) : overlay;
+    const pages = overlay?.setup.canonical ? withPreviewCollection(overlay,url.searchParams.has("qa")?{}:shopFeatures(env),req) : overlay;
     const measuring=pages?.setup.canonical&&!pages.setup.owner&&!url.searchParams.has("qa")&&previewMetricsEnabled(env);
     const measured=measuring?attachPreviewMetrics(pages,tallyEnabled(env)):openingPage(pages,req,env,true,reviewPath||"");
     const view=PREVIEW&&debugOps&&url.origin===reviewHost?previewQuestion(measured,req,env,reviewPath||"",

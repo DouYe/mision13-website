@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildSelection,createSelection,configuredCheckout,cleanShopLink,readStockCaps} from "../../_preview_src/configured-cart.mjs";
+import {buildSelection,createSelection,configuredCheckout,cleanShopLink,readStockCaps,photoCheckout} from "../../_preview_src/configured-cart.mjs";
 import {setAmount,figurePlanner,compareFigures,colorPlan} from "../../_preview_src/catalog-select.mjs";
 import {arrivalCollection} from "../../_preview_src/preview-pages.mjs";
 import {guestCampaignRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
@@ -320,4 +320,47 @@ test("An offer routed to physical stock checks the same ceiling even without a c
   assert.deepEqual(await checkBag(body,one,shared),{status:409,issue:"quantity"});
   assert.deepEqual(await checkBag(body,two,{...shared,bom:()=>null}),{status:503,issue:"stock-check"});
   assert.equal((await checkBag(body,two,{...shared,bom:()=>({"M13-OTHER":1})})).status,200);
+});
+
+const photo="https://m13-review-68315ed60e12.mision13.workers.dev";
+const photos=(body,headers={},ctx={},method="POST",extra="")=>photoCheckout(
+  new Request(host+"/private/try/photo-plan"+extra,{method,
+    headers:{Origin:photo,"Content-Type":"application/json","Sec-Fetch-Site":"cross-site","Sec-Fetch-Mode":"cors",...headers},
+    ...(method==="POST"?{body:JSON.stringify(body)}:{})}),{...frozen,stockCaps:caps(),...ctx});
+test("Photo shop preflight allows only its exact anonymous origin, JSON and POST",async()=>{
+ const pre={"Access-Control-Request-Headers":"content-type","Access-Control-Request-Method":"POST"};
+ const r=await photos(null,pre,{},"OPTIONS");
+ assert.equal(r.status,204);assert.equal(r.headers.get("Access-Control-Allow-Origin"),photo);
+ assert.equal(r.headers.get("Access-Control-Allow-Credentials"),null);
+ for(const h of [{Origin:"null"},{Origin:photo+".test"},{Origin:host},{Origin:"https://mision13.com"},
+    {Cookie:"example=1"},{Authorization:"example"},{"Sec-Fetch-Mode":"navigate"},{"Sec-Fetch-Site":"same-origin"},{"Content-Type":"text/plain"}]){
+    const no=await photos(body,h);assert.equal(no.status,403);assert.equal(no.headers.get("Access-Control-Allow-Origin"),null);
+ }
+ for(const h of [{"Access-Control-Request-Headers":"content-type,authorization"},{"Access-Control-Request-Method":"PUT"}])
+    assert.equal((await photos(null,{...pre,...h},{},"OPTIONS")).status,403);
+ assert.equal((await photos(body,{},{},"GET")).status,403);
+ assert.equal((await photos(body,{},{},"POST","?utm_source=1")).status,403);
+ assert.equal((await photos(body,{},{host:"https://mision13.com"})).status,403);
+ const direct=await configuredCheckout(new Request(host+"/try/selected-bag",{method:"POST",body:JSON.stringify(body),
+   headers:{Origin:photo,"Content-Type":"application/json","Sec-Fetch-Site":"cross-site"}}),frozen);
+ assert.equal(direct.status,403);
+});
+test("Photo shop validates singles, complete mixed carts, stock and totals with the existing resolver",async()=>{
+ const one={...body,lines:[["new-squad-base~red",1]],selected:[],gross:2649,basis:1988};
+ one.gross=Math.round(guestCampaignRegular(catalog[0].prices[0],2)*100);
+ one.basis=one.gross-Math.floor(one.gross*.15)-Math.floor(one.gross*.1);
+ for(const request of [one,body,capture([repeated("kit","red",1,"base")],"US",false,true,one.lines).input]){
+  const response=await photos(request);
+  assert.equal(response.status,200);assert.equal(response.headers.get("Access-Control-Allow-Origin"),photo);
+  const {plan}=await response.json();assert.equal(plan.plain.length,request.lines.length);assert.equal(plan.manual.length,request.selected.length);
+  assert.equal(plan.gross,request.gross);assert.equal(plan.basis,request.basis);
+  assert.doesNotMatch(JSON.stringify(plan),/stockCaps|fallback|buyer|debugOps|M13-TEST/);
+  assert.equal((await photos({...request,gross:request.gross+1})).status,409);
+ }
+ assert.equal((await photos(one,{},{resolve:()=>({lines:[],blocked:[],routed:[]})})).status,409);
+ assert.equal((await photos({...one,lines:[]})).status,409);
+ assert.equal((await checkBag(one,caps())).status,409);
+ const kit=capture([repeated("kit","red",1,"base")],"US").input;
+ assert.equal((await photos(kit,{},{stockCaps:null})).status,503);
+ assert.equal((await photos(kit,{},{stockCaps:caps({"base~red":0})})).status,409);
 });

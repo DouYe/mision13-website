@@ -71,13 +71,16 @@ function checkComponents(picks,routed,context){
     lineValue(used,sku,n);
     if(used.get(sku)>caps.limits.get(sku))return {issue:"component-limit",row,slot};
   }
+  // Optional server-side observer for the isolated rehearsal. Never add
+  // component keys or quantities to the plan sent to the browser.
+  context.onValidatedDemand?.(new Map(used));
 }
 
 export function buildSelection(input,context){
   const {cc,setup,resolve,now}=context;
   if(!only(input,["currency","lang","lines","selected","gross","basis"])||!["en","es"].includes(input.lang)||
     !cc||!own(setup.rates,input.currency)||!Array.isArray(input.lines)||!Array.isArray(input.selected)||
-    !input.selected.length||input.lines.length+input.selected.length>40||
+    (!input.selected.length&&(!context.photoOrder||!input.lines.length))||input.lines.length+input.selected.length>40||
     !Number.isSafeInteger(input.gross)||input.gross<=0||!Number.isSafeInteger(input.basis)||input.basis<=0)return;
   const {currency,lang,selected}=input;
   const en=lang==="en",tr=(a,b)=>en?a:b;
@@ -106,7 +109,7 @@ export function buildSelection(input,context){
     }
     for(const [key,count] of input.lines){
       const [id,code]=key.split("~");
-      const unit=quote(catalog.get(id),code);
+      const unit=quote(catalog.get(context.photoOrder&&id==="new-assembled"?"new-squad-base":id),code);
       if(!unit)return;
       gross+=Math.round(unit.regular*factor)*count;
     }
@@ -170,10 +173,38 @@ export function buildSelection(input,context){
 
 export const {createSelection,cleanShopLink}=storefrontAdapter();
 export async function configuredCheckout(req,context){
-  const reply=(status,data)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});
   if(req.method!=="POST"||req.headers.get("Origin")!==context.host||new URL(req.url).origin!==(context.serviceOrigin||context.host)||
     new URL(req.url).search||!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||"")||
-    (req.headers.has("Sec-Fetch-Site")&&req.headers.get("Sec-Fetch-Site")!=="same-origin"))return reply(403,{issue:"origin"});
+    (req.headers.has("Sec-Fetch-Site")&&req.headers.get("Sec-Fetch-Site")!=="same-origin"))return checkoutReply(403,{issue:"origin"});
+  return resolveRequest(req,context);
+}
+
+// Isolated checkout quote for the first authenticated photo shop. This is a
+// guest-only read operation. No credentials, operational data or writes.
+export async function photoCheckout(req,context){
+  const origin="https://m13-review-68315ed60e12.mision13.workers.dev";
+  const url=new URL(req.url),h=req.headers;
+  const deny=()=>new Response(null,{status:403,headers:{"Cache-Control":"no-store"}});
+  if(context.host!=="https://preview.mision13.com"||url.origin!==context.host||url.search||
+    !url.pathname.endsWith("/try/photo-plan")||h.get("Origin")!==origin||
+    h.has("Cookie")||h.has("Authorization")||h.has("Proxy-Authorization")||
+    h.has("Sec-Fetch-Mode")&&h.get("Sec-Fetch-Mode")!=="cors"||
+    h.has("Sec-Fetch-Site")&&h.get("Sec-Fetch-Site")!=="cross-site")return deny();
+  const cors={"Access-Control-Allow-Origin":origin,"Vary":"Origin","Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"};
+  if(req.method==="OPTIONS"){
+    if(h.get("Access-Control-Request-Method")!=="POST"||
+       (h.get("Access-Control-Request-Headers")||"").toLowerCase().trim()!=="content-type")return deny();
+    return new Response(null,{status:204,headers:{...cors,"Access-Control-Allow-Headers":"Content-Type","Access-Control-Allow-Methods":"POST","Access-Control-Max-Age":"300"}});
+  }
+  if(req.method!=="POST"||!/^application\/json$/i.test(h.get("Content-Type")||""))return deny();
+  const result=await resolveRequest(req,{...context,photoOrder:true});
+  for(const [name,value] of Object.entries(cors))result.headers.set(name,value);
+  return result;
+}
+
+const checkoutReply=(status,data)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"}});
+async function resolveRequest(req,context){
+  const reply=checkoutReply;
   if(!req.body||Number(req.headers.get("Content-Length"))>12288)return reply(413,{issue:"quantity"});
   let plan,stockIssue;
   try{

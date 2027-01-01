@@ -1,5 +1,7 @@
+import {finishLegends} from "./legend-live.mjs";
 // Share the catalog, motion and navigation shell. Only the preview gets
 // development pages, private service adapters and community experiments.
+import {withLegendPreview} from "./legend-shelf.mjs";
 import {galleryRequest,galleryView} from "./catalog-gallery.mjs";
 import {designRequest,layoutComparison,cardGridStyle} from "./catalog-study.mjs";
 import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,colorPlan,compareFigures,setAmount,storefrontAdapter} from "./catalog-select.mjs";
@@ -841,7 +843,23 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const styles=overlay.styles+sceneStyle+pageStyle+(selected?(publicPages?arrivalStyle:studioStyle)+selectionStyle+(cards&&!classic?cardGridStyle:""):"");
   const view=withShopHelp({...overlay,client,publicPages,adaptCatalog:selected?previewCatalog:adaptCatalog,styles,setup});
   const result=gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
+  if(publicPages&&shelves&&setup.catalog?.some(p=>p.type==="anime"&&p.id.startsWith("new-ref-"))){
+    const legends=withLegendPreview({...result,client:result.client.replaceAll("Base 13","Dummy 13")},setAmount);
+    if(legends.client.includes("const legendShelf="))return {...legends,finishLegends};
+  }
   return !selected?result:{...result,client:result.client.replaceAll("Base 13","Dummy 13")};
+}
+
+// Decorate only the customer preview entry point after the regular catalog is
+// built. The production renderer and the two comparison views use their own
+// unchanged controllers and neither receives the character index.
+export function withPreviewCollection(overlay,features,request){
+  const base=withShopPages(overlay,features,false,request);
+  if(!request?.url||new URL(request.url).origin!=="https://preview.mision13.com"||
+     !base?.setup?.canonical||base.setup.publicStore||base.setup.owner||
+     !base.setup.catalog?.some(p=>p.type==="anime"&&p.id.startsWith("new-ref-"))||
+     galleryRequest(request)||designRequest(request))return base;
+  return withLegendPreview(base,setAmount);
 }
 
 // The incoming kits have their own presentation and no commerce key.
