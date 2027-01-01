@@ -1,5 +1,5 @@
-// No account, shop proxy, or customer analytics. Only the separate first
-// review can use its private aggregate counter and approved guest checkout.
+// No account or shop proxy. The two allowed hosts can use guest checkout.
+// Only the first private shop has a separate owner-test counter.
 const baseHeaders={'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Cloudflare-CDN-Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow, noarchive','X-Frame-Options':'DENY','Permissions-Policy':'camera=(),microphone=(),geolocation=(),payment=()'};
 const boot=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MISIÓN13</title><style>body{background:#060608;color:#ededf0;min-height:92svh;display:grid;place-content:center;text-align:center;font:500 16px system-ui}b{font-size:24px;letter-spacing:.03em}i{color:#ef233c;font-style:normal}p{margin:12px;color:#c7c7cc}</style></head><body><main><b>MISIÓN<i>13</i></b><p id="note">•••</p></main><script>(async()=>{const k=location.hash.slice(1),note=document.getElementById("note");if(!/^[a-zA-Z0-9_-]{43}$/.test(k)){note.textContent="Acceso privado · Private link required";return}try{history.replaceState(null,"","/");const x=await fetch("/__open",{method:"POST",body:k,credentials:"same-origin",cache:"no-store",redirect:"error"});if(!x.ok)throw Error();location.replace("/ASDASD?lang=es&currency=MXN&qa=1")}catch{note.textContent="Vuelve a abrir el enlace privado. · Reopen the private link."}})()</script></body></html>`;
 async function hash(k){
@@ -145,9 +145,10 @@ export default {
   try{
    const url=new URL(req.url);
    if(url.hostname!==env.PREVIEW_HOST||url.port)throw Error();
-   const active=env.PREVIEW_HOST===firstHost&&env.PHOTO_CHECKOUT==='on';
-   if(active&&url.pathname.startsWith('/__review/'))return await tester(req,env,url);
-   return await gate(req,env.ACCESS_DIGEST,(p,q,k)=>openAsset(env,p,q,k),active?privateCsp:csp,active&&env.TESTER_DIGEST?testerBoot:boot);
+   const primary=env.PREVIEW_HOST===firstHost&&env.PHOTO_CHECKOUT==='on';
+   const checkout=primary||(env.PREVIEW_HOST==='m13-review-c0f8306ba6ee.mision13.workers.dev'&&env.PHOTO_CHECKOUT==='on');
+   if(primary&&url.pathname.startsWith('/__review/'))return await tester(req,env,url);
+   return await gate(req,env.ACCESS_DIGEST,(p,q,k)=>openAsset(env,p,q,k),checkout?privateCsp:csp,primary&&env.TESTER_DIGEST?testerBoot:boot);
   }catch{
    return new Response(null,{status:404,headers:{...baseHeaders,'Content-Security-Policy':csp}});
   }

@@ -18,7 +18,9 @@ LIMIT = 24 * 1024 * 1024
 SHOP_ONE = "ade6c860b2784c7dca5e1670810964a0735d7db4a0aa43b6d2c5d373d7f82dcf"
 PREVIOUS_ONE = "30bfcd4f1bd2afbd385e3d71bbaa0a1578b64ceafad834f8287796df2b2d6f8a"
 TEST_DIGEST = "d686b9673d2fad3a8c6bbddd9253abf080313b642f5547864e20c0a799a8362b"
+SHOP_TWO = "770b5872d8d306266631b2484fc6b45291536f107870fcf12685879851f204a6"
 REVIEWS = {
+    SHOP_TWO: ("m13-review-c0f8306ba6ee", 197),
     SHOP_ONE: ("m13-review-68315ed60e12", 134),
     PREVIOUS_ONE: ("m13-review-68315ed60e12", 134),
     "c0f8306ba6ee0809f5e9dd6bf868c58205b02782f18e70239a619e532062609a": ("m13-review-c0f8306ba6ee", 197),
@@ -160,6 +162,17 @@ def deploy(blob, expected):
     if updating:
         status = api(script + "/subdomain")
         check(status.get("enabled") is True and not status.get("previews_enabled"), "Unexpected destination")
+        if expected == SHOP_TWO:
+            # Retain the existing preview key and isolated host. No customer
+            # database, tracking, account or order-processing bindings.
+            rows = api(script + "/settings").get("bindings", [])
+            public = {r.get("name"):r.get("text") for r in rows if r.get("type")=="plain_text"}
+            previous = {"ACCESS_DIGEST": digest, "PREVIEW_HOST": host}
+            check(name == "m13-review-c0f8306ba6ee" and
+                  public in (previous, dict(previous, PHOTO_CHECKOUT="on")) and
+                  len(rows) == len(public)+1 and
+                  any(r.get("type")=="assets" and r.get("name")=="ASSETS" for r in rows),
+                  "Second preview access or bindings changed")
         if first:
             current=api(script + "/settings")
             rows=current.get("bindings",[])
@@ -194,6 +207,7 @@ def deploy(blob, expected):
             {"name": "ASSETS", "type": "assets"},
             {"name": "ACCESS_DIGEST", "type": "plain_text", "text": digest},
             {"name": "PREVIEW_HOST", "type": "plain_text", "text": host},
+            *([{"name":"PHOTO_CHECKOUT","type":"plain_text","text":"on"}] if expected==SHOP_TWO else []),
             *([{"name":"PHOTO_CHECKOUT","type":"plain_text","text":"on"},
                {"name":"TESTER_DIGEST","type":"plain_text","text":TEST_DIGEST},
                {"name":"REVIEW_COUNTS","type":"durable_object_namespace","class_name":"ReviewCounts"}]
