@@ -8,6 +8,8 @@ import {withFreeSpin} from "./free-spin.mjs";
 // The free figure spin stays on preview.mision13.com until the owner turns it on
 // for mision13.com. Set to true to show it on the public shop too.
 const FREE_SPIN_LIVE = false;
+// US shipping shown on preview.mision13.com only. The live shop keeps deliveryRates.
+const PREVIEW_US_SHIPPING = 7;
 import {shopFeatures,shopServices,servicePrefix} from "./shop-services.mjs";
 import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff,tallyEnabled} from "./preview-measure.mjs";
 import {openingPage,receiveOpening,openingCheck,previewQuestion,previewReason,previewReport,enabled as countsEnabled} from "./opening-counts.mjs";
@@ -1888,6 +1890,8 @@ async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
     const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req)),client:debugOps?canonicalUI:sampleUI,styles:sampleStyles}:null;
+    // Preview only: show the owner's proposed $7 US shipping. Shopify checkout keeps its own rate.
+    if(overlay?.setup?.rates)overlay.setup.rates={...overlay.setup.rates,USD:[PREVIEW_US_SHIPPING,...overlay.setup.rates.USD.slice(1)]};
     const notes=debugOps?null:listingNotes(url);
     if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
     // publicShop() above serves the production service binding. Decorate only

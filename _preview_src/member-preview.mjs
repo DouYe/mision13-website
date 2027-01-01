@@ -1,6 +1,6 @@
 import {scrypt,timingSafeEqual} from "node:crypto";
 import {createRemoteJWKSet,jwtVerify} from "../.github/auth/google-jose.mjs";
-import {SPIN_PRIZES,pickPrize} from "./free-spin.mjs";
+import {serverSpin} from "./free-spin.mjs";
 
 const ORIGIN="https://preview.mision13.com";
 const CLIENT="763927637979-dak5898v8s6bbu7u9j87arkef1pakgmk.apps.googleusercontent.com";
@@ -18,8 +18,8 @@ const tables=[
   "CREATE TABLE IF NOT EXISTS preview_member_accounts (email TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS preview_member_sessions (secret TEXT PRIMARY KEY, email TEXT NOT NULL, provider TEXT NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS preview_member_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)",
-  // One free figure spin per account email. provider records whether the email was verified (google) or not (password).
-  "CREATE TABLE IF NOT EXISTS preview_member_spins (email TEXT PRIMARY KEY, prize TEXT NOT NULL, provider TEXT NOT NULL, created INTEGER NOT NULL)"
+  // One free figure spin per account email; prize is NULL for no prize. provider records whether the email was verified (google) or not (password).
+  "CREATE TABLE IF NOT EXISTS preview_member_spins (email TEXT PRIMARY KEY, prize TEXT, provider TEXT NOT NULL, created INTEGER NOT NULL)"
 ];
 const cookie=(req,name)=>{const v=(req.headers.get("Cookie")||"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(name+"="));return v.length===1?v[0].slice(name.length+1):""};
 function response(status,data,cookies=[]){
@@ -64,9 +64,9 @@ async function freeSpin(req,db,data){
   const earlier=()=>db.prepare("SELECT prize FROM preview_member_spins WHERE email=?").bind(who.email).first();
   const row=await earlier();
   if(row||data.go!==true)return response(200,{signedIn:true,spun:!!row,prize:row?.prize||null});
-  const prize=pickPrize(SPIN_PRIZES);
-  const added=await db.prepare("INSERT INTO preview_member_spins(email,prize,provider,created) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING RETURNING prize").bind(who.email,prize,who.provider,now()).first();
-  if(added)return response(200,{signedIn:true,spun:true,prize:added.prize,fresh:true});
+  const prize=serverSpin();
+  const added=await db.prepare("INSERT INTO preview_member_spins(email,prize,provider,created) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING RETURNING email").bind(who.email,prize,who.provider,now()).first();
+  if(added)return response(200,{signedIn:true,spun:true,prize,fresh:true});
   const kept=await earlier();
   return response(200,{signedIn:true,spun:!!kept,prize:kept?.prize||null,fresh:false});
 }
