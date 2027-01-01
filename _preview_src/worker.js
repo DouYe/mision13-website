@@ -256,12 +256,15 @@ export function canonicalCatalog(ops=debugOps){
     split:"assets/drop-collector-ref02-split.webp"
   };
   const cloneMxBlocked=computeOptionRoute("clone-8~gray",1,ops,null,"MXN").limit===0;
-  const prototype=photoURL("S717a251e209440a9a91ed8228eed9c2fr");
-  const subject=photoURL("S45b212b4160f4502beadf636e244256ax");
-  const views=[prototype,photoURL("Sda5bb2800f574b908e8178ac882cd63au"),photoURL("S7a8006055bcc4509833c15305be838168")];
+  const prototype=shopBase+"/cdn/shop/files/01-Prototype-1006.png?width=832";
+  const subject=shopBase+"/cdn/shop/files/02-Test-Subject.png?width=832";
+  const views=[prototype,photoURL("S717a251e209440a9a91ed8228eed9c2fr"),
+    photoURL("Sda5bb2800f574b908e8178ac882cd63au"),photoURL("S7a8006055bcc4509833c15305be838168")];
+  const subjectViews=[subject,photoURL("S45b212b4160f4502beadf636e244256ax")];
   // Exact unit prices returned by Shopify in USD, MXN, EUR, CLP and PEN.
   // Keep these as the source of truth even when the seasonal offers end.
-  const regularPrices=[49.31,955.99,44.98,48694,167.76];
+  // US member target $36.99 with both seasonal discounts and the 5% member offer.
+  const regularPrices=[52.83,955.99,44.98,48694,167.76];
   const campaign=regularPrices.map((value,index)=>{
     const factor=index===3?1:100,cents=Math.round(value*factor);
     return (cents-canonicalPromoEvents.reduce((n,e)=>n+Math.floor(cents*e.pct/100),0))/factor;
@@ -283,7 +286,7 @@ export function canonicalCatalog(ops=debugOps){
         "Assembly required","Requiere armado","Choose Prototype or Test Subject. Each is sold separately.",
         "Elige Prototipo o Sujeto de prueba. Se venden por separado."],
       [opt("prototype-1006","prototype","Prototype","Prototipo",prototype,{photos:views}),
-       opt("prototype-1006","test-subject","Test Subject","Sujeto de prueba",subject)],
+       opt("prototype-1006","test-subject","Test Subject","Sujeto de prueba",subject,{photos:subjectViews})],
       {regularPrices,formatChoice:true})]:[]),
     card("clone-8","figures","Clone 8","Clone 8","Tactical edition","Edición táctica",
       "Armored tactical figure with interchangeable gear. Choose your finish.",
