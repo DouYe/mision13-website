@@ -4,6 +4,10 @@ import {configuredCheckout,photoCheckout} from "./configured-cart.mjs";
 import { newCollection, collectionArt } from "./discover.js";
 import {memberPreview,googleFrame} from "./member-preview.mjs";
 import {withShopPages,withShopHelp,withPreviewCollection} from "./preview-pages.mjs";
+import {withFreeSpin} from "./free-spin.mjs";
+// The free figure spin stays on preview.mision13.com until the owner turns it on
+// for mision13.com. Set to true to show it on the public shop too.
+const FREE_SPIN_LIVE = false;
 import {shopFeatures,shopServices,servicePrefix} from "./shop-services.mjs";
 import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff,tallyEnabled} from "./preview-measure.mjs";
 import {openingPage,receiveOpening,openingCheck,previewQuestion,previewReason,previewReport,enabled as countsEnabled} from "./opening-counts.mjs";
@@ -790,7 +794,7 @@ async function publicShop(req,env,url){
     return receiveOpening(req,env,url.pathname.endsWith("-qa")?"qa":"shop");
   if(shelves&&["/api/search-demand","/api/search-demand-qa"].includes(url.pathname))
     return receiveSearch(req,countsEnabled(env)?env.OPENING_DB:null,url.pathname.endsWith("-qa")?"qa":"shop");
-  const member=/^\/api\/member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
+  const member=(FREE_SPIN_LIVE?/^\/api\/member\/(session|register|login|logout|challenge|google|spin)$/:/^\/api\/member\/(session|register|login|logout|challenge|google)$/).exec(url.pathname);
   const frame=/^\/api\/member\/button\/(en|es|pt)$/.exec(url.pathname);
   if(!url.search&&(member||frame||url.pathname==="/account-member-google.js")){
     const origin=req.headers.get("X-M13-Account-Origin");
@@ -828,7 +832,7 @@ async function publicShop(req,env,url){
   const geo=req.headers.get("X-M13-Country")||"XX";
   url.searchParams.delete("version");
   const overlay={setup,client:canonicalUI,styles:sampleStyles};
-  const pages=orbitShop(req,url)?withShopPages(overlay,{},true,null,shelves):withShopHelp(overlay);
+  const pages=withFreeSpin(orbitShop(req,url)?withShopPages(overlay,{},true,null,shelves):withShopHelp(overlay),{live:FREE_SPIN_LIVE});
   let html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,orbitShop(req,url)?openingPage(pages,req,env):pages);
   if(html&&pages.finishLegends)html=pages.finishLegends(html,nonce);
   return new Response(html,{headers:{
@@ -1296,7 +1300,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
     const idBtns=[["signed_out","Signed out (−25%)"],["qualifying","Subscribed (−30%)"],["pending","Pending"],["redeemed","Redeemed"]].map(([k,lbl])=>'<button type="button" class="dbg-btn'+(idn===k?' active':'')+'" data-dbg-ident="'+k+'">'+lbl+'</button>').join("");
     const syncNote=debugData.promoSyncStatus||"";
     return '<div class="dbg-bar"><div><strong>'+tr("Owner Debug Active","Debug del dueño activo")+'</strong> · <span>'+esc(debugData.nssFreshness)+'</span>'+
-      (debugData.openingReport?'<a class="dbg-btn" href="'+esc(route)+'/try/opening-report" target="_blank" rel="noopener noreferrer">'+tr("Opening report ↗","Informe de la animación ↗")+'</a>':'')+
+      (debugData.openingReport?'<a class="dbg-btn" href="/metrics" target="_blank" rel="noopener noreferrer">'+tr("Opening report ↗","Informe de la animación ↗")+'</a>':'')+
       '<div class="dbg-sub">'+esc(debugData.rightsNotice)+'</div>'+
       (syncNote?'<div class="dbg-sub">'+esc(syncNote)+'</div>':'')+
       '<div class="dbg-qa-row"><button type="button" class="dbg-btn'+(promoPreview?' active':'')+'" data-dbg-promo="1">Campaign Preview (#3+#5): '+(promoPreview?'ON':'OFF')+'</button>'+
@@ -1888,7 +1892,7 @@ async function previewHome(req,env,url) {
     if(overlay&&!debugOps&&notes?.["new-assembled"])overlay.setup.stock.note=notes["new-assembled"];
     // publicShop() above serves the production service binding. Decorate only
     // the canonical storefront reached through the review hostname.
-    const pages = overlay?.setup.canonical ? withPreviewCollection(overlay,url.searchParams.has("qa")?{}:shopFeatures(env),req) : overlay;
+    const pages = overlay?.setup.canonical ? withFreeSpin(withPreviewCollection(overlay,url.searchParams.has("qa")?{}:shopFeatures(env),req)) : overlay;
     const measuring=pages?.setup.canonical&&!pages.setup.owner&&!url.searchParams.has("qa")&&previewMetricsEnabled(env);
     const measured=measuring?attachPreviewMetrics(pages,tallyEnabled(env)):openingPage(pages,req,env,true,reviewPath||"");
     const view=PREVIEW&&debugOps&&url.origin===reviewHost?previewQuestion(measured,req,env,reviewPath||"",
@@ -2052,11 +2056,17 @@ export default {
     if(url.origin===reviewHost&&debugOps){
       if(url.pathname.startsWith(servicePrefix))return shopServices(req,env,{origin:reviewHost,path:reviewPath,
         pickList:()=>canonicalCatalog(debugOps).filter(p=>p.limit>0&&!p.draftOnly&&!p.testOnly&&!p.rightsPending).map(p=>p.id)});
-      const member=/^\/api\/preview-member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
+      const member=/^\/api\/preview-member\/(session|register|login|logout|challenge|google|spin)$/.exec(url.pathname);
       const frame=/^\/api\/preview-member\/button\/(en|es|pt)$/.exec(url.pathname);
       if(member&&!url.search)return memberPreview(req,env.DB,member[1]);
       if(frame&&!url.search)return googleFrame(req,frame[1]);
       if(url.pathname==="/account-preview-google.js"&&req.method==="GET")return env.ASSETS.fetch(req);
+    }
+    // The owner's metrics report also opens at preview.mision13.com/metrics,
+    // with the same owner debug sign-in as the review path's copy.
+    if(PREVIEW&&debugOps&&url.origin===reviewHost&&url.pathname==="/metrics"){
+      if(req.method!=="GET"||url.search||!await hasDebugAuth(req))return denyReview();
+      try{return await previewReport(env)}catch{return reply(503)}
     }
     if(PREVIEW&&supply){
       if(url.origin!==reviewHost)return denyReview();

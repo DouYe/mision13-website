@@ -15,7 +15,7 @@ const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].
 const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
 const read=n=>{
   const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
-  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure|opening-counts|search-demand|configured-cart)\.mjs/g,
+  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure|opening-counts|search-demand|configured-cart|free-spin)\.mjs/g,
     path=>new URL("../../_preview_src/"+path,import.meta.url).href):raw;
 };
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
@@ -409,6 +409,13 @@ test("Preview-only optional answer has a scoped CSP, isolated QA, unchanged shop
     const Cookie=token.headers.get("Set-Cookie").split(";")[0];
     const html=await (await req("/try/opening-report",{Cookie})).text();
     assert.ok(html.includes("少于 10 份回答")&&html.includes("暂未购买的原因"));
+    // The same owner report also opens at preview.mision13.com/metrics.
+    const atRoot=(path,headers={})=>canonicalWorker.fetch(new Request(url+path,{headers:{...browser,...headers}}),env,{});
+    assert.equal((await atRoot("/metrics")).status,404);
+    assert.equal((await atRoot("/metrics?x=1",{Cookie})).status,404);
+    const metrics=await atRoot("/metrics",{Cookie});
+    assert.equal(metrics.status,200);
+    assert.ok((await metrics.text()).includes("暂未购买的原因"));
     assert.ok(!(await (await req("",{Cookie})).text()).includes("watchReturn"));
     assert.ok((await (await req("?qa=1&surveyQA=1",{Cookie})).text()).includes("watchReturn"));
   }finally{db.close()}

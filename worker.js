@@ -377,7 +377,7 @@ export default {
     const url=new URL(req.url);
     if(url.pathname==="/api/opening-counts"||url.pathname==="/api/opening-counts-qa")return openingCounts(req,url,env);
     if(url.pathname==="/api/search-demand"||url.pathname==="/api/search-demand-qa")return searchDemand(req,url,env);
-    if(env.STOREFRONT&&HOSTS.has(url.host)&&!url.search&&(/^\/api\/member\/(session|register|login|logout|challenge|google|button\/(en|es|pt))$/.test(url.pathname)||url.pathname==="/account-member-google.js")){
+    if(env.STOREFRONT&&HOSTS.has(url.host)&&!url.search&&(/^\/api\/member\/(session|register|login|logout|challenge|google|spin|button\/(en|es|pt))$/.test(url.pathname)||url.pathname==="/account-member-google.js")){
       const target=new URL(url.pathname,"https://m13-storefront.internal");
       const headers=new Headers({"X-M13-Account-Origin":url.origin,"CF-Connecting-IP":req.headers.get("CF-Connecting-IP")||"unknown"});
       for(const key of ["Origin","Cookie","Sec-Fetch-Site","Sec-Fetch-Dest","X-M13-Account","Content-Type","Content-Length"])if(req.headers.has(key))headers.set(key,req.headers.get(key));

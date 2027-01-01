@@ -1,5 +1,6 @@
 import {scrypt,timingSafeEqual} from "node:crypto";
 import {createRemoteJWKSet,jwtVerify} from "../.github/auth/google-jose.mjs";
+import {SPIN_PRIZES,pickPrize} from "./free-spin.mjs";
 
 const ORIGIN="https://preview.mision13.com";
 const CLIENT="763927637979-dak5898v8s6bbu7u9j87arkef1pakgmk.apps.googleusercontent.com";
@@ -16,7 +17,9 @@ const tables=[
   "CREATE TABLE IF NOT EXISTS preview_member_google_used (nonce TEXT PRIMARY KEY, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS preview_member_accounts (email TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS preview_member_sessions (secret TEXT PRIMARY KEY, email TEXT NOT NULL, provider TEXT NOT NULL, expires INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS preview_member_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)"
+  "CREATE TABLE IF NOT EXISTS preview_member_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)",
+  // One free figure spin per account email. provider records whether the email was verified (google) or not (password).
+  "CREATE TABLE IF NOT EXISTS preview_member_spins (email TEXT PRIMARY KEY, prize TEXT NOT NULL, provider TEXT NOT NULL, created INTEGER NOT NULL)"
 ];
 const cookie=(req,name)=>{const v=(req.headers.get("Cookie")||"").split(";").map(s=>s.trim()).filter(s=>s.startsWith(name+"="));return v.length===1?v[0].slice(name.length+1):""};
 function response(status,data,cookies=[]){
@@ -52,6 +55,20 @@ async function session(req,db){
   if(!/^[\w-]{43}$/.test(token))return response(200,{signedIn:false});
   const row=await db.prepare("SELECT s.email,s.provider,n.display_name AS name FROM preview_member_sessions s LEFT JOIN preview_member_session_names n ON n.secret=s.secret WHERE s.secret=? AND s.expires>?").bind(await digest(token),now()).first();
   return response(200,row?{signedIn:true,email:row.email,provider:row.provider,name:row.name||""}:{signedIn:false});
+}
+// The server alone picks the figure. A second spin returns the first result.
+async function freeSpin(req,db,data){
+  const token=cookie(req,SESSION);
+  const who=/^[\w-]{43}$/.test(token)?await db.prepare("SELECT email,provider FROM preview_member_sessions WHERE secret=? AND expires>?").bind(await digest(token),now()).first():null;
+  if(!who)return response(200,{signedIn:false,spun:false});
+  const earlier=()=>db.prepare("SELECT prize FROM preview_member_spins WHERE email=?").bind(who.email).first();
+  const row=await earlier();
+  if(row||data.go!==true)return response(200,{signedIn:true,spun:!!row,prize:row?.prize||null});
+  const prize=pickPrize(SPIN_PRIZES);
+  const added=await db.prepare("INSERT INTO preview_member_spins(email,prize,provider,created) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING RETURNING prize").bind(who.email,prize,who.provider,now()).first();
+  if(added)return response(200,{signedIn:true,spun:true,prize:added.prize,fresh:true});
+  const kept=await earlier();
+  return response(200,{signedIn:true,spun:!!kept,prize:kept?.prize||null,fresh:false});
 }
 async function start(req,db,email,provider,name=""){
   const token=rand(),old=cookie(req,SESSION),t=now(),id=await digest(token);
@@ -93,6 +110,7 @@ export async function memberPreview(req,db,action,liveOrigin=null){
     }
     const data=await body(req);
     if(!data)return response(400,{error:"invalid"});
+    if(action==="spin")return freeSpin(req,db,data);
     if(action==="google"){
       if(!await rate(db,req))return response(429,{error:"retry"});
       const seed=cookie(req,NONCE);
