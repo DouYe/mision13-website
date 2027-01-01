@@ -3,6 +3,8 @@ import test from "node:test";
 import {runInNewContext} from "node:vm";
 import {disposableDB} from "./preview-sqlite.mjs";
 import edge from "../../worker.js";
+import {touchBrand,searchShop} from "./search-fixture.mjs";
+import {reportData} from "./report-fixture.mjs";
 import {pageCounts,recordOpening,shopSignals} from "../../_preview_src/opening-client.mjs";
 import {bits as b,stages,products,perProduct,handoffs,receiveOpening,openingSummary,previewReport} from "../../_preview_src/opening-counts.mjs";
 const day=86400000,now=day*21000,host="https://mision13.com",preview="https://preview.mision13.com";
@@ -29,19 +31,20 @@ function fixture(t){
 test("trusted request country sets HTML and POST scope independently of currency, language and client headers",async t=>{
   const {send,forward}=fixture(t);
   for(const cc of ["US","MX","CL","PE","ES","XX","FR",""]){
-    const full=["MX","US","PE","CL"].includes(cc),allow=full||cc==="ES";
-    const headers={"User-Agent":"Mozilla/5.0","CF-IPCountry":"US","X-M13-Count-Scope":"page-buttons","X-M13-Opening":"page-buttons"};
+    const full=["MX","US","PE","CL"].includes(cc);
+    const headers={"User-Agent":"Mozilla/5.0","CF-IPCountry":"US","X-M13-Count-Scope":"page-buttons","X-M13-Opening":"page-buttons","X-M13-Count-Country":"US","X-M13-Touch":"on"};
     let seen;
     await edge.fetch(withCountry(new Request(host+"/?currency=USD&lang=en",{headers}),cc),
       {STOREFRONT:{fetch(r){seen=r.headers.get("X-M13-Opening");return new Response("ok")}}},{});
-    assert.equal(seen,full?"page-buttons":allow?"page-basic":null);
+    assert.equal(seen,full?"page-buttons":"page-basic");
     delete headers["X-M13-Opening"];
-    assert.equal((await send(start,{cc,headers})).status,allow?204:403);
+    assert.equal((await send(start,{cc,headers})).status,204);
+    assert.equal(forward.at(-1).headers.get("X-M13-Count-Country"),cc||"XX");assert.equal(forward.at(-1).headers.has("X-M13-Touch"),false);
     assert.equal((await send(hist,{cc,headers,kind:bins})).status,403);
     assert.equal((await send(hist,{cc,headers,kind:bins,lane:"lab"})).status,403);
   }
   for(const r of forward)for(const key of r.headers.keys())
-    assert.ok(["x-m13-opening","x-m13-shop-edition","x-m13-count-scope","content-length","content-type"].includes(key),key);
+    assert.ok(["x-m13-opening","x-m13-shop-edition","x-m13-count-scope","x-m13-count-country","content-length","content-type"].includes(key),key);
   for(const headers of [{"Sec-GPC":"1"},{DNT:"1"},{"User-Agent":"crawler"},{"Sec-Purpose":"prefetch"},
     {Cookie:"test=1"},{Authorization:"test"},{Origin:preview},{Referer:host},{"Sec-Fetch-Site":"cross-site"}]){
     for(const [kind,data] of [[counts,start],[bins,hist]])assert.equal((await send(data,{kind,headers})).status,403);
@@ -83,7 +86,7 @@ test("page totals retain thresholds and 30-day cleanup while contact packets can
   assert.equal(db.prepare("SELECT count(*) n FROM opening_seen").first().n,0);
   assert.equal((await summary("pages",now+day*29)).counts.sessions,10);
   assert.equal(await summary("pages",now+day*30),undefined);
-  for(const table of ["opening_daily","opening_products","opening_funnel","opening_handoffs","opening_buttons"])
+  for(const table of ["opening_daily","opening_products","opening_funnel","opening_handoffs","opening_buttons","opening_countries"])
     assert.equal(db.prepare("SELECT count(*) n FROM "+table).first().n,0);
 });
 test("a daily budget applies to every related counter in the same database transaction",async t=>{
@@ -217,6 +220,37 @@ test("no retries on network failure, volume bounded, and capacity reserved for a
   await new Promise(resolve=>setImmediate(resolve));
 });
 
+test("every country is counted once per page, with steps hidden under ten and the whole shop added up",async t=>{
+  const {send,env,db}=fixture(t),o=options.stages,lane="shop";
+  for(let i=0;i<10;i++)await send([b.sessions,o.opted|(i<4?o.inspected:0),0,[]],{cc:"CO",lane});
+  await send([0,o.addedItem|o.checkoutStart,0,[]],{cc:"CO",lane});
+  for(let i=0;i<12;i++)await send([b.sessions,o.opted|o.english,0,[]],{cc:"MX",lane});
+  await send([b.sessions,o.opted|o.inspected,0,[]],{cc:"JP",lane});
+  await send([0,o.openedBag,0,[]],{cc:"BR",lane});
+  const {data}=await reportData(await previewReport(env,now)),at=lane=>data.summaries.find(r=>r.lane===lane&&r.days===7);
+  assert.deepEqual(at("live").countries,[{country:"MX",visits:12,openers:0,adders:0,payers:0},
+    {country:"CO",visits:10,openers:4,adders:1,payers:1},{country:"JP",visits:1,openers:null,adders:null,payers:null}]);
+  assert.equal(at("live").steps.opted,23);assert.equal(at("pages").steps.opted,12);assert.equal(at("basic").steps.opted,11);
+  assert.equal(data.combined[0][1],23);assert.equal(data.lanes[0].id,"live");
+  // No row can hold more than a day, a country and four totals.
+  assert.deepEqual(Object.keys(db.prepare("SELECT * FROM opening_countries LIMIT 1").first()),["cohort","lane","country","visits","openers","adders","payers"]);
+});
+test("touch sizes need the switch in the public Worker, stay in the four countries and carry no country",async t=>{
+  const db=disposableDB();t.after(()=>db.close());
+  const inner=await searchShop(),on=await touchBrand(),seen=[];
+  const env={STOREFRONT:{fetch:r=>{seen.push(r);return inner.fetch(r,{OPENING_DB:db},{})}}};
+  const page=async(brand,cc)=>(await brand.fetch(withCountry(new Request(host+"/?lang=en",{headers:{"User-Agent":"Mozilla/5.0","X-M13-Touch":"on"}}),cc),env,{})).text();
+  for(const [brand,cc,want] of [[edge,"MX",false],[on,"MX",true],[on,"ES",false],[on,"CO",false]]){
+    const html=await page(brand,cc);assert.equal(html.includes("function buttonRanges"),want);
+    for(const block of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
+  }
+  const body=JSON.stringify(hist);
+  const post=(brand,cc)=>brand.fetch(withCountry(new Request(host+"/api/opening-counts",{method:"POST",body,headers:{Origin:host,"Sec-Fetch-Site":"same-origin",
+    "User-Agent":"Mozilla/5.0","Content-Type":"application/json","Content-Length":String(body.length),"X-M13-Opening":bins,"X-M13-Touch":"on"}}),cc),env,{});
+  assert.equal((await post(edge,"MX")).status,403);assert.equal((await post(on,"CO")).status,403);
+  assert.equal((await post(on,"MX")).status,204);assert.equal(seen.at(-1).headers.has("X-M13-Count-Country"),false);
+  assert.deepEqual({...db.prepare("SELECT lane,axis,batches FROM opening_buttons").first()},{lane:"pages",axis:1,batches:1});
+});
 test("unscoped formats never reach storage, even for an old tab or preview QA",async t=>{
   const {send,db,forward}=fixture(t);
   const old={v:3,cohort:Math.floor(now/day),slot:Math.floor(now/600000),nonce:crypto.randomUUID(),

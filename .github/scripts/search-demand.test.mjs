@@ -128,7 +128,7 @@ test("pages carry the reporter only when enabled or in isolated QA, and the home
     for(const brand of [brandOff,brandOn])assert.ok((await page(brand,"/?qa=1&introQA=1")).includes(qa));
     for(const cc of ["MX","ES","DE"])assert.ok((await page(brandOn,"/?lang=es",cc)).includes(live),cc);
     const other=await page(brandOn,"/","DE");
-    assert.ok(other.includes('"searchOnly":true')&&other.includes("intro-choice"));
+    assert.ok(!other.includes('"searchOnly":true')&&other.includes('"basic":true')&&other.includes("intro-choice"));
     for(const headers of [{DNT:"1"},{"Sec-GPC":"1"},{Cookie:"__Host-m13-debug=x"}])assert.ok(!(await page(brandOn,"/","MX",headers)).includes(live));
     assert.ok(!(await page(brandOn,"/?staff=1")).includes(live));
   }finally{db.close()}

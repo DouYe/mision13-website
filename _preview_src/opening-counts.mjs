@@ -26,14 +26,18 @@ const minute=60000,dayMs=1440*minute,packetMs=10*minute;
 const limits=Object.freeze({shop:2500,qa:180,lab:180});
 
 // Independent aggregate series. Old opt-in cohorts must never be added to
-// these page counts. The edge sends a scope, never a visitor or country.
-const pageLimits=Object.freeze({pages:3700,basic:450,pageQA:100,pageLab:100,basicQA:40,basicLab:40});
-const isPublic=lane=>lane==="shop"||lane==="pages"||lane==="basic";
+// these page counts. The edge sends a scope and a country for a daily total,
+// never anything about the visitor.
+const pageLimits=Object.freeze({pages:3700,basic:3700,pageQA:100,pageLab:100,basicQA:40,basicLab:40});
+// "live" exists only in the report: the whole public shop, both levels of detail.
+const isPublic=lane=>["shop","pages","basic","live"].includes(lane);
+const inLane=(row,lane)=>lane==="live"?row.lane==="pages"||row.lane==="basic":row.lane===lane;
+// The UTC day page counts grew from five countries to all of them.
+export const worldDay=20819;
 const isBasic=lane=>lane.startsWith("basic");
 function regionalMode(req){
   const cc=req.cf?.country;
-  if(["US","MX","CL","PE"].includes(cc))return "page-buttons";
-  return cc==="ES"?"page-basic":"";
+  return ["US","MX","CL","PE"].includes(cc)?"page-buttons":"page-basic";
 }
 function pageChannel(lane,mode){
   if(mode==="page-basic")return lane==="shop"?"basic":lane==="qa"?"basicQA":"basicLab";
@@ -53,12 +57,12 @@ function decodePage(input,lane){
 // Each request is already composed of deltas. All updates see the same daily
 // budget inside D1's transaction. The last write advances that budget. No
 // request row, nonce, timestamp or event stream is persisted for these counts.
-async function receivePage(input,db,lane,now){
+async function receivePage(input,db,lane,now,country){
   const packet=decodePage(input,lane);
   if(!packet)return response(400);
   const day=Math.floor(now/dayMs),cap=pageLimits[lane];
-  const add=(table,columns,mask,product=0,daily=false)=>{
-    const keys=["cohort","lane",...(product?["product"]:[])];
+  const add=(table,columns,mask,product=0,daily=false,key="product")=>{
+    const keys=["cohort","lane",...(product?[key]:[])];
     const names=[...columns,...(daily?["batches"]:[])];
     const values=[day,lane,...(product?[product]:[]),...columns.map((_,i)=>(mask>>>i)&1),...(daily?[1]:[])];
     return db.prepare(`INSERT INTO ${table}(${[...keys,...names].join(",")})
@@ -67,9 +71,13 @@ async function receivePage(input,db,lane,now){
       ON CONFLICT(${keys.join(",")}) DO UPDATE SET ${names.map(k=>k+"="+k+"+excluded."+k).join(",")}`)
       .bind(...values,lane,day,cap);
   };
+  const s=options.stages,reached=[s.opted,s.inspected,s.addedItem,s.checkoutStart]
+    .reduce((mask,flag,i)=>packet.shop&flag?mask|2**i:mask,0);
+  const place=/^[A-Z]{2}$/.test(country||"")?country:"";
   try{
     await prepare(db);
     const result=await db.batch([...prune(db,now),
+      ...(place&&reached?[add("opening_countries",perCountry,reached,place,false,"country")]:[]),
       ...(packet.shop?[add("opening_funnel",stages,packet.shop)]:[]),
       ...(packet.flow?[add("opening_handoffs",handoffs,packet.flow)]:[]),
       ...packet.items.map(([id,flags])=>add("opening_products",perProduct,flags,id)),
@@ -132,6 +140,8 @@ export const stages=Object.freeze(["opted","cardSeen","inspected","optionChange"
   "atLeast10","atLeast30","atLeast120","english","spanish","usd","mxn","otherMarket","phone","tablet","desktop"]);
 export const perProduct=Object.freeze(["reach","impression","available","held","opened","chosen","saved","unsaved",
   "addSku","increaseSku","decreaseSku","removeLine","atCheckout","lookThenAdd","detailThenAdd","addThenCheckout"]);
+// Same order as the steps picked out in receivePage.
+export const perCountry=Object.freeze(["visits","openers","adders","payers"]);
 const maskOf=names=>Object.fromEntries(names.map((name,i)=>[name,2**i]));
 // A separate rollup leaves old daily tables and packets readable without a migration.
 export const handoffs=Object.freeze(["configuredStart","configuredReady","configuredStop","stockStop",
@@ -188,7 +198,7 @@ async function shopTotals(db,today){
     `SELECT * FROM ${table} WHERE cohort BETWEEN ? AND ? ORDER BY cohort DESC`
   ).bind(today-29,today).all()));
   const totals=(lane,days,skip=0)=>{
-    const within=r=>r.lane===lane&&r.cohort>today-skip-days&&r.cohort<=today-skip;
+    const within=r=>inLane(r,lane)&&r.cohort>today-skip-days&&r.cohort<=today-skip;
     const steps={...roll(stagesByDay.results.filter(within),stages),...roll(flow.results.filter(within),handoffs)};
     if(isPublic(lane)&&steps.opted<10)return {steps:null,items:[]};
     const grouped=new Map();
@@ -216,6 +226,10 @@ const schema=[
     PRIMARY KEY(cohort,lane,axis)
   ) WITHOUT ROWID`,
   ...shopperTables.map(([table,names],i)=>makeTotals(table,names,i===1)),
+  `CREATE TABLE IF NOT EXISTS opening_countries(
+    cohort INTEGER NOT NULL,lane TEXT NOT NULL,country TEXT NOT NULL,
+    ${perCountry.map(f=>f+" INTEGER NOT NULL DEFAULT 0").join(",")},PRIMARY KEY(cohort,lane,country)
+  ) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS opening_daily(
     lane TEXT NOT NULL,cohort INTEGER NOT NULL,batches INTEGER NOT NULL,
     ${fields.map(f=>f+" INTEGER NOT NULL DEFAULT 0").join(",")},PRIMARY KEY(lane,cohort)
@@ -247,7 +261,8 @@ export function openingPage(view,req,env,preview=false,prefix=""){
   if(preview&&blocked(req))return view;
   const lane=preview?"lab":qa?"qa":"shop";
   const path=preview?prefix+"/try/opening-counts":"/api/opening-counts"+(qa?"-qa":"");
-  return instrumentOpening(view,lane,path,bits,options,counted?mode:"search-only",search?"/api/search-demand"+(qa?"-qa":""):"");
+  const touch=!preview&&counted&&mode==="page-buttons"&&req.headers.get("X-M13-Touch")==="on";
+  return instrumentOpening(view,lane,path,bits,options,counted?mode:"search-only",search?"/api/search-demand"+(qa?"-qa":""):"",touch);
 }
 function blocked(req){
   const h=req.headers,ua=h.get("User-Agent")||"";
@@ -263,7 +278,7 @@ async function prepare(db){
 }
 function prune(db,now){
   return [
-    db.prepare("DELETE FROM opening_buttons WHERE cohort<?").bind(Math.floor(now/dayMs)-29),
+    ...["opening_buttons","opening_countries"].map(t=>db.prepare("DELETE FROM "+t+" WHERE cohort<?").bind(Math.floor(now/dayMs)-29)),
     ...shopperTables.map(([table])=>db.prepare(`DELETE FROM ${table} WHERE cohort<?`).bind(Math.floor(now/dayMs)-29)),
     db.prepare("DELETE FROM opening_seen WHERE slot<?").bind(Math.floor(now/packetMs)-1),
     db.prepare("DELETE FROM opening_daily WHERE cohort<?").bind(Math.floor(now/dayMs)-29)
@@ -400,7 +415,9 @@ async function receiveRanges(values,db,lane,now){
 // Network requests, including preview QA, are restricted to the current
 // anonymous formats. Keep the historical decoder isolated for migration tests.
 export async function receiveOpening(req,env,lane,now=Date.now()){
-  if(req.headers.get("X-M13-Opening")!=="page-counts-v1")return response(403);
+  // The public Worker alone decides whether touch sizes are collected.
+  const touch=lane!=="lab"&&req.headers.get("X-M13-Opening")==="button-bins-v2"&&req.headers.get("X-M13-Touch")==="on";
+  if(req.headers.get("X-M13-Opening")!=="page-counts-v1"&&!touch)return response(403);
   return decodeOpening(req,env,lane,now);
 }
 export async function decodeOpening(req,env,lane,now=Date.now()){
@@ -428,7 +445,7 @@ export async function decodeOpening(req,env,lane,now=Date.now()){
     if(!dest||kind==="button-bins-v2"&&mode!=="page-buttons")return response(403);
     if(kind==="button-bins-v2")return receiveRanges(packet,env.OPENING_DB,dest,now);
     if(JSON.stringify(packet).length>160)return response(413);
-    return receivePage(packet,env.OPENING_DB,dest,now);
+    return receivePage(packet,env.OPENING_DB,dest,now,lane==="lab"?req.cf?.country||"XX":h.get("X-M13-Count-Country"));
   }
   if(h.get("X-M13-Opening")==="button-ranges-v1"){
     if(lane!=="lab"&&h.get("X-M13-Shop-Edition")!=="shelves-2")return response(403);
@@ -463,18 +480,19 @@ async function loadCounts(env,now){
     results.some(row=>row.lane===lane)||ranges.results.some(row=>row.lane===lane));
   // Skip moves the window back, for a comparison with the days before it.
   const period=(lane,days,skip=0)=>{
-    const within=r=>r.lane===lane&&r.cohort>today-skip-days&&r.cohort<=today-skip;
+    const within=r=>inLane(r,lane)&&r.cohort>today-skip-days&&r.cohort<=today-skip;
     const selected=results.filter(within);
     const totals=Object.fromEntries(fields.map(f=>[f,selected.reduce((n,r)=>n+r[f],0)]));
     const buttons=[0,1].map(axis=>{
       const groups=ranges.results.filter(r=>r.axis===axis&&within(r));
       const counts=roll(groups,["batches","unknown","small","medium","large"]);
       if(!counts.batches||isPublic(lane)&&counts.batches<10)return null;
-      return {...counts,capped:groups.some(r=>r.batches>=rangeLimits[lane])};
+      return {...counts,capped:groups.some(r=>r.batches>=rangeLimits[r.lane])};
     });
-    return {lane,days,buttons,...shopping.totals(lane,days,skip),capped:selected.some(r=>r.batches>=allLimits[lane]),counts:isPublic(lane)&&totals.sessions<10?null:totals};
+    return {lane,days,buttons,...shopping.totals(lane,days,skip),capped:selected.some(r=>r.batches>=allLimits[r.lane]),counts:isPublic(lane)&&totals.sessions<10?null:totals};
   };
-  return {today,channels,period,rows:{opening_daily:results,...shopping.rows,opening_buttons:ranges.results}};
+  const places=await db.prepare("SELECT * FROM opening_countries WHERE cohort BETWEEN ? AND ? ORDER BY cohort DESC,visits DESC").bind(today-29,today).all();
+  return {today,channels,period,rows:{opening_daily:results,...shopping.rows,opening_countries:places.results,opening_buttons:ranges.results}};
 }
 const everyPeriod=({channels,period})=>channels.flatMap(lane=>[1,7,30].map(days=>period(lane,days)));
 export const openingSummary=async(env,now=Date.now())=>everyPeriod(await loadCounts(env,now));
@@ -484,17 +502,35 @@ export const openingSummary=async(env,now=Date.now())=>everyPeriod(await loadCou
 // keep their day but not their numbers, the same floor the totals use.
 const floor=10;
 export async function openingHistory(env,now=Date.now()){
-  const data=await loadCounts(env,now),{today,channels,period,rows}=data;
-  const first=lane=>Math.min(...rows.opening_daily.filter(r=>r.lane===lane).map(r=>r.cohort));
-  const before=channels.flatMap(lane=>[1,7].filter(days=>first(lane)<=today-2*days+1).map(days=>period(lane,days,days)));
-  const enough={opening_daily:r=>r.sessions,opening_funnel:r=>r.opted,opening_products:r=>r.reach,opening_buttons:r=>r.batches};
+  const data=await loadCounts(env,now),{today,period,rows}=data,channels=["live",...data.channels];
+  const first=lane=>Math.min(...rows.opening_daily.filter(r=>inLane(r,lane)).map(r=>r.cohort));
+  // Five countries against all of them would look like growth. Wait until the
+  // earlier period is fully on the new footing too.
+  const fair=(lane,from)=>first(lane)<=from&&(!["live","basic"].includes(lane)||from>worldDay);
+  const before=channels.flatMap(lane=>[1,7].filter(days=>fair(lane,today-2*days+1)).map(days=>period(lane,days,days)));
+  // Every country is listed with its visits. What people did there needs ten.
+  const countries=(lane,days)=>{
+    const sums=new Map();
+    for(const r of rows.opening_countries)if(inLane(r,lane)&&r.cohort>today-days)
+      sums.set(r.country,[...(sums.get(r.country)||[]),r]);
+    return Array.from(sums,([country,list])=>{
+      const all=roll(list,perCountry);
+      return {country,...all,...(isPublic(lane)&&all.visits<floor?{openers:null,adders:null,payers:null}:{})};
+    }).sort((a,b)=>b.visits-a.visits||a.country.localeCompare(b.country));
+  };
+  const combined=[...new Set(rows.opening_funnel.filter(r=>inLane(r,"live")).map(r=>r.cohort))].map(day=>{
+    const sum=roll(rows.opening_funnel.filter(r=>r.cohort===day&&inLane(r,"live")),stages);
+    return [day,...stages.map(k=>sum.opted>=floor?sum[k]:null)];
+  });
+  const enough={opening_daily:r=>r.sessions,opening_funnel:r=>r.opted,opening_products:r=>r.reach,opening_countries:r=>r.visits,opening_buttons:r=>r.batches};
   const shown=new Set(rows.opening_funnel.filter(r=>r.opted>=floor).map(r=>r.lane+r.cohort));
   const visible=(table,r)=>!isPublic(r.lane)||(table==="opening_handoffs"?shown.has(r.lane+r.cohort):enough[table](r)>=floor);
-  const columns={opening_daily:fields,opening_funnel:stages,opening_handoffs:handoffs,opening_products:perProduct,
+  const columns={opening_daily:fields,opening_funnel:stages,opening_handoffs:handoffs,opening_products:perProduct,opening_countries:perCountry,
     opening_buttons:["batches","unknown","small","medium","large"]};
-  const lead={opening_products:["product"],opening_buttons:["axis"]};
+  const lead={opening_products:["product"],opening_countries:["country"],opening_buttons:["axis"]};
   const sources=Object.entries(columns).map(([id,names])=>({id,keys:lead[id]||[],columns:names,
-    rows:rows[id].map(r=>[r.cohort,r.lane,...(lead[id]||[]).map(k=>r[k]),...names.map(k=>visible(id,r)?r[k]:null)])}));
-  return {today,summaries:everyPeriod(data),before,sources,products,
-    lanes:channels.map(id=>({id,page:Object.hasOwn(pageLimits,id),basic:isBasic(id),public:isPublic(id),cap:({...limits,...pageLimits})[id]}))};
+    rows:rows[id].map(r=>[r.cohort,r.lane,...(lead[id]||[]).map(k=>r[k]),...names.map(k=>k==="visits"||visible(id,r)?r[k]:null)])}));
+  const summaries=everyPeriod({channels,period}).map(one=>({...one,countries:countries(one.lane,one.days)}));
+  return {today,summaries,before,sources,combined,products,
+    lanes:channels.map(id=>({id,first:Number.isFinite(first(id))?first(id):null,page:id==="live"||Object.hasOwn(pageLimits,id),basic:isBasic(id),public:isPublic(id),cap:({...limits,...pageLimits})[id]}))};
 }

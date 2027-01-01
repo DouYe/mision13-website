@@ -74,7 +74,8 @@ test("only explicit QA enrollment in preview, internal edition switch in product
   const build=(q,headers={},view=prev,config=env)=>openingPage(view,Object.assign(new Request((view===main?service:origin)+"/"+q,{headers:{"User-Agent":"Mozilla/5.0",...headers}}),{cf:{country:"US"}}),config,view!==main,"/test");
   const qa="?qa=1&introQA=1",live={"X-M13-Opening":"page-buttons"};
   assert.strictEqual(build("",{"X-M13-Opening":"v1"},main),main);
-  assert.strictEqual(openingPage(prev,new Request(origin+"/"+qa,{headers:{"User-Agent":"Mozilla/5.0"}}),env,true,"/test"),prev);
+  // An unknown country gets the basic counts, never product or device details.
+  assert.ok(openingPage(prev,new Request(origin+"/"+qa,{headers:{"User-Agent":"Mozilla/5.0"}}),env,true,"/test").client.includes('"basic":true'));
   for(const suffix of ["","?qa=1","?introQA=1","?qa=0&introQA=1"])assert.strictEqual(build(suffix),prev);
   for(const signal of [{DNT:"1"},{"Sec-GPC":"1"},{"User-Agent":"ExampleBot"}])assert.strictEqual(build(qa,signal),prev);
   assert.strictEqual(build("",{},main),main);
@@ -127,7 +128,8 @@ test("D1 transactions deduplicate retries, separate lanes and roll up without a 
   const page=await previewReport(env,time);
   assert.equal(page.headers.get("Cache-Control"),"no-store, private");
   const {html,data}=await reportData(page);
-  assert.equal(data.summaries[0].counts.sessions,10);assert.equal(data.summaries[0].counts.quarter,1);
+  const shop=data.summaries.find(r=>r.lane==="shop");
+  assert.equal(shop.counts.sessions,10);assert.equal(shop.counts.quarter,1);
   assert.ok(!html.includes(packet.nonce));
   report=await openingSummary(env,time+20*60000);
   assert.equal(db.prepare("SELECT count(*) n FROM opening_seen").first().n,0);

@@ -48,7 +48,9 @@ export const columns={
   unsaved:["Unsaves","取消收藏"],addSku:["Adds to bag","加购"],increaseSku:["Quantity raised","加量"],decreaseSku:["Quantity lowered","减量"],
   removeLine:["Removals","移除"],atCheckout:["Checkout clicks","点击结账"],lookThenAdd:["Viewed, then added","曝光后加购"],
   detailThenAdd:["Opened, then added","详情后加购"],addThenCheckout:["Added, then checkout","加购后结账"],
-  // opening_buttons (collection ended)
+  // opening_countries
+  country:["Country","国家"],visits:["Page loads","页面加载"],openers:["Opened a product","浏览详情"],adders:["Added to bag","加入购物袋"],payers:["Clicked checkout","点击结账"],
+  // opening_buttons
   axis:["Side measured","测量方向"],batches:["Groups of 4 taps","4 次触碰的组数"],unknown:["No reading","无读数"],
   small:["Under 8 px","小于 8"],medium:["8 to 16 px","8 至不足 16"],large:["16 px or more","16 及以上"],
   // searches
@@ -60,13 +62,14 @@ export const sourceNames={
   opening_funnel:[["Shopping steps by day","每日购物行为"],["What people did in the shop, by page load.","顾客在商店中的操作，按页面计数。"]],
   opening_products:[["Products by day","每日商品表现"],["One row per product per day.","每款商品每天一行。"]],
   opening_handoffs:[["Checkout links by day","每日结账链接"],["Whether the shop could prepare a Shopify checkout for bags with Legends or custom sets.","含 Legends 或自选组合的购物袋能否取得 Shopify 结账链接。"]],
+  opening_countries:[["Countries by day","每日国家分布"],["Page loads and main steps per country, from Jan 1, 2027. Page loads always show. The steps need ten page loads.","各国页面加载与主要步骤，自 2027 年 1 月 1 日起。页面加载始终显示，其余步骤需满 10 次。"]],
   opening_searches:[["Searches by day","每日搜索"],["The exact text people submitted, with the results they saw.","顾客提交的搜索原文及当时的结果数。"]],
-  opening_buttons:[["Button touch ranges","商品按钮触点范围"],["Older data. Collection has ended.","历史数据，已停止采集。"]]
+  opening_buttons:[["Button touch ranges","商品按钮触点范围"],["Groups of four taps, never linked to a visit. Collection is off.","每 4 次触碰为一组，不关联任何访问。目前未采集。"]]
 };
 export const laneNames={
-  pages:["Live shop","正式站 · 匿名页面"],basic:["Live shop · Spain","正式站 · 基础页面（西班牙）"],
-  pageQA:["Live shop tests","正式站测试 · 匿名页面"],basicQA:["Live shop tests · Spain","正式站测试 · 基础页面"],
-  pageLab:["Preview tests","预览测试 · 匿名页面"],basicLab:["Preview tests · Spain","预览测试 · 基础页面"],
+  live:["All countries","正式站 · 全部国家"],pages:["US, Mexico, Chile, Peru (full detail)","正式站 · 匿名页面（美国、墨西哥、智利、秘鲁）"],basic:["Other countries (basic)","正式站 · 基础页面（其他国家）"],
+  pageQA:["Live shop tests","正式站测试 · 匿名页面"],basicQA:["Live shop tests · other countries","正式站测试 · 基础页面"],
+  pageLab:["Preview tests","预览测试 · 匿名页面"],basicLab:["Preview tests · other countries","预览测试 · 基础页面"],
   shop:["Older opt-in visits","旧版正式站 · 自愿参与"],qa:["Older opt-in tests","旧版正式站测试"],lab:["Older preview tests","旧版预览测试"]
 };
 export const reasonNames={price:["Price","价格"],shipping:["Shipping","运费或配送"],payment:["Payment","付款"],

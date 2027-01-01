@@ -8,6 +8,9 @@ const RELEASED_SHOP = "shelves-2";
 // owner on January 1, 2027. Set to false to stop collection. The QA address
 // (?qa=1&introQA=1) records to its own separate totals either way.
 const SEARCH_LIVE = true;
+// Touch size on shop buttons. Keep this off while the published privacy notice
+// says touch width and height are not measured. Change the notice first.
+const TOUCH_LIVE = false;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
 const EVENTS = new Set("page_view click_youtube click_tiktok click_instagram click_episode select_squad switch_language open_faq click_email".split(" "));
@@ -297,15 +300,17 @@ function eligibleOpening(req){
 // client headers must never be able to select the broader measurement mode.
 function pageScope(req){
   const cc=country(req);
-  if(["US","MX","CL","PE"].includes(cc))return "page-buttons";
-  return cc==="ES"?"page-basic":"";
+  // Everywhere else gets page and shopping steps only, without products,
+  // language, currency or device.
+  return ["US","MX","CL","PE"].includes(cc)?"page-buttons":"page-basic";
 }
 async function openingCounts(req,url,env){
   if(!env.STOREFRONT||!HOSTS.has(url.host)||url.protocol!=="https:"||url.search||req.method!=="POST")return reply(404);
   const h=req.headers,kind=h.get("X-M13-Opening"),mode=pageScope(req);
   // "page-buttons" is a compatible route name for catalog actions only.
   // Stop old contact summaries before reading the body or using the binding.
-  if(!mode||kind!=="page-counts-v1")return reply(403);
+  const touch=TOUCH_LIVE&&kind==="button-bins-v2"&&mode==="page-buttons";
+  if(kind!=="page-counts-v1"&&!touch)return reply(403);
   if(h.get("Origin")!==url.origin||h.get("Sec-Fetch-Site")!=="same-origin"||
     !eligibleOpening(req)||h.has("Cookie")||h.has("Authorization")||h.has("Content-Encoding")||
     h.has("Referer")||h.get("Content-Type")!=="application/json")return reply(403);
@@ -324,6 +329,9 @@ async function openingCounts(req,url,env){
     const headers={"X-M13-Shop-Edition":RELEASED_SHOP,"X-M13-Opening":h.get("X-M13-Opening"),
       "Content-Type":"application/json","Content-Length":String(body.byteLength)};
     headers["X-M13-Count-Scope"]=mode;
+    // Only ever added to a daily total per country. Touch totals never get it.
+    if(touch)headers["X-M13-Touch"]="on";
+    else headers["X-M13-Count-Country"]=country(req);
     const target=new URL(url.pathname,"https://m13-storefront.internal");
     const result=await env.STOREFRONT.fetch(new Request(target,{method:"POST",headers,body,redirect:"manual"}));
     if(url.pathname==="/api/opening-counts-qa"&&result.status===204){
@@ -393,8 +401,10 @@ export default {
       // Select the released shop on the service binding only. The browser
       // cannot request another edition, preview identity or unpublished pages.
       const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req),"X-M13-Shop-Edition":RELEASED_SHOP});
-      if(["/","/index.html"].includes(p)&&req.method==="GET"&&url.protocol==="https:"&&eligibleOpening(req)&&pageScope(req))
+      if(["/","/index.html"].includes(p)&&req.method==="GET"&&url.protocol==="https:"&&eligibleOpening(req)){
         headers.set("X-M13-Opening",pageScope(req));
+        if(TOUCH_LIVE&&pageScope(req)==="page-buttons")headers.set("X-M13-Touch","on");
+      }
       const searchQA=url.searchParams.get("qa")==="1"&&url.searchParams.get("introQA")==="1";
       if(["/","/index.html"].includes(p)&&req.method==="GET"&&url.protocol==="https:"&&(SEARCH_LIVE||searchQA)&&eligibleOpening(req))
         headers.set("X-M13-Search","submit-v1");

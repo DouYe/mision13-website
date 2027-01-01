@@ -8,7 +8,7 @@ export function reportClient(){
   const data=JSON.parse(document.getElementById("report-data").textContent);
   const $=id=>document.getElementById(id),SVG="http://www.w3.org/2000/svg";
   const state={days:7,lane:"",lang:"en",trend:"loads",measure:"impression",group:"all"};
-  const keep="m13-report-view";
+  const keep="m13-report-view-2";
   try{Object.assign(state,JSON.parse(localStorage.getItem(keep)||"{}"))}catch{}
   if(![1,7,30].includes(state.days))state.days=7;
   if(!["en","zh"].includes(state.lang))state.lang="en";
@@ -213,14 +213,17 @@ export function reportClient(){
   function daily(id,lane){
     const key=id+lane;if(cache.has(key))return cache.get(key);
     const from=source(id),map=new Map();
+    if(lane==="live"){
+      if(id==="opening_funnel")for(const r of data.combined)map.set(r[0],Object.fromEntries(from.columns.map((c,i)=>[c,r[1+i]])));
+      cache.set(key,map);return map;
+    }
     for(const r of from?.rows||[])if(r[1]===lane)map.set(r[0],Object.fromEntries(from.columns.map((c,i)=>[c,r[2+i]])));
     cache.set(key,map);return map;
   }
   const span=days=>Array.from({length:days},(_,i)=>data.today-days+1+i);
-  const lanes=data.lanes.filter(l=>l.id==="pages"||data.sources.some(x=>x.rows.some(r=>r[1]===l.id)));
-  if(!lanes.length||!lanes.some(l=>l.id==="pages"))lanes.unshift({id:"pages",page:true,public:true});
-  if(!lanes.some(l=>l.id===state.lane))state.lane="pages";
-  const searchLane=lane=>["pages","basic","shop"].includes(lane)?"shop":["pageQA","basicQA","qa"].includes(lane)?"qa":"";
+  const lanes=data.lanes.filter(l=>l.id==="live"||data.sources.some(x=>x.rows.some(r=>r[1]===l.id)));
+  if(!lanes.some(l=>l.id===state.lane))state.lane=lanes[0]?.id||"live";
+  const searchLane=lane=>["live","pages","basic","shop"].includes(lane)?"shop":["pageQA","basicQA","qa"].includes(lane)?"qa":"";
   const save=()=>{try{localStorage.setItem(keep,JSON.stringify(state))}catch{}};
   function view(){
     const at=(list,days=state.days)=>list.find(x=>x.lane===state.lane&&x.days===days);
@@ -231,6 +234,14 @@ export function reportClient(){
       days:span(state.days===1?7:state.days)};
   }
   const few=()=>empty(t("Fewer than 10 page loads in this period, so the numbers stay hidden.","当前时段少于 10 次页面加载，暂不显示。")+(state.days<30?t(" Try 30 days."," 可改看 30 天。"):""));
+  const detailed=()=>state.lane==="live"?h("p",{class:"note",text:t("From the US, Mexico, Chile and Peru only. Other countries have basic counts.","仅含美国、墨西哥、智利和秘鲁，其他国家只有基础统计。")}):null;
+  // A seven-day total that holds three days must say so.
+  const began=v=>v.lane?.first&&v.lane.first>data.today-state.days+1?t("Only since "+dayText(v.lane.first)+", when counting began.","自 "+dayText(v.lane.first)+" 开始统计，不足整段时间。"):"";
+  const places={en:null,zh:null};
+  const countryName=code=>{
+    if(code==="XX")return t("Unknown","未知");
+    try{return (places[state.lang]||=new Intl.DisplayNames([t("en","zh-Hans")],{type:"region"})).of(code)||code}catch{return code}
+  };
   const period=()=>state.days===1?t("today so far","今天至今"):t("the last "+state.days+" days","近 "+state.days+" 天");
 
   // ---- summary
@@ -252,7 +263,7 @@ export function reportClient(){
     const rate=(key,step)=>tile(tr(trends[key][0]),c?pct(ratio(c[step],c.opted)):"—",c?num(c[step])+t(" page loads"," 次页面加载"):t("Under 10, hidden","少于 10 次，不显示"),
       c&&past?delta(ratio(c[step],c.opted),ratio(past[step],past.opted),true):null,line(key));
     return h("div",{class:"tiles"},
-      tile(name("sessions"),c?num(c.opted):"—",c?t("Reloads count again. Not unique people.","刷新会另计，不代表独立访客。"):t("Under 10, hidden","少于 10 次，不显示"),c&&past&&state.days===7?delta(c.opted,past.opted):null,line("loads")),
+      tile(name("sessions"),c?num(c.opted):"—",c?began(v)||t("Reloads count again. Not unique people.","刷新会另计，不代表独立访客。"):t("Under 10, hidden","少于 10 次，不显示"),c&&past&&state.days===7?delta(c.opted,past.opted):null,line("loads")),
       rate("opens","inspected"),rate("adds","addedItem"),rate("checkout","checkoutStart"),
       tile(t("Searches","搜索"),v.find?num(v.find.submissions):"—",v.find?(v.find.submissions?pct(v.find.misses/v.find.submissions)+t(" found nothing"," 无结果"):t("None yet","暂无")):v.sl?t("Couldn’t be read","暂时无法读取"):t("Not recorded here","此来源不记录"),null,
         v.sl&&data.searches?spark(span(30).map(d=>data.searches.daily.find(r=>r[0]===d&&r[1]===v.sl)?.[2]??null)):null));
@@ -291,6 +302,7 @@ export function reportClient(){
       return [choose(t("Show","显示"),"trend",Object.entries(trends).map(([k,x])=>[k,tr(x[0])+(x[2]===pct?t(" (% of page loads)","（占页面加载）"):"")])),
         state.days===1?h("p",{class:"note",text:t("Showing the last 7 days so today has something to compare with.","为便于比较，显示近 7 天。")}):null,
         points.some(p=>p.values[0]!=null)?overTime(points,{series:[{label:tr(label),color:blue}],format}):few(),
+        ["live","basic"].includes(state.lane)&&v.days[0]<=20819?h("p",{class:"note",text:t("All countries count from Jan 1, 2027. Earlier days only include the US, Mexico, Chile, Peru and Spain, so a rise then isn’t all growth.","自 2027 年 1 月 1 日起统计所有国家，此前仅含美国、墨西哥、智利、秘鲁和西班牙，因此当时的上升不全是增长。")}):null,
         asTable([{key:"day",label:name("day")},{key:"v",label:tr(label),num:true,format}],points.map(p=>({day:iso(p.day),v:p.values[0]})))];
     }},
     {id:"funnel",menu:["Path to checkout","购买路径"],title:["Where do shoppers stop?","顾客停在哪一步？"],lead:["Each bar is the share of page loads that reached the step at least once.","每条表示至少到达该步骤一次的页面占比。"],draw(v){
@@ -301,6 +313,17 @@ export function reportClient(){
         h("div",{class:"trio"},next.map(([a,b,label])=>h("div",null,h("strong",{text:pct(ratio(c[b],c[a]))}),h("span",{text:tr(label)}),h("small",{text:num(c[b])+" / "+num(c[a])})))),
         h("p",{class:"note",text:t("A checkout click isn’t a sale. Shopify has the paid orders.","点击结账不等于成交。收款以 Shopify 为准。")}),
         asTable([{key:"label",label:t("Step","步骤")},{key:"n",label:t("Page loads","页面"),num:true},{key:"value",label:t("Share","占比"),num:true,format:pct}],rows)];
+    }},
+    {id:"countries",menu:["Countries","国家"],title:["Where are shoppers?","顾客来自哪里？"],lead:["Shop page loads by country.","按国家统计的商店页面加载。"],draw(v){
+      const list=(v.now?.countries||[]).map(r=>({...r,label:countryName(r.country),open:ratio(r.openers,r.visits),add:ratio(r.adders,r.visits),pay:ratio(r.payers,r.visits)}));
+      const since=h("p",{class:"note",text:t("Counted by country since Jan 1, 2027. Before that, only the US, Mexico, Chile, Peru and Spain were counted, without a country split.","自 2027 年 1 月 1 日起按国家统计。此前仅统计美国、墨西哥、智利、秘鲁和西班牙，且未区分国家。")});
+      if(!list.length)return [empty(t("No page loads by country in this period yet.","当前时段暂无分国家数据。")),since];
+      const total=list.reduce((n,r)=>n+r.visits,0),share=r=>r.visits/total;
+      return [bars(list.slice(0,15).map(r=>({label:r.label,value:r.visits,tip:[[num(r.visits),t("page loads","次页面加载")],[pct(share(r)),t("of all countries","占全部国家")],...(r.openers==null?[]:[[pct(r.open),name("openers")],[pct(r.add),name("adders")],[pct(r.pay),name("payers")]])]})),{wide:true}),
+        h("h3",{text:t("All countries","全部国家")}),
+        table([{key:"label",label:name("country")},{key:"visits",label:name("visits"),num:true},{key:"share",label:t("Share","占比"),num:true,format:pct},{key:"open",label:name("openers"),num:true,format:pct},{key:"add",label:name("adders"),num:true,format:pct},{key:"pay",label:name("payers"),num:true,format:pct}],
+          list.map(r=>({...r,share:share(r)})),{find:t("Filter countries","筛选国家"),sort:"visits",limit:10}),
+        h("p",{class:"note",text:t("The last three columns are shares of that country’s page loads, shown from ten page loads up.","后三列为占该国页面加载的比例，满 10 次才显示。")}),since];
     }},
     {id:"searches",menu:["Searches","搜索"],title:["What do people want that they can’t find?","顾客在找什么？"],lead:["Every search someone submitted, exactly as typed. Searches from every country are included.","顾客提交的每次搜索，保留原文。包含所有国家。"],draw(v){
       if(!v.sl)return empty(t("Searches aren’t recorded for this traffic.","此来源不记录搜索。"));
@@ -323,7 +346,7 @@ export function reportClient(){
         h("p",{class:"note",text:t("Text that looks like an email or phone number is never saved. Other personal details could still appear, so don’t share this list.","疑似邮箱或电话的内容不保存。原文仍可能含有其他个人信息，请勿外传。")})];
     }},
     {id:"products",menu:["Products","商品"],title:["Which products earn attention, and which get added?","哪些商品受关注，哪些被加购？"],lead:["Each product counts at most once per page load for each action.","每款每项每个页面最多计一次。"],draw(v){
-      if(v.lane?.basic)return empty(t("Product details aren’t recorded for Spain.","西班牙不记录单款数据。"));
+      if(v.lane?.basic)return empty(t("Product details are only recorded in the US, Mexico, Chile and Peru.","单款数据仅在美国、墨西哥、智利和秘鲁记录。"));
       if(!v.steps)return few();
       const measures=["impression","opened","addSku","atCheckout","saved","removeLine"];if(!measures.includes(state.measure))state.measure="impression";
       const all=v.items.filter(r=>state.group==="all"||r.group===state.group),key=state.measure,ranked=[...all].sort((a,b)=>b[key]-a[key]).filter(r=>r[key]>0);
@@ -331,11 +354,11 @@ export function reportClient(){
       const launch=h("p",{class:"note",text:t("Most Legends were first counted one by one on Jan 1, 2027. Earlier days only include five of them.","多数 Legends 自 2027 年 1 月 1 日起才逐款统计，此前仅含其中五款。")});
       if(!all.length)return [controls,empty(t("No product reached 10 page loads in this period. Smaller counts stay hidden.","当前时段没有商品达到 10 次触达，较小的数字不显示。")),launch];
       const from=source("opening_products"),col=2+from.keys.length+from.columns.indexOf(key),cells=new Map();
-      for(const r of from.rows)if(r[1]===state.lane)cells.set(r[2]+":"+r[0],r[col]);
+      for(const r of from.rows)if(r[1]===(state.lane==="live"?"pages":state.lane))cells.set(r[2]+":"+r[0],r[col]);
       const points=all.filter(r=>r.impression>=20&&r.lookThenAdd<=r.impression).map(r=>({label:r.name,x:r.impression,y:r.lookThenAdd/r.impression,adds:r.addSku}));
       const cols=[{key:"name",label:name("product")},{key:"type",label:t("Type","类型")},...["impression","opened","chosen","saved","addSku","removeLine","atCheckout"].map(k=>({key:k,label:name(k),num:true})),
         {key:"rate",label:t("Added after view","曝光后加购率"),num:true,format:pct},{key:"held",label:name("held"),num:true}];
-      return [controls,ranked.length?bars(ranked.slice(0,12).map(r=>({label:r.name,note:r.series,value:r[key],what:name(key),tip:["impression","opened","addSku","atCheckout"].map(k=>[num(r[k]),name(k)])}))):empty(t("None recorded for this action.","此操作暂无记录。")),
+      return [detailed(),controls,ranked.length?bars(ranked.slice(0,12).map(r=>({label:r.name,note:r.series,value:r[key],what:name(key),tip:["impression","opened","addSku","atCheckout"].map(k=>[num(r[k]),name(k)])}))):empty(t("None recorded for this action.","此操作暂无记录。")),
         ranked.length?[h("h3",{text:t("Day by day: ","逐日：")+name(key)}),heat(ranked.slice(0,10).map(r=>({label:r.name,values:v.days.map(d=>cells.get(r.code+":"+d)??null)})),v.days,name(key))]:null,
         h("h3",{text:t("Seen a lot but rarely added?","曝光多但加购少？")}),
         points.length>=3?[h("p",{class:"note",text:t("Bottom right: many views, few adds. Check the photo, price or name. Top left: converts well but few people see it.","右下：曝光多、加购少，可检查图片、价格或名称。左上：转化好但曝光少。")}),scatter(points,{x:name("impression"),y:t("Added after viewing","曝光后加购率")})]:
@@ -353,11 +376,11 @@ export function reportClient(){
         asTable([{key:"label",label:t("Measure","项目")},{key:"n",label:t("Page loads","页面"),num:true},{key:"value",label:t("Share","占比"),num:true,format:pct}],[...depth,...acts])];
     }},
     {id:"audience",menu:["Audience","受众"],title:["Who is the shop for right now?","现在是谁在逛？"],lead:["Screen size, language and currency at page load.","页面加载时的屏幕、语言和币种。"],draw(v){
-      if(v.lane?.basic)return empty(t("These details aren’t recorded for Spain.","西班牙不记录这些信息。"));
+      if(v.lane?.basic)return empty(t("These details are only recorded in the US, Mexico, Chile and Peru.","这些信息仅在美国、墨西哥、智利和秘鲁记录。"));
       const c=v.steps;if(!c)return few();
       const part=(title,keys)=>h("div",null,h("h3",{text:title}),split(keys.map((k,i)=>({label:name(k),value:c[k],color:`var(--c${i+1})`}))));
       const stay=["atLeast10","atLeast30","atLeast120"].map(k=>({label:name(k),value:ratio(c[k],c.opted),tip:[[num(c[k]),t("page loads","次页面加载")]]}));
-      return [part(t("Screen","屏幕"),["phone","tablet","desktop"]),part(t("Language","语言"),["english","spanish"]),part(t("Currency","币种"),["usd","mxn","otherMarket"]),
+      return [detailed(),part(t("Screen","屏幕"),["phone","tablet","desktop"]),part(t("Language","语言"),["english","spanish"]),part(t("Currency","币种"),["usd","mxn","otherMarket"]),
         h("h3",{text:t("How long they stayed in the shop","停留时长")}),bars(stay,{format:pct,max:1}),
         h("p",{class:"note",text:t("These are separate totals, so they can’t show, for example, whether phones buy more than computers.","各项独立汇总，无法交叉比较，例如手机与电脑的购买率。")})];
     }},
@@ -372,6 +395,12 @@ export function reportClient(){
       return [bars(acts),link?[h("h3",{text:t("Checkout links for bags with Legends or custom sets","含 Legends 或自选组合的结账链接")}),link]:null,
         h("h3",{text:t("Why people didn’t buy: preview site survey, last 30 days","暂未购买的原因：预览站问卷，近 30 天")}),reasons];
     }},
+    {id:"touch",menu:["Touch size","触点大小"],title:["How big are taps on the shop’s buttons?","顾客点按按钮时的触点有多大？"],lead:["Use this to judge whether buttons are big enough.","用于判断按钮是否足够大。"],draw(v){
+      const limits=h("p",{class:"note",text:t("Phones measure this differently and many report nothing, so it can’t tell anyone’s finger size or age.","不同手机的测量方式不同，很多不提供读数，因此无法推断手指大小或年龄。")});
+      const sides=(v.now?.buttons||[]).map((b,i)=>b&&h("div",null,h("h3",{text:(i?t("Height","高度"):t("Width","宽度"))+" · "+num(b.batches*4)+t(" taps"," 次触碰")}),
+        split(["small","medium","large","unknown"].map((k,j)=>({label:name(k),value:b[k],color:`var(--c${j+1})`}))))).filter(Boolean);
+      return sides.length?[sides,limits]:[empty(t("Nothing recorded. Collection is off, because the public privacy notice says touch size isn’t measured.","暂无记录。公开的隐私说明写明不测量触点大小，因此目前未采集。")),limits];
+    }},
     {id:"data",menu:["Source data","源数据"],title:["Everything that’s stored","全部存储数据"],lead:["Every daily row behind this page, for 30 days. Filter it here or download it for a spreadsheet.","本页背后的每日数据，保留 30 天。可在此筛选或下载。"],draw(){
       const list=allSources();if(!list.some(x=>x.id===state.source))state.source=list[0].id;
       const one=list.find(x=>x.id===state.source),cols=[...one.lead.map(k=>({key:k,label:name(k),num:k==="results"||k==="searches"})),...one.columns.map(k=>({key:k,label:name(k),num:true}))];
@@ -381,10 +410,10 @@ export function reportClient(){
         h("p",{class:"note",text:tr(one.name[1])+" "+t("A dash means fewer than 10 page loads that day, so the numbers stay hidden.","短横线表示当天少于 10 次，数字不显示。")}),
         table(cols,one.rows,{find:t("Filter rows","筛选"),sort:"day",limit:15}),
         h("h3",{text:t("What’s in storage","存储概况")}),table([{key:"name",label:t("Table","数据表")},{key:"what",label:t("What it holds","内容")},{key:"rows",label:t("Rows","行数"),num:true},{key:"first",label:t("First day","最早")},{key:"last",label:t("Last day","最新")}],have),
-        h("h3",{text:t("Not stored today","目前不存储")}),h("ul",{class:"plain"},[["Country, time of day, and which site or app people came from","国家、时段、来自哪个网站或应用"],["Revenue, paid orders and refunds. Those are in Shopify","收入、订单与退款，以 Shopify 为准"],["Anything that identifies a visitor, or links one visit to another","任何可识别访客或串联多次访问的信息"],["Anything older than 30 days","超过 30 天的数据"]].map(x=>h("li",{text:tr(x)}))),
+        h("h3",{text:t("Not stored today","目前不存储")}),h("ul",{class:"plain"},[["Time of day, and which site or app people came from","时段、来自哪个网站或应用"],["Revenue, paid orders and refunds. Those are in Shopify","收入、订单与退款，以 Shopify 为准"],["Anything that identifies a visitor, or links one visit to another","任何可识别访客或串联多次访问的信息"],["Anything older than 30 days","超过 30 天的数据"]].map(x=>h("li",{text:tr(x)}))),
         h("details",{class:"as-table"},h("summary",{text:t("How the counting works","统计口径")}),h("ul",{class:"plain"},[
           ["Days follow UTC. Today is still counting.","按 UTC 日期统计，今天仍在累计。"],["A page load counts each action once, for up to 30 minutes. A reload counts again.","每个页面每项最多一次，最长 30 分钟，刷新另计。"],
-          ["Page counts cover the US, Mexico, Peru, Chile and, with fewer details, Spain.","页面统计覆盖美国、墨西哥、秘鲁、智利，西班牙仅基础数据。"],["Visitors who send a do-not-track signal or turn counting off are left out, and so are test links and bots.","拒绝跟踪、关闭统计、测试链接和爬虫均不计入。"],
+          ["Every country has page loads and shopping steps. Products, language, currency and screen size are only counted in the US, Mexico, Chile and Peru.","所有国家均统计页面加载和购物步骤。商品、语言、币种和屏幕仅在美国、墨西哥、智利和秘鲁统计。"],["Visitors who send a do-not-track signal or turn counting off are left out, and so are test links and bots.","拒绝跟踪、关闭统计、测试链接和爬虫均不计入。"],
           ["A lost connection can only make a number too low.","网络中断只会导致少计。"]].map(x=>h("li",{text:tr(x)}))),h("p",null,h("a",{href:"opening-check",text:t("Run the counter self-check","运行计数自检")})))];
     }}
   ];
@@ -395,7 +424,7 @@ export function reportClient(){
     const lane=id=>data.laneNames[id]?tr(data.laneNames[id]):id;
     sourceList=data.sources.map(x=>({id:x.id,name:data.sourceNames[x.id],lead:["day","lane",...x.keys],columns:x.columns,rows:x.rows.map(r=>{
       const o={day:iso(r[0]),lane:lane(r[1])};
-      x.keys.forEach((k,i)=>o[k]=k==="product"?data.products[r[2+i]-1]?.name||"#"+r[2+i]:k==="axis"?(r[2+i]?t("Height","高"):t("Width","宽")):r[2+i]);
+      x.keys.forEach((k,i)=>o[k]=k==="product"?data.products[r[2+i]-1]?.name||"#"+r[2+i]:k==="country"?countryName(r[2+i]):k==="axis"?(r[2+i]?t("Height","高"):t("Width","宽")):r[2+i]);
       x.columns.forEach((k,i)=>o[k]=r[2+x.keys.length+i]);return o})}));
     if(data.searches)sourceList.push({id:"opening_searches",name:data.sourceNames.opening_searches,lead:["day","lane","query","results","searches"],columns:[],
       rows:data.searches.rows.map(r=>({day:iso(r[0]),lane:r[1]==="shop"?t("Live shop","正式站"):t("Live shop tests","正式站测试"),query:r[2],results:r[3],searches:r[4]}))});

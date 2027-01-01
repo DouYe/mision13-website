@@ -306,6 +306,7 @@ export function pageCounts(api,lane,path,b,create,options,connect){
         "Sumamos las vistas de página, el desplazamiento, las acciones de compra y el texto exacto de las búsquedas que envías por día, sin identificar a los visitantes."):
       tr("We count page views, scrolling and shop actions in daily totals, without a visitor ID.",
       "Sumamos las vistas de página, el desplazamiento y las acciones de compra por día, sin identificar a los visitantes.");
+    if(options.touch)note.textContent+=tr(" We also count the approximate touch size on shop buttons, in four broad groups, separately from everything else."," También contamos el tamaño aproximado del toque en los botones de la tienda, en cuatro grupos amplios y por separado de todo lo demás.");
     toggle.textContent=stopped?tr("Resume on next visit","Reanudar en la próxima visita"):tr("Stop anonymous counts","Desactivar conteos anónimos");
     status.textContent=stopped?(temporary?tr("Off on this page.","Desactivados en esta página."):tr("Off in this browser.","Desactivados en este navegador.")):"";
   }
@@ -768,7 +769,7 @@ const style=`
 #intro-choice label input{appearance:auto;accent-color:#d91934;flex:0 0 20px;width:20px;height:20px;margin:0}
 #intro-choice :focus-visible{outline:3px solid #59a7ff;outline-offset:2px}
 `;
-export function instrumentOpening(view,lane,path,bits,options,mode="v1",searchPath=""){
+export function instrumentOpening(view,lane,path,bits,options,mode="v1",searchPath="",touch=false){
   // The uninstrumented markup is the fallback if a reviewed hook changes.
   const hooks=[
     ["const item=card;","api.openingStats?.('skip');"],
@@ -788,10 +789,11 @@ export function instrumentOpening(view,lane,path,bits,options,mode="v1",searchPa
   const init=mode==="v1"?openingOptIn:pageCounts;
   const basic=mode==="page-basic";
   const settings={...options,...(basic?{flow:null,basic:true}:{}),
-    ...(searchPath?{search:true,searchOnly:mode==="search-only"}:{})};
+    ...(searchPath?{search:true,searchOnly:mode==="search-only"}:{}),...(touch?{touch:true}:{})};
   const client=`api=>{
     let opt;
-    try{opt=(${init})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(settings)},${shopSignals})}catch{}
+    try{opt=(${init})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(settings)},${shopSignals})}catch{}${touch?`
+    try{if(opt?.allowed)(${buttonRanges})(${JSON.stringify(path)},opt.allowed,()=>true,"button-bins-v2")}catch{}`:""}
     const core=(${base})({...api,openingStats:opt?.count,shopSignal:opt?.shopping${searchPath?
       `,searchDemand:opt?.allowed&&(${searchDemand})(${JSON.stringify(searchPath)},opt.allowed)`:""}});
     return {...core,openingStats:opt?.count,shopSignal:opt?.shopping,mountHeader(...args){

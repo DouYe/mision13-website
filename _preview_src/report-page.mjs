@@ -47,9 +47,9 @@ thead button{background:none;border:0;padding:0;cursor:pointer;color:inherit;fon
 // Visitors write the search text. Without "<" it can never close this block.
 const embed=value=>JSON.stringify(value).replaceAll("<","\\u003c").replaceAll("\u2028","\\u2028").replaceAll("\u2029","\\u2029");
 
-export function reportPage({today,lanes=[],summaries=[],before=[],sources=[],products=[],searches=null,answers=null,now=Date.now()}){
+export function reportPage({today,lanes=[],summaries=[],before=[],sources=[],combined=[],products=[],searches=null,answers=null,now=Date.now()}){
   const nonce=crypto.randomUUID().replaceAll("-","");
-  const data={now,today,lanes,summaries,before,sources,searches,answers,
+  const data={now,today,lanes,summaries,before,sources,combined,searches,answers,
     products:describeProducts(products),groups:productGroups,columns,sourceNames,laneNames,reasons:reasonNames};
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MISIÓN13 · Shop report</title><style>${style}</style>

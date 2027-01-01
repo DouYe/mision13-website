@@ -21,7 +21,7 @@ test("every stored column, table, traffic source and product has a name in both 
   for(const key of [...fields,...stages,...handoffs,...perProduct,...sources.flatMap(s=>[...s.keys,...s.columns])])
     assert.ok(columns[key]?.length===2&&columns[key].every(Boolean),key);
   for(const s of sources)assert.equal(sourceNames[s.id]?.flat().length,4,s.id);
-  for(const lane of ["pages","basic","pageQA","basicQA","pageLab","basicLab","shop","qa","lab"])assert.equal(laneNames[lane]?.length,2);
+  for(const lane of ["live","pages","basic","pageQA","basicQA","pageLab","basicLab","shop","qa","lab"])assert.equal(laneNames[lane]?.length,2);
   const named=describeProducts(products),names=named.map(p=>p.name);
   assert.equal(new Set(names).size,names.length);assert.ok(names.every(n=>n&&!/undefined|~/.test(n)));
 });
@@ -38,6 +38,12 @@ test("the previous week is compared only when it was fully covered, and never mi
   visits(13,50);
   assert.equal((await week()).steps.opted,350);
   assert.equal((await openingHistory(env,now)).summaries.find(r=>r.lane==="pages"&&r.days===7).steps.opted,140);
+});
+test("the wider count is never compared with the five-country one",async t=>{
+  const {env,visits}=shop(t),first=20819;await previewReport(env,now);
+  for(let d=first-20;d<=first+20;d++)visits(today-d,50);
+  const has=async d=>{const r=(await openingHistory(env,d*day+1)).before;return ["live","pages"].map(l=>r.some(x=>x.lane===l&&x.days===7))};
+  assert.deepEqual(await has(first+13),[false,true]);assert.deepEqual(await has(first+14),[true,true]);
 });
 test("source rows keep quiet public days without their numbers, while test traffic stays whole",async t=>{
   const {env,visits}=shop(t);await previewReport(env,now);
