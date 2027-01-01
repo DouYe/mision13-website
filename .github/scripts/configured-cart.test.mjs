@@ -327,11 +327,17 @@ const photos=(body,headers={},ctx={},method="POST",extra="")=>photoCheckout(
   new Request(host+"/private/try/photo-plan"+extra,{method,
     headers:{Origin:photo,"Content-Type":"application/json","Sec-Fetch-Site":"cross-site","Sec-Fetch-Mode":"cors",...headers},
     ...(method==="POST"?{body:JSON.stringify(body)}:{})}),{...frozen,stockCaps:caps(),...ctx});
-test("Photo shop preflight allows only its exact anonymous origin, JSON and POST",async()=>{
+test("Photo shop preflight permits exactly the two isolated anonymous storefronts, JSON and POST",async()=>{
  const pre={"Access-Control-Request-Headers":"content-type","Access-Control-Request-Method":"POST"};
  const r=await photos(null,pre,{},"OPTIONS");
  assert.equal(r.status,204);assert.equal(r.headers.get("Access-Control-Allow-Origin"),photo);
  assert.equal(r.headers.get("Access-Control-Allow-Credentials"),null);
+  const expanded="https://m13-review-c0f8306ba6ee.mision13.workers.dev";
+  const next=await photos(null,{...pre,Origin:expanded},{},"OPTIONS");
+  assert.equal(next.status,204);assert.equal(next.headers.get("Access-Control-Allow-Origin"),expanded);
+  assert.equal(next.headers.get("Access-Control-Allow-Credentials"),null);
+  for(const h of [{Origin:expanded+".invalid"},{Origin:expanded,Cookie:"no=1"},{Origin:expanded,Authorization:"no"}])
+    assert.equal((await photos(null,{...pre,...h},{},"OPTIONS")).status,403);
  for(const h of [{Origin:"null"},{Origin:photo+".test"},{Origin:host},{Origin:"https://mision13.com"},
     {Cookie:"example=1"},{Authorization:"example"},{"Sec-Fetch-Mode":"navigate"},{"Sec-Fetch-Site":"same-origin"},{"Content-Type":"text/plain"}]){
     const no=await photos(body,h);assert.equal(no.status,403);assert.equal(no.headers.get("Access-Control-Allow-Origin"),null);

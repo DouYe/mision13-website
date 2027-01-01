@@ -182,11 +182,12 @@ export async function configuredCheckout(req,context){
 // Isolated checkout quote for the first authenticated photo shop. This is a
 // guest-only read operation. No credentials, operational data or writes.
 export async function photoCheckout(req,context){
-  const origin="https://m13-review-68315ed60e12.mision13.workers.dev";
+  const origin=req.headers.get("Origin");
+  const photoShops=["https://m13-review-68315ed60e12.mision13.workers.dev","https://m13-review-c0f8306ba6ee.mision13.workers.dev"];
   const url=new URL(req.url),h=req.headers;
   const deny=()=>new Response(null,{status:403,headers:{"Cache-Control":"no-store"}});
   if(context.host!=="https://preview.mision13.com"||url.origin!==context.host||url.search||
-    !url.pathname.endsWith("/try/photo-plan")||h.get("Origin")!==origin||
+    !url.pathname.endsWith("/try/photo-plan")||!photoShops.includes(origin)||
     h.has("Cookie")||h.has("Authorization")||h.has("Proxy-Authorization")||
     h.has("Sec-Fetch-Mode")&&h.get("Sec-Fetch-Mode")!=="cors"||
     h.has("Sec-Fetch-Site")&&h.get("Sec-Fetch-Site")!=="cross-site")return deny();
