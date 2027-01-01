@@ -943,10 +943,12 @@ function candidate(r){
       query=input.value;
       const filtered=all.filter(({r})=>(!family||r.group===family)&&match(r,query,fold)).map(x=>x.el);
       if(!query.trim()&&!family)filtered.push(...other);
+      const kit=query.trim()&&!family&&labApi.kitResult?.(query);
+      if(kit)filtered.unshift(kit);
       cancel.hidden=!query;
       heading.classList.toggle("ls-has-query",!!query);
       empty.hidden=filtered.length>0;
-      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length):"";
+      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length+Number(!!kit)):"";
       row.hidden=!empty.hidden;
       if(first)cards.splice(0,cards.length,...filtered);
       else{row.replaceChildren(...filtered);row.scrollLeft=0;measure()}

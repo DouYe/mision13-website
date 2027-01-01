@@ -1,6 +1,13 @@
 // Customer-facing Brazilian Portuguese. Keys match the English side of tr() and catalog data.
 // Preserving leading/trailing whitespace is intentional for strings next to inline links.
 export const ptBR = Object.freeze({
+  "Prototype 1006": "Protótipo 1006",
+  "Prototype": "Protótipo",
+  "Test Subject": "Cobaia",
+  "Building kit": "Kit de montagem",
+  "Build the Prototype with its long silver claws, or choose Test Subject for a black frame with pink and blue accents.": "Monte o Protótipo com longas garras prateadas ou escolha Cobaia, com estrutura preta e detalhes em rosa e azul.",
+  "One building kit in your chosen design": "Um kit de montagem no design escolhido",
+  "Choose Prototype or Test Subject. Each is sold separately.": "Escolha Protótipo ou Cobaia. Cada modelo é vendido separadamente.",
   "Dark mode": "Modo escuro",
   "Light mode": "Modo claro",
   "United States": "Estados Unidos",

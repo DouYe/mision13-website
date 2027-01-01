@@ -141,7 +141,7 @@ export function legendCardPrices(q,format,decimals){
 
 // The preview slate is deliberately separate from the orderable cart. There is no SKU, payment
 // URL, shipping calculation or cart persistence for a hypothetical mixed-character set.
-export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,quote,format,decimals,available,showReal,showDesign,cardPrices}){
+export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,quote,format,decimals,available,showReal,showDesign,cardPrices,kitResult}){
   const index=new Map(catalog.map(r=>[r.key,r])),names=r=>r.names[locale()],line=r=>r.series[locale()];
   const t=(en,es,pt)=>[en,es,pt][locale()];
   const label=()=>t("Legends","Leyendas","Lendas");
@@ -253,10 +253,12 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
       query=input.value;
       const filtered=all.filter(({r})=>match(r,query,fold)).map(x=>x.el);
       if(!query.trim())filtered.push(...other);
+      const kit=query.trim()&&kitResult?.(query);
+      if(kit)filtered.unshift(kit);
       cancel.hidden=!query;
       heading.classList.toggle("ls-has-query",!!query);
       empty.hidden=filtered.length>0;
-      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length):"";
+      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length+Number(!!kit)):"";
       row.hidden=!empty.hidden;
       if(first)cards.splice(0,cards.length,...filtered);
       else{row.replaceChildren(...filtered);row.scrollLeft=0;measure()}
@@ -494,7 +496,7 @@ function bindHosted(api,create,rows,choose,actionFor,fold,match,calc,cardPrices)
     }
   }
   const decimals=()=>api.setup.rates[api.currency()][2];
-  const ui=create({catalog:rows,choose,actionFor,fold,match,calc,cardPrices,format:api.money,
+  const ui=create({catalog:rows,choose,actionFor,fold,match,calc,cardPrices,format:api.money,kitResult:api.kitResult,
     locale:()=>api.lang()==="es"?1:0,decimals,available,
     quote(r){
       const v=r.concept?resolve("new-ref-03","")||resolve("new-ref-04",""):available(r);

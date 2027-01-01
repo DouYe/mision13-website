@@ -689,14 +689,26 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       $("#mode").hidden=retail||filter==="anime"&&!setup.capsule;
       $("#grid").dataset.anime=String(!canonical&&filter==="anime");
     }
-    $("#grid").innerHTML=subset.map((p,i)=>{
+    const renderTile=(p,i)=>{
       const visOpts=visibleChoices(p);
       const quickAdd=ext&&lineLimit(p)?(canonical?'<button class="cta wide" data-add="'+key(p)+'"><span>'+tr("+ Add to bag","+ Agregar a la bolsa")+'</span></button>':
         '<div class="tile-actions"><button class="cta" data-add="'+key(p)+'">'+tr("+ Add to bag","+ Agregar")+'</button><button class="sub-add" data-detail="'+p.id+'">'+tr("Details","Detalles")+' ↗</button></div>'):
         '<button class="cta wide" data-detail="'+p.id+'">'+(p.unresolved?tr("View status","Ver estado"):tr("See details","Ver detalles"))+' <span>↗</span></button>';
       return '<article id="'+p.id+'"><button class="card" data-detail="'+p.id+'"><span class="picture'+(p.diagram?' diagram-stage':'')+'">'+image(p,i<4)+'</span><span class="desc"><small>'+p.tag[l]+'</small><strong>'+p.title[l]+'</strong><span>'+(p===single&&retail||p===built?chosenText(p):p===single?quantityLabel(packCount(p))+" · "+tr("6 colors to mix","6 colores a elegir"):p===packs||p.formatChoice?chosenText(p):visOpts.length>1?chosenText(p)+' · '+visOpts.length+tr(" options"," opciones"):visOpts.length===1?chosenText(p):tr(p.spec[0],p.spec[1]))+'</span>'+(p.formatChoice&&filter==="anime"&&!canonical?'<span class="cap-copy">'+(choice(p)?.subtitle||p.subtitle)[l]+'</span>':"")+'</span></button>'+wish(p)+
       '<div class="tile">'+offerBox(p)+(ext?.cartStatus?.(p,chosen(p))||"")+(ext?.costTag?.(p,chosen(p))||"")+quickAdd+'</div></article>';
-    }).join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
+    };
+    $("#grid").innerHTML=subset.map(renderTile).join("") || '<p class="empty">'+tr("Tap the heart on a figure to save it here for this visit.","Toca el corazón de una figura para guardarla aquí durante tu visita.")+'</p>';
+    // In the Legends-only view, reuse the regular card without putting a
+    // second product on the shelf until the shopper submits a matching term.
+    if(filter==="anime"&&canonical){
+      const kit=byId.get("new-prototype-1006");
+      if(kit&&lineLimit(kit)){
+        const template=document.createElement("template");
+        template.dataset.kitSearch="";
+        template.innerHTML=renderTile(kit,1);
+        $("#grid").append(template);
+      }
+    }
     bag();
   }
   function render(){

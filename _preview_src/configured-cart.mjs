@@ -92,7 +92,9 @@ export function buildSelection(input,context){
   const quote=(p,code)=>{
     const price=(p?.choices?.find(c=>c.code===code)?.prices||p?.prices)?.[m];
     if(!Number.isFinite(price)||price<=0)return null;
-    return {regular:guestCampaignRegular(price,dec),rows:rates};
+    const regular=p.regularPrices?.[m]??guestCampaignRegular(price,dec);
+    if(!Number.isFinite(regular)||regular<=0)return null;
+    return {regular,rows:rates};
   };
   const stock=new Map(),plain=[],manual=[],components=[];
   for(const x of input.lines){

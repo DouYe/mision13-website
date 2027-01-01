@@ -535,6 +535,36 @@ function previewQuantityEdits(){
 
 // The heart remembers the exact sellable choice in this browser. Keep the
 // catalog's family id separate for optional, per-product community counts.
+// This building kit uses normal variant pricing and fulfillment, even when
+// discovered from the character search. Related queries are not extra SKUs.
+export function matchBuildingKit(query){
+  let q=String(query??"").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+  if(!q||q.length>64)return "";
+  const series=/^(?:poppy|popy|pop)playtime/.test(q);
+  q=q.replace(/^(?:poppy|popy|pop)playtime(?=.{2})/,"")
+     .replace(/^(?:figura(?:del|de)?|muneco(?:de)?|boneco(?:de)?|juguete(?:de)?|brinquedo(?:de)?)(?=.{3})/,"")
+     .replace(/^(?:the|el|o)(?=proto|exper)/,"")
+     .replace(/(.{3,})(?:figure|figura|muneco|boneco|buildingkit|buildingblocks|toy|juguete|brinquedo)$/,"$1");
+  if(/^(?:prototype?|prototipo|proto|testsubject|sujetodeprueba|cobaia|sujeitodeteste|(?:experiment|experimento|exp)?1006|prototype1006|prototipo1006|1006prototype|1006prototipo|kitdeconstruccion|kitdemontagem|buildingkit|buildingblocks)$/.test(q))return "exact";
+  return series||/^(?:playtime|poppy|catnapp?|dogday|huggywuggy|huggy|huggiewuggie|huggywugy|kissymissy|kissy|mommylonglegs|daddylonglegs|babylonglegs|smilingcritters|nightmarecritters|boxyboo|pjpugapillar|missdelight|yarnaby|doey|doeythedoughman|drsawyer|harleysawyer|bobbybearhug|craftycorn|bubbabubbaphant|hoppyhopscotch|kickinchicken|pickypiggy|bunzobunny|bunzo|ollie|theodoregrambell|pianosaurus|lilylovebraids|playtimeco|projectplaytime|poppydoll)$/.test(q)?"series":"";
+}
+function kitResult(query,match,tr){
+  const kind=match(query);
+  if(!kind)return null;
+  const source=document.getElementById("new-prototype-1006")||document.querySelector("template[data-kit-search]")?.content.firstElementChild;
+  if(!source)return null;
+  const hit=source.cloneNode(true);
+  hit.removeAttribute("id");
+  hit.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+  hit.dataset.kitHit=kind;
+  if(kind==="series"){
+    const hint=document.createElement("span");
+    hint.className="kit-series";
+    hint.textContent=tr("From the same series","De la misma serie","Da mesma série");
+    hit.querySelector(".picture")?.append(hint);
+  }
+  return hit;
+}
 export function savedChoice(value,byId,normalizeId,trio){
   if(typeof value!=="string"||value.length>120||!/^new-[a-z0-9-]+(?:~[a-z0-9.-]+)?$/.test(value))return null;
   const [raw,code=""]=value.split("~"),p=byId.get(normalizeId(raw));
@@ -611,7 +641,7 @@ function previewSavedEdits(){
     ['const subset=items.filter(p=>{',`const orderable=row=>!!row.p&&!row.choose&&lineLimit(row.p,row.code)>0;
       const subset=filter==="saved"?Array.from(saved,readSaved).filter(Boolean).sort((a,b)=>Number(orderable(b))-Number(orderable(a))):items.filter(p=>{`],
     ['if(filter==="saved")return saved.has(p.id);',''],
-    ['$("#grid").innerHTML=subset.map((p,i)=>{','$("#grid").innerHTML=subset.map((p,i)=>{if(filter==="saved")return renderSaved(p,i);'],
+    ['const renderTile=(p,i)=>{','const renderTile=(p,i)=>{if(filter==="saved")return renderSaved(p,i);'],
     ['if(a.detail){opener=a.detail;detail(byId.get(a.detail))}',`if(a.openChoice){
         const row=readSaved(a.openChoice);
         if(!row?.p||!saved.has(row.id))return;
@@ -704,7 +734,7 @@ function adaptCatalog(start) {
      'canonical&&(filter==="figures"||filter==="all")&&baseActive===packs?'],
     // Read the same option that supplied the photo, even when unavailable
     // items lack a buy button. The hook never affects price or eligibility.
-    ["quoteItem,promoRegular:(t)=>","displayedKey:id=>byId.has(id)?key(byId.get(id)):null,quoteItem,promoRegular:(t)=>"],
+    ["quoteItem,promoRegular:(t)=>",`kitResult:q=>(${kitResult})(q,${matchBuildingKit},tr),displayedKey:id=>byId.has(id)?key(byId.get(id)):null,quoteItem,promoRegular:(t)=>`],
     ['history.pushState({dropPanel:true},"",where)',
      'history.pushState({dropPanel:true,...ext?.packOrigin?.()},"",where)'],
     ["if(restoreY!==null){",
@@ -718,7 +748,7 @@ function adaptCatalog(start) {
           promoData.emailSignupPct,tr):"";
       return {plan,held,totals:totals+note,targetSub,shippingBasis,payload:`],
     ["const reg=guestCampaignRegular(target,precision[m]);",
-     `const reg=(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
+     `const reg=p.regularPrices?.[markets.indexOf(m)]??(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
      'const caption=p===packs&&activeImage===0&&["2","3"].includes(option.code)?tr("1 of "+option.count+" shown","1 de "+option.count+" en foto","1 de "+option.count+" na foto"):p.diagram?'],
     ["if(a.detail){opener=a.detail;detail(byId.get(a.detail))}",
@@ -845,6 +875,9 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const styles=overlay.styles+sceneStyle+pageStyle+`
   .shop-language{max-width:100%;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:9px;min-height:44px;padding:6px 10px}
   .shop-language option{color:CanvasText;background:Canvas}
+  :is(#new-prototype-1006,[data-kit-hit]) .picture{position:relative;background:#0c0e13}
+  :is(#new-prototype-1006,[data-kit-hit]) .picture img{object-fit:contain}
+  [data-kit-hit] .kit-series{position:absolute;bottom:6px;left:6px;right:6px;z-index:2;padding:4px 7px;border-radius:6px;background:#171920ed;color:#fff;font-size:11px;font-weight:680;line-height:1.22;text-align:left}
   dialog.shop-policy{box-sizing:border-box;width:min(96%,620px);max-height:88dvh;overflow:auto;overscroll-behavior:contain;line-height:1.55;overflow-wrap:anywhere;padding:0;background:var(--surface);color:var(--ink)}
   .shop-policy .policy-heading{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
   .shop-policy .policy-heading button{min-width:44px;min-height:44px;color:inherit;font-size:26px}
@@ -1042,6 +1075,8 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     grid.querySelector(":scope>.empty")?.remove();
     if(browsing){
       const figures=cards.filter(card=>card.dataset.catalogKit!=="stand");
+      const kit=grid.querySelector(':scope > #new-prototype-1006');
+      if(kit)figures.splice(1,0,kit);
       const gear=cards.filter(card=>card.dataset.catalogKit==="stand");
       if(figures.length)fillShelf("arrivals",figures);
       if(gear.length)fillShelf("gear",gear);
@@ -2194,6 +2229,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
       const item=api.byId.get(card.id);
       const key=item?.type==="anime"?"anime":item?.type==="packs"?"packs":item?.type==="gear"?"gear":
         ["new-cloak","new-silver-knight","new-filo-oscuro","new-spider-mech"].includes(card.id)?"shadow":"featured";
+      if(card.id==="new-prototype-1006"&&card.closest("#shelf-arrivals"))continue;
       grouped[key].push(card);
     }
     if(!cards.some(c=>c.id==="new-multicolor"))grouped.packs.unshift(...packOptions(true));

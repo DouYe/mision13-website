@@ -114,6 +114,18 @@ const previewVariants=/* DROP01_CART_VARIANTS */ null;
 const supply=/* DROP01_PREVIEW_SUPPLY */ null;
 const extraMappings=/* DROP01_EXTRA_MAPPINGS */ null;
 const debugOps=/* DROP01_DEBUG_OPS */ null;
+// Only public Storefront merchandise identifiers. Stock is tracked and enforced
+// by Shopify at the fulfillment service. No warehouse BOM or manual fallback.
+export function bindBuildingKit(ops){
+  if(!ops?.variants)return;
+  const product="16462902591654";
+  for(const [code,variant] of [["prototype","59998300831910"],["test-subject","59998300799142"]]){
+    ops.variants["prototype-1006~"+code]??={
+      fallback:{product,variant,provider:"DSers",equivalentVerified:true,stock:null}
+    };
+  }
+}
+bindBuildingKit(debugOps);
 const debugHash=/* DROP01_DEBUG_HASH */ "";
 const debugCookieName="__Host-m13-debug";
 const reviewPath=supply?.path||"";
@@ -244,6 +256,16 @@ export function canonicalCatalog(ops=debugOps){
     split:"assets/drop-collector-ref02-split.webp"
   };
   const cloneMxBlocked=computeOptionRoute("clone-8~gray",1,ops,null,"MXN").limit===0;
+  const prototype=photoURL("S717a251e209440a9a91ed8228eed9c2fr");
+  const subject=photoURL("S45b212b4160f4502beadf636e244256ax");
+  const views=[prototype,photoURL("Sda5bb2800f574b908e8178ac882cd63au"),photoURL("S7a8006055bcc4509833c15305be838168")];
+  // Exact unit prices returned by Shopify in USD, MXN, EUR, CLP and PEN.
+  // Keep these as the source of truth even when the seasonal offers end.
+  const regularPrices=[46.65,955.99,44.98,48694,167.76];
+  const campaign=regularPrices.map((value,index)=>{
+    const factor=index===3?1:100,cents=Math.round(value*factor);
+    return (cents-canonicalPromoEvents.reduce((n,e)=>n+Math.floor(cents*e.pct/100),0))/factor;
+  });
   return [
     card("squad-base","figures","Base 13","Base 13","Choose your format","Elige la presentación",
       "Choose an assembled figure or build your own from a kit.",
@@ -254,6 +276,15 @@ export function canonicalCatalog(ops=debugOps){
       [opt("squad-base","red","Red","Rojo","assets/squad-red.jpg"),opt("squad-base","blue","Blue","Azul","assets/squad-blue.jpg"),
        opt("squad-base","black","Black","Negro","assets/real-squad-dark.jpg"),opt("squad-base","white","White","Blanco","assets/squad-white.jpg"),
        opt("squad-base","yellow","Yellow","Amarillo","assets/squad-yellow.jpg"),opt("squad-base","green","Green","Verde","assets/squad-green.jpg")]),
+    ...(ops?.variants?.["prototype-1006~prototype"]?[card("prototype-1006","figures","Prototype 1006","Prototipo 1006","Building kit","Kit de construcción",
+      "Build the Prototype with its long silver claws, or choose Test Subject for a black frame with pink and blue accents.",
+      "Arma el Prototipo con sus largas garras plateadas o elige Sujeto de prueba, de estructura negra con detalles rosa y azul.",
+      campaign,views,["One building kit in your chosen design","Un kit de construcción del diseño que elijas",
+        "Assembly required","Requiere armado","Choose Prototype or Test Subject. Each is sold separately.",
+        "Elige Prototipo o Sujeto de prueba. Se venden por separado."],
+      [opt("prototype-1006","prototype","Prototype","Prototipo",prototype,{photos:views}),
+       opt("prototype-1006","test-subject","Test Subject","Sujeto de prueba",subject)],
+      {regularPrices,formatChoice:true})]:[]),
     card("clone-8","figures","Clone 8","Clone 8","Tactical edition","Edición táctica",
       "Armored tactical figure with interchangeable gear. Choose your finish.",
       "Figura táctica con armadura y equipo intercambiable. Elige tu acabado.",

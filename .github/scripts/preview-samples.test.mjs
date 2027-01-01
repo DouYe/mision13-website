@@ -1018,7 +1018,7 @@ test("Shopify shipping bands cover member crossings without giving a below-thres
       for(const c of p.choices?.length?p.choices:[p]){
         const cap=c.limit??p.limit;
         if(!cap)continue;
-        const amount=Math.round(unit*guestCampaignRegular((c.prices??p.prices)[idx],dec));
+        const amount=Math.round(unit*(p.regularPrices?.[idx]??guestCampaignRegular((c.prices??p.prices)[idx],dec)));
         assert(Number.isSafeInteger(amount)&&amount>0);
         options.push({amount,cap});
       }
@@ -1569,7 +1569,12 @@ test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, a
   assert.equal(data.items.length,0);
   assert.equal(data.setup.canonical,true);
   assert.equal(data.setup.debugAvailable,true);
-  assert.equal(data.setup.catalog.length,22);
+  assert.equal(data.setup.catalog.length,23);
+  const kit=data.setup.catalog.find(p=>p.id==="new-prototype-1006");
+  assert.deepEqual(kit.choices.map(c=>c.code),["prototype","test-subject"]);
+  assert.equal(new Set(kit.choices.map(c=>c.photo)).size,2);
+  assert.equal(kit.regularPrices[0],46.65);
+  assert.equal(kit.prices[0],35);
   const ids=data.setup.catalog.map(p=>p.id);
   assert.ok(ids.includes("new-squad-base")&&ids.includes("new-clone-8")&&!ids.includes("new-capsule-03")&&ids.includes("new-ref-02"));
   assert.ok(!ids.includes("new-figure-kit")&&!ids.includes("new-assembled")&&!ids.includes("new-multicolor")&&!ids.includes("new-joint-kit"));
