@@ -1573,8 +1573,22 @@ test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, a
   const kit=data.setup.catalog.find(p=>p.id==="new-prototype-1006");
   assert.deepEqual(kit.choices.map(c=>c.code),["prototype","test-subject"]);
   assert.equal(new Set(kit.choices.map(c=>c.photo)).size,2);
-  assert.equal(kit.regularPrices[0],46.65);
-  assert.equal(kit.prices[0],35);
+  assert.deepEqual(kit.regularPrices,[49.31,955.99,44.98,48694,167.76]);
+  assert.equal(kit.prices[0],36.99);
+  const kitQuote=(status,active)=>quoteUnit({regular:{USD:kit.regularPrices[0]},promoMarkets:["USD"]},
+    "USD",active,status,{markets:{USD:{dec:2,threshold:29}},shopifyFloor:true,emailSignupPct:5,repeatMember:true});
+  const promos=data.setup.promoEvents;
+  const guest=kitQuote("signed_out",promos), member=kitQuote("qualifying",promos);
+  assert.equal(guest.finalPrice,kit.prices[0]);
+  assert.deepEqual(guest.rows.map(r=>r.off),[7.39,4.93]);
+  assert.equal(member.emailOff,2.46);
+  assert.equal(member.finalPrice,34.53);
+  assert.equal(guest.memberPrice,member.finalPrice);
+  assert.equal(member.memberPrice,null);
+  assert.equal(kitQuote("signed_out",[]).memberPrice,46.85);
+  assert.ok(guest.shipsFree&&member.shipsFree);
+  assert.equal(kitQuote("signed_out",[]).finalPrice,49.31);
+  assert.equal(kitQuote("qualifying",[]).finalPrice,46.85);
   const ids=data.setup.catalog.map(p=>p.id);
   assert.ok(ids.includes("new-squad-base")&&ids.includes("new-clone-8")&&!ids.includes("new-capsule-03")&&ids.includes("new-ref-02"));
   assert.ok(!ids.includes("new-figure-kit")&&!ids.includes("new-assembled")&&!ids.includes("new-multicolor")&&!ids.includes("new-joint-kit"));

@@ -67,6 +67,8 @@ body[data-page=shop] #grid.shelves #shelf-anime.shelf-grid:has(>:only-child){gri
   text-decoration:line-through;text-decoration-thickness:1.2px;letter-spacing:-.015em
 }
 #grid.shelves #shelf-anime.shelf-grid .tile{display:block!important;padding:0 8px 8px!important;min-height:0!important;height:auto!important;margin:0!important}
+#grid.shelves #shelf-anime.shelf-grid .card .desc:has(.member-hint){height:auto!important;min-height:58px!important;row-gap:2px!important}
+#grid.shelves #shelf-anime.shelf-grid .card .desc .member-hint{display:block!important;grid-column:1/-1;font:600 11.5px/1.2 Inter,sans-serif!important;color:var(--muted)!important;text-align:right}
 #grid.shelves #shelf-anime.shelf-grid .tile button.cta,#panel .actions button.ls-review{
   width:100%!important;border:0!important;border-radius:10px!important;background:var(--red,#d51b32)!important;color:white!important;cursor:pointer;
 }
@@ -655,7 +657,7 @@ function studyBag(){
    const payload={...old,lines:[...old.lines,...tags],subtotal:g.subtotal,regularSub:g.regular,shipping:g.shipping,total:g.total};
    const totals='<div class="totals lp-summary">'+receipt(g)+
      '<div class="row bill shipping-bill"><span>'+t("Estimated shipping","Envío estimado","Frete estimado")+'</span><strong>'+(g.shipping?amount(g.shipping):t("Free","Gratis","Grátis"))+'</strong></div>'+
-     '<div class="row bill grand"><span>Total · '+labApi.currency()+'</span><strong>'+amount(g.total)+'</strong></div></div>';
+     '<div class="row bill grand"><span>'+(legends&&!g.member&&labApi.setup.memberRule==="repeat-v1"?t("Guest total","Total sin membresía","Total sem desconto de membro"):"Total")+' · '+labApi.currency()+'</span><strong>'+amount(g.total)+'</strong></div></div>';
    
     const lineTotals=Object.assign([],bill.lineTotals);
     if(legends)legends.display.forEach((due,i)=>lineTotals['^'+i]=due);
@@ -840,12 +842,14 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
   };
   const sign=r=>'<span class="ls-art">'+media(r)+'</span>';
   const icon='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><circle cx="10.4" cy="10.4" r="6.8"/><path d="m16 16 5 5"/></svg>';
+  const memberLabel=q=>Number.isFinite(q?.memberPrice)?t("Member","Miembro","Membro")+" "+format(q.memberPrice):"";
+  const memberTag=q=>memberLabel(q)?'<span class="member-hint">'+memberLabel(q)+'</span>':"";
   const priceTag=function simplePrice(r){
   const v=quote(r);if(!v)return '';
   const price=asPrice(r),k=10**decimals();
   const off=Math.round((v.regular-v.finalPrice)*k);
   const ref=off?'<s>'+format(v.regular)+'</s><b>−'+pctText(off,Math.round(v.regular*k),locale())+'</b>':'';
-  return '<div class="ls-price"><strong>'+price+'</strong>'+ref+'<span>'+unitLabel()+'</span></div>';
+  return '<div class="ls-price"><strong>'+price+'</strong>'+ref+'<span>'+unitLabel()+'</span></div>'+memberTag(v);
 };
   let query="",family="";
   function compact(el,r){
@@ -854,10 +858,10 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
  const name=names(r),q=quote(r),k=10**decimals();
  const price=Number.isFinite(q?.finalPrice)&&q.finalPrice>0?format(q.finalPrice):"";
  const before=price&&Number.isFinite(q.regular)&&Math.round(q.regular*k)>Math.round(q.finalPrice*k)?format(q.regular):"";
- desc.innerHTML='<strong>'+name+'</strong><span class="lp-unit">'+(before?'<s>'+before+'</s>':'')+price+'</span>';
+ desc.innerHTML='<strong>'+name+'</strong><span class="lp-unit">'+(before?'<s>'+before+'</s>':'')+price+'</span>'+memberTag(q);
  const open=el.querySelector('button.card'),photo=open.querySelector('.picture img');
  const spoken=before?t("Was","Antes","De")+" "+before+" · "+t("Now","Ahora","Por")+" "+price:price;
- open.setAttribute('aria-label',[name,spoken].filter(Boolean).join(" · "));
+ open.setAttribute('aria-label',[name,spoken,memberLabel(q)].filter(Boolean).join(" · "));
  if(photo){photo.loading=r.number<=4?'eager':'lazy';photo.alt='';photo.setAttribute('decoding','async')}
  const oldButton=tile.querySelector('button.cta');
  const options=r.key==='infinity'||localPics[r.key]?.length>1;
@@ -1173,8 +1177,10 @@ function candidate(r){
   const sum=amount(result.total),caption=plural(chosen.length);
   go.disabled=blocked;
   const text=blocked?t("Edition pending","Edición por confirmar","Edição a confirmar"):labelAdd;
-  go.innerHTML='<span><b>'+text+'</b><small>'+caption+'</small></span><strong>'+sum+'</strong>';
-  go.setAttribute("aria-label",[text,caption,chosen.map(names).join(" + "),sum].join(" · "));
+  const memberTotal=!blocked&&!result.member&&Number.isFinite(quote(chosen[0])?.memberPrice)
+    ?t("Member","Miembro","Membro")+" "+amount(result.total-Math.floor((result.regularTotal-result.half)*5/100)):"";
+  go.innerHTML='<span><b>'+text+'</b><small>'+caption+'</small></span><strong>'+sum+(memberTotal?'<small class="member-hint">'+memberTotal+'</small>':'')+'</strong>';
+  go.setAttribute("aria-label",[text,caption,chosen.map(names).join(" + "),sum,memberTotal].filter(Boolean).join(" · "));
   note.textContent=blocked?t("The silver-haired edition is not confirmed.","La edición de pelo plateado está por confirmar.","A edição de cabelo prateado não foi confirmada."):
      t("Your bag applies the best eligible offer automatically.","Tu bolsa aplica la mejor oferta disponible automáticamente.","A melhor oferta válida é aplicada automaticamente na sacola.");
   const edition=row=>{

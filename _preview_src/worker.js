@@ -261,7 +261,7 @@ export function canonicalCatalog(ops=debugOps){
   const views=[prototype,photoURL("Sda5bb2800f574b908e8178ac882cd63au"),photoURL("S7a8006055bcc4509833c15305be838168")];
   // Exact unit prices returned by Shopify in USD, MXN, EUR, CLP and PEN.
   // Keep these as the source of truth even when the seasonal offers end.
-  const regularPrices=[46.65,955.99,44.98,48694,167.76];
+  const regularPrices=[49.31,955.99,44.98,48694,167.76];
   const campaign=regularPrices.map((value,index)=>{
     const factor=index===3?1:100,cents=Math.round(value*factor);
     return (cents-canonicalPromoEvents.reduce((n,e)=>n+Math.floor(cents*e.pct/100),0))/factor;

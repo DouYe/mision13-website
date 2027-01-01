@@ -930,7 +930,8 @@ export function arrivalQuote(api,slug,key){
     q.finalPrice<q.regular&&Number.isFinite(q.totalPct)&&q.totalPct>0&&q.totalPct<=100;
   const rows=sale?(q.rows||[]).map(({ev,pct})=>({name:ev.name[api.lang()],pct,end:ev.endUtc})):[];
   if(sale&&q.emailApplied)rows.push({name:api.tr("Member discount","Descuento de miembro"),pct:q.totalPct-rows.reduce((sum,row)=>sum+row.pct,0)});
-  return {price:api.money(sale?q.finalPrice:q.regular),original:sale?api.money(q.regular):"",pct:sale?q.totalPct:0,rows};
+  return {price:api.money(sale?q.finalPrice:q.regular),original:sale?api.money(q.regular):"",pct:sale?q.totalPct:0,rows,
+    ...(Number.isFinite(q.memberPrice)?{memberPrice:api.money(q.memberPrice)}:{})};
 }
 
 // An editorial collection, intentionally separate from purchase IDs, stock,
@@ -1018,9 +1019,10 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     const q=quoteArrival(p.slug,chosen.key);
     if(!q)return "";
     const amount='<strong class="arrival-amount">'+escape(q.price)+'</strong>';
-    if(!q.pct)return amount;
+    const member=q.memberPrice?'<span class="member-hint">'+tr("Member","Miembro","Membro")+' <b>'+escape(q.memberPrice)+'</b></span>':"";
+    if(!q.pct)return amount+member;
     const pair=amount+'<span class="price-reference"><s>'+escape(q.original)+'</s></span>'+
-      '<span class="ct-pct is-total arrival-off">−'+q.pct+'%</span>';
+      '<span class="ct-pct is-total arrival-off">−'+q.pct+'%</span>'+member;
     if(!detail)return pair;
     const ends=q.rows.map(row=>Date.parse(row.end)).filter(Number.isFinite);
     const iso=ends.length?new Date(Math.min(...ends)).toISOString():"";
@@ -2037,6 +2039,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
           ${dots}<span>${escape(description)}</span>${sample}
         </span>
         <span class="bundle-bill"><span class="bundle-price">${price}${q.regular>q.finalPrice?`<s>${api.money(q.regular)}</s>`:""}</span>
+          ${Number.isFinite(q.memberPrice)?`<span class="member-hint">${tr("Member","Miembro","Membro")} <b>${api.money(q.memberPrice)}</b></span>`:""}
           <span>${shipText}</span></span>
         <b>${tr("View set","Ver pack")} ${glyph("next")}</b>`;
       result.push(button);

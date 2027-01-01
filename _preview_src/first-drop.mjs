@@ -55,7 +55,11 @@ export function quoteUnit(prod, currency, live, status, data) {
   const saved = promos.reduce((v,ev) => v + off(ev.pct), emailUnits);
   const totalPct = promos.reduce((v,ev) => v + ev.pct, emailApplied ? data.emailSignupPct : 0);
   const finalPrice = (units - saved) / factor;
-  return { regular, finalPrice, eligible, promoActive: !!promos.length, emailApplied, emailOff: emailUnits/factor,
+  // Shop Pay can recognize a customer even if the shop has no local session.
+  // Shopify applies membership to the same base as the other order discounts.
+  const memberPrice=eligible&&data.repeatMember&&data.shopifyFloor&&!emailApplied&&status==="signed_out"&&off(data.emailSignupPct)>0
+    ?(units-saved-off(data.emailSignupPct))/factor:null;
+  return { regular, finalPrice, memberPrice, eligible, promoActive: !!promos.length, emailApplied, emailOff: emailUnits/factor,
     authState: status, rows, totalOff: saved/factor, totalPct, shipsFree: prod.isPack ||
       (units-saved+(data.repeatMember===true?emailUnits:0))/factor >= market.threshold };
 }
@@ -511,10 +515,14 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       Object.keys(clockOrigins).filter(k=>k!=="expired").map((k,i)=>'<option value="'+k+'" '+(k===clock?'selected':'')+'>'+[tr("Launch + New Year","Lanzamiento + Año Nuevo"),tr("Launch only","Solo lanzamiento"),tr("New Year only","Solo Año Nuevo"),tr("Today · offers off","Hoy · sin ofertas")][i]+'</option>').join("")+'</select>'+
       '<button data-auth>'+({signed_out:tr("Try signup","Probar registro"),qualifying:tr("Signed in","Sesión activa"),pending:tr("Pending","Pendiente"),redeemed:tr("Redeemed","Canjeado")})[identity]+'</button>';
   }
-  function priceHead(price,regular,label,planned=false){
+  function memberHint(q){
+    if(!q||!repeatMember||!Number.isFinite(q.memberPrice)||q.memberPrice>=q.finalPrice)return "";
+    return '<span class="member-hint">'+tr("Member","Miembro","Membro")+' <b>'+money(q.memberPrice)+'</b></span>';
+  }
+  function priceHead(price,regular,label,planned=false,quote=null){
     return '<div class="final-frame"><div class="price-pair"><strong class="final-num">'+money(price)+'</strong>'+
       (regular!=null&&regular>price?'<span class="price-reference">'+'<s>'+money(regular)+'</s>'+(planned?'<small>'+tr("Planned","Previsto")+'</small>':'')+'</span>':'')+
-      '</div>'+(canonical?"":'<span class="final-lbl">'+label+'</span>')+'</div>';
+      '</div>'+(canonical?memberHint(quote):'<span class="final-lbl">'+label+'</span>')+'</div>';
   }
   function offerBox(p){
     if(canonical&&!setup.shopifyPromoSynced&&!promoMode()&&events.length&&lineLimit(p)){
@@ -554,7 +562,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       q.rows.map(({ev,pct})=>'<div class="ct-row"><span class="ct-name">'+ev.name[l]+'</span><time class="ct-timer" data-end="'+ev.endUtc+'">'+timer(ev.endUtc)+'</time><span class="ct-pct">−'+pct+'%</span></div>').join("")+
       '<div class="ct-row ct-email'+(q.emailApplied?" is-active":"")+'"><span class="ct-name">'+tr("Member discount","Descuento de miembro")+'</span><span class="ct-act">'+auth+'</span><span class="ct-pct'+(q.emailApplied?'':' is-muted')+'">−5%</span></div>'+
       (active?'<div class="ct-row ct-total"><span class="ct-name">'+tr("Total discount","Descuento total")+'</span><strong class="ct-pct is-total">−'+q.totalPct+'%</strong></div>':"")+'</div>':"")+
-      (canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel)+
+      (canonical?priceHead(q.finalPrice,active?q.regular:null,finalLabel,false,q)+
        (memberOnly?'<small class="campaign-pending">'+(q.emailApplied?
          tr("Member estimate. Shopify confirms your 5% at checkout.","Precio estimado para miembros. Shopify confirma el 5 % al pagar."):
          tr("Eligible Shopify customers save 5% on every order.","Con una cuenta de Shopify elegible, ahorras un 5 % en cada pedido."))+'</small>':"")+
@@ -768,8 +776,9 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     const g=custom||p.diagram?"":'<div class="strip">'+(pictures.length>1?pictures.map((file,i)=>'<button aria-label="'+tr("View ","Vista ")+(i+1)+'" data-slide="'+i+'" aria-pressed="'+(i===activeImage)+'">'+photoTag(file,"",true)+'</button>').join(""):"")+'<span>'+caption+'</span></div>';
     const stage=p.diagram?'<div class="picture diagram-stage">'+p.diagram+'</div>':custom?'<div class="trio-stage line-'+custom.length+'">'+custom.map((c,i)=>'<button class="pose" data-slot="'+i+'" aria-pressed="'+(i===slot)+'" aria-label="'+tr("Select figure ","Elegir figura ")+(i+1)+'">'+cellPhoto(c)+'<b>'+(i+1)+'</b></button>').join("")+'<button class="zoom-pick expand" data-full aria-label="'+tr("Enlarge image","Ampliar imagen")+'">⤢</button></div>':
       '<button type="button" class="picture" data-full id="enlarge" aria-label="'+tr("Enlarge image","Ampliar imagen")+'">'+photoTag(pictures[activeImage],p.title[l],true)+'<span class="expand" aria-hidden="true">⤢</span></button>';
+    const optionHint=canonical&&lineLimit(p)?memberHint(quoteItem(p)):"";
     const actionBtn=!lineLimit(p)?'<button class="cta" disabled>'+unavailableLabel(p)+'</button>':
-      '<button class="cta" data-add="'+key(p)+'" aria-label="'+addLabel+'"><span>'+addLabel+'</span><strong>'+amount(p)+'</strong></button>';
+      '<button class="cta" data-add="'+key(p)+'" aria-label="'+addLabel+(optionHint?' · '+amount(p)+' · '+tr("Member","Miembro","Membro")+' '+money(quoteItem(p).memberPrice):"")+'"><span>'+addLabel+'</span><strong>'+amount(p)+optionHint+'</strong></button>';
     show('<div class="gallery">'+stage+g+'</div>'+
       '<div class="inner product"><small>'+(canonical?'MISIÓN13':'DROP 01')+' / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
       formatSwitch(p)+(custom||built&&(p===built||p===single)&&!option?.subtitle?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
@@ -857,7 +866,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     const roundingNote=canonical&&lineSum!==subtotal?'<p class="cart-fine">'+tr("Line prices are estimates; offers are rounded on the order subtotal.","Los precios individuales son estimados; los descuentos se redondean sobre el subtotal.")+'</p>':"";
     const totals='<div class="totals">'+roundingNote+plannedRows+discRows+(hasPromo?row(tr("Total discount","Descuento total"),"-"+(activeEv.reduce((v,e)=>v+e.pct,0)+(emailOff?5:0))+"%","positive"):"")+row(tr("Subtotal","Subtotal"),money(subtotal/scale))+(memberCurrent?row(tr("Member discount now (-5%)","Descuento actual de miembro (-5%)"),"-"+money(memberCurrent/scale),"positive")+row(tr("Member subtotal","Subtotal de miembro"),money((subtotal-memberCurrent)/scale),"positive")+'<p class="cart-fine">'+tr("Shopify confirms membership and final shipping at checkout.","Shopify confirma la membresía y el envío final al pagar.")+'</p>':"")+
       row(tr("Estimated shipping","Envío estimado"),shipping?money(fee):tr("Free","Gratis"),"shipping-bill")+
-      row(tr("Estimated total","Total estimado")+" · "+m,money(total/scale),"grand")+'</div>';
+      row((repeatMember&&lines.length&&!emailOff?tr("Guest total","Total sin membresía","Total sem desconto de membro"):tr("Estimated total","Total estimado"))+" · "+m,money(total/scale),"grand")+'</div>';
     return {held,totals,targetSub,shippingBasis,payload:{lines,currency:m,subtotal,regularSub,targetSub,shipping,total}};
   }
   const testNote=()=>retail?tr("Shopify confirms shipping, taxes and availability before payment.","Shopify confirma el envío, los impuestos y la disponibilidad antes del pago."):tr("Preview only. Ordering is closed.","Solo vista previa. Pedidos cerrados.");
@@ -889,7 +898,12 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     side.innerHTML='<div class="cart-head"><strong>'+tr("Your cart","Tu carrito")+' ('+count+')</strong><button data-open-bag>'+tr("View","Ver")+'</button></div>'+
       status+((count||bill.held.length)?'<div class="side-lines">'+lines.map(line=>bagRow(line)).join("")+heldNotice(bill)+'</div>': '<p class="side-empty">'+tr("Your cart is empty.","Tu carrito está vacío.")+'</p>')+
       (count?'<div class="side-bottom checkout">'+bill.totals+'<p class="cart-fine">'+tr("Final currency, shipping, taxes and membership confirmed at checkout","Moneda, envío, impuestos y membresía confirmados al pagar")+'</p>'+parity+ext.shopLink(bill)+'</div>':"");
-    mobile.innerHTML='<button data-open-bag class="mobile-cart-btn"><span><strong>'+tr("Cart","Carrito")+' ('+count+')</strong><small>'+(bill.held.length?tr(bill.held.length+" unavailable · View cart",bill.held.length+" no disponibles · Ver carrito",bill.held.length+" indisponíveis · Ver sacola"):shippingText)+'</small></span><b>'+(count?money(total/scale):tr("View cart","Ver carrito"))+'</b></button>';
+    // A bundle's list subtotal can exceed its taxable, discountable base.
+    const memberBase=bill.legends?.gross??bill.gross??bill.payload.regularSub;
+    const possibleOff=repeatMember&&count&&bill.payload.subtotal===bill.shippingBasis&&pricingIdentity()==="signed_out"?
+      Math.floor(memberBase*promoData.emailSignupPct/100):0;
+    const mobileMember=possibleOff>0&&possibleOff<total?'<small>'+tr("Member","Miembro","Membro")+' '+money((total-possibleOff)/scale)+'</small>':"";
+    mobile.innerHTML='<button data-open-bag class="mobile-cart-btn"><span><strong>'+tr("Cart","Carrito")+' ('+count+')</strong><small>'+(bill.held.length?tr(bill.held.length+" unavailable · View cart",bill.held.length+" no disponibles · Ver carrito",bill.held.length+" indisponíveis · Ver sacola"):shippingText)+'</small></span><b>'+(count?money(total/scale)+mobileMember:tr("View cart","Ver carrito"))+'</b></button>';
   }
   function review(){
     selected=null;resetLink("bag",true);
@@ -1105,6 +1119,13 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
 const cartLayoutStyles=`
 #preview-label.early-access{background:#151820;color:#b9c2d2;font-size:11px;font-weight:500;padding:7px 12px}#preview-label.early-access time{color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 .price-pair{display:flex;align-items:baseline;gap:9px;flex-wrap:nowrap;min-width:0;width:100%}
+.final-frame:has(>.member-hint){display:flex;align-items:flex-start;flex-direction:column;gap:4px}
+.member-hint{display:block;font:600 12px/1.3 Inter,sans-serif;letter-spacing:0;color:var(--green,#38d895);font-variant-numeric:tabular-nums}
+.member-hint b{font:inherit;font-weight:750;white-space:nowrap}
+.actions .cta .member-hint{font-size:11.5px;color:inherit;text-align:right;margin-top:2px}
+.actions .cta:has(.member-hint){min-height:52px;height:auto;white-space:normal}
+#mobile-cart .mobile-cart-btn b:has(small){display:grid;text-align:right;padding:6px 10px}
+#mobile-cart .mobile-cart-btn b small{color:inherit;margin-top:2px;line-height:1.2}
 .price-reference{display:inline-flex;align-items:baseline;gap:4px;color:var(--muted);font-size:13px;font-weight:650;line-height:1.1;white-space:nowrap}
 .price-reference small{text-transform:none;letter-spacing:0;font-size:9px;font-weight:500;color:var(--muted);margin:0}
 .price-reference s{text-decoration-thickness:1.5px}
