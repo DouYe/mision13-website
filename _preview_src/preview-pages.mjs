@@ -2097,7 +2097,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
       return;
     }
     const focused=grid.contains(document.activeElement)?document.activeElement:null;
-    const grouped={featured:[],anime:[],packs:[],shadow:[],gear:[]};
+    const grouped={anime:[],packs:[],featured:[],shadow:[],gear:[]};
     for(const card of cards){
       const item=api.byId.get(card.id);
       const key=item?.type==="anime"?"anime":item?.type==="packs"?"packs":item?.type==="gear"?"gear":
