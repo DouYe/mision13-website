@@ -7,21 +7,21 @@ import {Script} from "node:vm";
 import {account} from "../../account.mjs";
 
 const main="https://mision13.com",www="https://www.mision13.com";
-test("Facebook deletion instructions work without authentication or analytics in ES and EN",()=>{
+test("Facebook deletion instructions work without authentication or analytics in ES, EN and PT-BR",()=>{
   const page=name=>readFileSync(new URL("../../"+name,import.meta.url),"utf8");
   const html=page("privacy/data-deletion/index.html");
   const privacy=page("privacy/index.html");
-  for (const language of ["es","en"]) {
+  for (const language of ["es","en","pt"]) {
     assert.ok(privacy.includes('/privacy/data-deletion/?lang='+language));
     const block=html.split('data-lang-block="'+language+'"')[1].split("</div>")[0];
-    for(const item of ["facebook.com/settings?tab=applications","mailto:mision13store@outlook.com","/?lang="+language+"#account","/?lang="+language+"#wishlist"])assert.ok(block.includes(item));
+    for(const item of ["facebook.com/settings?tab=applications","mailto:mision13store@outlook.com","/?lang="+language+"&amp;page=account","/?lang="+language+"&amp;collection=saved#new"])assert.ok(block.includes(item));
   }
   assert.doesNotMatch(html,/<form|<iframe|account\.js|<script[^>]+https:/i);
   const controllers=[];
   const events=[];
   const document={body:{dataset:{page:"data-deletion"}},documentElement:{},querySelectorAll:s=>s==="[data-lang-switch]"?
-    [{dataset:{langSwitch:"es"},classList:{toggle(){}},setAttribute(){},addEventListener(_,cb){controllers.push(cb)}}]:[],
-    getElementById:()=>null,querySelector:()=>null,addEventListener(){}};
+    ["es","pt","en"].map(langSwitch=>({dataset:{langSwitch},classList:{toggle(){}},setAttribute(){},addEventListener(_,cb){controllers.push(cb)}})):[],
+    getElementById:()=>null,querySelector:s=>s==='[data-lang-block="pt"]'?{}:null,addEventListener(){}};
   const location={protocol:"https:",href:main+"/privacy/data-deletion/?lang=en",pathname:"/privacy/data-deletion/",search:"?lang=en",origin:main};
   const window={location,dispatchEvent(){}};
   new Script(page("site-config.js")).runInNewContext({window});
@@ -30,6 +30,10 @@ test("Facebook deletion instructions work without authentication or analytics in
   assert.equal(document.documentElement.lang,"en");
   controllers[0]();
   assert.equal(document.documentElement.lang,"es");
+  controllers[1]();
+  assert.equal(document.documentElement.lang,"pt-BR");
+  controllers[2]();
+  assert.equal(document.documentElement.lang,"en");
   assert.deepEqual(events,[]);
 });
 

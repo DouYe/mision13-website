@@ -21,6 +21,15 @@ const resolve=lines=>({lines,blocked:[],routed:lines.map(([key,qty])=>({key,qty,
 const context={cc:"US",setup,resolve,now:Date.parse("2026-12-30T02:00:00Z"),markets,host,shop};
 const duo={kind:"offer",id:"new-squad-base",colors:["red","blue"],n:1};
 const body={currency:"USD",lang:"en",gross:3974,basis:2981,lines:[],selected:[duo]};
+test("PT_BR selection localizes fulfillment labels without changing items, market, quantity, or prices",()=>{
+  const base=buildSelection(body,context);
+  const br=buildSelection({...body,lang:"pt"},context);
+  assert.equal(br.language,"PT_BR");
+  assert.deepEqual(br.manual[0].attributes,[{key:"Figura 1",value:"Vermelho"},{key:"Figura 2",value:"Azul"}]);
+  assert.deepEqual({...br,language:"EN",manual:br.manual.map((p,i)=>({...p,attributes:base.manual[i].attributes}))},base);
+  assert.equal(buildSelection({...body,lang:"es"},context).language,"ES");
+  assert.equal(buildSelection({...body,lang:"zz"},context),undefined);
+});
 function capture(entries,cc,member=false,active=true,lines=[]){
   const m=markets.get(cc),lang=cc==="US"?"en":"es",tr=(a,b)=>lang==="es"?b:a;
   const byId=new Map([...catalog,...baseFormats].map(p=>[p.id,p]));

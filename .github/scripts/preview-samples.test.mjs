@@ -1809,6 +1809,26 @@ const edition={"X-M13-Shop-Edition":"orbit-1"};
 const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
   new Request(published+path,{headers,...options}),env,{});
 
+test("Portuguese preferences never select a different market, edition, or product catalog",async()=>{
+  const edition={"X-M13-Shop-Edition":"shelves-2","Accept-Language":"pt-BR,pt;q=0.9,en;q=0.8","X-M13-Country":"US"};
+  const shop=async (q,extra={})=>unpack(await (await storefront("/?"+q,{...edition,...extra})).text());
+  const original=await shop("lang=es&currency=MXN");
+  assert.equal(original.lang,"es");
+  assert.equal((await shop("lang=en")).lang,"en");
+  for(const [query,market] of [["","USD"],["lang=pt&currency=MXN","MXN"],["lang=pt-BR&currency=EUR","EUR"],
+    ["lang=PT_BR&currency=CLP","CLP"],["lang=pt-br&currency=PEN","PEN"],["lang=pt&currency=BRL","USD"]]){
+    const data=await shop(query,query?{"Accept-Language":"en-US"}:{});
+    assert.equal(data.lang,"pt");
+    assert.equal(data.currency,market);
+    assert.equal(data.ptBR.Red,"Vermelho");
+    assert.equal(data.ptBR.Blue,"Azul");
+    assert.equal(data.ptBR.Videos,"Vídeos");
+    assert.equal(data.ptBR["Shop privacy"],"Privacidade da loja");
+    assert.ok(!data.markets.includes("BRL"));
+    for(const key of ["catalog","baseFormats","rates","promoEvents","memberRule"])assert.deepEqual(data.setup[key],original.setup[key]);
+  }
+});
+
 test("Released shop serves the approved opening, six destinations and the original checkout data",async()=>{
   for(const query of ["?lang=en&currency=USD","?lang=es&currency=MXN"]){
     const old=unpack(await (await storefront("/"+query)).text());
