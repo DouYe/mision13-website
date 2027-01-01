@@ -732,6 +732,12 @@ export function retailBag(lines,currency,formats=null){
 }
 // Only the bound storefront proxy chooses the release. URL parameters, cookies
 // and client-supplied headers never grant access to the preview environment.
+function unavailableSelection(locale){
+  const text=locale==="pt"?"Alguns itens não estão mais disponíveis. Volte à loja e confira sua sacola.":
+    locale==="es"?"Algunos artículos ya no están disponibles. Vuelve a la tienda y revisa tu bolsa.":
+    "Some items are no longer available. Return to the shop and review your cart.";
+  return new Response(text,{status:409,headers:{"Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8","Content-Language":locale==="pt"?"pt-BR":locale}});
+}
 function shelfShop(req,url){
   return url.origin===publicShopOrigin&&req.headers.get("X-M13-Shop-Edition")==="shelves-2";
 }
@@ -772,7 +778,7 @@ async function publicShop(req,env,url){
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
     const bill=resolveCanonicalBag(lines,currency,debugOps);
     if(!bill?.[pairKey]||bill.blocked.length||bill.lines.length!==lines.length)
-      return new Response("Some items are no longer available. Return to the shop and review your cart.",{status:409,headers:{"Cache-Control":"no-store"}});
+      return unavailableSelection(locale);
     return redirectReview(shopBase+"/buy/"+bill[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+(locale==="pt"?"pt-BR":locale));
   }
   if(/^\/assets\/(?:upcoming\/)?[\w.-]+\.(?:webp|png|jpe?g|svg|woff2|avif)$/i.test(url.pathname)){
@@ -883,7 +889,7 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
     // Compare submitted lines before Shopify merges repeated variants or expands kits.
     // A stale bag must be reviewed in full, even if some items could still ship.
     if(!quote?.[pairKey]||quote.blocked.length||quote.lines.length!==lines.length)
-      return new Response("Some items are no longer available. Return to the shop and review your cart.",{status:409,headers:{"Cache-Control":"no-store"}});
+      return unavailableSelection(locale);
     // Shopify's advertised cart permalink format selects presentment currency by destination.
     return redirectReview(shopBase+"/buy/"+quote[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+(locale==="pt"?"pt-BR":locale));
   }
@@ -943,7 +949,7 @@ function canonicalUI({tr,panel,dialog,currency,lang,markets,setPreferences,setup
   let debugOn=false,promoPreview=false,debugData=null,debugErr="",busy=false,squadIdx=0;
   const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
   const opKey=(p,code)=>p.id.slice(4)+(code?"~"+code:"");
-  const accountUrl=()=>(setup.accountBase||"")+"/"+(lang()==="pt"?"pt-br":lang())+"/account";
+  const accountUrl=()=>(setup.accountBase||"")+"/"+lang()+"/account";
   const recLink=(slug,opt,layer,label)=>'<a class="dbg-link" href="'+route+'/try/record?item='+encodeURIComponent(slug)+'&amp;option='+encodeURIComponent(opt||'default')+'&amp;layer='+layer+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
   const extLink=(href,label)=>'<a class="dbg-link" href="'+esc(href)+'" target="_blank" rel="external noopener noreferrer nofollow" referrerpolicy="no-referrer">'+esc(label)+' ↗</a>';
   const modeMeta=m=>({

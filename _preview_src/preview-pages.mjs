@@ -33,7 +33,7 @@ function storeHelp({$,tr,lang,setup}) {
   const icon=d=>`<svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const actions=()=>{
     const subject=encodeURIComponent(tr("[MISIÓN13] Store help","[MISIÓN13] Ayuda con la tienda"));
-    const orders=setup.accountBase+(lang()==="pt"?"/pt-br/account":lang()==="es"?"/es/account":"/en/account");
+    const orders=setup.accountBase+"/"+lang()+"/account";
     return `<div class="help-actions">
       <section>
         <h3>${tr("Where’s my order?","¿Dónde está mi pedido?")}</h3>
@@ -845,6 +845,13 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const styles=overlay.styles+sceneStyle+pageStyle+`
   .shop-language{max-width:100%;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:9px;min-height:44px;padding:6px 10px}
   .shop-language option{color:CanvasText;background:Canvas}
+  dialog.shop-policy{box-sizing:border-box;width:min(96%,620px);max-height:88dvh;overflow:auto;overscroll-behavior:contain;line-height:1.55;overflow-wrap:anywhere;padding:0;background:var(--surface);color:var(--ink)}
+  .shop-policy .policy-heading{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .shop-policy .policy-heading button{min-width:44px;min-height:44px;color:inherit;font-size:26px}
+  .shop-policy article{padding:10px 20px calc(22px + env(safe-area-inset-bottom));text-align:left;font-size:16px}
+  .shop-policy article :is(p,li){margin:12px 0}
+  .shop-policy article :is(h2,h3){font-size:18px;margin:20px 0 8px}
+  .shop-policy article a{text-decoration:underline;color:inherit}
   #top-nav .shop-language{display:none}
   @media(max-width:1080px){body[data-page] #top-nav .shop-language{display:block;width:100%;flex-shrink:0;font-size:16px}}
   :lang(pt-BR) .account-options label{min-width:0}
@@ -1644,11 +1651,73 @@ function shopPages(api, core, startMotion, createTools, extend) {
     channels();toggleMenu(false);syncCatalogLinks();
   }
   const policyLinks=()=>[
-    ["https://nmx7ht-xp.myshopify.com/policies/shipping-policy",tr("Shipping","Envíos")],
-    ["https://nmx7ht-xp.myshopify.com/policies/refund-policy",tr("Returns","Devoluciones")],
+    ["https://nmx7ht-xp.myshopify.com/policies/shipping-policy",tr("Shipping","Envíos"),"shippingPolicy"],
+    ["https://nmx7ht-xp.myshopify.com/policies/refund-policy",tr("Returns","Devoluciones"),"refundPolicy"],
     ["https://mision13.com/privacy/?lang="+lang()+"&amp;currency="+currency(),tr("Privacy","Privacidad")],
     ["https://mision13.com/terms/?lang="+lang()+"&amp;currency="+currency(),tr("Terms","Términos")]
-  ].map(([url,text])=>'<a href="'+url.replace("/policies/",lang()==="pt"?"/pt-br/policies/":lang()==="en"?"/en/policies/":"/policies/")+'"'+external+'>'+text+'</a>').join("");
+  ].map(([url,text,field])=>{
+    const prefix=lang()==="pt"?"/pt/":lang()==="en"?"/en/":"/";
+    return '<a href="'+url.replace("/policies/",prefix+"policies/")+'"'+(field?' data-read-policy="'+field+'"':'')+external+'>'+text+'</a>';
+  }).join("");
+  // Shopify's hosted policy pages can redirect based on browser language.
+  // Ask for the merchant's current translation explicitly, only on a normal click.
+  // Keep a native policy link if the network or a browser feature isn't available.
+  footerNav.addEventListener("click",async event=>{
+    const a=event.target.closest("a[data-read-policy]");
+    if(!a||event.defaultPrevented||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||
+      !setup.publicStore||!setup.accountBase||typeof HTMLDialogElement==="undefined"||!HTMLDialogElement.prototype.showModal)return;
+    const field=a.dataset.readPolicy, language=lang()==="pt"?"PT_BR":lang().toUpperCase();
+    if(!["shippingPolicy","refundPolicy"].includes(field)||!["EN","ES","PT_BR"].includes(language))return;
+    const modal=document.createElement("dialog");
+    modal.className="shop-policy";
+    modal.setAttribute("aria-label",a.textContent);
+    const head=document.createElement("div"),dismiss=document.createElement("button"),article=document.createElement("article");
+    head.className="policy-heading"; head.textContent=a.textContent;
+    dismiss.setAttribute("aria-label",tr("Close","Cerrar"));
+    dismiss.type="button";dismiss.textContent="×";dismiss.onclick=()=>modal.close();
+    head.append(dismiss);article.setAttribute("aria-live","polite");article.textContent=tr("Loading…","Cargando…");
+    modal.append(head,article);document.body.append(modal);
+    try{modal.showModal()}catch{modal.remove();return}
+    event.preventDefault();
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),9000);
+    modal.addEventListener("close",()=>{stop.abort();clearTimeout(timer);modal.remove()},{once:true});
+    try{
+      const response=await fetch(setup.accountBase+"/api/2026-10/graphql.json",{
+        method:"POST",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal:stop.signal,
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body:JSON.stringify({query:"query StorePolicy($language:LanguageCode!) @inContext(language:$language){localization{language{isoCode}} shop{"+field+"{body}}}",variables:{language}})
+      });
+      if(!response.ok)throw Error();
+      const {data}=await response.json(),html=data?.shop?.[field]?.body;
+      if(data?.localization?.language?.isoCode!==language||typeof html!=="string"||!html.trim()||html.length>100000)throw Error();
+      if(!modal.open)return;
+      // Never insert Shopify HTML into the active document. Rebuild text and basic
+      // structure only. Only merchant support email links are interactive.
+      const template=document.createElement("template");
+      template.innerHTML=html;
+      const copy=(parent,source)=>{
+        for(const node of source.childNodes){
+          if(node.nodeType===3){parent.append(node.data);continue}
+          if(node.nodeType!==1||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|SVG|IFRAME|FORM|OBJECT)$/.test(node.tagName))continue;
+          const tag=node.localName;
+          const mail=tag==="a"&&node.getAttribute("href")?.toLowerCase()==="mailto:mision13store@outlook.com";
+          if(!mail&&!["h2","h3","h4","p","div","strong","em","ul","ol","li","hr","br"].includes(tag)){copy(parent,node);continue}
+          const el=document.createElement(tag);
+          if(mail)el.href="mailto:mision13store@outlook.com";
+          copy(el,node);parent.append(el);
+        }
+      };
+      const contents=document.createDocumentFragment();copy(contents,template.content);
+      if(!contents.textContent.trim())throw Error();
+      article.replaceChildren(contents);
+    }catch{
+      if(modal.open){
+        const fallback=a.cloneNode(true);fallback.removeAttribute("data-read-policy");
+        fallback.textContent=tr("Open on Shopify","Abrir en Shopify","Abrir na Shopify")+" ↗";
+        article.replaceChildren(fallback);
+      }
+    }finally{clearTimeout(timer)}
+  });
   function videos() {
     const episodes=[
       [tr("Red’s black arm","El brazo negro de Rojo"),tr("Why does Red have one arm that belongs to Black?","¿Por qué Rojo tiene un brazo de Negro?")],
@@ -1726,7 +1795,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
   }
   function account() {
     const select = (key,label,options,v)=>`<label>${label}<select id="member-${key}">${options.map(([k,text])=>`<option value="${escape(k)}"${v===k?" selected":""}>${escape(text)}</option>`).join("")}</select></label>`;
-    const url=setup.accountBase+"/"+(lang()==="pt"?"pt-br":lang())+"/account";
+    const url=setup.accountBase+"/"+lang()+"/account";
     return `<div class="account-box">
       <div class="account-top"><div>${kicker(tr("MISIÓN13 account","Cuenta MISIÓN13"))}<h1 tabindex="-1">${memberName?escape(memberName):tr("Your account","Tu cuenta")}</h1></div>
       ${core.isMember()?`<button type="button" class="pages-quiet" data-member-logout>${tr("Sign out","Cerrar sesión")}</button>`:

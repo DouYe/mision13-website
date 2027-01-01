@@ -1809,6 +1809,26 @@ const edition={"X-M13-Shop-Edition":"orbit-1"};
 const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
   new Request(published+path,{headers,...options}),env,{});
 
+test("Shopify language follows an explicit choice for orders, policies, the cart and an unavailable item",async()=>{
+  const opts={"X-M13-Shop-Edition":"shelves-2"};
+  const html=await (await storefront("/?lang=pt-BR",opts)).text();
+  assert.match(html,/data-read-policy/);
+  assert.match(html,/query StorePolicy/);
+  assert.doesNotMatch(html,/pt-br\/(?:account|policies)/i);
+  for(const [code,locale,notice] of [["pt","pt-BR","Alguns itens"],["es","es","Algunos artículos"],["en","en","Some items"]]){
+    const route="/try/shopify?lang="+code+"&currency=USD&items=new-squad-base~red:1";
+    const ok=await storefront(route,opts);
+    assert.equal(ok.status,303);
+    const target=new URL(ok.headers.get("Location"));
+    assert.equal(target.searchParams.get("context/language"),locale);
+    assert.equal(target.searchParams.get("context/address_country"),"US");
+    const bad=await storefront(route+",new-squad-base~green:1",opts);
+    assertCartConflict(bad);
+    assert.equal(bad.headers.get("content-language"),locale);
+    assert.ok((await bad.text()).startsWith(notice));
+  }
+});
+
 test("Portuguese preferences never select a different market, edition, or product catalog",async()=>{
   const edition={"X-M13-Shop-Edition":"shelves-2","Accept-Language":"pt-BR,pt;q=0.9,en;q=0.8","X-M13-Country":"US"};
   const shop=async (q,extra={})=>unpack(await (await storefront("/?"+q,{...edition,...extra})).text());
