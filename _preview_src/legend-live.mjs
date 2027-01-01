@@ -209,6 +209,12 @@ header .tools #help-button{width:44px;min-width:44px;min-height:44px;display:inl
  #grid.shelves [data-shelf=anime] .shelf-heading:has(.ls-input:focus-within) .ls-deal,
  #grid.shelves [data-shelf=anime] .shelf-heading.ls-has-query .ls-deal{display:none!important}
 }
+.pv-rail{display:flex;align-items:center;gap:8px;max-width:100%;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-padding-inline:4px;padding:0 1px 9px;min-width:0}
+.pv-rail button{display:inline-flex;align-items:center;gap:7px;flex:none;white-space:nowrap;font:640 12px/1.25 Inter,system-ui,sans-serif;border-radius:25px;min-height:39px;border:1px solid var(--border-hi);padding:7px 14px;background:var(--surface);color:var(--text);cursor:pointer}
+.pv-rail button[aria-pressed=true]{color:var(--bg,#0c1017);background:var(--text);border-color:var(--text)}
+.pv-rail button span{font-weight:550;opacity:.75;font-variant-numeric:tabular-nums}
+.pv-rail button:focus-visible{outline:3px solid #47deb5;outline-offset:-3px}
+@media(pointer:coarse){.pv-rail button{min-height:44px}}
 `;
 const merchant=`const photoMerchant=(function individualMerchant(roster,resolve){
  const markets={MXN:['MX',100,75867],USD:['US',100,4099],EUR:['ES',100,3599],CLP:['CL',1,36489],PEN:['PE',100,14289]};
@@ -319,7 +325,90 @@ const merchant=`const photoMerchant=(function individualMerchant(roster,resolve)
  const unpack=line=>line?.kind==='offer'&&retail.has(line.id)&&[2,3].includes(line.colors?.length)&&
   line.colors.every(x=>x==='')&&Number.isSafeInteger(line.n)&&line.n>0&&line.n<=9?line.colors.length*line.n:0;
  return {pick,price,build,compactKey,adjust,net,markets,best,contents,retail,unpack};
-})({"infinity":{"family":"veil","styles":[{"id":"new-ref-02~grey","code":"new-ref-02~grey","label":["Infinity Sorcerer · Grey pants","Hechicero Infinito · Pantalón gris"]},{"id":"new-ref-02~black","code":"new-ref-02~black","label":["Infinity Sorcerer · Black uniform","Hechicero Infinito · Uniforme negro"]},{"id":"new-ref-02~black1","code":"new-ref-02~black1","label":["Infinity Sorcerer · Black alt","Hechicero Infinito · Negro alternativo"]},{"id":"new-ref-02~split","code":"new-ref-02~split","label":["Infinity Sorcerer · Split edition","Hechicero Infinito · Edición dividida"]},{"id":"new-ref-01~","code":"new-ref-01","label":["Infinity Sorcerer · 14 cm","Hechicero Infinito · 14 cm"]}]},"solar":{"family":"sun","styles":[{"id":"new-ref-03~","code":"new-ref-03","label":["Solar Striker · Martial edition","Guerrero Solar · Edición de combate"]}]},"captain":{"family":"tide","styles":[{"id":0,"code":"M13-LG-CAPTAIN-01","label":["Straw Captain","Capitán de Paja"]}]},"spiral":{"family":"storm","styles":[{"id":0,"code":"M13-LG-SPIRAL-01","label":["Spiral Runner · Spiral effect","Corredor Espiral · Efecto espiral"]},{"id":1,"code":"M13-LG-SPIRAL-02","label":["Spiral Runner · Standard","Corredor Espiral · Estándar"]}]},"apex":{"family":"sky","styles":[{"id":"new-ref-04~","code":"new-ref-04","label":["Apex Vanguard · Cape edition","Vanguardia Apex · Edición con capa"]}]},"three-blades":{"family":"tide","styles":[{"id":0,"code":"M13-LG-THREE-BLADES-01","label":["Three Blades · Standard","Tres Espadas · Estándar"]},{"id":1,"code":"M13-LG-THREE-BLADES-02","label":["Three Blades · Violet effect","Tres Espadas · Efecto violeta"]}]},"king":{"family":"veil","styles":[{"id":0,"code":"M13-LG-KING-01","label":["Cursed King · Four arms","Rey Maldito · Cuatro brazos"]},{"id":1,"code":"M13-LG-KING-02","label":["Cursed King · Flame effect","Rey Maldito · Efecto de fuego"]}]},"summoner":{"family":"veil","styles":[{"id":"new-ref-02~dark","code":"new-ref-02~dark","label":["Shadow Summoner · Dark uniform","Invocador Sombra · Uniforme oscuro"]}]},"sun-blade":{"family":"ember","styles":[{"id":0,"code":"M13-LG-SUN-BLADE-01","label":["Sun Blade · Standard","Filo Solar · Estándar"]},{"id":1,"code":"M13-LG-SUN-BLADE-02","label":["Sun Blade · Flame ring","Filo Solar · Aro de fuego"]}]},"hunter":{"family":"night","styles":[{"id":0,"code":"M13-LG-HUNTER-01","label":["Shadow Hunter","Cazador de Sombras"]}]},"rival":{"family":"storm","styles":[{"id":0,"code":"M13-LG-RIVAL-01","label":["Storm Rival","Rival del Trueno"]}]},"commander":{"family":"sky","styles":[{"id":0,"code":"M13-LG-COMMANDER-01","label":["Sky Commander","Comandante del Cielo"]}]},"silent":{"family":"veil","styles":[{"id":0,"code":"M13-LG-SILENT-01","label":["Silent Hunter","Cazador Silencioso"]}]},"burst":{"family":"sun","styles":[{"id":0,"code":"M13-LG-SOLAR-BURST-01","label":["Solar Burst","Estallido Solar"]}]},"navigator":{"family":"tide","styles":[{"id":0,"code":"M13-LG-NAVIGATOR-01","label":["Navigator","Navegante"]}]},"guardian":{"family":"veil","styles":[{"id":0,"code":"M13-LG-GUARDIAN-01","label":["Wheel Guardian · 20 cm","Guardián del Aro · 20 cm"]},{"id":1,"code":"M13-LG-GUARDIAN-02","label":["Wheel Guardian · 13 cm","Guardián del Aro · 13 cm"]}]},"flame":{"family":"tide","styles":[{"id":0,"code":"M13-LG-FLAME-01","label":["Flame Captain · Hat & flames","Capitán de Fuego · Sombrero y llamas"]},{"id":1,"code":"M13-LG-FLAME-02","label":["Flame Captain · Without hat","Capitán de Fuego · Sin sombrero"]}]},"frost":{"family":"ember","styles":[{"id":0,"code":"M13-LG-FROST-01","label":["Frost Rival","Rival de Hielo"]}]},"hammer":{"family":"veil","styles":[{"id":0,"code":"M13-LG-HAMMER-01","label":["Hammer Striker","Martillo Relámpago"]}]},"psychic":{"family":"dusk","styles":[{"id":0,"code":"M13-LG-PSYCHIC-01","label":["Mind Weaver","Tejedora Mental"]}]},"conqueror":{"family":"sky","styles":[{"id":0,"code":"M13-LG-CONQUEROR-01","label":["Iron Conqueror","Conquistador de Hierro"]}]},"night":{"family":"dusk","styles":[{"id":0,"code":"M13-LG-NIGHT-01","label":["Night Chaser","Cazador Nocturno"]}]},"monarch":{"family":"night","styles":[{"id":0,"code":"M13-LG-MONARCH-01","label":["Shadow Hunter · Eclipse","Cazador de Sombras · Eclipse"]}]},"vessel":{"family":"veil","styles":[{"id":0,"code":"M13-LG-VESSEL-01","label":["Vessel","Receptáculo"]}]}},function parsePosition(code,mode){
+})({
+"infinity":{"family":"veil","styles":[{"id":"new-ref-02~grey","code":"new-ref-02~grey","label":["Infinity Sorcerer · Grey pants","Hechicero Infinito · Pantalón gris"]},{"id":"new-ref-02~black","code":"new-ref-02~black","label":["Infinity Sorcerer · Black uniform","Hechicero Infinito · Uniforme negro"]},{"id":"new-ref-02~black1","code":"new-ref-02~black1","label":["Infinity Sorcerer · Black alt","Hechicero Infinito · Negro alternativo"]},{"id":"new-ref-02~split","code":"new-ref-02~split","label":["Infinity Sorcerer · Split edition","Hechicero Infinito · Edición dividida"]},{"id":"new-ref-01~","code":"new-ref-01","label":["Infinity Sorcerer · 14 cm","Hechicero Infinito · 14 cm"]}]},
+"solar":{"family":"sun","styles":[{"id":"new-ref-03~","code":"new-ref-03","label":["Solar Striker · Martial edition","Guerrero Solar · Edición de combate"]}]},
+"captain":{"family":"tide","styles":[{"id":0,"code":"M13-LG-CAPTAIN-01","label":["Straw Captain","Capitán de Paja"]}]},
+"spiral":{"family":"storm","styles":[{"id":0,"code":"M13-LG-SPIRAL-01","label":["Spiral Runner · Spiral effect","Corredor Espiral · Efecto espiral"]},{"id":1,"code":"M13-LG-SPIRAL-02","label":["Spiral Runner · Standard","Corredor Espiral · Estándar"]}]},
+"apex":{"family":"sky","styles":[{"id":"new-ref-04~","code":"new-ref-04","label":["Apex Vanguard · Cape edition","Vanguardia Apex · Edición con capa"]}]},
+"three-blades":{"family":"tide","styles":[{"id":0,"code":"M13-LG-THREE-BLADES-01","label":["Three Blades · Standard","Tres Espadas · Estándar"]},{"id":1,"code":"M13-LG-THREE-BLADES-02","label":["Three Blades · Violet effect","Tres Espadas · Efecto violeta"]}]},
+"king":{"family":"veil","styles":[{"id":0,"code":"M13-LG-KING-01","label":["Cursed King · Four arms","Rey Maldito · Cuatro brazos"]},{"id":1,"code":"M13-LG-KING-02","label":["Cursed King · Flame effect","Rey Maldito · Efecto de fuego"]}]},
+"summoner":{"family":"veil","styles":[{"id":"new-ref-02~dark","code":"new-ref-02~dark","label":["Shadow Summoner · Dark uniform","Invocador Sombra · Uniforme oscuro"]}]},
+"sun-blade":{"family":"ember","styles":[{"id":0,"code":"M13-LG-SUN-BLADE-01","label":["Sun Blade · Standard","Filo Solar · Estándar"]},{"id":1,"code":"M13-LG-SUN-BLADE-02","label":["Sun Blade · Flame ring","Filo Solar · Aro de fuego"]}]},
+"hunter":{"family":"night","styles":[{"id":0,"code":"M13-LG-HUNTER-01","label":["Shadow Hunter","Cazador de Sombras"]}]},
+"rival":{"family":"storm","styles":[{"id":0,"code":"M13-LG-RIVAL-01","label":["Storm Rival","Rival del Trueno"]}]},
+"commander":{"family":"sky","styles":[{"id":0,"code":"M13-LG-COMMANDER-01","label":["Sky Commander","Comandante del Cielo"]}]},
+"silent":{"family":"veil","styles":[{"id":0,"code":"M13-LG-SILENT-01","label":["Silent Hunter","Cazador Silencioso"]}]},
+"navigator":{"family":"tide","styles":[{"id":0,"code":"M13-LG-NAVIGATOR-01","label":["Navigator","Navegante"]}]},
+"guardian":{"family":"veil","styles":[{"id":0,"code":"M13-LG-GUARDIAN-01","label":["Wheel Guardian · 20 cm","Guardián del Aro · 20 cm"]},{"id":1,"code":"M13-LG-GUARDIAN-02","label":["Wheel Guardian · 13 cm","Guardián del Aro · 13 cm"]}]},
+"flame":{"family":"tide","styles":[{"id":0,"code":"M13-LG-FLAME-01","label":["Flame Captain · Hat & flames","Capitán de Fuego · Sombrero y llamas"]},{"id":1,"code":"M13-LG-FLAME-02","label":["Flame Captain · Without hat","Capitán de Fuego · Sin sombrero"]}]},
+"frost":{"family":"ember","styles":[{"id":0,"code":"M13-LG-FROST-01","label":["Frost Rival","Rival de Hielo"]}]},
+"hammer":{"family":"veil","styles":[{"id":0,"code":"M13-LG-HAMMER-01","label":["Hammer Striker","Martillo Relámpago"]}]},
+"psychic":{"family":"dusk","styles":[{"id":0,"code":"M13-LG-PSYCHIC-01","label":["Mind Weaver","Tejedora Mental"]}]},
+"conqueror":{"family":"sky","styles":[{"id":0,"code":"M13-LG-CONQUEROR-01","label":["Iron Conqueror","Conquistador de Hierro"]}]},
+"night":{"family":"dusk","styles":[{"id":0,"code":"M13-LG-NIGHT-01","label":["Night Chaser","Cazador Nocturno"]}]},
+"monarch":{"family":"night","styles":[{"id":0,"code":"M13-LG-MONARCH-01","label":["Shadow Hunter · Eclipse","Cazador de Sombras · Eclipse"]}]},
+"vessel":{"family":"veil","styles":[{"id":0,"code":"M13-LG-VESSEL-01","label":["Vessel","Receptáculo"]}]},
+"solar-burst":{"family":"sun","styles":[{"id":0,"code":"M13-LG-SOLAR-BURST-01","label":["Solar Burst","Estallido Solar"]}]},
+"storm-fire":{"family":"storm","styles":[{"code":"M13-LG-STORM-FIRE-01","id":0,"label":["Storm Rival · Inferno","Rival Tormenta · Inferno"]}]},
+"after-class":{"family":"dusk","styles":[{"code":"M13-LG-AFTER-CLASS-01","id":0,"label":["Night Chaser · After Class","Cazador Nocturno · Colegial"]}]},
+"white-king":{"family":"veil","styles":[{"code":"M13-LG-WHITE-KING-01","id":0,"label":["Ivory King","Rey de Marfil"]}]},
+"ash-king":{"family":"veil","styles":[{"code":"M13-LG-ASH-KING-01","id":0,"label":["Ash King","Rey Ceniza"]}]},
+"ink-king":{"family":"veil","styles":[{"code":"M13-LG-INK-KING-01","id":0,"label":["Ink King","Rey de Tinta"]}]},
+"sky-regent":{"family":"sky","styles":[{"code":"M13-LG-SKY-REGENT-01","id":0,"label":["Sky Regent","Regente Celeste"]}]},
+"solstice":{"family":"sky","styles":[{"code":"M13-LG-SOLSTICE-01","id":0,"label":["Solstice","Solsticio"]}]},
+"blue-eclipse":{"family":"sky","styles":[{"code":"M13-LG-BLUE-ECLIPSE-01","id":0,"label":["Blue Eclipse","Eclipse Azul"]}]},
+"wild-gauntlet":{"family":"sky","styles":[{"code":"M13-LG-WILD-GAUNTLET-01","id":0,"label":["Wild Gauntlet","Guantelete Salvaje"]}]},
+"daybreak":{"family":"sky","styles":[{"code":"M13-LG-DAYBREAK-01","id":0,"label":["Daybreak","Alba"]}]},
+"onyx-sun":{"family":"sky","styles":[{"code":"M13-LG-ONYX-SUN-01","id":0,"label":["Onyx Sun","Sol de Ónix"]}]},
+"scarlet-watch":{"family":"sky","styles":[{"code":"M13-LG-SCARLET-WATCH-01","id":0,"label":["Scarlet Watch","Guardia Escarlata"]}]},
+"sun-mask":{"family":"sky","styles":[{"code":"M13-LG-SUN-MASK-01","id":0,"label":["Sun Mask","Máscara Solar"]}]},
+"red-sight":{"family":"sky","styles":[{"code":"M13-LG-RED-SIGHT-01","id":0,"label":["Crimson Sight","Mirada Carmesí"]}]},
+"night-orbit":{"family":"sky","styles":[{"code":"M13-LG-NIGHT-ORBIT-01","id":0,"label":["Night Orbit","Órbita Nocturna"]}]},
+"razor-crest":{"family":"sky","styles":[{"code":"M13-LG-RAZOR-CREST-01","id":0,"label":["Razor Crest","Cresta Azul"]}]},
+"rush":{"family":"sky","styles":[{"code":"M13-LG-RUSH-01","id":0,"label":["Rush","Impulso"]}]},
+"ivory-shade":{"family":"sky","styles":[{"code":"M13-LG-IVORY-SHADE-01","id":0,"label":["Ivory Shade","Sombra Marfil"]}]},
+"hooded-blue":{"family":"sky","styles":[{"code":"M13-LG-HOODED-BLUE-01","id":0,"label":["Blue Hood","Capucha Azul"]}]},
+"classic-flight":{"family":"sky","styles":[{"code":"M13-LG-CLASSIC-FLIGHT-01","id":0,"label":["First Flight","Primer Vuelo"]}]},
+"polar-star":{"family":"sky","styles":[{"code":"M13-LG-POLAR-STAR-01","id":0,"label":["Polar Star","Estrella Polar"]}]},
+"iron-sentinel":{"family":"sky","styles":[{"code":"M13-LG-IRON-SENTINEL-01","id":0,"label":["Iron Sentinel","Centinela de Hierro"]}]},
+"silver-cadet":{"family":"sky","styles":[{"code":"M13-LG-SILVER-CADET-01","id":0,"label":["Silver Cadet","Cadete Plata"]}]},
+"high-marshal":{"family":"sky","styles":[{"code":"M13-LG-HIGH-MARSHAL-01","id":0,"label":["High Marshal","Gran Mariscal"]}]},
+"ghost-flight":{"family":"sky","styles":[{"code":"M13-LG-GHOST-FLIGHT-01","id":0,"label":["Ghost Flight","Vuelo Fantasma"]}]},
+"resistance":{"family":"sky","styles":[{"code":"M13-LG-RESISTANCE-01","id":0,"label":["White Comet","Cometa Blanco"]}]},
+"midnight-flight":{"family":"sky","styles":[{"code":"M13-LG-MIDNIGHT-FLIGHT-01","id":0,"label":["Midnight Flight","Vuelo de Medianoche"]}]},
+"star-force":{"family":"sky","styles":[{"code":"M13-LG-STAR-FORCE-01","id":0,"label":["Star Guard","Guardia Estelar"]}]},
+"solar-armor":{"family":"sky","styles":[{"code":"M13-LG-SOLAR-ARMOR-01","id":0,"label":["Solar Armor","Armadura Solar"]}]},
+"neon-watch":{"family":"sky","styles":[{"code":"M13-LG-NEON-WATCH-01","id":0,"label":["Neon Watch","Guardia Neón"]}]},
+"crimson-speed":{"family":"sky","styles":[{"code":"M13-LG-CRIMSON-SPEED-01","id":0,"label":["Crimson Dash","Rayo Carmesí"]}]},
+"jade-spear":{"family":"veil","styles":[{"code":"M13-LG-JADE-SPEAR-01","id":0,"label":["Jade Blade","Filo Jade"]}]},
+"ratio":{"family":"veil","styles":[{"code":"M13-LG-RATIO-01","id":0,"label":["Ratio Fighter","Guerrero de Proporción"]}]},
+"volcanic":{"family":"veil","styles":[{"code":"M13-LG-VOLCANIC-01","id":0,"label":["Volcanic","Volcánico"]}]},
+"cursed-bond":{"family":"veil","styles":[{"code":"M13-LG-CURSED-BOND-01","id":0,"label":["Cursed Bond","Vínculo Maldito"]}]},
+"blue-phantom":{"family":"sky","styles":[{"code":"M13-LG-BLUE-PHANTOM-01","id":0,"label":["Blue Phantom","Fantasma Azul"]}]},
+"twin-cannon":{"family":"sky","styles":[{"code":"M13-LG-TWIN-CANNON-01","id":0,"label":["Cobalt Gunner","Artillero Cobalto"]}]},
+"pink-light":{"family":"sky","styles":[{"code":"M13-LG-PINK-LIGHT-01","id":0,"label":["Rose Pulse","Pulso Rosa"]}]},
+"wild-crown":{"family":"sky","styles":[{"code":"M13-LG-WILD-CROWN-01","id":0,"label":["Feral Crown","Corona Salvaje"]}]},
+"azure-titan":{"family":"sky","styles":[{"code":"M13-LG-AZURE-TITAN-01","id":0,"label":["Azure Titan","Titán Azur"]}]},
+"polar-guard":{"family":"sky","styles":[{"code":"M13-LG-POLAR-GUARD-01","id":0,"label":["Polar Guard","Guardia Polar"]}]},
+"ember-core":{"family":"sky","styles":[{"code":"M13-LG-EMBER-CORE-01","id":0,"label":["Ember Core","Núcleo Ámbar"]}]},
+"single-eye":{"family":"sky","styles":[{"code":"M13-LG-SINGLE-EYE-01","id":0,"label":["Cyclops Axe","Hacha Cíclope"]}]},
+"copper-sentry":{"family":"sky","styles":[{"code":"M13-LG-COPPER-SENTRY-01","id":0,"label":["Copper Sentry","Centinela de Cobre"]}]},
+"ivory-veteran":{"family":"sky","styles":[{"code":"M13-LG-IVORY-VETERAN-01","id":0,"label":["Ivory Veteran","Veterano Marfil"]}]},
+"frost-steel":{"family":"sky","styles":[{"code":"M13-LG-FROST-STEEL-01","id":0,"label":["Frost Steel","Acero Glacial"]}]},
+"golden-sight":{"family":"sky","styles":[{"code":"M13-LG-GOLDEN-SIGHT-01","id":0,"label":["Golden Sight","Mirada Dorada"]}]},
+"azure-sight":{"family":"sky","styles":[{"code":"M13-LG-AZURE-SIGHT-01","id":0,"label":["Azure Sight","Mirada Azul"]}]},
+"polar-strike":{"family":"sky","styles":[{"code":"M13-LG-POLAR-STRIKE-01","id":0,"label":["Polar Strike","Golpe Polar"]}]},
+"green-reactor":{"family":"sky","styles":[{"code":"M13-LG-GREEN-REACTOR-01","id":0,"label":["Green Reactor","Reactor Verde"]}]},
+"golden-flight":{"family":"sky","styles":[{"code":"M13-LG-GOLDEN-FLIGHT-01","id":0,"label":["Golden Flight","Vuelo Dorado"]}]},
+"tidal-runner":{"family":"sky","styles":[{"code":"M13-LG-TIDAL-RUNNER-01","id":0,"label":["Tidal Runner","Corredor Turquesa"]}]},
+"bronze-regent":{"family":"sky","styles":[{"code":"M13-LG-BRONZE-REGENT-01","id":0,"label":["Bronze Regent","Regente de Bronce"]}]},
+"snow-fang":{"family":"veil","styles":[{"code":"M13-LG-SNOW-FANG-01","id":0,"label":["Snow Fang","Colmillo de Nieve"]}]},
+"shadow-fang":{"family":"veil","styles":[{"code":"M13-LG-SHADOW-FANG-01","id":0,"label":["Shadow Fang","Colmillo de Sombra"]}]},
+"midnight-mic":{"family":"arcade","styles":[{"code":"M13-LG-MIDNIGHT-MIC-01","id":0,"label":["Midnight Mic","Oso de Medianoche"]}]},
+"cupcake":{"family":"arcade","styles":[{"code":"M13-LG-CUPCAKE-01","id":0,"label":["Cupcake Chime","Campana Dulce"]}]},
+"night-watch":{"family":"arcade","styles":[{"code":"M13-LG-NIGHT-WATCH-01","id":0,"label":["Night Watch","Vigía Nocturno"]}]}
+},(function position(key,mode){const v=(function parsePosition(code,mode){
  const original={'new-ref-02~grey':'infinity-1','new-ref-02~black':'infinity-2','new-ref-02~black1':'infinity-3',
   'new-ref-02~split':'infinity-4','new-ref-01':'infinity-5','new-ref-02~dark':'summoner-1','new-ref-03':'solar-1','new-ref-04':'apex-1'};
  if(typeof code!=='string'||!['A','B','C','D'].includes(mode))return;
@@ -328,7 +417,7 @@ const merchant=`const photoMerchant=(function individualMerchant(roster,resolve)
  if(!key)return;
  const stem=key==='pocket-1'?'M13P1M':'M13P1';
  return {handle:'m13-p1-'+key,sku:stem+mode+'-'+key.toUpperCase()};
-});`;
+})(key,mode); if(!v)return;return ["M13-LG-STORM-FIRE-01","M13-LG-AFTER-CLASS-01","M13-LG-WHITE-KING-01","M13-LG-ASH-KING-01","M13-LG-INK-KING-01","M13-LG-SKY-REGENT-01","M13-LG-SOLSTICE-01","M13-LG-BLUE-ECLIPSE-01","M13-LG-WILD-GAUNTLET-01","M13-LG-DAYBREAK-01","M13-LG-ONYX-SUN-01","M13-LG-SCARLET-WATCH-01","M13-LG-SUN-MASK-01","M13-LG-RED-SIGHT-01","M13-LG-NIGHT-ORBIT-01","M13-LG-RAZOR-CREST-01","M13-LG-RUSH-01","M13-LG-IVORY-SHADE-01","M13-LG-HOODED-BLUE-01","M13-LG-CLASSIC-FLIGHT-01","M13-LG-POLAR-STAR-01","M13-LG-IRON-SENTINEL-01","M13-LG-SILVER-CADET-01","M13-LG-HIGH-MARSHAL-01","M13-LG-GHOST-FLIGHT-01","M13-LG-RESISTANCE-01","M13-LG-MIDNIGHT-FLIGHT-01","M13-LG-STAR-FORCE-01","M13-LG-SOLAR-ARMOR-01","M13-LG-NEON-WATCH-01","M13-LG-CRIMSON-SPEED-01","M13-LG-JADE-SPEAR-01","M13-LG-RATIO-01","M13-LG-VOLCANIC-01","M13-LG-CURSED-BOND-01","M13-LG-BLUE-PHANTOM-01","M13-LG-TWIN-CANNON-01","M13-LG-PINK-LIGHT-01","M13-LG-WILD-CROWN-01","M13-LG-AZURE-TITAN-01","M13-LG-POLAR-GUARD-01","M13-LG-EMBER-CORE-01","M13-LG-SINGLE-EYE-01","M13-LG-COPPER-SENTRY-01","M13-LG-IVORY-VETERAN-01","M13-LG-FROST-STEEL-01","M13-LG-GOLDEN-SIGHT-01","M13-LG-AZURE-SIGHT-01","M13-LG-POLAR-STRIKE-01","M13-LG-GREEN-REACTOR-01","M13-LG-GOLDEN-FLIGHT-01","M13-LG-TIDAL-RUNNER-01","M13-LG-BRONZE-REGENT-01","M13-LG-SNOW-FANG-01","M13-LG-SHADOW-FANG-01","M13-LG-MIDNIGHT-MIC-01","M13-LG-CUPCAKE-01","M13-LG-NIGHT-WATCH-01"].includes(key)?{handle:v.handle.replace("m13-p1-","m13-p2-"),sku:v.sku.replace("M13P1","M13P2")}:v;}));`;
 const shelf=`const legendShelf=(function bindHosted(api,create,rows,choose,actionFor,fold,match,calc){
   const {byId,dialog,panel}=api;
   const kind=(id,code)=>({
@@ -406,7 +495,7 @@ const shelf=`const legendShelf=(function bindHosted(api,create,rows,choose,actio
     lab:ui.lab,remember:ui.remember,
     restore(id){
       if(!id?.startsWith("new-legend-"))return false;
-      const key=id.slice(11);
+      const key=id==="new-legend-burst"?"solar-burst":id.slice(11);
       return !!ui.get(key)?.concept&&ui.view(key);
     },
     related(p,code,root){
@@ -451,7 +540,9 @@ function netOffer(list,quote,dec,planner,forBag=false){
 function validateBags(raw,rows,possible){
   if(!Array.isArray(raw))return [];
   const out=[];
-  for(const a of raw.slice(0,40)){
+  for(const saved of raw.slice(0,40)){
+    // Preserve the original Solar Burst entry in bags saved before the expanded collection.
+    const a=Array.isArray(saved)?saved.map(p=>p?.k==="burst"?{...p,k:"solar-burst"}:p):null;
     if(!Array.isArray(a)||!a.length||a.length>3||!a[0]?.k||!rows.has(a[0].k))continue;
     const family=rows.get(a[0].k).group;
     if(new Set(a.map(x=>x?.k)).size!==a.length||a.some(x=>!x||!rows.has(x.k)||family!==rows.get(x.k).group||!possible(rows.get(x.k),x.s)))continue;
@@ -620,13 +711,92 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
   const design=()=>"";
   const limited=()=>"";
   const pending=()=>t("Photo pending","Foto pendiente","Foto pendente");
-  const unitLabel=()=>"";
+  const unitLabel=()=>t("Per figure","Por figura","Por figura");
   const ready=r=>r&&!!(r.concept||available(r));
   const list=()=>catalog.filter(ready);
   const amount=n=>format(n/(10**decimals()));
   const asPrice=r=>{const v=quote(r);return v&&v.finalPrice>0?format(v.finalPrice):""};
-  const localPics={"captain": [["m13p1-07-captain-1.jpg?v=1798784320&width=800"]], "spiral": [["m13p1-08-spiral-1.jpg?v=1798784320&width=800"], ["m13p1-09-spiral-2.jpg?v=1798784320&width=800"]], "three-blades": [["m13p1-11-three-blades-1.jpg?v=1798784320&width=800"], ["m13p1-12-three-blades-2.jpg?v=1798784321&width=800"]], "king": [["m13p1-13-king-1.jpg?v=1798784320&width=800"], ["m13p1-14-king-2.jpg?v=1798784320&width=800"]], "sun-blade": [["m13p1-16-sun-blade-1.jpg?v=1798784320&width=800"], ["m13p1-17-sun-blade-2.jpg?v=1798784321&width=800"]], "hunter": [["m13p1-18-hunter-1.jpg?v=1798784320&width=800"]], "rival": [["m13p1-19-rival-1.jpg?v=1798784320&width=800"]], "commander": [["m13p1-20-commander-1.jpg?v=1798784320&width=800"]], "silent": [["m13p1-21-silent-1.jpg?v=1798784320&width=800"]], "burst": [["m13p1-22-burst-1.jpg?v=1798784320&width=800"]], "navigator": [["m13p1-23-navigator-1.jpg?v=1798784320&width=800"]], "guardian": [["m13p1-24-guardian-1.jpg?v=1798784321&width=800"], ["m13p1-25-guardian-2.jpg?v=1798784321&width=800"]], "flame": [["m13p1-26-flame-1.jpg?v=1798784320&width=800"], ["m13p1-27-flame-2.jpg?v=1798784320&width=800"]], "frost": [["m13p1-28-frost-1.jpg?v=1798784320&width=800"]], "hammer": [["m13p1-29-hammer-1.jpg?v=1798784320&width=800"]], "psychic": [["m13p1-30-psychic-1.jpg?v=1798784320&width=800"]], "conqueror": [["m13p1-31-conqueror-1.jpg?v=1798784321&width=800"]], "night": [["m13p1-32-night-1.jpg?v=1798784320&width=800"]], "monarch": [["m13p1-33-monarch-1.jpg?v=1798784320&width=800"]], "vessel": [["m13p1-34-vessel-1.jpg?v=1798784320&width=800"]]};function localName(r,i){
- const sets={spiral:[['Spiral effect','Efecto espiral'],['Standard','Estándar']],king:[['Four arms','Cuatro brazos'],['Flame effect','Efecto de fuego']],guardian:[['20 cm','20 cm'],['13 cm','13 cm']],'three-blades':[['Standard','Estándar'],['Violet effect','Efecto violeta']],flame:[['Hat & flames','Sombrero y llamas'],['Without hat','Sin sombrero']],'sun-blade':[['Standard','Estándar'],['Flame ring','Aro de fuego']],burst:[['Black and gold · Blue blast','Negro y dorado · Descarga azul']]};
+  const localPics={
+"captain":[["m13p1-07-captain-1.jpg?v=1798784320&width=800"]],
+"spiral":[["m13p1-08-spiral-1.jpg?v=1798784320&width=800"],["m13p1-09-spiral-2.jpg?v=1798784320&width=800"]],
+"three-blades":[["m13p1-11-three-blades-1.jpg?v=1798784320&width=800"],["m13p1-12-three-blades-2.jpg?v=1798784321&width=800"]],
+"king":[["m13p1-13-king-1.jpg?v=1798784320&width=800"],["m13p1-14-king-2.jpg?v=1798784320&width=800"]],
+"sun-blade":[["m13p1-16-sun-blade-1.jpg?v=1798784320&width=800"],["m13p1-17-sun-blade-2.jpg?v=1798784321&width=800"]],
+"hunter":[["m13p1-18-hunter-1.jpg?v=1798784320&width=800"]],
+"rival":[["m13p1-19-rival-1.jpg?v=1798784320&width=800"]],
+"commander":[["m13p1-20-commander-1.jpg?v=1798784320&width=800"]],
+"silent":[["m13p1-21-silent-1.jpg?v=1798784320&width=800"]],
+"solar-burst":[["m13p1-22-burst-1.jpg?v=1798784320&width=800"]],
+"navigator":[["m13p1-23-navigator-1.jpg?v=1798784320&width=800"]],
+"guardian":[["m13p1-24-guardian-1.jpg?v=1798784321&width=800"],["m13p1-25-guardian-2.jpg?v=1798784321&width=800"]],
+"flame":[["m13p1-26-flame-1.jpg?v=1798784320&width=800"],["m13p1-27-flame-2.jpg?v=1798784320&width=800"]],
+"frost":[["m13p1-28-frost-1.jpg?v=1798784320&width=800"]],
+"hammer":[["m13p1-29-hammer-1.jpg?v=1798784320&width=800"]],
+"psychic":[["m13p1-30-psychic-1.jpg?v=1798784320&width=800"]],
+"conqueror":[["m13p1-31-conqueror-1.jpg?v=1798784321&width=800"]],
+"night":[["m13p1-32-night-1.jpg?v=1798784320&width=800"]],
+"monarch":[["m13p1-33-monarch-1.jpg?v=1798784320&width=800"]],
+"vessel":[["m13p1-34-vessel-1.jpg?v=1798784320&width=800"]],
+"storm-fire":[["m13p2-01-storm-fire-1.jpg?v=1798788428&width=800"]],
+"after-class":[["m13p2-02-after-class-1.jpg?v=1798788428&width=800"]],
+"white-king":[["m13p2-03-white-king-1.jpg?v=1798788428&width=800"]],
+"sky-regent":[["m13p2-06-sky-regent-1.jpg?v=1798788428&width=800"]],
+"midnight-mic":[["m13p2-56-midnight-mic-1.jpg?v=1798788428&width=800"]],
+"ash-king":[["m13p2-04-ash-king-1.jpg?v=1798788428&width=800"]],
+"solstice":[["m13p2-07-solstice-1.jpg?v=1798788428&width=800"]],
+"cupcake":[["m13p2-57-cupcake-1.jpg?v=1798788428&width=800"]],
+"ink-king":[["m13p2-05-ink-king-1.jpg?v=1798788428&width=800"]],
+"blue-eclipse":[["m13p2-08-blue-eclipse-1.jpg?v=1798788428&width=800"]],
+"night-watch":[["m13p2-58-night-watch-1.jpg?v=1798788428&width=800"]],
+"jade-spear":[["m13p2-32-jade-spear-1.jpg?v=1798788428&width=800"]],
+"wild-gauntlet":[["m13p2-09-wild-gauntlet-1.jpg?v=1798788427&width=800"]],
+"ratio":[["m13p2-33-ratio-1.jpg?v=1798788428&width=800"]],
+"daybreak":[["m13p2-10-daybreak-1.jpg?v=1798788427&width=800"]],
+"volcanic":[["m13p2-34-volcanic-1.jpg?v=1798788428&width=800"]],
+"onyx-sun":[["m13p2-11-onyx-sun-1.jpg?v=1798788428&width=800"]],
+"cursed-bond":[["m13p2-35-cursed-bond-1.jpg?v=1798788428&width=800"]],
+"scarlet-watch":[["m13p2-12-scarlet-watch-1.jpg?v=1798788427&width=800"]],
+"snow-fang":[["m13p2-54-snow-fang-1.jpg?v=1798788428&width=800"]],
+"sun-mask":[["m13p2-13-sun-mask-1.jpg?v=1798788428&width=800"]],
+"shadow-fang":[["m13p2-55-shadow-fang-1.jpg?v=1798788428&width=800"]],
+"red-sight":[["m13p2-14-red-sight-1.jpg?v=1798788428&width=800"]],
+"night-orbit":[["m13p2-15-night-orbit-1.jpg?v=1798788428&width=800"]],
+"razor-crest":[["m13p2-16-razor-crest-1.jpg?v=1798788428&width=800"]],
+"rush":[["m13p2-17-rush-1.jpg?v=1798788428&width=800"]],
+"ivory-shade":[["m13p2-18-ivory-shade-1.jpg?v=1798788427&width=800"]],
+"hooded-blue":[["m13p2-19-hooded-blue-1.jpg?v=1798788428&width=800"]],
+"classic-flight":[["m13p2-20-classic-flight-1.jpg?v=1798788427&width=800"]],
+"polar-star":[["m13p2-21-polar-star-1.jpg?v=1798788427&width=800"]],
+"iron-sentinel":[["m13p2-22-iron-sentinel-1.jpg?v=1798788427&width=800"]],
+"silver-cadet":[["m13p2-23-silver-cadet-1.jpg?v=1798788427&width=800"]],
+"high-marshal":[["m13p2-24-high-marshal-1.jpg?v=1798788427&width=800"]],
+"ghost-flight":[["m13p2-25-ghost-flight-1.jpg?v=1798788427&width=800"]],
+"resistance":[["m13p2-26-resistance-1.jpg?v=1798788427&width=800"]],
+"midnight-flight":[["m13p2-27-midnight-flight-1.jpg?v=1798788428&width=800"]],
+"star-force":[["m13p2-28-star-force-1.jpg?v=1798788428&width=800"]],
+"solar-armor":[["m13p2-29-solar-armor-1.jpg?v=1798788428&width=800"]],
+"neon-watch":[["m13p2-30-neon-watch-1.jpg?v=1798788428&width=800"]],
+"crimson-speed":[["m13p2-31-crimson-speed-1.jpg?v=1798788428&width=800"]],
+"blue-phantom":[["m13p2-36-blue-phantom-1.jpg?v=1798788428&width=800"]],
+"twin-cannon":[["m13p2-37-twin-cannon-1.jpg?v=1798788428&width=800"]],
+"pink-light":[["m13p2-38-pink-light-1.jpg?v=1798788428&width=800"]],
+"wild-crown":[["m13p2-39-wild-crown-1.jpg?v=1798788428&width=800"]],
+"azure-titan":[["m13p2-40-azure-titan-1.jpg?v=1798788428&width=800"]],
+"polar-guard":[["m13p2-41-polar-guard-1.jpg?v=1798788428&width=800"]],
+"ember-core":[["m13p2-42-ember-core-1.jpg?v=1798788428&width=800"]],
+"single-eye":[["m13p2-43-single-eye-1.jpg?v=1798788429&width=800"]],
+"copper-sentry":[["m13p2-44-copper-sentry-1.jpg?v=1798788428&width=800"]],
+"ivory-veteran":[["m13p2-45-ivory-veteran-1.jpg?v=1798788428&width=800"]],
+"frost-steel":[["m13p2-46-frost-steel-1.jpg?v=1798788428&width=800"]],
+"golden-sight":[["m13p2-47-golden-sight-1.jpg?v=1798788428&width=800"]],
+"azure-sight":[["m13p2-48-azure-sight-1.jpg?v=1798788428&width=800"]],
+"polar-strike":[["m13p2-49-polar-strike-1.jpg?v=1798788428&width=800"]],
+"green-reactor":[["m13p2-50-green-reactor-1.jpg?v=1798788428&width=800"]],
+"golden-flight":[["m13p2-51-golden-flight-1.jpg?v=1798788428&width=800"]],
+"tidal-runner":[["m13p2-52-tidal-runner-1.jpg?v=1798788428&width=800"]],
+"bronze-regent":[["m13p2-53-bronze-regent-1.jpg?v=1798788428&width=800"]]
+};function localName(r,i){
+ const sets={spiral:[['Spiral effect','Efecto espiral'],['Standard','Estándar']],king:[['Four arms','Cuatro brazos'],['Flame effect','Efecto de fuego']],guardian:[['20 cm','20 cm'],['13 cm','13 cm']],'three-blades':[['Standard','Estándar'],['Violet effect','Efecto violeta']],flame:[['Hat & flames','Sombrero y llamas'],['Without hat','Sin sombrero']],'sun-blade':[['Standard','Estándar'],['Flame ring','Aro de fuego']],'solar-burst':[['Black and gold · Blue blast','Negro y dorado · Descarga azul']]};
  const vals=sets[r.key]?.[i];return vals?t(vals[0],vals[1],vals[1]):t('Standard','Estándar','Padrão');
 } function optionsHTML(r){
  const options=localPics[r.key];
@@ -637,6 +807,7 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
  return sign(r)+buttons+credit;
 } function installLocal(root,r){
  const gallery=root.parentElement.querySelector('.ls-cover');if(!gallery)return;
+ const lead=gallery.querySelector('.ls-art img');if(lead){lead.loading='eager';lead.alt=names(r)}
  gallery.addEventListener('click',event=>{
   const b=event.target.closest('[data-local-view]');if(!b)return;
   const i=Number(b.dataset.localView), v=localPics[r.key][i];
@@ -665,7 +836,7 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
   const ref=off?'<s>'+format(v.regular)+'</s><b>−'+pctText(off,Math.round(v.regular*k),locale())+'</b>':'';
   return '<div class="ls-price"><strong>'+price+'</strong>'+ref+'<span>'+unitLabel()+'</span></div>';
 };
-  let query="";
+  let query="",family="";
   function compact(el,r){
  const desc=el.querySelector('button.card .desc'),tile=el.querySelector('.tile');
  if(!desc||!tile)return;
@@ -676,7 +847,7 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
  const open=el.querySelector('button.card'),photo=open.querySelector('.picture img');
  const spoken=before?t("Was","Antes","De")+" "+before+" · "+t("Now","Ahora","Por")+" "+price:price;
  open.setAttribute('aria-label',[name,spoken].filter(Boolean).join(" · "));
- if(photo){photo.loading='eager';photo.alt='';photo.setAttribute('decoding','async')}
+ if(photo){photo.loading=r.number<=4?'eager':'lazy';photo.alt='';photo.setAttribute('decoding','async')}
  const oldButton=tile.querySelector('button.cta');
  const options=r.key==='infinity'||localPics[r.key]?.length>1;
  const label=options?t("Choose style","Elegir estilo","Escolher estilo"):t("Add to bag","Agregar a la bolsa","Adicionar à sacola");
@@ -733,10 +904,34 @@ function candidate(r){
     field.after(summary);
     row.after(empty);
  input.value=query;
+    const pickSeries=(function studioFind(){
+ const readyRows=catalog.filter(ready);
+ const button=(group,label,n)=>'<button type="button" data-p2-group="'+group+'" aria-pressed="false">'+label+'<span>'+n+'</span></button>';
+ const chips=document.createElement('div');
+ chips.className='pv-rail';
+ chips.setAttribute('role','group');
+ chips.setAttribute('aria-label',t('Filter by series','Filtrar por serie','Filtrar por série'));
+ const groups=Array.from(new Set(readyRows.map(x=>x.group)));
+ chips.innerHTML=button('',t('All','Todas','Todas'),readyRows.length)+groups.map(g=>{
+   const items=readyRows.filter(x=>x.group===g);return button(g,items[0].series[locale()],items.length);
+ }).join('');
+ row.before(chips);
+ const pick=g=>{
+  for(const b of chips.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.p2Group===g&&!input.value));
+ };
+ pick(family);
+ chips.addEventListener('click',event=>{
+  const b=event.target.closest('button[data-p2-group]');if(!b)return;
+  family=b.dataset.p2Group;
+  input.value='';update();pick(family);
+  if(b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'});
+ });
+ return pick;
+})();
     function update(first=false){
       query=input.value;
-      const filtered=all.filter(({r})=>match(r,query,fold)).map(x=>x.el);
-      if(!query.trim())filtered.push(...other);
+      const filtered=all.filter(({r})=>(!family||r.group===family)&&match(r,query,fold)).map(x=>x.el);
+      if(!query.trim()&&!family)filtered.push(...other);
       cancel.hidden=!query;
       heading.classList.toggle("ls-has-query",!!query);
       empty.hidden=filtered.length>0;
@@ -745,7 +940,7 @@ function candidate(r){
       if(first)cards.splice(0,cards.length,...filtered);
       else{row.replaceChildren(...filtered);row.scrollLeft=0;measure()}
     }
-    function reset(){input.value="";update();input.focus({preventScroll:true})}
+    function reset(){input.value="";family="";pickSeries(family);update();input.focus({preventScroll:true})}
     cancel.onclick=empty.querySelector("button").onclick=reset;
     (function bindSubmittedSearch({input, cancel, row, empty, apply, reset, previous, after}) {
  const form=input.form;
@@ -806,7 +1001,7 @@ function candidate(r){
      if(after)try{after(input,row,empty,intentional)}catch{}
    }finally{applying=false}
  });
-})({input,cancel,row,empty,reset,previous:()=>query,apply(){update()}});
+})({input,cancel,row,empty,reset,previous:()=>query,apply(){family="";pickSeries(family);update()}});
     update(true);
     if(row.id==="shelf-anime"){
       const count=document.querySelector('#filters [data-filter="anime"][aria-pressed="true"]')&&document.querySelector("#heading h2 sup");
@@ -1007,80 +1202,92 @@ function candidate(r){
     root.addEventListener("local-style",draw);if(orderPack)new MutationObserver(draw).observe(orderPack,{attributes:true,attributeFilter:["hidden"]});
     draw();
   }
-  return {lab,shelf,view,remember:()=>rememberStyle?.(),related:(key,root)=>related(index.get(key),root),get:key=>index.get(key),clear:()=>{query=""}};
-}),(function legendRoster(){
-  const series={
-    veil:["Veil Breakers","Ruptura del velo","Ruptura do Véu","jjk jujutsu kaisen"],
-    tide:["Grand Tide","Gran Marea","Grande Maré","one piece"],
-    sun:["Solar Strikers","Guerreros solares","Guerreiros solares","dragon ball dbz super"],
-    sky:["Skybound","Alto vuelo","Nas alturas","invincible invencible invencivel"],
-    storm:["Spiral Force","Fuerza espiral","Força espiral","naruto shippuden"],
-    ember:["Ember Blades","Filos de brasa","Lâminas em brasa","demon slayer kimetsu no yaiba"],
-    dusk:["After Midnight","Tras la medianoche","Após a meia-noite","dandadan dan da dan"],
-    night:["Nightfall","Caída de la noche","Anoitecer","solo leveling"],
-    pocket:["Pocket Series","Serie de bolsillo","Série de bolso","mini"]
-  };
-  // Editorial order, not a sales ranking. Series membership is explicit and never guessed from a price or title.
-  const rows=[
-    ["infinity","veil",false,"Infinity Sorcerer","Hechicero Infinito","Feiticeiro Infinito","satoru gojo infinite honored blindfold vendas gafas oculos gray grey black espiral red"],
-    ["solar","sun",false,"Solar Striker","Guerrero Solar","Guerreiro Solar","goku son kakarot ssj super saiyan golden fighter martial"],
-    ["captain","tide",true,"Straw Captain","Capitán de Paja","Capitão de Palha","monkey d luffy straw hat pirata pirate",
-      "One foot on the rail, eyes on the next island.","Un pie en la borda y la vista en la siguiente isla.","Um pé na amurada e os olhos na próxima ilha."],
-    ["spiral","storm",true,"Spiral Runner","Corredor Espiral","Corredor Espiral","naruto uzumaki rasengan ninja",
-      "A sprint across the rooftops ends in a spiral of wind.","Una carrera por los tejados termina en un remolino de viento.","Uma corrida pelos telhados termina num redemoinho de vento."],
-    ["apex","sky",false,"Apex Vanguard","Vanguardia Apex","Vanguarda Apex","mark grayson indestructible caped hero capa"],
-    ["three-blades","tide",true,"Three Blades","Tres Espadas","Três Espadas","roronoa zoro zorro swordsman espadachin espadachim",
-      "Three blades, one clean arc above the deck.","Tres espadas dibujan un solo arco sobre la cubierta.","Três espadas traçam um único arco sobre o convés."],
-    ["king","veil",true,"Cursed King","Rey Maldito","Rei Amaldiçoado","ryomen sukuna king of curses",
-      "Four sharp points crown the rival who rules the ruins.","Cuatro puntas coronan al rival que domina las ruinas.","Quatro pontas coroam o rival que domina as ruínas."],
-    ["summoner","veil",false,"Shadow Summoner","Invocador Sombra","Invocador das Sombras","megumi fushiguro megumifushig dark uniform"],
-    ["sun-blade","ember",true,"Sun Blade","Filo Solar","Lâmina Solar","tanjiro kamado",
-      "A bright trail follows every sweep of the blade.","Cada tajo deja una estela de luz.","Cada golpe deixa um rastro de luz."],
-    ["hunter","night",true,"Shadow Hunter","Cazador de Sombras","Caçador de Sombras","sung jin woo jinwoo son gin wu",
-      "A pair of blades glints just before the lights go out.","Dos hojas brillan justo antes del apagón.","Duas lâminas brilham antes de as luzes se apagarem."],
-    ["rival","storm",true,"Storm Rival","Rival del Trueno","Rival do Trovão","sasuke uchiha chidori ninja",
-      "A flash of lightning answers the runner’s whirlwind.","Un relámpago responde al torbellino del corredor.","Um raio responde ao redemoinho do corredor."],
-    ["commander","sky",true,"Sky Commander","Comandante del Cielo","Comandante do Céu","omni man omniman nolan grayson",
-      "The commander dives from the clouds, cape streaming behind.","El comandante baja en picada, con la capa al viento.","O comandante mergulha das nuvens com a capa ao vento."],
-    ["silent","veil",true,"Silent Hunter","Cazador Silencioso","Caçador Silencioso","toji fushiguro sorcerer killer",
-      "The quietest hunter gets the first move.","El cazador más sigiloso da el primer paso.","O caçador mais silencioso faz o primeiro movimento."],
-    ["burst","sun",true,"Solar Burst","Estallido Solar","Explosão Solar","goku ultra instinct instinto superior silver ui Silver Instinct Instinto de Plata Instinto de Prata goku kamehameha blast dragon ball dbz",
-      "Black hair and an orange suit frame the blue energy blast.","Cabello negro, traje naranja y una descarga de energía azul.","Cabelo preto, traje laranja e uma rajada de energia azul."],
-    ["navigator","tide",true,"Navigator","Navegante","Navegante","nami navigator weather",
-      "She reads a storm before the first wave hits.","Lee la tormenta antes de que llegue la primera ola.","Ela lê a tempestade antes da primeira onda."],
-    ["guardian","veil",true,"Wheel Guardian","Guardián del Aro","Guardião do Aro","mahoraga divine general shikigami",
-      "With each turn of the wheel the guardian learns a new defense.","Con cada giro del aro aprende una nueva defensa.","A cada volta do aro o guardião aprende uma nova defesa."],
-    ["flame","tide",true,"Flame Captain","Capitán de Fuego","Capitão de Fogo","portgas d ace fire fist flame",
-      "A burst of fire cuts through the sea mist.","Una ráfaga de fuego atraviesa la bruma marina.","Uma rajada de fogo atravessa a névoa do mar."],
-    ["frost","ember",true,"Frost Rival","Rival de Hielo","Rival de Gelo","akaza",
-      "The challenger holds steady as sparks scatter across the ice.","El rival se planta firme mientras las chispas cruzan el hielo.","O rival se firma enquanto faíscas cruzam o gelo."],
-    ["hammer","veil",true,"Hammer Striker","Martillo Relámpago","Martelo Relâmpago","nobara kugisaki nobarakugi",
-      "One precise swing sends a tremor down the street.","Un golpe preciso hace temblar toda la calle.","Uma batida certeira faz a rua inteira tremer."],
-    ["psychic","dusk",true,"Mind Weaver","Tejedora Mental","Tecelã Mental","momo ayase ayasemomo psychic",
-      "An invisible thread pulls the whole scene into orbit.","Un hilo invisible pone la escena entera en órbita.","Um fio invisível coloca a cena inteira em órbita."],
-    ["conqueror","sky",true,"Iron Conqueror","Conquistador de Hierro","Conquistador de Ferro","conquest conqueror",
-      "The veteran meets his rival high above the city.","El veterano se enfrenta a su rival por encima de la ciudad.","O veterano encara o rival bem acima da cidade."],
-    ["night","dusk",true,"Night Chaser","Cazador Nocturno","Caçador Noturno","okarun ken takakura dantalian",
-      "Even the last train can’t outrun this midnight sprinter.","Ni el último tren alcanza a este velocista de medianoche.","Nem o último trem acompanha este corredor da meia-noite."],
-    ["monarch","night",true,"Shadow Hunter · Eclipse","Cazador de Sombras · Eclipse","Caçador de Sombras · Eclipse","sung jinwoo jin woo deluxe monarch",
-      "An alternate design for the hunter, under a violet eclipse.","Otro diseño del cazador bajo un eclipse violeta.","Outro visual do caçador sob um eclipse violeta."],
-    ["vessel","veil",true,"Vessel","Receptáculo","Receptáculo","yuji itadori sukuna mode vessel sorcerer",
-      "Two wills fight for control of a single strike.","Dos voluntades se disputan el control de un solo golpe.","Duas vontades disputam o controle de um só golpe."],
-    ["pocket","pocket",false,"Pocket Striker","Striker Compacto","Lutador de Bolso","compact mini"]
-  ];
-  // Keep phrases together: individual words such as "series" or "black" must not
-  // turn a request for another edition into a match for this one.
-  const figurePhrases={
-    infinity:["gojo sensei","gojo saturo","gojo saturo black","gojo ojos vendados"],
-    solar:["goku super sayayin","goku super saiyajin","goku ssj1","kakaroto"],
-    captain:["luffy sombero de paja","luffy sombrero de paja","luffy chapeu de palha"]
-  };
-  const seriesPhrases={sky:["invincible series"],pocket:["pocket figures"]};
-  return rows.map(([key,group,concept,en,es,pt,aliases,...story],i)=>({
-    key,group,concept,number:i+1,names:[en,es,pt],story,series:series[group].slice(0,3),
-    phrases:[...(figurePhrases[key]||[]),...(seriesPhrases[group]||[])],
-    aliases:aliases+" "+series[group][3]
-  }));
+  return {lab,shelf,view,remember:()=>rememberStyle?.(),related:(key,root)=>related(index.get(key),root),get:key=>index.get(key),clear:()=>{query="";family=""}};
+}),(function legendRoster(){return [
+{"key":"infinity","group":"veil","concept":false,"number":1,"names":["Infinity Sorcerer","Hechicero Infinito","Feiticeiro Infinito"],"story":[],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":["gojo sensei","gojo saturo","gojo saturo black","gojo ojos vendados"],"aliases":"satoru gojo infinite honored blindfold vendas gafas oculos gray grey black espiral red jjk jujutsu kaisen"},
+{"key":"solar","group":"sun","concept":false,"number":2,"names":["Solar Striker","Guerrero Solar","Guerreiro Solar"],"story":[],"series":["Solar Strikers","Guerreros solares","Guerreiros solares"],"phrases":["goku super sayayin","goku super saiyajin","goku ssj1","kakaroto"],"aliases":"goku son kakarot ssj super saiyan golden fighter martial dragon ball dbz super"},
+{"key":"captain","group":"tide","concept":true,"number":3,"names":["Straw Captain","Capitán de Paja","Capitão de Palha"],"story":["One foot on the rail, eyes on the next island.","Un pie en la borda y la vista en la siguiente isla.","Um pé na amurada e os olhos na próxima ilha."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":["luffy sombero de paja","luffy sombrero de paja","luffy chapeu de palha"],"aliases":"monkey d luffy straw hat pirata pirate one piece"},
+{"key":"spiral","group":"storm","concept":true,"number":4,"names":["Spiral Runner","Corredor Espiral","Corredor Espiral"],"story":["A sprint across the rooftops ends in a spiral of wind.","Una carrera por los tejados termina en un remolino de viento.","Uma corrida pelos telhados termina num redemoinho de vento."],"series":["Spiral Force","Fuerza espiral","Força espiral"],"phrases":[],"aliases":"naruto uzumaki rasengan ninja naruto shippuden"},
+{"key":"apex","group":"sky","concept":false,"number":5,"names":["Apex Vanguard","Vanguardia Apex","Vanguarda Apex"],"story":[],"series":["Skybound","Alto vuelo","Nas alturas"],"phrases":["invincible series"],"aliases":"mark grayson indestructible caped hero capa invincible invencible invencivel"},
+{"key":"three-blades","group":"tide","concept":true,"number":6,"names":["Three Blades","Tres Espadas","Três Espadas"],"story":["Three blades, one clean arc above the deck.","Tres espadas dibujan un solo arco sobre la cubierta.","Três espadas traçam um único arco sobre o convés."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":[],"aliases":"roronoa zoro zorro swordsman espadachin espadachim one piece"},
+{"key":"king","group":"veil","concept":true,"number":7,"names":["Cursed King","Rey Maldito","Rei Amaldiçoado"],"story":["Four sharp points crown the rival who rules the ruins.","Cuatro puntas coronan al rival que domina las ruinas.","Quatro pontas coroam o rival que domina as ruínas."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":[],"aliases":"ryomen sukuna king of curses jjk jujutsu kaisen"},
+{"key":"summoner","group":"veil","concept":false,"number":8,"names":["Shadow Summoner","Invocador Sombra","Invocador das Sombras"],"story":[],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":[],"aliases":"megumi fushiguro megumifushig dark uniform jjk jujutsu kaisen"},
+{"key":"sun-blade","group":"ember","concept":true,"number":9,"names":["Sun Blade","Filo Solar","Lâmina Solar"],"story":["A bright trail follows every sweep of the blade.","Cada tajo deja una estela de luz.","Cada golpe deixa um rastro de luz."],"series":["Ember Blades","Filos de brasa","Lâminas em brasa"],"phrases":[],"aliases":"tanjiro kamado demon slayer kimetsu no yaiba"},
+{"key":"hunter","group":"night","concept":true,"number":10,"names":["Shadow Hunter","Cazador de Sombras","Caçador de Sombras"],"story":["A pair of blades glints just before the lights go out.","Dos hojas brillan justo antes del apagón.","Duas lâminas brilham antes de as luzes se apagarem."],"series":["Nightfall","Caída de la noche","Anoitecer"],"phrases":[],"aliases":"sung jin woo jinwoo son gin wu solo leveling"},
+{"key":"rival","group":"storm","concept":true,"number":11,"names":["Storm Rival","Rival del Trueno","Rival do Trovão"],"story":["A flash of lightning answers the runner’s whirlwind.","Un relámpago responde al torbellino del corredor.","Um raio responde ao redemoinho do corredor."],"series":["Spiral Force","Fuerza espiral","Força espiral"],"phrases":[],"aliases":"sasuke uchiha chidori ninja naruto shippuden"},
+{"key":"commander","group":"sky","concept":true,"number":12,"names":["Sky Commander","Comandante del Cielo","Comandante do Céu"],"story":["The commander dives from the clouds, cape streaming behind.","El comandante baja en picada, con la capa al viento.","O comandante mergulha das nuvens com a capa ao vento."],"series":["Skybound","Alto vuelo","Nas alturas"],"phrases":["invincible series"],"aliases":"omni man omniman nolan grayson invincible invencible invencivel"},
+{"key":"silent","group":"veil","concept":true,"number":13,"names":["Silent Hunter","Cazador Silencioso","Caçador Silencioso"],"story":["The quietest hunter gets the first move.","El cazador más sigiloso da el primer paso.","O caçador mais silencioso faz o primeiro movimento."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":[],"aliases":"toji fushiguro sorcerer killer jjk jujutsu kaisen"},
+{"key":"solar-burst","group":"sun","concept":true,"names":["Solar Burst","Estallido Solar","Explosão Solar"],"story":["Black hair and an orange suit frame the blue energy blast.","Cabello negro, traje naranja y una descarga de energía azul.","Cabelo preto, traje laranja e uma rajada de energia azul."],"series":["Solar Strikers","Guerreros solares","Guerreiros solares"],"aliases":"goku kamehameha black hair blast dragon ball dbz","phrases":[],"number":14},
+{"key":"navigator","group":"tide","concept":true,"number":15,"names":["Navigator","Navegante","Navegante"],"story":["She reads a storm before the first wave hits.","Lee la tormenta antes de que llegue la primera ola.","Ela lê a tempestade antes da primeira onda."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":[],"aliases":"nami navigator weather one piece"},
+{"key":"guardian","group":"veil","concept":true,"number":16,"names":["Wheel Guardian","Guardián del Aro","Guardião do Aro"],"story":["With each turn of the wheel the guardian learns a new defense.","Con cada giro del aro aprende una nueva defensa.","A cada volta do aro o guardião aprende uma nova defesa."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":[],"aliases":"mahoraga divine general shikigami jjk jujutsu kaisen"},
+{"key":"flame","group":"tide","concept":true,"number":17,"names":["Flame Captain","Capitán de Fuego","Capitão de Fogo"],"story":["A burst of fire cuts through the sea mist.","Una ráfaga de fuego atraviesa la bruma marina.","Uma rajada de fogo atravessa a névoa do mar."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":[],"aliases":"portgas d ace fire fist flame one piece"},
+{"key":"frost","group":"ember","concept":true,"number":18,"names":["Frost Rival","Rival de Hielo","Rival de Gelo"],"story":["The challenger holds steady as sparks scatter across the ice.","El rival se planta firme mientras las chispas cruzan el hielo.","O rival se firma enquanto faíscas cruzam o gelo."],"series":["Ember Blades","Filos de brasa","Lâminas em brasa"],"phrases":[],"aliases":"akaza demon slayer kimetsu no yaiba"},
+{"key":"hammer","group":"veil","concept":true,"number":19,"names":["Hammer Striker","Martillo Relámpago","Martelo Relâmpago"],"story":["One precise swing sends a tremor down the street.","Un golpe preciso hace temblar toda la calle.","Uma batida certeira faz a rua inteira tremer."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":[],"aliases":"nobara kugisaki nobarakugi jjk jujutsu kaisen"},
+{"key":"psychic","group":"dusk","concept":true,"number":20,"names":["Mind Weaver","Tejedora Mental","Tecelã Mental"],"story":["An invisible thread pulls the whole scene into orbit.","Un hilo invisible pone la escena entera en órbita.","Um fio invisível coloca a cena inteira em órbita."],"series":["After Midnight","Tras la medianoche","Após a meia-noite"],"phrases":[],"aliases":"momo ayase ayasemomo psychic dandadan dan da dan"},
+{"key":"conqueror","group":"sky","concept":true,"number":21,"names":["Iron Conqueror","Conquistador de Hierro","Conquistador de Ferro"],"story":["The veteran meets his rival high above the city.","El veterano se enfrenta a su rival por encima de la ciudad.","O veterano encara o rival bem acima da cidade."],"series":["Skybound","Alto vuelo","Nas alturas"],"phrases":["invincible series"],"aliases":"conquest conqueror invincible invencible invencivel"},
+{"key":"night","group":"dusk","concept":true,"number":22,"names":["Night Chaser","Cazador Nocturno","Caçador Noturno"],"story":["Even the last train can’t outrun this midnight sprinter.","Ni el último tren alcanza a este velocista de medianoche.","Nem o último trem acompanha este corredor da meia-noite."],"series":["After Midnight","Tras la medianoche","Após a meia-noite"],"phrases":[],"aliases":"okarun ken takakura dantalian dandadan dan da dan"},
+{"key":"monarch","group":"night","concept":true,"number":23,"names":["Shadow Hunter · Eclipse","Cazador de Sombras · Eclipse","Caçador de Sombras · Eclipse"],"story":["An alternate design for the hunter, under a violet eclipse.","Otro diseño del cazador bajo un eclipse violeta.","Outro visual do caçador sob um eclipse violeta."],"series":["Nightfall","Caída de la noche","Anoitecer"],"phrases":[],"aliases":"sung jinwoo jin woo deluxe monarch solo leveling"},
+{"key":"vessel","group":"veil","concept":true,"number":24,"names":["Vessel","Receptáculo","Receptáculo"],"story":["Two wills fight for control of a single strike.","Dos voluntades se disputan el control de un solo golpe.","Duas vontades disputam o controle de um só golpe."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":[],"aliases":"yuji itadori sukuna mode vessel sorcerer jjk jujutsu kaisen"},
+{"key":"pocket","group":"pocket","concept":false,"number":25,"names":["Pocket Striker","Striker Compacto","Lutador de Bolso"],"story":[],"series":["Pocket Series","Serie de bolsillo","Série de bolso"],"phrases":["pocket figures"],"aliases":"compact mini mini"},
+{"key":"storm-fire","group":"storm","concept":true,"names":["Storm Rival · Inferno","Rival Tormenta · Inferno","Rival da Tormenta · Inferno"],"story":["A violet guard rises around the swordsman as his fireball takes shape.","Una defensa violeta rodea al espadachín mientras forma una bola de fuego.","Uma defesa violeta surge ao redor do espadachim junto à bola de fogo."],"series":["Spiral Force","Fuerza espiral","Força espiral"],"aliases":"sasuke susanoo fireball bola de fuego naruto","phrases":[],"number":26},
+{"key":"after-class","group":"dusk","concept":true,"names":["Night Chaser · After Class","Cazador Nocturno · Colegial","Caçador Noturno · Colegial"],"story":["Round glasses and a buttoned school jacket mark his everyday form.","Lentes redondos y uniforme escolar en su forma cotidiana.","Óculos redondos e uniforme escolar na versão do dia a dia."],"series":["After Midnight","Tras la medianoche","Após a meia-noite"],"aliases":"okarun supernatural dandadan ken takakura glasses lentes student estudante","phrases":[],"number":27},
+{"key":"white-king","group":"veil","concept":true,"names":["Ivory King","Rey de Marfil","Rei de Marfim"],"story":["White wraps and a dark sash set off the black facial markings.","Túnica blanca y faja oscura que resaltan las marcas del rostro.","Túnica branca e faixa escura destacam as marcas no rosto."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"white sukuna jujutsu kaisen jjk rey blanco","phrases":[],"number":28},
+{"key":"sky-regent","group":"sky","concept":true,"names":["Sky Regent","Regente Celeste","Regente Celeste"],"story":["A scarlet chest crest and boots stand out against deep blue armor.","Emblema y botas escarlata sobre una armadura azul intenso.","Emblema e botas vermelhos sobre uma armadura azul intensa."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"superomni omni man omniman invincible invencible invincible invencible invencivel","phrases":[],"number":29},
+{"key":"midnight-mic","group":"arcade","concept":true,"names":["Midnight Mic","Oso de Medianoche","Urso da Meia-Noite"],"story":["The brown bear takes the mic in a black bow tie and top hat. One bear.","El oso café toma el micrófono con moño negro y sombrero de copa. Un oso.","O urso marrom pega o microfone com gravata borboleta preta e cartola. Um urso."],"series":["After Hours","Turno de noche","Turno da noite"],"aliases":"freddy fazbear oso bear mic microfono fnaf five nights","phrases":[],"number":30},
+{"key":"ash-king","group":"veil","concept":true,"names":["Ash King","Rey Ceniza","Rei das Cinzas"],"story":["An ash-grey robe crosses the chest above a wide black belt.","Túnica gris ceniza cruzada sobre un cinturón negro ancho.","Túnica cinza cruzada sobre um cinto preto largo."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"grey gray gary sukuna ash jujutsu kaisen jjk","phrases":[],"number":31},
+{"key":"solstice","group":"sky","concept":true,"names":["Solstice","Solsticio","Solstício"],"story":["A long gold cape trails behind blue armor and a yellow visor.","Una capa dorada cae detrás de la armadura azul y el visor amarillo.","Uma capa dourada cai sobre a armadura azul e o visor amarelo."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark yellow cape guardian prime 1 invincible invencible invencivel","phrases":[],"number":32},
+{"key":"cupcake","group":"arcade","concept":true,"names":["Cupcake Chime","Campana Dulce","Sino Doce"],"story":["The yellow bird poses with a pink cupcake. One bird.","El ave amarilla posa con un pastelito rosa. Un ave.","A ave amarela posa com um bolinho rosa. Uma ave."],"series":["After Hours","Turno de noche","Turno da noite"],"aliases":"chica chicken cupcake ave pollo pastelito fnaf five nights","phrases":[],"number":33},
+{"key":"ink-king","group":"veil","concept":true,"names":["Ink King","Rey de Tinta","Rei de Tinta"],"story":["Black markings run from the face across the exposed chest and arms.","Las marcas negras se extienden del rostro al pecho y los brazos.","As marcas pretas vão do rosto ao peito e aos braços."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"baoyi baiyi sukuna tattoo jujutsu kaisen jjk","phrases":[],"number":34},
+{"key":"blue-eclipse","group":"sky","concept":true,"names":["Blue Eclipse","Eclipse Azul","Eclipse Azul"],"story":["Cobalt cape and gauntlets, black torso and dark glasses.","Capa y guantes azul cobalto, torso negro y lentes oscuros.","Capa e luvas azul-cobalto, torso preto e óculos escuros."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark blue black suit guardian prime 2 invincible invencible invencivel","phrases":[],"number":35},
+{"key":"night-watch","group":"arcade","concept":true,"names":["Night Watch","Vigía Nocturno","Vigia Noturno"],"story":["A violet cap, black tie and matching uniform for the last shift of the night.","Gorra violeta, corbata negra y uniforme a juego para el turno de madrugada.","Boné violeta, gravata preta e uniforme combinando para o turno da madrugada."],"series":["After Hours","Turno de noche","Turno da noite"],"aliases":"purple night guard security guard vigilante guardia morado afton fnaf five nights","phrases":[],"number":36},
+{"key":"jade-spear","group":"veil","concept":true,"names":["Jade Blade","Filo Jade","Lâmina de Jade"],"story":["A green-haired fighter in black rests a long blade at an angle.","Cabello verde, traje negro y una espada larga en diagonal.","Cabelo verde, roupa preta e uma espada longa na diagonal."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"maki zenin makizenin jujutsu kaisen jjk","phrases":[],"number":37},
+{"key":"wild-gauntlet","group":"sky","concept":true,"names":["Wild Gauntlet","Guantelete Salvaje","Manopla Selvagem"],"story":["A red visor and olive forearms break up the yellow and black suit.","Visor rojo y antebrazos verde oliva sobre el traje amarillo y negro.","Visor vermelho e antebraços verde-oliva sobre o traje amarelo e preto."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"undying warrior mark invincible invencible invencivel","phrases":[],"number":38},
+{"key":"ratio","group":"veil","concept":true,"names":["Ratio Fighter","Guerrero de Proporción","Guerreiro da Proporção"],"story":["A blond fighter in blue with a patterned tie and grey trousers.","Guerrero rubio con camisa azul, corbata estampada y pantalón gris.","Guerreiro loiro de camisa azul, gravata estampada e calça cinza."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"nanami kento nanamikento jujutsu kaisen jjk","phrases":[],"number":39},
+{"key":"daybreak","group":"sky","concept":true,"names":["Daybreak","Alba","Aurora"],"story":["Blue shoulder plates, an open face and a bright yellow cape.","Hombreras azules, rostro descubierto y capa amarilla.","Ombreiras azuis, rosto descoberto e capa amarela."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark unmasked guardian invincible invencible invencivel","phrases":[],"number":40},
+{"key":"volcanic","group":"veil","concept":true,"names":["Volcanic","Volcánico","Vulcânico"],"story":["A spotted yellow mantle sits above a dark suit and red boots.","Capa amarilla con manchas, traje oscuro y botas rojas.","Manto amarelo com manchas, traje escuro e botas vermelhas."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"jogo fire jogofire jujutsu kaisen jjk","phrases":[],"number":41},
+{"key":"onyx-sun","group":"sky","concept":true,"names":["Onyx Sun","Sol de Ónix","Sol de Ônix"],"story":["A black suit with a gold chest panel, cape and boots.","Traje negro con peto, capa y botas doradas.","Traje preto com peitoral, capa e botas douradas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark black yellow by shadow guardian invincible invencible invencivel","phrases":[],"number":42},
+{"key":"cursed-bond","group":"veil","concept":true,"names":["Cursed Bond","Vínculo Maldito","Laço Maldito"],"story":["A white jacket, a drawn katana and a spirit framed by violet energy.","Chaqueta blanca, katana desenvainada y un espíritu rodeado de energía violeta.","Jaqueta branca, katana em punho e um espírito cercado de energia violeta."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"yuuta cursed rika yuta okkotsu rika orimoto jujutsu kaisen jjk","phrases":[],"number":43},
+{"key":"scarlet-watch","group":"sky","concept":true,"names":["Scarlet Watch","Guardia Escarlata","Guarda Escarlata"],"story":["White shoulder plates and boots contrast with the scarlet visor and cape.","Hombreras y botas blancas con visor y capa escarlata.","Ombreiras e botas brancas com visor e capa vermelhos."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark red white classic guardian invincible invencible invencivel","phrases":[],"number":44},
+{"key":"snow-fang","group":"veil","concept":true,"names":["Snow Fang","Colmillo de Nieve","Presa de Neve"],"story":["The white wolf with red markings and yellow eyes. One wolf in this selection.","El lobo blanco con marcas rojas y ojos amarillos. Esta opción es de un solo lobo.","O lobo branco com marcas vermelhas e olhos amarelos. Esta opção é de um único lobo."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"shiroi dog divine dogs megumi jjk jujutsu kaisen perro lobo blanco","phrases":[],"number":45},
+{"key":"sun-mask","group":"sky","concept":true,"names":["Sun Mask","Máscara Solar","Máscara Solar"],"story":["A full blue mask tops a yellow suit with blue boots and gloves.","Máscara azul completa, traje amarillo, botas y guantes azules.","Máscara azul fechada, traje amarelo, botas e luvas azuis."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark masked defender invincible invencible invencivel","phrases":[],"number":46},
+{"key":"shadow-fang","group":"veil","concept":true,"names":["Shadow Fang","Colmillo de Sombra","Presa das Sombras"],"story":["The black wolf with a red brow marking and yellow eyes. One wolf in this selection.","El lobo negro con marca roja en la frente y ojos amarillos. Esta opción es de un solo lobo.","O lobo preto com uma marca vermelha na testa e olhos amarelos. Esta opção é de um único lobo."],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"aliases":"kuroi dog divine dogs megumi jjk jujutsu kaisen perro lobo negro","phrases":[],"number":47},
+{"key":"red-sight","group":"sky","concept":true,"names":["Crimson Sight","Mirada Carmesí","Olhar Carmesim"],"story":["Red accents trace the eyes and chest of the masked blue and gold suit.","Detalles rojos en los ojos y el pecho del traje azul y dorado.","Detalhes vermelhos nos olhos e no peito do traje azul e dourado."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark crimson mask guardian invincible invencible invencivel","phrases":[],"number":48},
+{"key":"night-orbit","group":"sky","concept":true,"names":["Night Orbit","Órbita Nocturna","Órbita Noturna"],"story":["A dark faceplate blends into a black and electric blue suit.","Máscara oscura y traje negro con detalles en azul eléctrico.","Máscara escura e traje preto com detalhes em azul elétrico."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark dark realm champion invincible invencible invencivel","phrases":[],"number":49},
+{"key":"razor-crest","group":"sky","concept":true,"names":["Razor Crest","Cresta Azul","Crista Azul"],"story":["A sharp mohawk rises over a two-tone blue and black uniform.","Una cresta afilada corona el uniforme azul y negro.","Um moicano pontudo completa o uniforme azul e preto."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark mohawk warrior invincible invencible invencivel","phrases":[],"number":50},
+{"key":"rush","group":"sky","concept":true,"names":["Rush","Impulso","Impulso"],"story":["Short sleeves and a yellow chest panel define this training look.","Mangas cortas y un panel amarillo en el pecho en esta versión de entrenamiento.","Mangas curtas e um painel amarelo no peito nesta versão de treino."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark athletic guardian invincible invencible invencivel","phrases":[],"number":51},
+{"key":"ivory-shade","group":"sky","concept":true,"names":["Ivory Shade","Sombra Marfil","Sombra Marfim"],"story":["A dark visor, sleeveless tunic and white boots give this fighter a clean outline.","Visor oscuro, túnica sin mangas y botas blancas.","Visor escuro, túnica sem mangas e botas brancas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark captive warrior invincible invencible invencivel","phrases":[],"number":52},
+{"key":"hooded-blue","group":"sky","concept":true,"names":["Blue Hood","Capucha Azul","Capuz Azul"],"story":["A blue hood and black eye band frame the bright blue chest plate.","Capucha y peto azules con una banda negra sobre los ojos.","Capuz e peitoral azuis com uma faixa preta sobre os olhos."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark hooded guardian invincible invencible invencivel","phrases":[],"number":53},
+{"key":"classic-flight","group":"sky","concept":true,"names":["First Flight","Primer Vuelo","Primeiro Voo"],"story":["The classic blue and yellow suit with fitted goggles and no cape.","Traje clásico azul y amarillo con lentes ajustados y sin capa.","Traje clássico azul e amarelo com óculos justos e sem capa."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark vintage defender invincible invencible invencivel","phrases":[],"number":54},
+{"key":"polar-star","group":"sky","concept":true,"names":["Polar Star","Estrella Polar","Estrela Polar"],"story":["Long white sleeves and a flared tunic form a crisp all-white silhouette.","Mangas largas y faldón en una silueta completamente blanca.","Mangas compridas e túnica aberta em uma silhueta toda branca."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark cosmic star guardian invincible invencible invencivel","phrases":[],"number":55},
+{"key":"iron-sentinel","group":"sky","concept":true,"names":["Iron Sentinel","Centinela de Hierro","Sentinela de Ferro"],"story":["Dark facial hair and a grey chest shield contrast with white sleeves.","Barba oscura y peto gris sobre mangas blancas.","Barba escura e peitoral cinza com mangas brancas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"bearded guardian invincible invencible invencivel","phrases":[],"number":56},
+{"key":"silver-cadet","group":"sky","concept":true,"names":["Silver Cadet","Cadete Plata","Cadete de Prata"],"story":["Dark hair, silver chest plates and a grey belted tunic.","Cabello oscuro, placas plateadas y túnica gris con cinturón.","Cabelo escuro, placas prateadas e túnica cinza com cinto."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"young cosmic warrior invincible invencible invencivel","phrases":[],"number":57},
+{"key":"high-marshal","group":"sky","concept":true,"names":["High Marshal","Gran Mariscal","Grão-Marechal"],"story":["A moustached commander in a pale tunic with grey trim and white boots.","Comandante con bigote, túnica clara de ribetes grises y botas blancas.","Comandante de bigode com túnica clara de acabamento cinza e botas brancas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"bearded cosmic warrior invincible invencible invencivel","phrases":[],"number":58},
+{"key":"ghost-flight","group":"sky","concept":true,"names":["Ghost Flight","Vuelo Fantasma","Voo Fantasma"],"story":["Dark gloves and boots echo the grey cape over a white chest plate.","Guantes y botas oscuros, capa gris y peto blanco.","Luvas e botas escuras, capa cinza e peitoral branco."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"clone guardian invincible invencible invencivel","phrases":[],"number":59},
+{"key":"resistance","group":"sky","concept":true,"names":["White Comet","Cometa Blanco","Cometa Branco"],"story":["A white cape sweeps out from blue shoulders and a dark visor.","Una capa blanca cae de los hombros azules bajo un visor oscuro.","Uma capa branca cai dos ombros azuis sob um visor escuro."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"resistance guardian invincible invencible invencivel","phrases":[],"number":60},
+{"key":"midnight-flight","group":"sky","concept":true,"names":["Midnight Flight","Vuelo de Medianoche","Voo da Meia-Noite"],"story":["One pale shoulder, dark armor and a blue cape distinguish this version.","Una hombrera clara, armadura oscura y capa azul distinguen esta versión.","Uma ombreira clara, armadura escura e capa azul distinguem esta versão."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"fallen empire guardian invincible invencible invencivel","phrases":[],"number":61},
+{"key":"star-force","group":"sky","concept":true,"names":["Star Guard","Guardia Estelar","Guarda Estelar"],"story":["A white and blue uniform with dark goggles and white boots.","Uniforme blanco y azul con lentes oscuros y botas blancas.","Uniforme branco e azul com óculos escuros e botas brancas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"starforce guardian invincible invencible invencivel","phrases":[],"number":62},
+{"key":"solar-armor","group":"sky","concept":true,"names":["Solar Armor","Armadura Solar","Armadura Solar"],"story":["Amber armor and red gloves give the figure a warm, metallic look.","Armadura ámbar y guantes rojos en tonos cálidos.","Armadura âmbar e luvas vermelhas em tons quentes."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"armored defender invincible invencible invencivel","phrases":[],"number":63},
+{"key":"neon-watch","group":"sky","concept":true,"names":["Neon Watch","Guardia Neón","Guarda Neon"],"story":["A violet visor and bright pink chest crest stand out on dark armor.","Visor violeta y emblema rosa intenso sobre una armadura oscura.","Visor violeta e emblema rosa vivo sobre uma armadura escura."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"young vanguard invincible invencible invencivel","phrases":[],"number":64},
+{"key":"crimson-speed","group":"sky","concept":true,"names":["Crimson Dash","Rayo Carmesí","Raio Carmesim"],"story":["A red and magenta speed suit with a matching visor.","Traje de velocidad rojo y magenta con visor a juego.","Traje de velocidade vermelho e magenta com visor combinando."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"crimson speedster invincible invencible invencivel","phrases":[],"number":65},
+{"key":"blue-phantom","group":"sky","concept":true,"names":["Blue Phantom","Fantasma Azul","Fantasma Azul"],"story":["Blue lenses, a black mask and dark boots frame this blue suit.","Visor azul, máscara negra y botas oscuras con traje azul.","Lentes azuis, máscara preta e botas escuras em um traje azul."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark mask black boots blue phantom mascara botas azules invincible invencible invencivel","phrases":[],"number":66},
+{"key":"twin-cannon","group":"sky","concept":true,"names":["Cobalt Gunner","Artillero Cobalto","Artilheiro Cobalto"],"story":["A blue giant in a black suit braces a green cannon.","Un gigante azul de traje negro sostiene un cañón verde.","Um gigante azul de traje preto segura um canhão verde."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mauler twins moller gemelos gigante cañon invincible invencible invencivel","phrases":[],"number":67},
+{"key":"pink-light","group":"sky","concept":true,"names":["Rose Pulse","Pulso Rosa","Pulso Rosa"],"story":["Long auburn hair and a pink suit with white trim in a midair pose.","Melena rojiza y traje rosa con ribetes blancos en pleno salto.","Cabelo ruivo e traje rosa com detalhes brancos em pleno salto."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"atom eve atomica eve rosa invincible invencible invencivel","phrases":[],"number":68},
+{"key":"wild-crown","group":"sky","concept":true,"names":["Feral Crown","Corona Salvaje","Coroa Selvagem"],"story":["White mane, red gauntlets and a gold mace.","Melena blanca, guanteletes rojos y una maza dorada.","Juba branca, manoplas vermelhas e uma maça dourada."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"battle beast bestia batalla leon lion mace invincible invencible invencivel","phrases":[],"number":69},
+{"key":"azure-titan","group":"sky","concept":true,"names":["Azure Titan","Titán Azur","Titã Azul"],"story":["Broad blue shoulder plates meet gold stripes and white gloves.","Hombreras azules, franjas doradas y guantes blancos.","Ombreiras azuis, listras douradas e luvas brancas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"immortal inmortal beard barba invincible invencible invencivel","phrases":[],"number":70},
+{"key":"polar-guard","group":"sky","concept":true,"names":["Polar Guard","Guardia Polar","Guarda Polar"],"story":["A white tunic with a dark emblem, black gloves and white boots.","Túnica blanca con insignia oscura, guantes negros y botas blancas.","Túnica branca com emblema escuro, luvas pretas e botas brancas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"omni warrior black omni man traje negro invincible invencible invencivel","phrases":[],"number":71},
+{"key":"ember-core","group":"sky","concept":true,"names":["Ember Core","Núcleo Ámbar","Núcleo Âmbar"],"story":["Amber armor with deep red plates on the arms and helmet.","Armadura ámbar con placas rojas en los brazos y el casco.","Armadura âmbar com placas vermelhas nos braços e no capacete."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"robot lex rex red armor amber ambar invincible invencible invencivel","phrases":[],"number":72},
+{"key":"single-eye","group":"sky","concept":true,"names":["Cyclops Axe","Hacha Cíclope","Machado Ciclope"],"story":["A red, one-eyed fighter poses with an oversized double axe.","Un luchador rojo de un solo ojo con una enorme hacha doble.","Um lutador vermelho de um olho só com um enorme machado duplo."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"allen alien ojo rojo one eye hacha invincible invencible invencivel","phrases":[],"number":73},
+{"key":"copper-sentry","group":"sky","concept":true,"names":["Copper Sentry","Centinela de Cobre","Sentinela de Cobre"],"story":["Bright green eyes and a narrow crest stand out on the bronze helmet.","Ojos verdes y una cresta delgada destacan en el casco de bronce.","Olhos verdes e uma crista fina se destacam no capacete de bronze."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"robot brown bronze bronce cobre green eyes invincible invencible invencivel","phrases":[],"number":74},
+{"key":"ivory-veteran","group":"sky","concept":true,"names":["Ivory Veteran","Veterano Marfil","Veterano Marfim"],"story":["A silver chest emblem and pale gloves match the white uniform.","La insignia plateada y los guantes claros combinan con el uniforme blanco.","O emblema prateado e as luvas claras combinam com o uniforme branco."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"omni warrior smoke white uniforme blanco invincible invencible invencivel","phrases":[],"number":75},
+{"key":"frost-steel","group":"sky","concept":true,"names":["Frost Steel","Acero Glacial","Aço Glacial"],"story":["Blue and silver armor with a bright cyan visor and a bulky arm shield.","Armadura azul y plateada con visor cian y un gran escudo en el brazo.","Armadura azul e prata com visor ciano e um grande escudo no braço."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"tech jacket traje tecnologico shield escudo invincible invencible invencivel","phrases":[],"number":76},
+{"key":"golden-sight","group":"sky","concept":true,"names":["Golden Sight","Mirada Dorada","Olhar Dourado"],"story":["Long dark hair, gold lenses and a blue suit with a yellow chest panel.","Cabello largo, visor dorado y traje azul con pechera amarilla.","Cabelos longos, lentes douradas e traje azul com peitoral amarelo."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark long hair pelo largo yellow pants blue invincible invencible invencivel","phrases":[],"number":77},
+{"key":"azure-sight","group":"sky","concept":true,"names":["Azure Sight","Mirada Azul","Olhar Azul"],"story":["Long dark hair and blue lenses above a yellow chest panel and black leggings.","Cabello largo y visor azul con pechera amarilla y pantalón negro.","Cabelos longos e lentes azuis com peitoral amarelo e calça preta."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark long hair pelo largo pants black invincible invencible invencivel","phrases":[],"number":78},
+{"key":"polar-strike","group":"sky","concept":true,"names":["Polar Strike","Golpe Polar","Golpe Polar"],"story":["The red shoulders and chest emblem break up a white and gray uniform.","Hombros rojos y emblema al pecho sobre uniforme blanco y gris.","Ombros vermelhos e emblema no peito sobre uniforme branco e cinza."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"omni mark viltrumite red white invincible invencible invencivel","phrases":[],"number":79},
+{"key":"green-reactor","group":"sky","concept":true,"names":["Green Reactor","Reactor Verde","Reator Verde"],"story":["A mechanical fighter with green circular accents and a layered shield.","Guerrero mecánico con detalles circulares verdes y escudo de placas.","Guerreiro mecânico com detalhes circulares verdes e escudo de placas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"robot green tech reactor verde shield invincible invencible invencivel","phrases":[],"number":80},
+{"key":"golden-flight","group":"sky","concept":true,"names":["Golden Flight","Vuelo Dorado","Voo Dourado"],"story":["Blue lines trace a yellow suit down to blue boots.","Líneas azules recorren el traje amarillo hasta las botas azules.","Linhas azuis percorrem o traje amarelo até as botas azuis."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark yellow blue amarillo azul invincible invencible invencivel","phrases":[],"number":81},
+{"key":"tidal-runner","group":"sky","concept":true,"names":["Tidal Runner","Corredor Turquesa","Corredor Turquesa"],"story":["Yellow gloves and boots stand out against a turquoise suit.","Los guantes y las botas amarillas contrastan con el traje turquesa.","Luvas e botas amarelas contrastam com o traje turquesa."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"mark yellow teal turquesa cyan invincible invencible invencivel","phrases":[],"number":82},
+{"key":"bronze-regent","group":"sky","concept":true,"names":["Bronze Regent","Regente de Bronce","Regente de Bronze"],"story":["A red cape falls behind a bronze breastplate with white sleeves.","Capa roja, coraza de bronce y mangas blancas.","Capa vermelha, peitoral de bronze e mangas brancas."],"series":["Skybound","Alto vuelo","Nas alturas"],"aliases":"omni man bronze armor capa roja invincible invencible invencivel","phrases":[],"number":83}
+];
 })(),(function chooseLegend(list,row,mode="pick",slot=2){
   if(!Array.isArray(list)||!row?.key||!list.length||list.length>3||
     list.some(v=>!v?.key||v.group!==row.group)||new Set(list.map(v=>v.key)).size!==list.length)return null;
@@ -1510,7 +1717,7 @@ function paymentUI(){
 }
 const photoURL="/api/selected-bag",photoShop="https://nmx7ht-xp.myshopify.com",photoAdapter=(function withIndividualChecks(base){
  async function createSelection(plan,call,origin){
-  const items=plan.manual.filter(m=>m.handle.startsWith('m13-p1-'));
+  const items=plan.manual.filter(m=>/^m13-p[12]-/.test(m.handle));
   if(!items.length)return base.createSelection(plan,call,origin);
   const positions=new Map();
   for(const item of items){
@@ -1523,7 +1730,7 @@ const photoURL="/api/selected-bag",photoShop="https://nmx7ht-xp.myshopify.com",p
   const imageMatches=(href,handle)=>{
    try{
     const u=new URL(href),base=u.pathname.split('/').pop().split('.')[0];
-    return u.origin==='https://cdn.shopify.com'&&/^m13p1-\\d{2,}-/.test(base)&&base.replace(/^m13p1-\\d{2,}-/,'')===handle.slice(7);
+    return u.origin==='https://cdn.shopify.com'&&base.startsWith('m13p'+handle[5]+'-')&&/^m13p[12]-\\d{2,}-/.test(base)&&base.replace(/^m13p[12]-\\d{2,}-/,'')===handle.slice(7);
    }catch{return false}
   };
   const enriched=async(query,vars)=>{
@@ -1535,7 +1742,7 @@ const photoURL="/api/selected-bag",photoShop="https://nmx7ht-xp.myshopify.com",p
      const decl=batch.map(s=>'$'+s+':String!').join(',');
      const blocks=batch.map(s=>{
       v[s]=vars[s];
-      const own=vars[s].startsWith('m13-p1-');
+      const own=/^m13-p[12]-/.test(vars[s]);
       return 'p'+s.slice(1)+':product(handle:$'+s+'){'+(own?'title handle ':'')+'variants(first:'+(own?4:12)+'){nodes{id sku availableForSale price{amount currencyCode}'+(own?' requiresShipping image{url}':'')+'}}}';
      });
      const q='query MatchSelections($cc:CountryCode!,$language:LanguageCode!,'+decl+') @inContext(country:$cc,language:$language){'+blocks.join('\\n')+'}';
@@ -1610,7 +1817,7 @@ const photoURL="/api/selected-bag",photoShop="https://nmx7ht-xp.myshopify.com",p
     }
     const expected=new Map();
     for(const line of lines)lineValue(expected,signature(line),line.quantity);
-    if(lines.length>(manual.some(m=>m.handle.startsWith("m13-p1-"))?200:50))return {issue:"quantity"};
+    if(lines.length>(manual.some(m=>/^m13-p[12]-/.test(m.handle))?200:50))return {issue:"quantity"};
     const codes=[...new Set(manual.map(m=>m.code).filter(Boolean))];
     const options={cc,language,cart:{buyerIdentity:{countryCode:cc},lines,...(codes.length?{discountCodes:codes}:{})}};
     const result=(await call(createQuery,options))?.cartCreate;
