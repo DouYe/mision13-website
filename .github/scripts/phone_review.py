@@ -1,4 +1,4 @@
-"""Deploy an isolated, authenticated read-only review. There are no production paths here."""
+"""Deploy an isolated, authenticated phone review. There are no production paths here."""
 import base64
 import hashlib
 import json
@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -231,6 +232,23 @@ def deploy(blob, expected):
     print("Review host:", host, flush=True)
 
 
+def fetch_review(source, digest):
+    # Accept only the tunnel slug printed by cloudflared, with its optional
+    # zone. The HTTPS suffix, port, package identity and endpoint are fixed.
+    check(re.fullmatch(r"[a-z0-9][a-z0-9-]{2,61}[a-z0-9](?:\.z1)?", source), "Invalid transfer host")
+    check(digest in REVIEWS, "Unapproved package revision")
+    url = "https://" + source + ".trycloudflare.com/" + digest + ".bin"
+    for attempt in range(3):
+        try:
+            return read(url)
+        except urllib.error.HTTPError:
+            raise
+        except urllib.error.URLError as exc:
+            if attempt == 2:
+                raise RuntimeError("Temporary transfer failed: " + type(exc.reason).__name__) from None
+            time.sleep(7 * (attempt + 1))
+
+
 def main():
     check(os.environ.get("GITHUB_REPOSITORY") == "DouYe/mision13-website"
           and os.environ.get("GITHUB_REF") == REF
@@ -240,8 +258,7 @@ def main():
     bundle = Path(os.environ["RUNNER_TEMP"]) / "review.bin"
     if sys.argv[1:] == ["stage"]:
         source = os.environ.get("REVIEW_TRANSFER", "")
-        check(re.fullmatch("[a-z0-9-]{4,100}", source), "Invalid transfer host")
-        blob = read("https://" + source + ".trycloudflare.com/" + digest + ".bin")
+        blob = fetch_review(source, digest)
         unpack(blob, digest)
         with bundle.open("xb") as out:
             out.write(blob)
