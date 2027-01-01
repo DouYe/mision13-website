@@ -15,7 +15,7 @@ const session={v:1,r:randomBytes(32).toString("base64url"),colors:[1,2,3,4,5,6].
 const code=s=>"data:text/javascript;base64,"+Buffer.from(s).toString("base64");
 const read=n=>{
   const raw=readFileSync(new URL("../../_preview_src/"+n,import.meta.url),"utf8");
-  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure|opening-counts|configured-cart)\.mjs/g,
+  return n==="worker.js"?raw.replace(/\.\/(?:member-preview|preview-pages|shop-services|preview-measure|opening-counts|search-demand|configured-cart)\.mjs/g,
     path=>new URL("../../_preview_src/"+path,import.meta.url).href):raw;
 };
 const ticket=Buffer.from(JSON.stringify(session)).toString("base64url");
@@ -1946,12 +1946,15 @@ test("public shop uses anonymous totals with separate QA and supports earlier co
     for(const [uri,headers,expected] of [
       ["?lang=es&currency=MXN",{},"/api/opening-counts"],["catalog/?lang=en&currency=USD",{},"/api/opening-counts"],
       ["?qa=1&introQA=1",{},"/api/opening-counts-qa"],["?qa=1",{},null],["?test",{},null],
-      ["?page=account",{},null],["?page=feedback",{},null],["?staff=1",{},null],["",{DNT:"1"},null],
+      ["?page=account",{},"search-only"],["?page=feedback",{},"search-only"],["?staff=1",{},null],["",{DNT:"1"},null],
       ["",{"Sec-GPC":"1"},null],["",{"X-M13-QA":"1"},null]]){
       const page=await get(uri,headers);
       assert.equal(page.status,200,uri);
       const body=await page.text();
       if(!expected){assert.ok(!body.includes("intro-choice"),uri);continue}
+      // These pages report submitted searches, never page counts.
+      if(expected==="search-only"){assert.ok(body.includes('"searchOnly":true')&&body.includes('"/api/search-demand"'),uri);continue}
+      assert.ok(!body.includes('"searchOnly":true'),uri);
       assert.ok(body.includes('"'+expected+'"')&&body.includes("page-counts-v1")&&!/button-bins-v2|function buttonRanges|agrupa cuatro toques/.test(body)&&
         !body.includes("m13-intro-v3-")&&!body.includes("opt-in-v3"),uri);
       assert.ok(page.headers.get("Content-Security-Policy").includes("connect-src 'self'"));

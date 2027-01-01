@@ -939,6 +939,7 @@ function candidate(r){
       row.hidden=!empty.hidden;
       if(first)cards.splice(0,cards.length,...filtered);
       else{row.replaceChildren(...filtered);row.scrollLeft=0;measure()}
+      return filtered.length;
     }
     function reset(){input.value="";family="";pickSeries(family);update();input.focus({preventScroll:true})}
     cancel.onclick=empty.querySelector("button").onclick=reset;
@@ -990,18 +991,21 @@ function candidate(r){
  form.addEventListener('submit',event=>{
    event.preventDefault();event.stopPropagation();
    if(composing||event.isComposing||applying||(suppressNative&&!fromKey))return;
-   const clean=input.value.trim();
+   // Keep the spelling as entered. Only the local filter uses the trimmed text.
+   const raw=input.value,clean=raw.trim();
    if(!clean)return;
    const intentional=fromKey?fromKey.isTrusted===true:event.isTrusted===true;
    applying=true;
    try{
      input.value=clean;
-     apply();
-     // Optional local fixture receives a completed DOM, never a key event.
-     if(after)try{after(input,row,empty,intentional)}catch{}
+     const results=apply();
+     // Runs once per accepted submit, after the shelf is updated. Drafts, clearing,
+     // opening a result and series changes never reach this hook.
+     if(after&&intentional)try{after(raw,results)}catch{}
    }finally{applying=false}
  });
-})({input,cancel,row,empty,reset,previous:()=>query,apply(){family="";pickSeries(family);update()}});
+})({input,cancel,row,empty,reset,previous:()=>query,apply(){family="";pickSeries(family);return update()},
+      after:(raw,results)=>labApi.searchDemand?.(raw,results)});
     update(true);
     if(row.id==="shelf-anime"){
       const count=document.querySelector('#filters [data-filter="anime"][aria-pressed="true"]')&&document.querySelector("#heading h2 sup");

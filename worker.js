@@ -4,6 +4,10 @@ import {privateDemo} from "./private-demo.mjs";
 // The main site keeps hearts in the browser. Only the preview host accepts wishlist votes.
 const PREVIEW = false;
 const RELEASED_SHOP = "shelves-2";
+// Saves the exact text of every submitted shop search. Enabled by the
+// owner on January 1, 2027. Set to false to stop collection. The QA address
+// (?qa=1&introQA=1) records to its own separate totals either way.
+const SEARCH_LIVE = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
 const EVENTS = new Set("page_view click_youtube click_tiktok click_instagram click_episode select_squad switch_language open_faq click_email".split(" "));
@@ -330,10 +334,39 @@ async function openingCounts(req,url,env){
   }catch{return reply(503)}
 }
 
+// Exact submitted searches from every country. The text stays in a small body:
+// it is never put in a URL, header, log line or reply. No cookie, address,
+// country or browser detail is forwarded with it.
+async function searchDemand(req,url,env){
+  const qa=url.pathname==="/api/search-demand-qa",h=req.headers,limit=512;
+  if(!env.STOREFRONT||!HOSTS.has(url.host)||url.protocol!=="https:"||url.search||req.method!=="POST"||!(SEARCH_LIVE||qa))return reply(404);
+  if(h.get("Origin")!==url.origin||(h.has("Sec-Fetch-Site")&&h.get("Sec-Fetch-Site")!=="same-origin")||
+    !eligibleOpening(req)||h.has("Cookie")||h.has("Authorization")||h.has("Content-Encoding")||h.has("Referer")||
+    h.get("Content-Type")!=="application/json"||h.get("X-M13-Search")!=="submit-v1")return reply(403);
+  if(Number(h.get("Content-Length"))>limit)return reply(413);
+  try{
+    if(!req.body)return reply(400);
+    const buffer=new Uint8Array(limit),reader=req.body.getReader();
+    let n=0;
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if(n+value.length>limit){void reader.cancel();return reply(413)}
+      buffer.set(value,n);n+=value.length;
+    }
+    if(!n)return reply(400);
+    const result=await env.STOREFRONT.fetch(new Request(new URL(url.pathname,"https://m13-storefront.internal"),{method:"POST",
+      headers:{"X-M13-Shop-Edition":RELEASED_SHOP,"X-M13-Search":"submit-v1","Content-Type":"application/json","Content-Length":String(n)},
+      body:buffer.slice(0,n),redirect:"manual"}));
+    return reply([204,400,403,404,413].includes(result.status)?result.status:503);
+  }catch{return reply(503)}
+}
+
 export default {
   async fetch(req,env,ctx) {
     const url=new URL(req.url);
     if(url.pathname==="/api/opening-counts"||url.pathname==="/api/opening-counts-qa")return openingCounts(req,url,env);
+    if(url.pathname==="/api/search-demand"||url.pathname==="/api/search-demand-qa")return searchDemand(req,url,env);
     if(env.STOREFRONT&&HOSTS.has(url.host)&&!url.search&&(/^\/api\/member\/(session|register|login|logout|challenge|google|button\/(en|es))$/.test(url.pathname)||url.pathname==="/account-member-google.js")){
       const target=new URL(url.pathname,"https://m13-storefront.internal");
       const headers=new Headers({"X-M13-Account-Origin":url.origin,"CF-Connecting-IP":req.headers.get("CF-Connecting-IP")||"unknown"});
@@ -362,6 +395,9 @@ export default {
       const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req),"X-M13-Shop-Edition":RELEASED_SHOP});
       if(["/","/index.html"].includes(p)&&req.method==="GET"&&url.protocol==="https:"&&eligibleOpening(req)&&pageScope(req))
         headers.set("X-M13-Opening",pageScope(req));
+      const searchQA=url.searchParams.get("qa")==="1"&&url.searchParams.get("introQA")==="1";
+      if(["/","/index.html"].includes(p)&&req.method==="GET"&&url.protocol==="https:"&&(SEARCH_LIVE||searchQA)&&eligibleOpening(req))
+        headers.set("X-M13-Search","submit-v1");
       const r=await env.STOREFRONT.fetch(new Request(target,{method:req.method,headers,redirect:"manual"}));
       if(["/","/index.html","/catalog/"].includes(url.pathname)&&req.method==="GET"&&r.headers.get("Content-Type")?.includes("text/html")){
         return new Response((await r.text()).replaceAll("/assets/","/shop-assets/"),{status:r.status,headers:r.headers});

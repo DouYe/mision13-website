@@ -6,7 +6,8 @@ import {memberPreview,googleFrame} from "./member-preview.mjs";
 import {withShopPages,withShopHelp,withPreviewCollection} from "./preview-pages.mjs";
 import {shopFeatures,shopServices,servicePrefix} from "./shop-services.mjs";
 import {attachPreviewMetrics,previewMetricsEnabled,previewMeasurementChoice,receivePreviewMetrics,previewHandoff,tallyEnabled} from "./preview-measure.mjs";
-import {openingPage,receiveOpening,openingCheck,previewQuestion,previewReason,previewReport} from "./opening-counts.mjs";
+import {openingPage,receiveOpening,openingCheck,previewQuestion,previewReason,previewReport,enabled as countsEnabled} from "./opening-counts.mjs";
+import {receiveSearch} from "./search-demand.mjs";
 const PREVIEW = true;
 const HOSTS = new Set(PREVIEW ? ["preview.mision13.com"] : ["mision13.com", "www.mision13.com"]);
 const SKUS = new Set("688-H1 688-J2 3009-8 688-AK2 688-M1 688-M3 688-G1 688-B1 688-L11 688-L13 688-K1 688-Z101 688-A101 688-96 688-26 3009-2".split(" "));
@@ -750,6 +751,8 @@ async function publicShop(req,env,url){
   }
   if(orbitShop(req,url)&&["/api/opening-counts","/api/opening-counts-qa"].includes(url.pathname))
     return receiveOpening(req,env,url.pathname.endsWith("-qa")?"qa":"shop");
+  if(shelves&&["/api/search-demand","/api/search-demand-qa"].includes(url.pathname))
+    return receiveSearch(req,countsEnabled(env)?env.OPENING_DB:null,url.pathname.endsWith("-qa")?"qa":"shop");
   const member=/^\/api\/member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
   const frame=/^\/api\/member\/button\/(en|es)$/.exec(url.pathname);
   if(!url.search&&(member||frame||url.pathname==="/account-member-google.js")){

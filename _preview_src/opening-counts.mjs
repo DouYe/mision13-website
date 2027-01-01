@@ -2,6 +2,7 @@
 // customer identifiers or join with the customer or order database.
 import {instrumentOpening} from "./opening-client.mjs";
 import {receiveReason,purchaseQuestion,reasonSummary} from "./back-question.mjs";
+import {searchReport} from "./search-demand.mjs";
 
 // Keep the pilot on the disposable measurement binding. It never reads the
 // account database or shares anything with the session counters above.
@@ -12,8 +13,9 @@ export function previewReason(req,env){
   return blocked(req)?response(403):receiveReason(req,enabled(env)?env.OPENING_DB:null);
 }
 export function previewReport(env){
-  return Promise.all([openingSummary(env),reasonSummary(enabled(env)?env.OPENING_DB:null)])
-    .then(([stats,answers])=>renderReport(stats,answers));
+  const db=enabled(env)?env.OPENING_DB:null;
+  return Promise.all([openingSummary(env),reasonSummary(db),searchReport(db)])
+    .then(([stats,answers,searches])=>renderReport(stats,answers,searches));
 }
 
 const minute=60000,dayMs=1440*minute,packetMs=10*minute;
@@ -216,13 +218,18 @@ export function openingPage(view,req,env,preview=false,prefix=""){
   const url=new URL(req.url),params=url.searchParams;
   const qa=params.get("qa")==="1"&&params.get("introQA")==="1";
   const mode=preview?regionalMode(req):req.headers.get("X-M13-Opening");
-  if((preview&&!qa)||!["page-buttons","page-basic"].includes(mode))return view;
+  const shopPage=!params.has("page")||["shop","arrivals"].includes(params.get("page"));
+  // Page counts only start on the shop. A visit can start on another page and
+  // search later, so those pages load the search reporter without page counts.
+  const counted=shopPage&&["page-buttons","page-basic"].includes(mode);
+  // The public Worker alone decides whether searches are recorded.
+  const search=!preview&&req.headers.get("X-M13-Search")==="submit-v1";
+  if((preview&&!qa)||!(counted||search))return view;
   if(!qa&&[...params.keys()].some(k=>/^(?:qa|introQA|debug|surveyQA|m13_stats|staff|test|preview|design|owner|measure|experiment|trial)$/i.test(k)))return view;
-  if(params.has("page")&&!["shop","arrivals"].includes(params.get("page")))return view;
   if(preview&&blocked(req))return view;
   const lane=preview?"lab":qa?"qa":"shop";
   const path=preview?prefix+"/try/opening-counts":"/api/opening-counts"+(qa?"-qa":"");
-  return instrumentOpening(view,lane,path,bits,options,mode);
+  return instrumentOpening(view,lane,path,bits,options,counted?mode:"search-only",search?"/api/search-demand"+(qa?"-qa":""):"");
 }
 function blocked(req){
   const h=req.headers,ua=h.get("User-Agent")||"";
@@ -512,7 +519,7 @@ function buttonReport(buttons,page=false){
   return `<h2>商品按钮触点范围</h2><p>${page?"历史数据。已停止采集。":"旧版仅限额外同意的成年人。"}每组 4 次触碰，只统计随机选取的宽或高。以下为 CSS 像素范围在有效触碰中的占比，默认值和无读数另列。按接收日汇总，和上面的购物记录分开。每一维不足 10 组时隐藏正式站数据。</p>
     <div class="wide" tabindex="0"><table><thead><tr><th>维度</th><th>有效触碰</th><th>小于 8</th><th>8 至不足 16</th><th>16 及以上</th><th>无读数</th></tr></thead><tbody>${content}</tbody></table></div>`;
 }
-export function renderReport(summaries,answers=""){
+export function renderReport(summaries,answers="",searches=""){
   const name={pages:"正式站 · 匿名页面",basic:"正式站 · 基础页面",pageQA:"正式站测试 · 匿名页面",pageLab:"预览测试 · 匿名页面",
     basicQA:"正式站测试 · 基础页面",basicLab:"预览测试 · 基础页面",lab:"旧版预览测试",qa:"旧版正式站测试",shop:"旧版正式站 · 自愿参与"};
   const order=Object.keys(name);
@@ -538,7 +545,7 @@ export function renderReport(summaries,answers=""){
     <p>按 UTC 收到日期统计，含今天。新版从首次打开商店计数，刷新会另计，同一页内每项最多一次，最长 30 分钟。数字表示页面次数，不代表独立访客。拒绝跟踪和测试流量排除。跨日、退出或网络中断可能影响比率。</p>
     <p>滚动比例按开场高度计算。完成需看到运动中间帧和拼装终点，快速划过或静态图不算。时长从首次看到开场起算，扣除后台时间。加购只计购物袋实际增加，不表示成交。丢包会导致数据不齐。</p><p><a style="color:#ff9ba4" href="opening-check">计数自检</a> · 仅使用隔离样本</p>
     <p>匿名页面包括美国、墨西哥、秘鲁和智利。西班牙单列基础页面，不记录单款数据。所有地区均已停止采集触点尺寸。旧版需主动重播，和新版分开统计。</p>
-    ${current?"":"<p>正式站匿名页面尚无可展示的汇总。</p>"}${body}${answers}</html>`,{
+    ${current?"":"<p>正式站匿名页面尚无可展示的汇总。</p>"}${searches}${body}${answers}</html>`,{
     headers:{"Cache-Control":"no-store, private","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",
       "X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"DENY",
       "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}

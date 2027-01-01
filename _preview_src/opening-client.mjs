@@ -296,7 +296,11 @@ export function pageCounts(api,lane,path,b,create,options,connect){
   // The only saved value is an optional explicit refusal, identical for everyone.
   function render(){
     summary.textContent=tr("Shop privacy","Privacidad de la tienda");
-    note.textContent=tr("We count page views, scrolling and shop actions in daily totals, without a visitor ID.",
+    note.textContent=options.searchOnly?tr("We save the exact text of searches you submit in daily totals, without a visitor ID.",
+        "Guardamos el texto exacto de las búsquedas que envías en totales por día, sin identificar a los visitantes."):
+      options.search?tr("We count page views, scrolling, shop actions and the exact text of searches you submit in daily totals, without a visitor ID.",
+        "Sumamos las vistas de página, el desplazamiento, las acciones de compra y el texto exacto de las búsquedas que envías por día, sin identificar a los visitantes."):
+      tr("We count page views, scrolling and shop actions in daily totals, without a visitor ID.",
       "Sumamos las vistas de página, el desplazamiento y las acciones de compra por día, sin identificar a los visitantes.");
     toggle.textContent=stopped?tr("Resume on next visit","Reanudar en la próxima visita"):tr("Stop anonymous counts","Desactivar conteos anónimos");
     status.textContent=stopped?(temporary?tr("Off on this page.","Desactivados en esta página."):tr("Off in this browser.","Desactivados en este navegador.")):"";
@@ -328,6 +332,12 @@ export function pageCounts(api,lane,path,b,create,options,connect){
   render();
   if(stopped)return {render};
   window.addEventListener("storage",e=>{if(!qa&&e.key===offKey&&e.newValue==="1")reject()});
+  // Submitted searches share every opt-out above, but not the 30-minute limit.
+  function allowed(){
+    if(stopped||blocked())return false;
+    try{return qa||sessionStorage.getItem("m13-internal-qa")!=="1"&&localStorage.getItem(offKey)!=="1"}catch{return false}
+  }
+  if(options.searchOnly)return {render,allowed};
   const state={mask:0,shop:0,flow:0,items:Array(maxItems+1).fill(0)};
   let masks=0,steps=0,flow=0,batches=0,leaving=false;
   const sent=Array(maxItems+1).fill(0);
@@ -453,7 +463,21 @@ export function pageCounts(api,lane,path,b,create,options,connect){
   },{passive:true});
   start();
   if(!has(b.sessions))document.addEventListener("visibilitychange",start,{passive:true});
-  return {count,shopping,render};
+  return {count,shopping,render,allowed};
+}
+
+// One request for one deliberate submit. It is never retried or awaited, so a
+// failure can only undercount and the shelf has already shown its results.
+// The text travels in the body only, never in a URL, header or log.
+export function searchDemand(path,allowed){
+  return (raw,results)=>{
+    try{
+      if(!allowed())return;
+      fetch(path,{method:"POST",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store",
+        keepalive:true,headers:{"Content-Type":"application/json","X-M13-Search":"submit-v1"},
+        body:JSON.stringify([raw,results])}).catch(()=>{});
+    }catch{}
+  };
 }
 
 // Compatibility while a previous public Worker is handing off pages.
@@ -740,7 +764,7 @@ const style=`
 #intro-choice label input{appearance:auto;accent-color:#d91934;flex:0 0 20px;width:20px;height:20px;margin:0}
 #intro-choice :focus-visible{outline:3px solid #59a7ff;outline-offset:2px}
 `;
-export function instrumentOpening(view,lane,path,bits,options,mode="v1"){
+export function instrumentOpening(view,lane,path,bits,options,mode="v1",searchPath=""){
   // The uninstrumented markup is the fallback if a reviewed hook changes.
   const hooks=[
     ["const item=card;","api.openingStats?.('skip');"],
@@ -759,11 +783,13 @@ export function instrumentOpening(view,lane,path,bits,options,mode="v1"){
   }
   const init=mode==="v1"?openingOptIn:pageCounts;
   const basic=mode==="page-basic";
-  const settings=basic?{...options,flow:null,basic:true}:options;
+  const settings={...options,...(basic?{flow:null,basic:true}:{}),
+    ...(searchPath?{search:true,searchOnly:mode==="search-only"}:{})};
   const client=`api=>{
     let opt;
     try{opt=(${init})(api,${JSON.stringify(lane)},${JSON.stringify(path)},${JSON.stringify(bits)},${recordOpening},${JSON.stringify(settings)},${shopSignals})}catch{}
-    const core=(${base})({...api,openingStats:opt?.count,shopSignal:opt?.shopping});
+    const core=(${base})({...api,openingStats:opt?.count,shopSignal:opt?.shopping${searchPath?
+      `,searchDemand:opt?.allowed&&(${searchDemand})(${JSON.stringify(searchPath)},opt.allowed)`:""}});
     return {...core,openingStats:opt?.count,shopSignal:opt?.shopping,mountHeader(...args){
       core.mountHeader(...args);try{opt?.render()}catch{}
     }};
