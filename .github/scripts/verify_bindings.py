@@ -122,12 +122,36 @@ def verify_optional_support(site):
         }
 
 
+def verify_preview_gift(site):
+    import secrets
+    key = secrets.token_urlsafe(32)
+    raw = json.dumps({"version":1, "key":key, "verifier":secrets.token_urlsafe(32), "until":1})
+    ref = "refs/heads/preview/gift-legends-20270101"
+    for branch in ("refs/heads/main", "refs/heads/preview/test", ref):
+        with patch.dict("os.environ", {"GITHUB_REF":branch,"M13_GIFT_PREVIEW":raw}, clear=True):
+            assert not deploy.preview_gift_bindings(deploy.MAIN_WORKER)
+            assert bool(deploy.preview_gift_bindings(deploy.PREVIEW_WORKER)) == (branch == ref)
+    with patch.dict("os.environ", {"GITHUB_REF":ref, "M13_GIFT_PREVIEW":raw}, clear=True), \
+            patch.object(deploy, "cf_request", return_value=(200, {"success":True,"result":{"jwt":"offline"}})), \
+            patch.object(deploy, "build_multipart", wraps=deploy.build_multipart) as upload, \
+            contextlib.redirect_stdout(io.StringIO()) as log:
+        deploy.deploy_worker("local", "local", deploy.PREVIEW_WORKER, site, "404-page", True)
+        parts = upload.call_args.args[0]
+        info = json.loads(next(value for name, _, _, value in parts if name == "metadata"))
+        assert all(key.encode() not in value for name, _, _, value in parts if name != "metadata")
+        assert key not in log.getvalue()
+        assert not info["observability"]["enabled"] and not info["observability"]["traces"]["enabled"]
+        gifts = [entry for entry in info["bindings"] if entry["name"] == "M13_GIFT_PREVIEW"]
+        assert gifts == [{"name":"M13_GIFT_PREVIEW", "type":"secret_text", "text":raw}]
+
+
 def verify():
     verify_components()
     root = Path(__file__).resolve().parents[2]
     configs = deploy.prepare_sites(root)
     # Static, module and worker-level leaks must all stop a release before upload.
     brand, preview = configs
+    verify_preview_gift(preview)
     verify_optional_support(preview)
     verify_optional_counts(preview)
     verify_opening(preview)

@@ -1985,6 +1985,30 @@ for(const scenario of ["binding","scope","limits","review","lifecycle","colors"]
   });
 }
 
+test("The gift interface is server gated, separate from the printed album, hidden from main and QA, and contains no secrets",async()=>{
+  const {giftHarness}=await import("./gift-fixture.mjs");
+  const h=giftHarness(canonicalWorker,root);
+  try{
+    const route="?page=free-figures&lang=";
+    for(const lang of ["es","en","pt"]){
+      const html=await h.html(route+lang);
+      assert.equal(unpack(html).setup.services.singleGift,true);
+      for(const part of ["single-gift-code","data-free-gift","inputmode=\"numeric\"","card-album","data-sg-status",
+          "Free Gift","Regalo gratis","Presente grátis","/api/preview-member/shop/single-gift/","m13p1-07-captain-1.jpg"]){
+        assert.ok(html.includes(part),part);
+      }
+      for(const [,js] of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(js);
+      assert.ok(!html.includes(h.code)&&!html.includes(h.verifier)&&!html.includes(JSON.parse(h.env.M13_GIFT_PREVIEW).key));
+      assert.doesNotMatch(html,/M13_GIFT_PREVIEW|preview_single_gifts|preview-figure-v1|grant_ref/);
+    }
+    const main=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page=free-figures",
+      {headers:{"X-M13-Shop-Edition":"shelves-2"}}),h.env,{});
+    for(const html of [await main.text(),await h.html("?qa=1"),await h.html(route+"es",{}),await h.html("?qa=1&design=A")])
+      assert.doesNotMatch(html,/single-gift-code|data-free-gift|preview_single_gifts|singleGiftPanel|!single-gift/);
+    assert.equal(await h.html("?qa=1",{}).then(x=>x.includes("m13p1-07-captain-1.jpg")),true);
+  }finally{h.close()}
+});
+
 test("The review homepage includes all live photo characters, horizontal browsing and only its own checkout",async()=>{
   const live=await (await storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"})).text();
   const roster=doc=>[...doc.matchAll(/^\{"key":"([\w-]+)","group":/gm)].map(m=>m[1]);

@@ -8,6 +8,7 @@ import {designRequest,layoutComparison,cardGridStyle} from "./catalog-study.mjs"
 import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,colorPlan,compareFigures,setAmount,storefrontAdapter} from "./catalog-select.mjs";
 import {pageStyle,studioStyle,arrivalStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
+import {installPreviewGift} from "./shop-gift-ui.mjs";
 import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
 import {clipLesson,clipIntake} from "./shop-clips-ui.mjs";
 import {cardGallery,redemption} from "./shop-rewards-ui.mjs";
@@ -953,7 +954,10 @@ export function withPreviewCollection(overlay,features,request){
     {...p,limit:p.id==="new-ref-05"?(p.limit||1):9,choices:p.choices.map(c=>({...c,limit:9}))}:p)};
   const next=withLegendPreview({...base,setup},setAmount);
   if(!next.client.includes("const legendShelf="))throw Error("Missing review shelf");
-  return {...next,finishReviewLegends:(html,nonce)=>finishLegends(html.replaceAll("\r\n","\n"),nonce,true)};
+  return {...next,finishReviewLegends:(html,nonce)=>{
+    const shelf=finishLegends(html.replaceAll("\r\n","\n"),nonce,true);
+    return features.singleGift?installPreviewGift(shelf):shelf;
+  }};
 }
 
 // The incoming kits have their own presentation and no commerce key.
