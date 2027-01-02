@@ -25,7 +25,7 @@ MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
 # Private server modules. Never serve these as static files or bind to main.
 REVIEW_UI = ("pt-br.mjs", "configured-cart.mjs", "legend-shelf.mjs", "legend-live.mjs", "catalog-gallery.mjs", "catalog-shapes.mjs", "catalog-study.mjs", "catalog-select.mjs", "preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs", "shop-gift-ui.mjs",
-             "preview-measure.mjs", "preview-measure-client.mjs", "opening-counts.mjs", "opening-client.mjs", "back-question.mjs", "search-demand.mjs",
+             "shop-wheel.mjs", "preview-measure.mjs", "preview-measure-client.mjs", "opening-counts.mjs", "opening-client.mjs", "back-question.mjs", "search-demand.mjs",
              "report-page.mjs", "report-client.mjs", "report-metrics.mjs")
 SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs", "shop-picks.mjs", "shop-gift.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
@@ -642,7 +642,21 @@ def preview_gift_bindings(worker_name):
         valid = False
     if not valid:
         raise ValueError("Invalid isolated gift configuration")
-    return [{"type":"secret_text","name":"M13_GIFT_PREVIEW","text":raw}]
+    bindings = [{"type":"secret_text","name":"M13_GIFT_PREVIEW","text":raw}]
+    cards = os.environ.get("M13_GIFT_CARDS_PREVIEW", "").strip()
+    if cards:
+        try:
+            values = json.loads(cards)
+            valid = (len(cards) <= 420 and isinstance(values, list) and len(values) == 7
+                     and all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_-]{43}", x) for x in values)
+                     and len(set(values)) == 7)
+        except (TypeError, ValueError):
+            valid = False
+        if not valid:
+            raise ValueError("Invalid isolated card configuration")
+        bindings.append({"type":"secret_text","name":"M13_GIFT_CARDS_PREVIEW","text":cards})
+        print("Isolated preview card verification configured.")
+    return bindings
 
 
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):

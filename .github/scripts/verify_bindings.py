@@ -127,11 +127,14 @@ def verify_preview_gift(site):
     key = secrets.token_urlsafe(32)
     raw = json.dumps({"version":1, "key":key, "verifier":secrets.token_urlsafe(32), "until":1})
     ref = "refs/heads/preview/gift-legends-20270101"
+    cards = json.dumps([secrets.token_urlsafe(32) for _ in range(7)])
     for branch in ("refs/heads/main", "refs/heads/preview/test", ref):
-        with patch.dict("os.environ", {"GITHUB_REF":branch,"M13_GIFT_PREVIEW":raw}, clear=True):
+        with patch.dict("os.environ", {"GITHUB_REF":branch,"M13_GIFT_PREVIEW":raw,"M13_GIFT_CARDS_PREVIEW":cards}, clear=True):
             assert not deploy.preview_gift_bindings(deploy.MAIN_WORKER)
-            assert bool(deploy.preview_gift_bindings(deploy.PREVIEW_WORKER)) == (branch == ref)
-    with patch.dict("os.environ", {"GITHUB_REF":ref, "M13_GIFT_PREVIEW":raw}, clear=True), \
+            assert len(deploy.preview_gift_bindings(deploy.PREVIEW_WORKER)) == (2 if branch == ref else 0)
+    with patch.dict("os.environ", {"GITHUB_REF":ref,"M13_GIFT_CARDS_PREVIEW":cards}, clear=True):
+        assert not deploy.preview_gift_bindings(deploy.PREVIEW_WORKER)
+    with patch.dict("os.environ", {"GITHUB_REF":ref,"M13_GIFT_PREVIEW":raw,"M13_GIFT_CARDS_PREVIEW":cards}, clear=True), \
             patch.object(deploy, "cf_request", return_value=(200, {"success":True,"result":{"jwt":"offline"}})), \
             patch.object(deploy, "build_multipart", wraps=deploy.build_multipart) as upload, \
             contextlib.redirect_stdout(io.StringIO()) as log:
@@ -143,6 +146,11 @@ def verify_preview_gift(site):
         assert not info["observability"]["enabled"] and not info["observability"]["traces"]["enabled"]
         gifts = [entry for entry in info["bindings"] if entry["name"] == "M13_GIFT_PREVIEW"]
         assert gifts == [{"name":"M13_GIFT_PREVIEW", "type":"secret_text", "text":raw}]
+        assert [e for e in info["bindings"] if e["name"] == "M13_GIFT_CARDS_PREVIEW"] == [
+            {"name":"M13_GIFT_CARDS_PREVIEW","type":"secret_text","text":cards}]
+        for value in json.loads(cards):
+            assert value not in log.getvalue()
+            assert all(value.encode() not in data for name, _, _, data in parts if name != "metadata")
 
 
 def verify():

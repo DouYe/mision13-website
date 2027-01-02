@@ -1,6 +1,6 @@
 // The illustrations are fronts only. No scan target, sample serial, reverse,
 // claim URL, or user-provided content belongs in this gallery.
-export function cardGallery({tr,link,lead,content,rewardPanel,flags}){
+export function cardGallery({tr,link,lead,content,rewardPanel,flags,interactiveAlbum=false}){
   const cards=[
     ["/assets/collection-01.webp",tr("Red","Rojo"),tr("Red leaps through a streak of paint.","Rojo salta entre trazos de pintura.")],
     ["/assets/collection-02.webp",tr("Blue","Azul"),tr("Blue lands in a bolt of lightning.","Azul aterriza en medio de un rayo.")],
@@ -23,7 +23,8 @@ export function cardGallery({tr,link,lead,content,rewardPanel,flags}){
       [tr("Finish the game","Completa el juego"),tr("Game rewards are planned. A score or screenshot can’t be exchanged for a figure.","Las recompensas del juego están en preparación. Por ahora no se canjean puntos ni capturas por figuras.")+" "+link("game")],
       [tr("Who pays for shipping?","¿Quién paga el envío?"),tr("Keep the terms that came with your card or offer. We’ll confirm any delivery cost before you accept a gift or combine it with an order.","Conserva las condiciones de tu tarjeta u oferta. Confirmaremos cualquier costo de envío antes de que aceptes un regalo o lo combines con un pedido.")]
     ];
-    return lead(heading,on?tr("Check your eligibility in your verified account.","Consulta si cumples los requisitos en tu cuenta verificada."):
+    if(interactiveAlbum)rows.shift();
+    return (interactiveAlbum?"":lead(heading,on?tr("Check your eligibility in your verified account.","Consulta si cumples los requisitos en tu cuenta verificada."):
       tr("Redemption is closed. Keep your cards and explore all six designs.","Los canjes están cerrados. Guarda tus tarjetas y conoce los seis diseños."))+
       `<section class="card-album" aria-label="${tr("Card collection","Colección de tarjetas")}">
         <figure class="album-print"><img class="album-face" width="800" height="480" src="${cards[0][0]}" alt="${cards[0][2]}" decoding="async">
@@ -33,7 +34,7 @@ export function cardGallery({tr,link,lead,content,rewardPanel,flags}){
             ${cards.map(([src,name],i)=>`<button type="button" aria-pressed="${i===0}" data-face="${i}" aria-label="0${i+1} · ${name}">
               <img src="${src}" width="800" height="480" alt="" decoding="async"><span>${name}</span></button>`).join("")}
           </div>
-        </div></section>`+
+        </div></section>`)+
       (rewardPanel?rewardPanel.render(link):"")+
       `<div class="pages-faq card-rules">${rows.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>`+
       link("feedback",tr("Get help","Recibir ayuda")+' →',"pages-more");
@@ -68,7 +69,7 @@ export function cardGallery({tr,link,lead,content,rewardPanel,flags}){
       if(Math.abs(dx)>40&&Math.abs(dx)>1.6*Math.abs(dy))select(active+(dx<0?1:-1));
     };
   }
-  return {html,mount};
+  return {html,mount,designs:cards};
 }
 
 // Serialized only when a program is provisioned. Never put a secret, a buyer

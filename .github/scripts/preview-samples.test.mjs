@@ -2101,102 +2101,208 @@ for(const scenario of ["binding","scope","limits","review","lifecycle","colors",
   });
 }
 
-for(const scenario of ["sign-in","independent","limits","signed-out","settled"]){
-  test("Separate preview sign-in and code gifts • "+scenario,async()=>{
+test("The hundred stops match the five 1% prizes and 95 blanks in every drawing",async()=>{
+  const {wheelPrize,wheelDeck,prizeKeys}=await import("../../_preview_src/shop-wheel.mjs");
+  const deck=wheelDeck(en=>en,prizeKeys);
+  const stops=Array.from({length:100},(_,i)=>wheelPrize(i));
+  assert.equal(stops.filter(k=>!k).length,95);
+  assert.deepEqual(stops.filter(Boolean),["base~red","clone~gray","filo~redblk","aracno~blue","unidad~purple"]);
+  for(const [i,sku] of stops.entries())assert.equal(deck.winner(i)?.key??null,sku);
+  for(const invalid of [null,"0",false,-20,100,1.5,NaN,Infinity])assert.equal(wheelPrize(invalid),null);
+  assert.equal((deck.odds().match(/1%/g)||[]).length,5);
+  assert.equal((deck.machine(20).match(/<g transform=/g)||[]).length,100);
+  assert.ok(deck.machine(20).includes('data-angle="-72"'));
+});
+
+for(const scenario of ["sign-in","signed-out","pause","lost","win","consumed","full-bag","cards","all-six","race","limits","independent","no-color","off","returning"]){
+  test("Isolated wheel and six-card preview • "+scenario,async()=>{
     const {giftHarness}=await import("./gift-fixture.mjs");
     const h=giftHarness(canonicalWorker,root),a=h.client(),b=h.client();
+    const card=(design,user=a,expected=200,code=h.cards[design-1])=>user.read("card",{design,code},expected);
+    const album=async(count=6)=>{let s;for(let i=1;i<=count;i++)s=await card(i);return s};
+    const choose=(revision,color="red",enabled=true,status=200)=>a.read("album-change",{revision,color,enabled},status);
+    const toggle=(revision,enabled=true,status=200)=>a.read("spin-change",{revision,enabled},status);
+    const review=(args={},status=200)=>a.read("review",{paid:null,revision:null,...args},status);
+    const fakeStop=async(slot,sku)=>{
+      await a.read("spin");
+      h.db.prepare("UPDATE preview_wheel_spins SET slot=?,prize=?").bind(slot,sku).run();
+    };
+    const numbers=async()=>{
+      const {setup}=unpack(await h.html());
+      const gross=2649,now=Date.now(),basis=gross-setup.promoEvents.filter(e=>Date.parse(e.startUtc)<=now&&now<Date.parse(e.endUtc))
+        .reduce((sum,e)=>sum+Math.floor(gross*e.pct/100),0);
+      return {currency:"USD",lang:"en",lines:[["new-squad-base~red",1]],selected:[],gross,basis};
+    };
+    const cap=n=>{
+      const obj=JSON.parse(h.env.M13_MANUAL_CAPS);
+      obj.items.find(([k])=>k==="base~red")[2]=n;
+      h.env.M13_MANUAL_CAPS=JSON.stringify(obj);
+    };
     try{
-      const welcome=(data={},status=200)=>a.read("welcome",data,status);
-      const update=(revision,color="red",enabled=true,status=200)=>a.read("welcome-change",{revision,color,enabled},status);
-      const review=(revision,welcomeRevision,status=200,paid=null)=>a.read("review",{revision,welcomeRevision,paid},status);
       if(scenario==="signed-out"){
-        await welcome({},401);await update(1,"red",true,401);
-        assert.equal((await a.post("welcome",{},{Origin:"https://mision13.com"})).status,403);
-        assert.equal((await a.post("welcome",{}, {},{DB:h.db})).status,404);
-        await a.account("register");
-        await welcome({code:h.code},400);await welcome({enabled:true},400);await welcome({owner:"someone"},400);
-        await update(1,"red",true,409);
-        assert.equal((await a.read()).welcome,null);return;
+        for(const action of ["card","spin","album-change","album-retry","spin-change","review"])await a.read(action,{},401);
+        assert.equal((await a.post("spin",{},{Origin:"https://mision13.com"})).status,403);
+        assert.equal((await a.post("spin",{}, {},{DB:h.db})).status,404);
+        return;
       }
       await a.account("register");
       const before=await a.read();
-      assert.equal(before.welcome,null);assert.equal(before.gift,null);
+      assert.equal(before.welcome,null);assert.equal(before.gift,null);assert.equal(before.album,null);
+      assert.equal(before.spin,null);assert.deepEqual(before.faces,[]);assert.ok(before.cardsReady&&before.wheelReady);
       if(scenario==="sign-in"){
-        const tries=await Promise.all(Array.from({length:5},()=>welcome()));
-        assert.equal(tries.filter(r=>r.welcomeNew).length,1);
-        for(const r of tries){
-          assert.deepEqual(r.welcome,{color:"red",enabled:false,revision:1,available:true});
-          assert.equal(r.gift,null);
-        }
-        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_single_gifts").first().n,1);
-        await review(null,1,409);
-        const edits=await Promise.all(["red","blue"].map(color=>a.post("welcome-change",{enabled:true,color,revision:1})));
-        assert.deepEqual(edits.map(r=>r.status).sort(),[200,409]);
-        const chosen=(await a.read()).welcome;
-        assert.equal(chosen.enabled,true);assert.equal(chosen.revision,2);
-        assert.equal((await review(null,2)).total,650);
-        await a.account("logout");await welcome({},401);await a.account("login");
-        const restored=await welcome();
-        assert.deepEqual(restored.welcome,chosen);assert.equal(restored.welcomeNew,false);
-        await b.account("register");
-        assert.equal((await b.read()).welcome,null);
-        const other=await b.read("welcome");assert.equal(other.welcomeNew,true);assert.equal(other.welcome.enabled,false);
-        assert.equal((await a.read()).welcome.enabled,true);
+        await a.read("welcome",{},404);
+        for(const key of ["spin-reset","debug-spin","debug-win","reset"])await a.read(key,{},404);
+        for(const data of [{slot:0},{owner:"other"},{prize:"clone~gray"},{debug:true},{reset:true}])await a.read("spin",data,400);
+        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_single_gifts").first().n,0);
+        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_wheel_spins").first().n,0);
+        const tries=await Promise.all(Array.from({length:8},()=>a.read("spin")));
+        assert.equal(tries.filter(r=>r.spinNew).length,1);
+        for(const r of tries)assert.deepEqual(r.spin,tries[0].spin);
+        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_wheel_spins").first().n,1);
+        await a.account("logout");await a.read("spin",{},401);await a.account("login");
+        assert.deepEqual((await a.read()).spin,tries[0].spin);
+        const retry=await a.read("spin");assert.equal(retry.spinNew,false);
+        await b.account("register");assert.equal((await b.read()).spin,null);assert.ok((await b.read("spin")).spinNew);
         return;
       }
-      if(scenario==="independent"){
-        await welcome();await update(1,"blue");
-        const pair=await a.read("hold",{code:h.code,color:"red"});
-        assert.equal(pair.welcome.color,"blue");assert.equal(pair.gift.color,"red");
-        assert.ok(pair.gift.enabled&&pair.welcome.enabled);
-        await b.account("register");await b.read("welcome");
-        await b.read("hold",{code:h.code,color:"red"},422);
-        await a.read("review",{revision:1,paid:null},409);
-        await review(null,2,409);
-        const plan=await review(1,2);
-        assert.deepEqual(plan.items.map(i=>[i.id,i.quantity,i.amount]),[["new-squad-base~blue",1,0],["new-squad-base~red",1,0]]);
-        assert.equal(plan.shipping,null);assert.equal(plan.total,null);assert.equal(plan.checkout,false);
-        const changed=await update(2,"red");
-        assert.deepEqual(changed.gift,pair.gift);
-        const {setup}=unpack(await h.html());
-        const gross=2649,now=Date.now(),basis=gross-setup.promoEvents.filter(e=>Date.parse(e.startUtc)<=now&&now<Date.parse(e.endUtc))
-          .reduce((sum,e)=>sum+Math.floor(gross*e.pct/100),0);
-        const paid={currency:"USD",lang:"en",lines:[["new-squad-base~red",1]],selected:[],gross,basis};
-        const mixed=await review(1,3,200,paid);
-        assert.equal(mixed.items.length,2);
-        assert.equal(mixed.subtotal,basis-Math.floor(gross*5/100));assert.equal(mixed.shipping,599);
-        assert.equal(mixed.total,mixed.subtotal+599);
-        const saved=await update(3,"red",false);
-        assert.equal(saved.welcome.enabled,false);assert.ok(saved.gift.enabled);
-        assert.equal((await review(1,null)).total,650);
-        await update(4,"yellow");
-        const codeOff=await a.read("change",{revision:1,color:"red",enabled:false});
-        assert.equal(codeOff.welcome.color,"yellow");assert.equal(codeOff.welcome.enabled,true);
-        assert.equal((await review(null,5)).item.id,"new-squad-base~yellow");
-        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_single_gifts WHERE paid_at IS NOT NULL").first().n,0);
+      if(scenario==="pause"){
+        cap(0);assert.equal((await a.read()).wheelReady,false);await a.read("spin",{},409);
+        assert.equal((await a.read()).spin,null);cap(2);assert.equal((await a.read("spin")).spinNew,true);
+        return;
+      }
+      if(scenario==="lost"){
+        await fakeStop(1,null);
+        await toggle(1,true,409);await toggle(1,false,409);
+        const s=await a.read("spin");assert.deepEqual(s.spin,{slot:1,enabled:false,available:false,revision:1});
+        assert.equal(s.spinNew,false);await review({spinRevision:1},409);return;
+      }
+      if(scenario==="win"){
+        await fakeStop(20,"clone~gray");
+        const results=await Promise.all([a.post("spin-change",{revision:1,enabled:true}),a.post("spin-change",{revision:1,enabled:true})]);
+        assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+        const win=await a.read();
+        assert.deepEqual(win.spin,{slot:20,available:true,enabled:true,revision:2});
+        await review({},409);await review({spinRevision:1},409);
+        const plan=await review({spinRevision:2});
+        assert.deepEqual(plan.item,{id:"kit~clone~gray",quantity:1,amount:0});
+        assert.equal(plan.total,650);assert.equal(plan.checkout,false);
+        assert.equal((await toggle(2,false)).spin.enabled,false);await review({spinRevision:3},409);
+        assert.equal((await toggle(3)).spin.enabled,true);
+        assert.equal((await review({spinRevision:4,currency:"MXN"})).total,null);
+        return;
+      }
+      if(scenario==="consumed"){
+        await fakeStop(0,"base~red");await toggle(1);await album();
+        h.db.prepare("UPDATE preview_wheel_spins SET paid_receipt='fixture',enabled=0").run();
+        h.db.prepare("UPDATE preview_single_gifts SET paid_receipt='fixture',paid_at=created,enabled=0").run();
+        const after=await a.read("spin");
+        assert.ok(!after.spinNew&&!after.spin.available&&!after.spin.enabled);
+        assert.ok(after.albumClosed&&!after.album);
+        await toggle(2,true,409);await choose(1,"blue",true,409);
+        assert.equal((await card(6)).album,null);await review({spinRevision:2,albumRevision:1},409);return;
+      }
+      if(scenario==="full-bag"){
+        await fakeStop(0,"base~red");await toggle(1);
+        const paid={...await numbers(),lines:[],selected:[{kind:"kit",id:"base",colors:["red"],n:1}]};
+        cap(2);const p=await review({spinRevision:2,paid});assert.equal(p.item.id,"kit~base~red");
+        cap(1);await review({spinRevision:2,paid},409);
+        paid.selected[0].colors=["blue"];assert.equal((await review({spinRevision:2,paid})).kind,"mixed");
+        cap(0);await review({spinRevision:2},409);assert.equal((await toggle(2,false)).spin.enabled,false);
+        return;
+      }
+      if(scenario==="cards"){
+        await card(1,a,422,h.cards[1]);await card(1,a,422,h.code);
+        await a.read("card",{code:h.cards[0],design:0},400);
+        await a.read("card",{code:h.cards[0],design:1,owner:"other"},400);
+        assert.deepEqual((await a.read()).faces,[]);
+        const code=h.cards[0].toLowerCase();
+        const s=await card(1,a,200,code.slice(0,4)+"-"+code.slice(4));
+        assert.deepEqual(s.faces,[1]);assert.deepEqual((await card(1)).faces,[1]);
+        assert.equal(s.album,null);await b.account("register");await card(1,b,422);
+        assert.deepEqual((await b.read()).faces,[]);await a.account("logout");await a.account("login");
+        assert.deepEqual((await a.read()).faces,[1]);
+        const {results}=h.db.prepare("SELECT * FROM preview_card_marks").all();
+        assert.equal(results.length,1);
+        assert.ok(h.cards.every(c=>!JSON.stringify(results).includes(c)));
+        return;
+      }
+      if(scenario==="all-six"){
+        await album(5);assert.equal((await a.read("album-retry")).album,null);
+        const claims=await Promise.all(Array.from({length:5},()=>card(6)));
+        for(const s of claims){
+          assert.deepEqual(s.faces,[1,2,3,4,5,6]);
+          assert.deepEqual(s.album,{color:"red",enabled:true,revision:1,available:true});
+        }
+        assert.equal(h.db.prepare("SELECT COUNT(*) n FROM preview_single_gifts").first().n,1);
+        assert.equal(h.db.prepare("SELECT COUNT(*) n FROM preview_card_marks").first().n,6);
+        assert.equal((await review({albumRevision:1})).total,650);
+        assert.equal((await choose(1,"blue")).album.color,"blue");
+        await choose(1,"red",true,409);await choose(2,"green",true,409);
+        assert.equal((await review({albumRevision:2})).item.id,"new-squad-base~blue");
+        assert.equal((await choose(2,"blue",false)).album.enabled,false);
+        assert.equal((await card(6)).album.enabled,false);
+        assert.equal((await a.read("album-retry")).album.enabled,false);
+        assert.equal((await choose(3)).album.enabled,true);
+        return;
+      }
+      if(scenario==="race"){
+        await b.account("register");
+        const results=await Promise.all([a,b].map(u=>u.post("card",{design:4,code:h.cards[3]})));
+        assert.deepEqual(results.map(r=>r.status).sort(),[200,422]);
+        const rest=await Promise.all([a.read(),b.read()]);
+        assert.equal(rest.filter(s=>s.faces.includes(4)).length,1);
+        assert.equal(h.db.prepare("SELECT COUNT(*) n FROM preview_card_marks").first().n,1);
         return;
       }
       if(scenario==="limits"){
-        await a.read("hold",{code:h.code,color:"white"});
-        const c=await welcome();
-        assert.equal(c.gift.color,"white");assert.equal(c.welcome.enabled,false);
-        assert.ok(!c.welcomeColors.includes("white")&&c.available.includes("white"));
-        await update(1,"white",true,409);
-        await update(1,"green",true,409);
-        assert.equal((await a.read()).welcome.enabled,false);
-        await a.read("change",{revision:1,color:"white",enabled:false});
-        const limited=await update(1,"white");
-        assert.ok(limited.welcomeColors.includes("white")&&!limited.available.includes("white"));
-        await a.read("change",{revision:2,color:"white",enabled:true},409);
-        assert.equal((await review(null,2)).total,650);return;
+        for(let i=0;i<16;i++)await card(1,a,422,"Z".repeat(8));
+        await card(1,a,429);assert.deepEqual((await a.read()).faces,[]);
+        assert.ok((await a.read("hold",{code:h.code,color:"red"})).gift.enabled);
+        return;
       }
-      await welcome();await update(1);
-      h.db.prepare("UPDATE preview_single_gifts SET paid_receipt='fixture',paid_at=created,enabled=0").run();
-      const after=await welcome();assert.equal(after.welcome,null);assert.equal(after.welcomeNew,false);assert.ok(after.welcomeClosed);
-      await update(2,"blue",true,409);
-      const only=await a.read("hold",{code:h.code,color:"red"});
-      assert.equal(only.gift.enabled,true);assert.equal(only.welcome,null);
-      assert.equal((await review(1,null)).total,650);
+      if(scenario==="independent"){
+        await fakeStop(40,"filo~redblk");await toggle(1);await album();
+        const s=await a.read("hold",{code:h.code,color:"white"});
+        assert.ok(s.spin.enabled&&s.album.enabled&&s.gift.enabled);
+        assert.ok(!s.albumColors.includes("white")&&s.available.includes("white"));
+        await choose(1,"white",true,409);
+        const rev={revision:1,spinRevision:2,albumRevision:1};
+        await review({revision:1},409);
+        const multi=await review(rev);
+        assert.equal(multi.shipping,null);assert.equal(multi.total,null);
+        assert.deepEqual(multi.items.map(i=>[i.id,i.amount,i.quantity]),[["kit~filo~redblk",0,1],["new-squad-base~red",0,1],["new-squad-base~white",0,1]]);
+        const paid=await numbers(),mixed=await review({...rev,paid});
+        assert.equal(mixed.items.length,3);assert.equal(mixed.subtotal,paid.basis-Math.floor(paid.gross*5/100));
+        assert.equal(mixed.shipping,599);assert.equal(mixed.total,mixed.subtotal+599);
+        assert.equal(mixed.checkout,false);return;
+      }
+      if(scenario==="no-color"){
+        await a.read("hold",{code:h.code,color:"white"});await album();
+        await choose(1,"white",true,409);
+        await a.read("change",{revision:1,color:"white",enabled:false});
+        const s=await choose(1,"white");assert.ok(s.album.enabled&&!s.available.includes("white"));
+        await a.read("change",{revision:2,color:"white",enabled:true},409);
+        assert.equal((await review({albumRevision:2})).total,650);return;
+      }
+      if(scenario==="off"){
+        delete h.env.M13_GIFT_CARDS_PREVIEW;
+        assert.equal((await a.read()).cardsReady,false);await card(1,a,409);
+        assert.ok((await a.read("spin")).spinNew);return;
+      }
+      // Only a previously accepted sign-in reward may still be edited.
+      await a.read("welcome-change",{color:"blue",enabled:true,revision:1},409);
+      const {createHmac}=await import("node:crypto");
+      await a.read("hold",{code:h.code,color:"red"});
+      const owner=h.db.prepare("SELECT owner FROM preview_single_gifts").first().owner;
+      const mac=prefix=>createHmac("sha256",Buffer.from(JSON.parse(h.env.M13_GIFT_PREVIEW).key,"base64url")).update(prefix+":"+owner).digest("base64url");
+      h.db.prepare("INSERT INTO preview_single_gifts(ticket,owner,grant_ref,color,variant,enabled,created,valid_until) SELECT ?,?,'fixture',color,variant,0,created,valid_until FROM preview_single_gifts")
+        .bind(mac("signin-ticket:v1"),mac("signin-owner:v1")).run();
+      assert.equal((await a.read()).welcome,null);
+      h.db.prepare("UPDATE preview_single_gifts SET revision=2,enabled=1 WHERE grant_ref='fixture'").run();
+      assert.ok((await a.read()).welcome.enabled);
+      assert.equal((await review({revision:1,welcomeRevision:2})).items.length,2);
+      const kept=await a.read("welcome-change",{revision:2,color:"blue",enabled:false});
+      assert.ok(kept.welcome&&!kept.welcome.enabled);assert.equal((await review({revision:1})).total,650);
     }finally{h.close()}
   });
 }
@@ -2215,7 +2321,9 @@ test("The gift interface is server gated, separate from the printed album, hidde
       }
       for(const [,js] of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(js);
       assert.ok(!html.includes(h.code)&&!html.includes(h.verifier)&&!html.includes(JSON.parse(h.env.M13_GIFT_PREVIEW).key));
-      assert.doesNotMatch(html,/M13_GIFT_PREVIEW|preview_single_gifts|preview-figure-v1|grant_ref/);
+      assert.ok([...h.cards,...JSON.parse(h.env.M13_GIFT_CARDS_PREVIEW)].every(s=>!html.includes(s)));
+      assert.doesNotMatch(html,/M13_GIFT_PREVIEW|M13_GIFT_CARDS_PREVIEW|preview_single_gifts|preview_card_marks|preview_wheel_spins|preview-figure-v1|grant_ref/);
+      for(const part of ["data-prize-wheel","Sign in to spin","debug-spin","debug-win","sg-card-code","sg-prize-modal","album-retry"])assert.ok(html.includes(part),part);
     }
     const main=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page=free-figures",
       {headers:{"X-M13-Shop-Edition":"shelves-2"}}),h.env,{});
@@ -2230,7 +2338,7 @@ test("The gift interface is server gated, separate from the printed album, hidde
       }
     }
     for(const html of [await main.text(),await h.html(route+"es",{}),await h.html("?qa=1&design=A")])
-      assert.doesNotMatch(html,/single-gift-code|data-free-gift|preview_single_gifts|singleGiftPanel|!single-gift/);
+      assert.doesNotMatch(html,/single-gift-code|data-free-gift|preview_single_gifts|singleGiftPanel|!single-gift|data-prize-wheel|sg-card-code|debug-win/);
     assert.equal(await h.html("?qa=1",{}).then(x=>x.includes("m13p1-07-captain-1.jpg")),true);
   }finally{h.close()}
 });

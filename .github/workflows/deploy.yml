@@ -54,5 +54,6 @@ jobs:
           M13_MANUAL_CAPS: ${{ secrets.M13_MANUAL_CAPS }}
           M13_OPENING_DB_ID: ${{ vars.M13_OPENING_DB_ID }}
           M13_GIFT_PREVIEW: ${{ github.ref == 'refs/heads/preview/gift-legends-20270101' && secrets.M13_GIFT_PREVIEW || '' }}
+          M13_GIFT_CARDS_PREVIEW: ${{ github.ref == 'refs/heads/preview/gift-legends-20270101' && secrets.M13_GIFT_CARDS_PREVIEW || '' }}
           DROP01_DEBUG_HASH: ${{ secrets.DROP01_DEBUG_HASH }}
         run: python3 .github/scripts/deploy_cloudflare.py
