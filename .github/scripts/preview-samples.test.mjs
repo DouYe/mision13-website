@@ -1867,6 +1867,22 @@ test("Legends search resolves Spider, human names, nicknames and size variants w
   }
 });
 
+test("The four newest Legends can be found by short names and alternate spellings",async()=>{
+  const doc=await storefront("/?lang=es&currency=MXN",{"X-M13-Shop-Edition":"shelves-2"});
+  const {catalog}=unpack(await doc.text()).setup;
+  const cases=[
+    ["skyline-sentinel",["Spider","Spidey","Peter Parker","Spider-Man","\u8718\u86db\u4fa0"]],
+    ["ring-rush",["Sonic","SONIK","Sonic Running","Sonic el erizo","Sonic o Ouriço","Ring","Rush","\u7d22\u5c3c\u514b"]],
+    ["backstage-bunny",["Bonnie","Boni","Bonnie Bunny","FNAF 1 Bonnie","Bunny","Backstage","\u90a6\u5c3c","\u90a6\u59ae"]],
+    ["frostback",["Godzilla"," GODZ ","Zilla","Gozilla","Godzila","Gojira","Godzilla azul","Glacial","\u54e5\u65af\u62c9","\u679c\u5b50\u62c9","\u30b4\u30b8\u30e9"]]
+  ];
+  for(const [slug,queries] of cases)for(const query of queries)
+    assert.deepEqual(matchArrival(query,catalog),{id:"new-"+slug,kind:"exact"},query);
+  for(const term of ["Godzilla vs Kong","King Kong","Kaiju","Gorilla"])
+    assert.deepEqual(matchArrival(term,catalog),{id:"new-frostback",kind:"series"});
+  for(const term of ["go","god","son","bo","zillions","sonic godzilla","missing bunny"])assert.equal(matchArrival(term,catalog),null,term);
+});
+
 const reviewItems=[
   ["new-skyline-sentinel~four","60016198811814","Spider-Man 4 inch","Hombre araña 4 pulgadas","Homem-Aranha 4 polegadas","Miles Morales"],
   ["new-skyline-sentinel~large","60016217424038","Spider Man 18 cm","El Hombre Araña 18cm","Homem-Aranha 18 cm","Miles Morales"],

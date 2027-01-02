@@ -550,8 +550,13 @@ export function matchBuildingKit(query){
 }
 export function matchArrival(query,items){
   const fold=value=>String(value??"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g,"");
-  // Translate only this exact character alias before ASCII folding. No alias is displayed.
-  let q=fold(String(query??"").replace(/\u8718\u86db[\u4fa0\u4fe0]/g,"spiderman"));
+  // Recognize search-only names before ASCII folding. The card and product
+  // detail continue to use their localized store titles.
+  let q=fold(String(query??"")
+    .replace(/\u8718\u86db[\u4fa0\u4fe0]/g,"spiderman")
+    .replace(/\u54e5\u65af\u62c9|\u679c\u5b50\u62c9|\u30b4\u30b8\u30e9/g,"godzilla")
+    .replace(/(?:\u523a\u732c)?\u7d22\u5c3c\u514b/g,"sonic")
+    .replace(/\u90a6[\u5c3c\u59ae]|\u30dc\u30cb\u30fc/g,"bonnie"));
   if(q.length<2||q.length>72)return null;
   q=q.replace(/^(?:figuras?(?:deaccion|deacao)?(?:del|de)?|munecos?(?:de)?|bonecos?(?:do|de)?|brinquedos?(?:do|de)?|juguetes?(?:de)?|actionfigure)(?=.{3})/,"")
     .replace(/(.{3,})(?:actionfigures?|figures?|figuras?|munecos?|bonecos?|juguetes?|brinquedos?|toys?)$/,"$1");

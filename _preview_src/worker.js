@@ -182,7 +182,7 @@ const reviewFigures=[
     contents:["One figure on a display base","Una figura sobre una base de exhibición","Uma figura sobre uma base de exposição"],
     format:["Fixed running pose · approx. 11 cm","Pose fija de carrera · aprox. 11 cm","Pose fixa de corrida · aprox. 11 cm"],
     detail:["Ships without a retail box","Se envía sin caja comercial","Enviado sem caixa de varejo"],
-    aliases:"sonic|sonicrunning|runningsonic|sonicrun|sonicrunner|soniccorriendo|soniccorrendo|sonicconanillo|soniccomanel|sonicring|sonic11cm|sonicthehedgehog|sonicthehedgehogrunning|sonicelerizo|sonicoourico|sonicazul|bluesonic|sonicblue|sonic3d|sonict13|sonichedgehog|erizoazul|ouricoazul|ringrushsprint",
+    aliases:"ring|rush|sonik|soni|sonico|sonicbluehedgehog|sonic|sonicrunning|runningsonic|sonicrun|sonicrunner|soniccorriendo|soniccorrendo|sonicconanillo|soniccomanel|sonicring|sonic11cm|sonicthehedgehog|sonicthehedgehogrunning|sonicelerizo|sonicoourico|sonicazul|bluesonic|sonicblue|sonic3d|sonict13|sonichedgehog|erizoazul|ouricoazul|ringrushsprint",
     related:"sonic2|sonic3|shadow|shadowthehedgehog|sonicshadow|shadowsonic|knuckles|tails|amyrose|eggman|metalsonic|supersonic|sonicprime"
   },
   {
@@ -194,7 +194,7 @@ const reviewFigures=[
       "Um coelho roxo com gravata-borboleta vermelha. Troque as mãos para mudar o jeito de segurar a guitarra."],
     contents:["One figure, a guitar and two extra hands","Una figura, una guitarra y dos manos extra","Uma figura, uma guitarra e duas mãos extras"],
     detail:["Purple rabbit with red guitar","Conejo morado con guitarra roja","Coelho roxo com guitarra vermelha"],
-    aliases:"bonnie|bonny|bonni|bonnie1p|bonniethebunny|bonnieguitar|guitarbonnie|bonnieconguitarra|bonniecomguitarra|fnafbonnie|bonniefnaf|bonniepurple|purplebonnie|bonniemorado|bonnieroxo|fivenightsatfreddysbonnie",
+    aliases:"backstage|bunny|bonniebunny|bonnierabbit|bonniethebunnyrabbit|bonniefnaf1|fnaf1bonnie|bonithebunny|boni|bony|bonnie|bonny|bonni|bonnie1p|bonniethebunny|bonnieguitar|guitarbonnie|bonnieconguitarra|bonniecomguitarra|fnafbonnie|bonniefnaf|bonniepurple|purplebonnie|bonniemorado|bonnieroxo|fivenightsatfreddysbonnie",
     related:"fnaf|fnaf1|fnaf2|fnaf3|fnaf4|fnafsecuritybreach|fivenightsatfreddys|fivenightsatfreddy|5nightsatfreddys|cinconochesenfreddys|cinconochesconfreddy|cinconoitesnofreddy|freddyfazbear|freddy|chica|foxy|springtrap|nightmarebonnie|toybonnie"
   },
   {
@@ -206,8 +206,8 @@ const reviewFigures=[
       "A cauda longa e curva equilibra uma fileira de placas azul-gelo. As escamas cor de carvão vão do focinho até a cauda."],
     contents:["One monster figure","Una figura de monstruo","Uma figura de monstro"],
     detail:["24 cm edition with blue spines","Versión de 24 cm con espinas azules","Versão de 24 cm com espinhos azuis"],
-    aliases:"godzilla|godzila|gojira|godzillablue|godzillaazul|godzilla24cm|godzillakingofthemonsters|godzillareydelosmonstruos|godzillareidosmonstros|godzilla2019",
-    related:"kaiju|monsterverse|godzillavskong|godzillaxkong|godzillaminusone|shingodzilla|mechagodzilla|godzillaevolved|kingghidorah|mothra"
+    aliases:"frost|glacial|godz|godzi|godzil|godzill|zilla|gozilla|gozila|godzella|godzilla|godzila|gojira|godzillabluespines|bluegodzilla|godzillablue|godzillaazul|godzilla24cm|godzillakingofthemonsters|godzillareydelosmonstruos|godzillareidosmonstros|godzilla2019",
+    related:"kaiju|monsterverse|godzillakong|gorilla|kingkong|kong|godzillavskong|godzillaxkong|godzillaminusone|shingodzilla|mechagodzilla|godzillaevolved|kingghidorah|mothra"
   }
 ];
 function reviewOperations(base){
