@@ -2114,6 +2114,39 @@ test("The hundred stops match the five 1% prizes and 95 blanks in every drawing"
   assert.ok(deck.machine(20).includes('data-angle="-72"'));
 });
 
+test("Red rehearsal pulls out to the persisted frame and reduced motion needs no animation",async()=>{
+  const {wheelDeck,prizeKeys,previewFixedSlot}=await import("../../_preview_src/shop-wheel.mjs");
+  const deck=wheelDeck(en=>en,prizeKeys),slot=previewFixedSlot;
+  assert.equal(slot,0);assert.equal(deck.winner(slot).key,"base~red");
+  const media=globalThis.matchMedia;
+  try{
+    for(const reduced of [true,false]){
+      globalThis.matchMedia=()=>({matches:reduced});
+      const frames=[],element=()=>({
+        dataset:{},style:{},animate(steps,options){
+          frames.push({steps,options});return {finished:Promise.resolve(),cancel(){}};
+        }
+      });
+      const camera=element(),dial=element(),pointer=element(),classList={add(){},remove(){}};
+      const arms=prizeKeys.map(element),photos=prizeKeys.map(element);
+      const targets={".sw-camera":camera,".sw-dial":dial,".sw-pointer":pointer,".sw-arm":arms,".sw-portrait":photos};
+      const find=name=>targets[name];
+      await deck.play({querySelector:find,querySelectorAll:find,isConnected:true,classList},slot);
+      assert.equal(dial.dataset.angle,"0");
+      assert.deepEqual(arms.map(a=>a.dataset.hit),["true","false","false","false","false"]);
+      assert.ok(deck.machine(slot).includes(camera.style.transform));
+      if(reduced){assert.equal(frames.length,0);continue}
+      const pull=frames.find(f=>f.steps.some(s=>s.transform.includes("scale(1.64)")));
+      assert.equal(pull.options.duration,6800);
+      assert.equal(pull.steps.at(-1).transform,"translateY(0%) scale(.83)");
+      assert.equal(pull.steps.at(-1).transform,camera.style.transform);
+      assert.equal(frames[0].steps.at(-1).transform,"rotate(2520deg)");
+    }
+  }finally{
+    if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+  }
+});
+
 for(const scenario of ["sign-in","signed-out","pause","lost","win","consumed","full-bag","cards","all-six","race","limits","independent","no-color","off","returning"]){
   test("Isolated wheel and six-card preview • "+scenario,async()=>{
     const {giftHarness}=await import("./gift-fixture.mjs");
@@ -2147,7 +2180,8 @@ for(const scenario of ["sign-in","signed-out","pause","lost","win","consumed","f
       }
       await a.account("register");
       const before=await a.read();
-      assert.equal(before.welcome,null);assert.equal(before.gift,null);assert.equal(before.album,null);
+      assert.ok(!Object.hasOwn(before,"welcome")&&!Object.hasOwn(before,"welcomeColors"));
+      assert.equal(before.gift,null);assert.equal(before.album,null);
       assert.equal(before.spin,null);assert.deepEqual(before.faces,[]);assert.ok(before.cardsReady&&before.wheelReady);
       if(scenario==="sign-in"){
         await a.read("welcome",{},404);
@@ -2157,12 +2191,17 @@ for(const scenario of ["sign-in","signed-out","pause","lost","win","consumed","f
         assert.equal(h.db.prepare("SELECT count(*) n FROM preview_wheel_spins").first().n,0);
         const tries=await Promise.all(Array.from({length:8},()=>a.read("spin")));
         assert.equal(tries.filter(r=>r.spinNew).length,1);
+        assert.deepEqual(tries[0].spin,{slot:0,enabled:false,revision:1,available:true});
         for(const r of tries)assert.deepEqual(r.spin,tries[0].spin);
         assert.equal(h.db.prepare("SELECT count(*) n FROM preview_wheel_spins").first().n,1);
         await a.account("logout");await a.read("spin",{},401);await a.account("login");
         assert.deepEqual((await a.read()).spin,tries[0].spin);
         const retry=await a.read("spin");assert.equal(retry.spinNew,false);
-        await b.account("register");assert.equal((await b.read()).spin,null);assert.ok((await b.read("spin")).spinNew);
+        await b.account("register");assert.equal((await b.read()).spin,null);
+        const second=await b.read("spin");
+        assert.ok(second.spinNew);assert.equal(second.spin.slot,0);
+        await toggle(1);
+        assert.deepEqual((await review({spinRevision:2})).item,{id:"kit~base~red",quantity:1,amount:0});
         return;
       }
       if(scenario==="pause"){
@@ -2289,20 +2328,28 @@ for(const scenario of ["sign-in","signed-out","pause","lost","win","consumed","f
         assert.equal((await a.read()).cardsReady,false);await card(1,a,409);
         assert.ok((await a.read("spin")).spinNew);return;
       }
-      // Only a previously accepted sign-in reward may still be edited.
-      await a.read("welcome-change",{color:"blue",enabled:true,revision:1},409);
+      // A saved legacy sign-in grant and the original odds-based spin persist
+      // privately but neither alters the bag or the current red rehearsal.
+      await a.read("welcome-change",{color:"blue",enabled:true,revision:1},404);
       const {createHmac}=await import("node:crypto");
       await a.read("hold",{code:h.code,color:"red"});
       const owner=h.db.prepare("SELECT owner FROM preview_single_gifts").first().owner;
       const mac=prefix=>createHmac("sha256",Buffer.from(JSON.parse(h.env.M13_GIFT_PREVIEW).key,"base64url")).update(prefix+":"+owner).digest("base64url");
       h.db.prepare("INSERT INTO preview_single_gifts(ticket,owner,grant_ref,color,variant,enabled,created,valid_until) SELECT ?,?,'fixture',color,variant,0,created,valid_until FROM preview_single_gifts")
         .bind(mac("signin-ticket:v1"),mac("signin-owner:v1")).run();
-      assert.equal((await a.read()).welcome,null);
       h.db.prepare("UPDATE preview_single_gifts SET revision=2,enabled=1 WHERE grant_ref='fixture'").run();
-      assert.ok((await a.read()).welcome.enabled);
-      assert.equal((await review({revision:1,welcomeRevision:2})).items.length,2);
-      const kept=await a.read("welcome-change",{revision:2,color:"blue",enabled:false});
-      assert.ok(kept.welcome&&!kept.welcome.enabled);assert.equal((await review({revision:1})).total,650);
+      h.db.prepare("INSERT INTO preview_wheel_spins(owner,slot,prize,enabled,created,valid_until) SELECT ?,20,'clone~gray',1,created,valid_until FROM preview_single_gifts WHERE grant_ref='fixture'")
+        .bind(mac("wheel:v1")).run();
+      const old=await a.read();
+      assert.ok(!Object.hasOwn(old,"welcome"));assert.equal(old.spin,null);
+      await review({revision:1,welcomeRevision:2},400);
+      await a.read("welcome-change",{revision:2,color:"blue",enabled:false},404);
+      assert.equal((await review({revision:1})).total,650);
+      const win=await a.read("spin");assert.equal(win.spin.slot,0);assert.ok(win.spinNew);
+      assert.equal(h.db.prepare("SELECT COUNT(*) n FROM preview_wheel_spins").first().n,2);
+      assert.equal(h.db.prepare("SELECT enabled FROM preview_single_gifts WHERE grant_ref='fixture'").first().enabled,1);
+      await toggle(1);
+      assert.deepEqual((await review({revision:1,spinRevision:2})).items.map(i=>i.id),["kit~base~red","new-squad-base~red"]);
     }finally{h.close()}
   });
 }
@@ -2323,7 +2370,8 @@ test("The gift interface is server gated, separate from the printed album, hidde
       assert.ok(!html.includes(h.code)&&!html.includes(h.verifier)&&!html.includes(JSON.parse(h.env.M13_GIFT_PREVIEW).key));
       assert.ok([...h.cards,...JSON.parse(h.env.M13_GIFT_CARDS_PREVIEW)].every(s=>!html.includes(s)));
       assert.doesNotMatch(html,/M13_GIFT_PREVIEW|M13_GIFT_CARDS_PREVIEW|preview_single_gifts|preview_card_marks|preview_wheel_spins|preview-figure-v1|grant_ref/);
-      for(const part of ["data-prize-wheel","Sign in to spin","debug-spin","debug-win","sg-card-code","sg-prize-modal","album-retry"])assert.ok(html.includes(part),part);
+      for(const part of ["data-prize-wheel","Sign in to spin","debug-spin","Guaranteed win","sg-card-code","sg-prize-modal","album-retry","sg-team-help","sg-team-message"])assert.ok(html.includes(part),part);
+      assert.doesNotMatch(html,/Sign-in gift|!welcome-gift|welcome-change|data-welcome-color|welcomeRevision/);
     }
     const main=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page=free-figures",
       {headers:{"X-M13-Shop-Edition":"shelves-2"}}),h.env,{});

@@ -4,7 +4,7 @@ import {createHmac,timingSafeEqual} from "node:crypto";
 import {cookie,digest,now,random,isRandom,input,onlyKeys,sourceIp,result,failure} from "./shop-core.mjs";
 import {buildSelection,readStockCaps} from "./configured-cart.mjs";
 import {reviewMerchant} from "./legend-live.mjs";
-import {wheelPrize,prizeKeys} from "./shop-wheel.mjs";
+import {wheelPrize,prizeKeys,previewFixedSlot} from "./shop-wheel.mjs";
 const host="https://preview.mision13.com";
 const mark=(key,value)=>createHmac("sha256",Buffer.from(key,"base64url")).update(value).digest("base64url");
 const schema=[
@@ -194,15 +194,15 @@ function albumConfig(env){
 const activeAt=(row,t)=>!!row&&!row.paid_receipt&&row.valid_until>t;
 export async function previewGift(req,env,scope,action){
   const cfg=config(env);
-  if(!cfg||scope.origin!==host||!scope.giftContext||!["status","hold","change","welcome-change","card","album-retry","album-change","spin","spin-change","review"].includes(action))return failure(404);
+  if(!cfg||scope.origin!==host||!scope.giftContext||!["status","hold","change","card","album-retry","album-change","spin","spin-change","review"].includes(action))return failure(404);
   const db=env.DB,t=now(),{verifier,key}=cfg;
   const who=await account(req,db,key,t);
   if(!who)return failure(401,"login");
   const body=await input(req,action==="review"?12288:256);
   const edit=["revision","enabled","color"];
-  const check=["welcomeRevision","albumRevision","spinRevision"].filter(k=>body&&Object.hasOwn(body,k));
+  const check=["albumRevision","spinRevision"].filter(k=>body&&Object.hasOwn(body,k));
   const args={status:[],spin:[],"album-retry":[],card:["design","code"],hold:["code","color"],change:edit,
-    "welcome-change":edit,"album-change":edit,"spin-change":["revision","enabled"],review:["revision","paid",...check]};
+    "album-change":edit,"spin-change":["revision","enabled"],review:["revision","paid",...check]};
   if(!body||!onlyKeys(body,["currency",...args[action]])||Object.keys(body).length!==args[action].length+1)return failure(400,"invalid");
   const {currency,color}=body,ctx=scope.giftContext();
   if(typeof currency!=="string"||!Object.hasOwn(ctx.setup.rates,currency))return failure(400,"market");
@@ -210,14 +210,15 @@ export async function previewGift(req,env,scope,action){
   if(!await permit(req,db,key,who.owner,t,action))return failure(429,"retry");
   const stock=palette(ctx,currency),caps=readStockCaps(ctx.stockCaps);
   const stocked=part=>!!caps&&caps.limits.get(caps.keys.get(part))>0;
-  // Pause the entire draw if any advertised prize is missing, never skew odds.
-  const ready=prizeKeys.every(stocked);
+  // Rehearse the red kit separately. Switching back reuses the original draw
+  // without revoking, deleting or reassigning any earlier preview records.
+  const fixed=previewFixedSlot!==null;
+  const ready=fixed?stocked(wheelPrize(previewFixedSlot)):prizeKeys.every(stocked);
   const cards=albumConfig(env),derive=label=>mark(key,label+":"+who.owner);
-  const spinOwner=derive("wheel:v1"),albumOwner=derive("six-cards:v1");
-  // Preserve explicitly added items from the earlier rehearsal. Untouched
-  // automatic reservations are retired. There is no sign-in claim endpoint.
-  const owners={gift:who.owner,album:albumOwner,welcome:derive("signin-owner:v1")};
-  const tickets={gift:verifier,album:derive("six-bonus:v1"),welcome:derive("signin-ticket:v1")};
+  const spinOwner=derive(fixed?"wheel:rehearsal:v1:"+previewFixedSlot:"wheel:v1"),albumOwner=derive("six-cards:v1");
+  // Old sign-in rewards have no display, stock, edit or quotation path.
+  const owners={gift:who.owner,album:albumOwner};
+  const tickets={gift:verifier,album:derive("six-bonus:v1")};
   const pairs=Object.keys(owners);
   const accountRows=pairs.map(()=>" (owner=? AND ticket=?) ").join(" OR ");
   const rowArgs=pairs.flatMap(k=>[owners[k],tickets[k]]);
@@ -271,7 +272,7 @@ export async function previewGift(req,env,scope,action){
   let fresh=false;
   if(action==="spin"){
     if(!ready)return failure(409,"paused");
-    const slot=drawSlot();
+    const slot=fixed?previewFixedSlot:drawSlot();
     fresh=!!await db.prepare(`INSERT INTO preview_wheel_spins(owner,slot,prize,created,valid_until)
         SELECT ?,?,?,?,? WHERE ${validSession} ON CONFLICT(owner) DO NOTHING RETURNING slot`)
       .bind(spinOwner,slot,wheelPrize(slot),t,cfg.until,who.session,t).first();
@@ -284,12 +285,11 @@ export async function previewGift(req,env,scope,action){
         revision=? AND prize=? AND valid_until>? AND paid_receipt IS NULL AND ${validSession} RETURNING revision`)
       .bind(+body.enabled,spinOwner,body.revision,item.prize,t,who.session,t).first())return failure(409,"changed");
   }
-  if(action==="change"||action==="welcome-change"||action==="album-change"){
+  if(action==="change"||action==="album-change"){
     if(!Number.isSafeInteger(body.revision)||typeof body.enabled!=="boolean"||typeof color!=="string")return failure(400,"invalid");
-    const type=action==="change"?"gift":action==="album-change"?"album":"welcome";
+    const type=action==="change"?"gift":"album";
     const option=body.enabled?stock.get(color):null;
     if(body.enabled&&!option)return failure(409,"color");
-    if(type==="welcome"&&body.revision<=1)return failure(409,"changed");
     if(!await db.prepare(`UPDATE preview_single_gifts SET enabled=?,color=COALESCE(?,color),variant=COALESCE(?,variant),revision=revision+1
         WHERE ticket=? AND owner=? AND revision=? AND paid_receipt IS NULL AND valid_until>? AND ${validSession}
         AND ${clearSpace} RETURNING revision`)
@@ -306,15 +306,14 @@ export async function previewGift(req,env,scope,action){
         FROM preview_card_marks WHERE owner=? AND valid_until>?) WHERE ${validSession}`)
     .bind(...rowArgs,spinOwner,albumOwner,t,who.session,t).all();
   const active=r=>activeAt(r,t),enabled=r=>active(r)&&!!r.enabled;
-  const rows=Object.fromEntries(pairs.map(k=>[k,results.find(r=>r.type===tickets[k]&&(k!=="welcome"||r.revision>1))]));
+  const rows=Object.fromEntries(pairs.map(k=>[k,results.find(r=>r.type===tickets[k])]));
   const wheel=results.find(r=>r.type==="wheel");
   const faces=results.filter(r=>r.type==="face").map(r=>r.slot).sort((a,b)=>a-b);
   if(action==="spin"&&!wheel)return failure(409,"changed");
   if(action==="review"){
-    const attached=[wheel,rows.album,rows.welcome,rows.gift].filter(enabled);
+    const attached=[wheel,rows.album,rows.gift].filter(enabled);
     const current=r=>enabled(r)?r.revision:null;
     if(!attached.length||body.revision!==current(rows.gift)||
-       (body.welcomeRevision??null)!==current(rows.welcome)||
        (body.albumRevision??null)!==current(rows.album)||(body.spinRevision??null)!==current(wheel))return failure(409,"changed");
     const plan=reviewGiftPlan(ctx,attached[0],stock,currency,body.paid,t,attached.slice(1));
     return plan?result(200,plan):failure(409,"selection");
@@ -329,8 +328,8 @@ export async function previewGift(req,env,scope,action){
   // kit. The server alone can award or attach the selected merchandise.
   const spin=wheel?{slot:wheel.slot,enabled:enabled(wheel),revision:wheel.revision,
     available:active(wheel)&&!!wheel.prize&&wheel.prize===wheelPrize(wheel.slot)&&stocked(wheel.prize)}:null;
-  return result(200,{currency,available:colors("gift"),welcomeColors:colors("welcome"),albumColors:colors("album"),
-    closed:!!rows.gift&&!active(rows.gift),gift:show(rows.gift),welcome:show(rows.welcome),
+  return result(200,{currency,available:colors("gift"),albumColors:colors("album"),
+    closed:!!rows.gift&&!active(rows.gift),gift:show(rows.gift),
     faces,cardsReady:!!cards,album:show(rows.album),albumClosed:!!rows.album&&!active(rows.album),
     wheelReady:ready,spin,spinNew:fresh});
 }

@@ -1,6 +1,9 @@
 // The order and the slot numbers are fixed for the lifetime of this preview.
 // Identifiers correspond to the five existing, manually packed figure kits.
 export const prizeKeys=["base~red","clone~gray","filo~redblk","aracno~blue","unidad~purple"];
+// Temporary preview rehearsal. A null slot restores the standard draw, its
+// separate saved results and its original odds. Never read this from a URL.
+export const previewFixedSlot=0;
 export function wheelPrize(slot){
   return Number.isInteger(slot)&&slot>=0&&slot<100&&slot%20===0?prizeKeys[slot/20]:null;
 }
@@ -18,6 +21,8 @@ export function wheelDeck(t,keys){
   const winner=slot=>Number.isInteger(slot)&&slot>=0&&slot<100&&slot%20===0?prizes[slot/20]:null;
   const frame=(p,large=false)=>'<img width="320" height="320" src="'+p.photo+'" alt="'+(large?p.name+" · "+p.color:"")+'" decoding="async">';
   const turns=slot=>Number.isInteger(slot)?-3.6*slot:36;
+  const wide="translateY(0%) scale(.83)";
+  const normal="translateY(0%) scale(1)";
   const indices=Array.from({length:100},(_,i)=>{
     const p=winner(i);
     return '<g transform="rotate('+i*3.6+' 200 200)"><path d="M194.55 16.1 Q200 15.9 205.45 16.1 L204.94 34 Q200 33.8 195.06 34Z" fill="'+
@@ -27,7 +32,7 @@ export function wheelDeck(t,keys){
   function machine(slot){
     const a=turns(slot);
     return `<div class="sw-window" aria-hidden="true">
-      <div class="sw-camera"><div class="sw-track">
+      <div class="sw-camera" data-landed="${Number.isInteger(slot)}" style="transform:${Number.isInteger(slot)?wide:normal}"><div class="sw-track">
         <div class="sw-dial" data-angle="${a}" style="transform:rotate(${a}deg)">
          <svg class="sw-ring" viewBox="0 0 400 400" fill="none">
            <circle cx="200" cy="200" r="190" stroke="#c8d3dd" stroke-opacity=".3" stroke-width="1.6"/>
@@ -37,7 +42,7 @@ export function wheelDeck(t,keys){
            <circle cx="200" cy="200" r="86" stroke="#cad8ee" stroke-opacity=".12"/>
            <circle cx="200" cy="200" r="79" stroke="#cad8ee" stroke-opacity=".16" stroke-dasharray="1 8"/>
          </svg>
-         ${prizes.map((p,i)=>`<div class="sw-arm" style="transform:rotate(${i*72}deg);--tint:${p.hue}"><div class="sw-lens">
+         ${prizes.map((p,i)=>`<div class="sw-arm" data-hit="${i*20===slot}" style="transform:rotate(${i*72}deg);--tint:${p.hue}"><div class="sw-lens">
            <span class="sw-portrait" style="transform:rotate(${-a-i*72}deg)">${frame(p)}</span>
          </div></div>`).join("")}
         </div>
@@ -63,22 +68,29 @@ export function wheelDeck(t,keys){
     const reduced=matchMedia("(prefers-reduced-motion: reduce)");
     const start=Number(dial.dataset.angle??36),end=start+6*360+((turns(slot)-start)%360+360)%360;
     const portraits=[...root.querySelectorAll(".sw-portrait")];
+    const arms=[...root.querySelectorAll(".sw-arm")];
+    const from=camera.dataset.landed==="true"?wide:normal;
+    camera.dataset.landed="false";
+    arms.forEach(el=>el.dataset.hit="false");
     const rotate=angle=>"rotate("+angle+"deg)";
     const stop=()=>{
       dial.style.transform=rotate(turns(slot));dial.dataset.angle=String(turns(slot));
+      camera.style.transform=wide;camera.dataset.landed="true";
+      arms.forEach((el,i)=>el.dataset.hit=String(i*20===slot));
       portraits.forEach((node,i)=>node.style.transform=rotate(-turns(slot)-72*i));
     };
     if(reduced.matches||typeof dial.animate!=="function"){stop();return}
-    const duration=5400,active=[];
+    const duration=6800,active=[];
     const animate=(el,frames,options={})=>{
       const a=el.animate(frames,{duration,fill:"both",...options});
       active.push(a);return a;
     };
     const frames=(scale,offset)=>[
-      {transform:rotate(start*scale+offset),offset:0,easing:"cubic-bezier(.42,0,.72,.33)"},
-      {transform:rotate((start+.12*(end-start))*scale+offset),offset:.11,easing:"cubic-bezier(.23,.68,.46,.95)"},
-      {transform:rotate((end-10.8)*scale+offset),offset:.78,easing:"cubic-bezier(.25,.63,.64,1)"},
-      {transform:rotate(end*scale+offset),offset:.94},
+      {transform:rotate(start*scale+offset),offset:0,easing:"cubic-bezier(.42,0,.80,.30)"},
+      {transform:rotate((start+.12*(end-start))*scale+offset),offset:.12,easing:"cubic-bezier(.25,.58,.48,.95)"},
+      {transform:rotate((end-21.6)*scale+offset),offset:.69,easing:"cubic-bezier(.23,.63,.58,.79)"},
+      {transform:rotate((end-3.6)*scale+offset),offset:.826,easing:"cubic-bezier(.3,.57,.6,1)"},
+      {transform:rotate(end*scale+offset),offset:.93},
       {transform:rotate(end*scale+offset),offset:1}];
     let guard;
     const finish=()=>active.forEach(a=>{try{a.finish()}catch{}});
@@ -87,15 +99,16 @@ export function wheelDeck(t,keys){
       const main=animate(dial,frames(1,0));
       portraits.forEach((el,i)=>animate(el,frames(-1,-i*72)));
       animate(camera,[
-        {transform:"scale(1)",offset:0,easing:"ease-out"},
-        {transform:"scale(.95)",offset:.16,easing:"ease-in-out"},
-        {transform:"scale(1.05)",offset:.51,easing:"ease-in-out"},
-        {transform:"scale(1.42)",offset:.81,easing:"ease-out"},
-        {transform:"scale(1.42)",offset:.925,easing:"cubic-bezier(.2,.67,.32,1)"},
-        {transform:"scale(1)",offset:1}]);
+        {transform:from,offset:0,easing:"ease-in-out"},
+        {transform:"translateY(0%) scale(.96)",offset:.16,easing:"ease-in-out"},
+        {transform:"translateY(3%) scale(1.06)",offset:.48,easing:"ease-in-out"},
+        {transform:"translateY(33.6%) scale(1.64)",offset:.74,easing:"ease-out"},
+        {transform:"translateY(33.6%) scale(1.64)",offset:.81,easing:"cubic-bezier(.36,0,.22,1)"},
+        {transform:wide,offset:.975},
+        {transform:wide,offset:1}]);
       animate(root.querySelector(".sw-pointer"),[
         {transform:"rotate(0deg)"},{transform:"rotate(-6deg)"},{transform:"rotate(0deg)"}],
-        {duration:125,iterations:15,easing:"ease-in-out",fill:"none"});
+        {duration:150,iterations:15,easing:"ease-in-out",fill:"none"});
       const clock=main.startTime;
       if(clock!=null)for(const a of active)a.startTime=clock;
       reduced.addEventListener?.("change",finish);
@@ -119,7 +132,10 @@ export const wheelStyle=`
 .sw-shell{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);align-items:center;isolation:isolate;position:relative;border-radius:24px;overflow:hidden;color:#f9faff;background:radial-gradient(ellipse at 18% 55%,#222d46 0%,transparent 56%),linear-gradient(145deg,#111522,#080a10 76%);border:1px solid #8595b033;box-shadow:0 14px 42px #02071719}
 .sw-window{position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;min-width:0;overflow:hidden;pointer-events:none;user-select:none;background:radial-gradient(circle,#111620 45%,#57698332 60%,transparent 69%)}
 .sw-window:before{content:"";position:absolute;inset:0;opacity:.3;background:repeating-conic-gradient(from 2deg,#90b6e033 0 .26deg,transparent .35deg 9deg);mask-image:radial-gradient(closest-side,#000,transparent 126%);-webkit-mask-image:radial-gradient(closest-side,#000,transparent 126%)}
-.sw-camera{width:85%;aspect-ratio:1;position:relative;transform-origin:50% 8%}
+.sw-camera{width:85%;aspect-ratio:1;position:relative;transform-origin:center}
+.sw-camera[data-landed=true] .sw-arm[data-hit=true] .sw-lens{box-shadow:0 0 0 3px #fff2c0,0 0 0 6px var(--tint),0 0 32px 5px var(--tint)}
+.sw-fixed{display:flex;align-items:center;justify-content:center;gap:9px;color:#ffe2a5;font-size:14px;line-height:1.4;font-weight:690;padding:11px 4px;margin:10px 0 0;border-block:1px solid #71809c45}
+.sw-fixed:before{content:"";flex:none;width:.8em;height:.8em;border-radius:50%;background:#ff384e;box-shadow:0 0 12px #ff384e88}
 .sw-track,.sw-dial,.sw-glass,.sw-arm,.sw-ring{position:absolute;inset:0;border-radius:50%;width:100%;height:100%}
 .sw-track{background:#04060c;box-shadow:0 0 0 1px #94a1b366,0 10px 18px #0009,0 0 0 6px #0d1019,0 0 0 7px #8999ad33}
 .sw-dial{background:radial-gradient(circle at center,#0d101a 16%,#121924 29%,#04070e 59%,#191f29 66%,#090c13 67%,#10151c 72%);box-shadow:inset 0 0 0 2px #9fabbd2b}

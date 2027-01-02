@@ -23,7 +23,8 @@ export function cardGallery({tr,link,lead,content,rewardPanel,flags,interactiveA
       [tr("Finish the game","Completa el juego"),tr("Game rewards are planned. A score or screenshot can’t be exchanged for a figure.","Las recompensas del juego están en preparación. Por ahora no se canjean puntos ni capturas por figuras.")+" "+link("game")],
       [tr("Who pays for shipping?","¿Quién paga el envío?"),tr("Keep the terms that came with your card or offer. We’ll confirm any delivery cost before you accept a gift or combine it with an order.","Conserva las condiciones de tu tarjeta u oferta. Confirmaremos cualquier costo de envío antes de que aceptes un regalo o lo combines con un pedido.")]
     ];
-    if(interactiveAlbum)rows.shift();
+    // Both the album and team instructions are inside their own entry panels.
+    if(interactiveAlbum){rows.splice(2,1);rows.shift()}
     return (interactiveAlbum?"":lead(heading,on?tr("Check your eligibility in your verified account.","Consulta si cumples los requisitos en tu cuenta verificada."):
       tr("Redemption is closed. Keep your cards and explore all six designs.","Los canjes están cerrados. Guarda tus tarjetas y conoce los seis diseños."))+
       `<section class="card-album" aria-label="${tr("Card collection","Colección de tarjetas")}">

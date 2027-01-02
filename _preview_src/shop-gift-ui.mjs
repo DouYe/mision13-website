@@ -1,15 +1,14 @@
-import {prizeKeys,wheelDeck,wheelStyle} from "./shop-wheel.mjs";
+import {prizeKeys,previewFixedSlot,wheelDeck,wheelStyle} from "./shop-wheel.mjs";
 
 // Only the isolated preview host mounts this panel. Signing in reads progress.
 // Only an explicit server-authorized spin / card claim can earn a new figure.
-function singleGiftPanel({api,core,content,escape},makeDeck,keys){
+function singleGiftPanel({api,core,content,escape},makeDeck,keys,fixedSlot){
   const {tr:t,setup,panel,dialog,money,currency}=api;
   const title=()=>t("Free Gift","Regalo gratis","Presente grátis");
   const label=key=>({
     spin:t("Prize wheel","Ruleta de premios","Roleta de prêmios"),
     album:t("Six collectible cards","Seis tarjetas coleccionables","Seis cartões colecionáveis"),
-    welcome:t("Sign-in gift","Regalo por iniciar sesión","Presente por entrar"),
-    gift:t("Gift code","Código de regalo","Código de presente")
+    gift:t("Gift code from our team","Código de regalo de nuestro equipo","Código de presente da nossa equipe")
   })[key];
   const product=()=>t("Dummy 13 3.0 · Assembled","Dummy 13 3.0 · Armada","Dummy 13 3.0 · Montada");
   let wheel,locale,preference={};
@@ -52,7 +51,7 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
   let state,selected="",last="",busy=false,version=0,controller,feedback="",reviewText="",checkedBill="";
   let modal,originFocus,designs=[],activeFace=1,codeExpanded=false,albumExpanded=false,oddsExpanded=false;
   let debugSlot=null,demoIndex=0,rolling=false,feedbackFor="",queuedWin=false;
-  const known=["spin","album","welcome","gift"];
+  const known=["spin","album","gift"];
   const included=()=>current()?known.filter(key=>state?.[key]?.enabled):[];
   const attached=()=>included().length;
   const needsCheck=()=>current()&&!state;
@@ -81,13 +80,13 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
   function spinSection(){
     const deck=dex(),grant=state?.spin,demo=debugSlot!==null;
     const result=demo?debugSlot:grant?.slot,p=deck.winner(result);
-    const has=Number.isInteger(result);
+    const has=Number.isInteger(result),featured=deck.winner(fixedSlot);
     const odds=t("95% no prize · 1% for each of 5 kits","95% sin premio · 1% por cada uno de los 5 kits","95% sem prêmio · 1% para cada um dos 5 kits");
     const note=t("One free spin per account. No purchase needed. Shipping is separate.",
       "Un giro gratis por cuenta. No necesitas comprar. El envío se cobra aparte.",
       "Um giro grátis por conta. Não é preciso comprar. Frete à parte.");
     let headline=label("spin"),message=note,controls="";
-    if(rolling)headline=spinning();
+    if(rolling){headline=spinning();controls=action("wait",spinning())}
     else if(has){
       headline=p?(demo?t("Winning spin","Giro ganador","Giro premiado"):won()):noLuck();
       message=demo?demoLabel():!p?same():grant.enabled?arrived():saved();
@@ -104,18 +103,21 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
       controls=login(true)+'<button type="button" class="sg-later" data-member-mode="register">'+t("Create account","Crear cuenta","Criar conta")+'</button>';
     }else if(!state)controls=busy||!feedback?'<span role="status">'+waiting()+'</span>':action("reload",retry());
     else if(!state.wheelReady){
-      message=t("The wheel is paused while we check the five prizes.","La ruleta está en pausa mientras revisamos los cinco premios.","A roleta está pausada enquanto conferimos os cinco prêmios.");
+      message=t("The wheel is paused while we check availability.","La ruleta está en pausa mientras revisamos la disponibilidad.","A roleta está pausada enquanto conferimos a disponibilidade.");
       controls=action("reload",retry());
     }else controls=action("spin",t("Spin the wheel","Girar la ruleta","Girar a roleta"));
     const debug=atQA()?'<div class="sw-debug">'+action("debug-spin",t("Debug · Spin again","Debug · Volver a girar","Debug · Girar de novo"),"sw-test")+
-      action("debug-win",t("Preview a win","Simular premio","Simular prêmio"),"sw-test")+'</div>':"";
+      (featured?"":action("debug-win",t("Preview a win","Simular premio","Simular prêmio"),"sw-test"))+'</div>':"";
+    const information=featured?(has&&!rolling?"":'<p class="sw-fixed">'+
+      t("Guaranteed win","Premio seguro","Prêmio garantido")+' · '+featured.name+' · '+featured.color+'</p>'):
+      '<details class="sw-odds"'+(oddsExpanded?" open":"")+'><summary>'+odds+'</summary><ul>'+deck.odds()+'</ul></details>';
     return `<section class="sw-shell" data-prize-wheel aria-busy="${rolling}">
       ${deck.machine(result)}
       <div class="sw-copy">
         <div class="sw-top">${icon}<span>MISIÓN13</span><i></i>${demo?"DEMO":has?label("spin"):t("1 spin","1 giro","1 giro")}</div>
         <h2 class="sg-won" tabindex="-1" role="status">${headline}</h2>
         <p class="sw-message">${message}</p>
-        <details class="sw-odds"${oddsExpanded?" open":""}><summary>${odds}</summary><ul>${deck.odds()}</ul></details>
+        ${information}
         <div class="sg-controls">${controls}</div>
         ${errorIn("spin")}${debug}
       </div>
@@ -173,11 +175,13 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
   }
   function codeSection(){
     const grant=state?.gift,color=selected||picked("gift");
-    const summary=grant?(grant.enabled?t("Gift code · In your cart","Código de regalo · En tu carrito","Código de presente · No seu carrinho"):
-      t("Gift code · Saved","Código de regalo · Guardado","Código de presente · Salvo")):
-      t("Have a gift code?","¿Tienes un código de regalo?","Tem um código de presente?");
+    const summary=label("gift")+(grant?" · "+(grant.enabled?arrived():t("Saved","Guardado","Salvo")):"");
+    const hint=grant||state?.closed?"":'<p class="sg-intro" id="sg-team-help">'+t(
+      "Use the 8-digit code we sent you and follow the terms in our message. Keep your code private and never email it.",
+      "Usa el código de 8 dígitos que te enviamos y sigue las condiciones del mensaje. Guárdalo en privado y no lo envíes por correo.",
+      "Use o código de 8 dígitos que enviamos e siga as condições da mensagem. Mantenha o código em sigilo e não o envie por e-mail.")+'</p>';
     let html="";
-    if(!current())html='<p>'+t("Sign in above to redeem a separate code.","Inicia sesión arriba para canjear otro regalo con tu código.","Entre acima para resgatar outro presente com seu código.")+'</p>';
+    if(!current())html='<div class="sg-controls sg-code-card">'+login()+'</div>';
     else if(!state)html='<p>'+waiting()+'</p>';
     else if(state.closed)html='<p>'+t("This code has been used.","Este código ya se usó.","Este código já foi usado.")+'</p>';
     else{
@@ -189,16 +193,15 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
         if(grant.enabled)controls+=manage();
       }else if(!available().length)controls=action("reload",retry());
       else controls='<label for="single-gift-code">'+t("8-digit gift code","Código de regalo de 8 dígitos","Código de 8 dígitos")+'</label>'+
-        '<input id="single-gift-code" type="text" inputmode="numeric" maxlength="8" minlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="'+contentId+'" placeholder="•••• ••••" '+(busy?"disabled":"")+'>'+
+        '<input id="single-gift-code" type="text" inputmode="numeric" maxlength="8" minlength="8" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="sg-team-help sg-team-message" placeholder="•••• ••••" '+(busy?"disabled":"")+'>'+
         action("hold",t("Redeem & add to cart","Canjear y agregar al carrito","Resgatar e adicionar ao carrinho"));
       html='<div class="sg-card sg-code-card">'+art(color)+'<div class="sg-info"><div class="sg-kicker"><b>'+product()+'</b><strong>'+money(0)+'</strong></div>'+
         (available().length?colors(color):"")+'<div class="sg-controls">'+controls+'</div></div></div>';
     }
-    return '<details class="sg-code sg-voucher"'+(codeExpanded?" open":"")+'><summary>'+icon+'<span>'+summary+'</span><i aria-hidden="true"></i></summary>'+html+errorIn("gift")+'</details>';
+    return '<details class="sg-code sg-voucher"'+(codeExpanded?" open":"")+'><summary>'+icon+'<span>'+summary+'</span><i aria-hidden="true"></i></summary>'+hint+html+'<div id="sg-team-message">'+errorIn("gift")+'</div></details>';
   }
   function body(){
     return spinSection()+albumSection()+codeSection()+
-      (state?.welcome?'<h2>'+label("welcome")+'</h2>'+choiceSection("welcome"):"")+
       '<p class="sg-shipping">'+shipping()+'</p><span class="sg-note" id="'+contentId+'" tabindex="-1" role="status" aria-live="polite">'+(feedbackFor?"":escape(feedback))+'</span>';
   }
   function page(lead,faces){
@@ -236,7 +239,7 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
     queuedWin=false;
     const d=document.createElement("dialog");
     if(typeof d.showModal!=="function")return;
-    originFocus=box().querySelector(demo?'[data-sg="debug-win"]':'[data-sg="add-spin"]');
+    originFocus=box().querySelector(demo?'[data-sg="debug-spin"]':'[data-sg="add-spin"]');
     modal=d;d.id="sg-prize-modal";d.setAttribute("aria-labelledby","sg-popup-title");
     d.innerHTML='<div class="sg-popup" style="--tint:'+prize.hue+'"><button type="button" class="sg-x" data-sg="dismiss" aria-label="'+t("Close","Cerrar","Fechar")+'">'+closeIcon+'</button>'+
       '<div class="sg-badge">'+icon+(demo?demoLabel():label("spin"))+'</div><h2 id="sg-popup-title" tabindex="-1">'+won()+'</h2>'+
@@ -256,9 +259,13 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
   // Replay is a client-only rehearsal. No claim, reset or spin override exists on the server.
   async function debugSpin(force){
     if(!atQA()||busy||!box()||modal)return;
-    const id=++version,value=new Uint16Array(1);
-    do{crypto.getRandomValues(value)}while(value[0]>=65500);
-    const slot=force?(demoIndex++%keys.length)*20:value[0]%100;
+    const id=++version;
+    let slot=fixedSlot;
+    if(slot===null){
+      const value=new Uint16Array(1);
+      do{crypto.getRandomValues(value)}while(value[0]>=65500);
+      slot=force?(demoIndex++%keys.length)*20:value[0]%100;
+    }
     busy=rolling=true;feedback="";paint();
     const origin=box();
     try{await dex().play(origin,slot)}
@@ -339,7 +346,7 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
           showWin=origin===box()&&!!dex().winner(json.spin.slot);
         }
         state=json;
-        for(const key of ["album","welcome"])if(state[key]?.enabled)delete preference[key];
+        if(state.album?.enabled)delete preference.album;
         if(action==="spin-change")dismiss(false);
         if(action==="hold"||action==="change"||!available().some(o=>o.code===selected))selected=picked("gift");
       }else feedback=fail("unavailable");
@@ -439,7 +446,7 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
         request={...request,legends};
       }
     }
-    void send("review",{revision:state.gift?.enabled?state.gift.revision:null,welcomeRevision:state.welcome?.enabled?state.welcome.revision:null,
+    void send("review",{revision:state.gift?.enabled?state.gift.revision:null,
       albumRevision:state.album?.enabled?state.album.revision:null,spinRevision:state.spin?.enabled?state.spin.revision:null,paid:request},checkedBill);
   }
   function controls(bill){
@@ -448,7 +455,7 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
       '<p data-sg-status role="status">'+escape(feedback||reviewText||(included().every(k=>state[k].available)?pending():unsupported()))+'</p></div>';
   }
   document.addEventListener("click",e=>{
-    const b=e.target.closest?.("[data-sg],[data-sg-color],[data-welcome-color],[data-album-color],[data-sg-face]");
+    const b=e.target.closest?.("[data-sg],[data-sg-color],[data-album-color],[data-sg-face]");
     if(!b)return;
     const cmd=b.dataset.sg;
     if(cmd==="dismiss"){dismiss();return}
@@ -461,8 +468,8 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys){
       activeFace=i;feedback="";paint();box()?.querySelector('[data-sg-face="'+i+'"]')?.focus({preventScroll:true});return;
     }
     if(!current())return;
-    const key=b.dataset.albumColor?"album":b.dataset.welcomeColor?"welcome":"gift";
-    const color=b.dataset.albumColor||b.dataset.welcomeColor||b.dataset.sgColor;
+    const key=b.dataset.albumColor?"album":"gift";
+    const color=b.dataset.albumColor||b.dataset.sgColor;
     if(color&&available(key).some(c=>c.code===color)){
       if(key!=="gift"){
         if(state[key]?.enabled)change(key,true,color);
@@ -552,11 +559,6 @@ const giftStyle=`
 #sg-prize-modal .cta{margin-top:15px}
 @media(max-width:700px){
  .sg-won{margin-bottom:15px;font-size:clamp(21px,5.8vw,27px)}
- .sg-welcome .sg-card{grid-template-columns:minmax(82px,32%) minmax(0,1fr);gap:14px}
- .sg-welcome .sg-picture{height:clamp(135px,38vw,185px)}
- .sg-welcome .sg-kicker{display:grid;gap:4px}
- .sg-welcome .sg-saved{font-size:13px}
- .sg-welcome .sg-controls{gap:3px}
  .sg-code-card{grid-template-columns:minmax(0,1fr);gap:12px}
  .sg-code-card .sg-picture{height:clamp(112px,22svh,190px)}
  .sg-kicker{font-size:16px}.sg-colors{margin:12px 0 8px}
@@ -579,7 +581,7 @@ const giftStyle=`
 // map, promo optimizer, saved cart, analytics or ordinary Shopify payload.
 export function installPreviewGift(page){
   const hooks=[
-    ['const practice={};','const single=('+singleGiftPanel.toString()+')({api,core,content,escape},('+wheelDeck.toString()+'),'+JSON.stringify(prizeKeys)+');const practice={};'],
+    ['const practice={};','const single=('+singleGiftPanel.toString()+')({api,core,content,escape},('+wheelDeck.toString()+'),'+JSON.stringify(prizeKeys)+','+JSON.stringify(previewFixedSlot)+');const practice={};'],
     ['album=cardGallery({tr,link,lead,content,rewardPanel:gift,flags:gift?flags:{}});',
       'album=cardGallery({tr,link,lead,content,rewardPanel:gift,flags:gift?flags:{},interactiveAlbum:true});'],
     ["return album.html();","return single.page(lead,album.designs)+album.html();"],
@@ -597,7 +599,7 @@ export function installPreviewGift(page){
      'existingLines:()=>[...cart],currentBill:()=>displayBill(),giftPaid:bill=>fullBag(bill,cart,ext?.planner?.save()||[],ext?.legendShelf?.lab?.checkoutRows()||[],l,m),'],
     ['count+=ext?.legendShelf?.lab?.count()||0;', 'count+=ext?.legendShelf?.lab?.count()||0;count+=ext?.singleGift?.attached()||0;'],
     ['function bagRow([id,q],held=false,plan=planBag(),allocations){',
-     'function bagRow([id,q],held=false,plan=planBag(),allocations){if(["!single-gift","!welcome-gift","!spin-gift","!album-gift"].includes(id))return ext.singleGift.row(id==="!single-gift"?"gift":id.slice(1,-5));'],
+     'function bagRow([id,q],held=false,plan=planBag(),allocations){if(["!single-gift","!spin-gift","!album-gift"].includes(id))return ext.singleGift.row(id==="!single-gift"?"gift":id.slice(1,-5));'],
     ['const bill=displayBill(),{lines,total,shipping}=bill.payload;', 'const bill=ext.singleGift.decorate(displayBill()),{lines,total,shipping}=bill.payload;'],
     ['const shippingText=lines.length&&!remaining?', 'const shippingText=bill.giftOnly?tr("Gift only · Shipping estimate","Solo regalo · Envío estimado","Só o presente · Frete estimado"):lines.length&&!remaining?'],
     ['<b>\'+(shipping?money(shipping/scale):tr("Free","Gratis"))','<b>\'+(shipping===null?ext.singleGift.unknown():shipping?money(shipping/scale):tr("Free","Gratis"))'],
