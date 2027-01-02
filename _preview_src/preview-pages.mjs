@@ -1,4 +1,6 @@
 import {ptBR} from "./pt-br.mjs";
+import {publicCollection,wheelDeck,publicGiftStyle} from "./shop-gifts-public.mjs";
+import {holidayStore,holidayPreview} from "./shop-holiday.mjs";
 import {finishLegends} from "./legend-live.mjs";
 // Share the catalog, motion and navigation shell. Only the preview gets
 // development pages, private service adapters and community experiments.
@@ -916,14 +918,15 @@ export function guardBagPress(button,dialog){
   });
 }
 
-export function withShopPages(overlay,features={},publicPages=false,request=null,shelves=false) {
+export function withShopPages(overlay,features={},publicPages=false,request=null,shelves=false,gifts=false) {
   if (!overlay?.setup?.canonical || !!overlay.setup.publicStore!==publicPages) return overlay;
   // Serialize only trusted functions selected on the server. An empty public
   // feature set cannot be extended by visiting an unfinished page directly.
   const shared=`contactEditor:(${contactEditor}),clipLesson:(${clipLesson})`;
   const addons=publicPages?shared:`${shared},communityPicks:${features.picks?`(${communityPicks})`:"null"},clipIntake:${features.clips?`(${clipIntake})`:"null"},cardGallery:(${cardGallery}),redemption:${features.cards||features.credit?`(${redemption})`:"null"}`;
   const selected=!publicPages||shelves;
-  const development=publicPages?"null":`(${developmentSections})`;
+  const published=publicPages&&shelves&&gifts;
+  const development=published?`opts=>(${publicCollection})(opts,(${wheelDeck}))`:publicPages?"null":`(${developmentSections})`;
   const extensions=!selected?"null":`opts=>(${studioSections})({...opts,collection:opts.planner.collection,quoteArrival:(slug,key)=>(${arrivalQuote})(api,slug,key),arrivalTimer:iso=>(${saleTime})(iso,Date.now())},${development})`;
   const mode=publicPages||overlay.setup.owner?null:designRequest(request);
   const gallery=publicPages?null:galleryRequest(request);
@@ -960,12 +963,13 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   @media(max-width:1080px){body[data-page] #top-nav .shop-language{display:block;width:100%;flex-shrink:0;font-size:16px}}
   :lang(pt-BR) .account-options label{min-width:0}
   :lang(pt-BR) .account-options select{min-width:0;max-width:100%}
-  `+(selected?(publicPages?arrivalStyle:studioStyle)+selectionStyle+(cards&&!classic?cardGridStyle:""):"");
+  `+(selected?(publicPages?arrivalStyle:studioStyle)+selectionStyle+(cards&&!classic?cardGridStyle:""):"")+(published?publicGiftStyle:"");
   const view=withShopHelp({...overlay,ptBR,client,publicPages,adaptCatalog:selected?previewCatalog:adaptCatalog,styles,setup});
   const result=gallery?galleryView(view,gallery):mode?layoutComparison(view,mode):view;
+  if(published)result.decorateStore=holidayStore;
   if(publicPages&&shelves&&setup.catalog?.some(p=>p.type==="anime"&&p.id.startsWith("new-ref-"))){
     const legends=withLegendPreview({...result,client:result.client.replaceAll("Base 13","Dummy 13")},setAmount);
-    if(legends.client.includes("const legendShelf="))return {...legends,finishLegends};
+    if(legends.client.includes("const legendShelf="))return {...legends,finishLegends,...(published?{decorateStore:holidayStore}:{})};
   }
   return !selected?result:{...result,client:result.client.replaceAll("Base 13","Dummy 13")};
 }
@@ -985,7 +989,10 @@ export function withPreviewCollection(overlay,features,request){
     {...p,limit:p.id==="new-ref-05"?(p.limit||1):9,choices:p.choices.map(c=>({...c,limit:9}))}:p)};
   const next=withLegendPreview({...base,setup},setAmount);
   if(!next.client.includes("const legendShelf="))throw Error("Missing review shelf");
-  return {...next,finishReviewLegends:(html,nonce)=>finishLegends(html.replaceAll("\r\n","\n"),nonce,true)};
+  return {...next,finishReviewLegends:(html,nonce)=>{
+    const shelf=finishLegends(html.replaceAll("\r\n","\n"),nonce,true);
+    return holidayPreview(shelf,nonce,new URL(request.url),request.cf?.country);
+  }};
 }
 
 // The incoming kits have their own presentation and no commerce key.
