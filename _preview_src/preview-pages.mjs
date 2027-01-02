@@ -545,13 +545,72 @@ export function matchBuildingKit(query){
      .replace(/^(?:figura(?:del|de)?|muneco(?:de)?|boneco(?:de)?|juguete(?:de)?|brinquedo(?:de)?)(?=.{3})/,"")
      .replace(/^(?:the|el|o)(?=proto|exper)/,"")
      .replace(/(.{3,})(?:figure|figura|muneco|boneco|buildingkit|buildingblocks|toy|juguete|brinquedo)$/,"$1");
-  if(/^(?:prototype?|prototipo|proto|testsubject|sujetodeprueba|cobaia|sujeitodeteste|(?:experiment|experimento|exp)?1006|prototype1006|prototipo1006|1006prototype|1006prototipo|kitdeconstruccion|kitdemontagem|buildingkit|buildingblocks)$/.test(q))return "exact";
+  const prefix=names=>q.length>=3&&names.some(name=>name.startsWith(q));
+  if(prefix(["prototype","prototipo","testsubject","sujetodeprueba","cobaia","sujeitodeteste"])||
+    /^(?:(?:experiment|experimento|exp)?1006|prototype1006|prototipo1006|1006prototype|1006prototipo|kitdeconstruccion|kitdemontagem|buildingkit|buildingblocks)$/.test(q))return "exact";
+  if(prefix(["poppyplaytime","playtime","catnap","huggywuggy","kissymissy","dogday"]))return "series";
   return series||/^(?:playtime|poppy|catnapp?|dogday|huggywuggy|huggy|huggiewuggie|huggywugy|kissymissy|kissy|mommylonglegs|daddylonglegs|babylonglegs|smilingcritters|nightmarecritters|boxyboo|pjpugapillar|missdelight|yarnaby|doey|doeythedoughman|drsawyer|harleysawyer|bobbybearhug|craftycorn|bubbabubbaphant|hoppyhopscotch|kickinchicken|pickypiggy|bunzobunny|bunzo|ollie|theodoregrambell|pianosaurus|lilylovebraids|playtimeco|projectplaytime|poppydoll)$/.test(q)?"series":"";
 }
-function kitResult(query,match,tr){
-  const kind=match(query);
-  if(!kind)return null;
-  const source=document.getElementById("new-prototype-1006")||document.querySelector("template[data-kit-search]")?.content.firstElementChild;
+export function matchArrival(query,items){
+  const fold=value=>String(value??"").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g,"");
+  // Recognize search-only names before ASCII folding. The card and product
+  // detail continue to use their localized store titles.
+  let q=fold(String(query??"")
+    .replace(/\u8718\u86db[\u4fa0\u4fe0]/g,"spiderman")
+    .replace(/\u54e5\u65af\u62c9|\u679c\u5b50\u62c9|\u30b4\u30b8\u30e9/g,"godzilla")
+    .replace(/(?:\u523a\u732c)?\u7d22\u5c3c\u514b/g,"sonic")
+    .replace(/\u90a6[\u5c3c\u59ae]|\u30dc\u30cb\u30fc/g,"bonnie"));
+  if(q.length<2||q.length>72)return null;
+  q=q.replace(/^(?:figuras?(?:deaccion|deacao)?(?:del|de)?|munecos?(?:de)?|bonecos?(?:do|de)?|brinquedos?(?:do|de)?|juguetes?(?:de)?|actionfigure)(?=.{3})/,"")
+    .replace(/(.{3,})(?:actionfigures?|figures?|figuras?|munecos?|bonecos?|juguetes?|brinquedos?|toys?)$/,"$1");
+  // Exact names and explicit editions win even when a prefix matches an
+  // earlier card. Use the shortest completion so "fna" stays a series match.
+  let related=null,prefix=null,remaining=Infinity;
+  function suggest(stem,labels,id,kind,code){
+    if(stem.length<3||!/^[a-z]+$/.test(stem))return;
+    for(const label of labels){
+      const n=label.length-stem.length;
+      if(n<1||n>=remaining||!label.startsWith(stem))continue;
+      prefix=code?{id,kind,code}:{id,kind};
+      remaining=n;
+    }
+  }
+  for(const p of items){
+    const a=p.arrivalSearch;
+    if(!a)continue;
+    const titles=Object.values(p.title).map(fold);
+    const stems=[...a.aliases,...titles];
+    if(a.sizes){
+      for(const [code,units] of a.sizes){
+        for(const unit of units){
+          const name=q.endsWith(unit)?q.slice(0,-unit.length):q.startsWith(unit)?q.slice(unit.length):"";
+          if(!name)continue;
+          if(stems.includes(name))return {id:p.id,kind:"exact",code};
+          suggest(name,stems,p.id,"exact",code);
+        }
+      }
+    }
+    if(stems.includes(q)||fold(p.title.en+p.tag.en)===q)return {id:p.id,kind:"exact"};
+    if(!related&&a.related.includes(q))related={id:p.id,kind:"series"};
+    suggest(q,stems,p.id,"exact");
+    suggest(q,a.related,p.id,"series");
+  }
+  return related||prefix;
+}
+function kitResult(query,match,tr,arrivals,items,renderChoice){
+  const original=match(query);
+  const target=original?{id:"new-prototype-1006",kind:original}:arrivals(query,items);
+  if(!target)return null;
+  const {id,kind}=target;
+  // A previous search can detach the original cards. Rebuild the exact
+  // selected edition from the catalog, without mutating the bag or choices.
+  const markup=renderChoice?.(id,target.code);
+  let source;
+  if(markup){
+    const tile=document.createElement("template");
+    tile.innerHTML=markup;
+    source=tile.content.firstElementChild;
+  }else if(!target.code)source=document.getElementById(id)||document.querySelector("template[data-kit-search]")?.content.getElementById(id);
   if(!source)return null;
   const hit=source.cloneNode(true);
   hit.removeAttribute("id");
@@ -734,7 +793,7 @@ function adaptCatalog(start) {
      'canonical&&(filter==="figures"||filter==="all")&&baseActive===packs?'],
     // Read the same option that supplied the photo, even when unavailable
     // items lack a buy button. The hook never affects price or eligibility.
-    ["quoteItem,promoRegular:(t)=>",`kitResult:q=>(${kitResult})(q,${matchBuildingKit},tr),displayedKey:id=>byId.has(id)?key(byId.get(id)):null,quoteItem,promoRegular:(t)=>`],
+    ["quoteItem,promoRegular:(t)=>",`kitResult:q=>(${kitResult})(q,${matchBuildingKit},tr,${matchArrival},byId.values(),(id,code)=>{const p=byId.get(id);return p?.legendEdition?renderEdition(p,0,code):""}),displayedKey:id=>byId.has(id)?key(byId.get(id)):null,quoteItem,promoRegular:(t)=>`],
     ['history.pushState({dropPanel:true},"",where)',
      'history.pushState({dropPanel:true,...ext?.packOrigin?.()},"",where)'],
     ["if(restoreY!==null){",
@@ -748,7 +807,7 @@ function adaptCatalog(start) {
           promoData.emailSignupPct,tr):"";
       return {plan,held,totals:totals+note,targetSub,shippingBasis,payload:`],
     ["const reg=guestCampaignRegular(target,precision[m]);",
-     `const reg=p.regularPrices?.[markets.indexOf(m)]??(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
+     `const reg=choice(p,size)?.regularPrices?.[markets.indexOf(m)]??p.regularPrices?.[markets.indexOf(m)]??(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
      'const caption=p===packs&&activeImage===0&&["2","3"].includes(option.code)?tr("1 of "+option.count+" shown","1 de "+option.count+" en foto","1 de "+option.count+" na foto"):p.diagram?'],
     ["if(a.detail){opener=a.detail;detail(byId.get(a.detail))}",
@@ -875,8 +934,15 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const styles=overlay.styles+sceneStyle+pageStyle+`
   .shop-language{max-width:100%;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:9px;min-height:44px;padding:6px 10px}
   .shop-language option{color:CanvasText;background:Canvas}
-  :is(#new-prototype-1006,[data-kit-hit]) .picture{position:relative;background:#0c0e13}
-  :is(#new-prototype-1006,[data-kit-hit]) .picture img{object-fit:contain}
+  #grid .picture:has(.sentinel-view),#panel .picture:has(.sentinel-view),.thumb:has(.sentinel-view){background:#242427!important}
+  #grid [data-preview-legend] .picture img{width:100%;height:100%;object-fit:contain!important}
+  #panel .figure-sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #panel .figure-sizes button{display:grid;justify-items:start;gap:5px;min-width:0;min-height:60px;padding:10px 12px;text-align:left;border-radius:12px;white-space:normal;font-size:13px}
+  #panel .figure-sizes button b{font-size:16px;font-variant-numeric:tabular-nums}
+  #panel .figure-notice{font:500 12px/1.45 system-ui;color:var(--muted);margin:12px 0;overflow-wrap:anywhere}
+  #panel .figure-notice a{color:inherit;text-decoration:underline}
+  :is(#new-prototype-1006,[data-preview-figure],[data-kit-hit]) .picture{position:relative;background:#0c0e13}
+  :is(#new-prototype-1006,[data-preview-figure],[data-kit-hit]) .picture img{object-fit:contain}
   [data-kit-hit] .kit-series{position:absolute;bottom:6px;left:6px;right:6px;z-index:2;padding:4px 7px;border-radius:6px;background:#171920ed;color:#fff;font-size:11px;font-weight:680;line-height:1.22;text-align:left}
   dialog.shop-policy{box-sizing:border-box;width:min(96%,620px);max-height:88dvh;overflow:auto;overscroll-behavior:contain;line-height:1.55;overflow-wrap:anywhere;padding:0;background:var(--surface);color:var(--ink)}
   .shop-policy .policy-heading{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
@@ -908,7 +974,13 @@ export function withPreviewCollection(overlay,features,request){
      !base?.setup?.canonical||base.setup.publicStore||base.setup.owner||
      !base.setup.catalog?.some(p=>p.type==="anime"&&p.id.startsWith("new-ref-"))||
      galleryRequest(request)||designRequest(request))return base;
-  return withLegendPreview(base,setAmount);
+  // Use the photo catalog and individual Shopify checkout from the current
+  // shop. Preserve the preview-only routes, membership and other experiments.
+  const setup={...base.setup,catalog:base.setup.catalog.map(p=>Array.isArray(p.choices)&&/^new-ref-0[1-5]$/.test(p.id)?
+    {...p,limit:p.id==="new-ref-05"?(p.limit||1):9,choices:p.choices.map(c=>({...c,limit:9}))}:p)};
+  const next=withLegendPreview({...base,setup},setAmount);
+  if(!next.client.includes("const legendShelf="))throw Error("Missing review shelf");
+  return {...next,finishReviewLegends:(html,nonce)=>finishLegends(html.replaceAll("\r\n","\n"),nonce,true)};
 }
 
 // The incoming kits have their own presentation and no commerce key.
@@ -930,7 +1002,8 @@ export function arrivalQuote(api,slug,key){
     q.finalPrice<q.regular&&Number.isFinite(q.totalPct)&&q.totalPct>0&&q.totalPct<=100;
   const rows=sale?(q.rows||[]).map(({ev,pct})=>({name:ev.name[api.lang()],pct,end:ev.endUtc})):[];
   if(sale&&q.emailApplied)rows.push({name:api.tr("Member discount","Descuento de miembro"),pct:q.totalPct-rows.reduce((sum,row)=>sum+row.pct,0)});
-  return {price:api.money(sale?q.finalPrice:q.regular),original:sale?api.money(q.regular):"",pct:sale?q.totalPct:0,rows};
+  return {price:api.money(sale?q.finalPrice:q.regular),original:sale?api.money(q.regular):"",pct:sale?q.totalPct:0,rows,
+    ...(Number.isFinite(q.memberPrice)?{memberPrice:api.money(q.memberPrice)}:{})};
 }
 
 // An editorial collection, intentionally separate from purchase IDs, stock,
@@ -1018,9 +1091,10 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     const q=quoteArrival(p.slug,chosen.key);
     if(!q)return "";
     const amount='<strong class="arrival-amount">'+escape(q.price)+'</strong>';
-    if(!q.pct)return amount;
+    const member=q.memberPrice?'<span class="member-hint">'+tr("Member","Miembro","Membro")+' <b>'+escape(q.memberPrice)+'</b></span>':"";
+    if(!q.pct)return amount+member;
     const pair=amount+'<span class="price-reference"><s>'+escape(q.original)+'</s></span>'+
-      '<span class="ct-pct is-total arrival-off">−'+q.pct+'%</span>';
+      '<span class="ct-pct is-total arrival-off">−'+q.pct+'%</span>'+member;
     if(!detail)return pair;
     const ends=q.rows.map(row=>Date.parse(row.end)).filter(Number.isFinite);
     const iso=ends.length?new Date(Math.min(...ends)).toISOString():"";
@@ -1075,8 +1149,8 @@ function studioSections({planner,tr,content,services,link,escape,lead,external,c
     grid.querySelector(":scope>.empty")?.remove();
     if(browsing){
       const figures=cards.filter(card=>card.dataset.catalogKit!=="stand");
-      const kit=grid.querySelector(':scope > #new-prototype-1006');
-      if(kit)figures.splice(1,0,kit);
+      const featured=Array.from(grid.children||[]).filter(el=>el.id==="new-prototype-1006"||el.hasAttribute("data-preview-figure"));
+      figures.splice(1,0,...featured);
       const gear=cards.filter(card=>card.dataset.catalogKit==="stand");
       if(figures.length)fillShelf("arrivals",figures);
       if(gear.length)fillShelf("gear",gear);
@@ -2037,6 +2111,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
           ${dots}<span>${escape(description)}</span>${sample}
         </span>
         <span class="bundle-bill"><span class="bundle-price">${price}${q.regular>q.finalPrice?`<s>${api.money(q.regular)}</s>`:""}</span>
+          ${Number.isFinite(q.memberPrice)?`<span class="member-hint">${tr("Member","Miembro","Membro")} <b>${api.money(q.memberPrice)}</b></span>`:""}
           <span>${shipText}</span></span>
         <b>${tr("View set","Ver pack")} ${glyph("next")}</b>`;
       result.push(button);
@@ -2229,7 +2304,7 @@ function shopPages(api, core, startMotion, createTools, extend) {
       const item=api.byId.get(card.id);
       const key=item?.type==="anime"?"anime":item?.type==="packs"?"packs":item?.type==="gear"?"gear":
         ["new-cloak","new-silver-knight","new-filo-oscuro","new-spider-mech"].includes(card.id)?"shadow":"featured";
-      if(card.id==="new-prototype-1006"&&card.closest("#shelf-arrivals"))continue;
+      if((card.id==="new-prototype-1006"||item?.arrivalSearch)&&card.closest("#shelf-arrivals"))continue;
       grouped[key].push(card);
     }
     if(!cards.some(c=>c.id==="new-multicolor"))grouped.packs.unshift(...packOptions(true));

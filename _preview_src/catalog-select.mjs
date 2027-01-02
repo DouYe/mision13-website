@@ -348,6 +348,11 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
   }
   // A Shopify account can already be signed in on the checkout domain even
   // when this tab is a guest. Show both outcomes without assuming eligibility.
+  function memberHintForSet(item){
+    if(item.member||!Number.isSafeInteger(item.gross)||!item.rates||!api.setup.shopifyPromoSynced||api.setup.memberRule!=="repeat-v1")return "";
+    const off=Math.floor(item.gross*5/100);
+    return off?'<span class="member-hint">'+tr("Member","Miembro","Membro")+' <b>'+price(item.total-off)+'</b></span>':"";
+  }
   function memberOption(payload,gross,applied){
     const off=Math.floor(gross*5/100);
     if(applied||!off||!payload.lines.length||!api.setup.shopifyPromoSynced||api.setup.memberRule!=="repeat-v1")return "";
@@ -405,7 +410,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
     const totals='<div class="totals mix-totals">'+(payload.regularSub>payload.subtotal?
       line(tr("Regular subtotal","Subtotal regular"),price(payload.regularSub))+discountRows:"")+
       line("Subtotal",price(payload.subtotal))+line(tr("Shipping","Envío"),payload.shipping?price(payload.shipping):tr("Free","Gratis"),"shipping-bill")+
-      line("Total · "+api.currency(),price(payload.total),"grand")+"</div>"+
+      line((rows&&!member&&api.setup.memberRule==="repeat-v1"?tr("Guest total","Total sin membresía","Total sem desconto de membro"):"Total")+" · "+api.currency(),price(payload.total),"grand")+"</div>"+
       (rows?memberOption(payload,gross,member):"");
     return {...bill,combo:true,payload,shippingBasis,totals,gross,lineTotals};
   }
@@ -513,7 +518,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
   if(typeof document!=="undefined")document.addEventListener("click",handoff,true);
   const btn=(attr,value,pressed,html,label="")=>`<button type="button" data-mix-${attr}="${escape(String(value))}" aria-pressed="${pressed}" ${label?`aria-label="${escape(label)}"`:""}>${html}</button>`;
   const group=(label,css,html)=>`<div role="group" aria-label="${label}" class="${css}">${html}</div>`;
-  const action=(item,available=true)=>`<button type="button" class="cta mix-buy" data-mix-add ${available?"":"disabled"}><span>${available?tr("Add to bag","Agregar a la bolsa")+" · "+item.parts.length:tr("Change color or quantity","Cambia color o cantidad")}</span><strong>${price(item.total)}</strong></button>`;
+  const action=(item,available=true)=>`<button type="button" class="cta mix-buy" data-mix-add ${available?"":"disabled"}><span>${available?tr("Add to bag","Agregar a la bolsa")+" · "+item.parts.length:tr("Change color or quantity","Cambia color o cantidad")}</span><strong>${price(item.total)}${available?memberHintForSet(item):""}</strong></button>`;
   function slots(item,active){
     return group(tr("Pick a figure to edit","Elige una figura para editar"),"mix-slots mix-n"+item.parts.length,item.parts.map(({model,color},i)=>
       btn("slot",i,active===i,`<picture class="arrival-image"><img src="${escape(color.image)}" alt=""></picture><span>${i+1}</span>${color.label?`<i data-finish="${escape(color.key)}"></i>`:""}`,
@@ -542,7 +547,7 @@ export function figurePlanner(api,escape,collection,colorPlan,compareFigures,pri
       b.innerHTML=`<span class="bundle-visual"><span class="mix-cover mix-grid${line.colors.length}">${item.parts.map(s=>`<img width="160" height="160" src="${s.color.image}" alt="" loading="lazy" decoding="async">`).join("")}</span>
         <span aria-hidden="true">×${line.colors.length}</span></span>
         <span class="bundle-info"><small>${figures(line.colors.length)}</small><strong>${item.title}</strong><span>${sets[kind].desc()}</span></span>
-        <span class="bundle-bill"><span class="bundle-price">${price(item.total)}${item.total<item.regular?`<s>${price(item.regular)}</s>`:""}</span><span>${ship}</span></span>
+        <span class="bundle-bill"><span class="bundle-price">${price(item.total)}${item.total<item.regular?`<s>${price(item.regular)}</s>`:""}</span>${memberHintForSet(item)}<span>${ship}</span></span>
         <b>${tr("Choose colors","Elegir colores")} <span aria-hidden="true">→</span></b>`;
       b.onclick=e=>{e.stopPropagation();open(kind,e)};
       return [b];
@@ -1209,6 +1214,8 @@ body[data-page] .mix-units button[aria-pressed=true]{border-color:#f43f57;backgr
 body[data-page] .mix-pay{min-width:0;flex:1;grid-column:1}
 body[data-page] :is(.mix-pay,.mix-footer) button.mix-buy{display:flex;align-items:center;justify-content:space-between;width:100%;gap:4px;padding:12px 14px;min-height:49px;border:0;border-radius:13px;color:white;background:#d6122e;font:700 clamp(13px,3.7vw,16px)/1.15 Inter,sans-serif}
 body[data-page] .mix-buy strong{font:780 17px/1.15 Inter,sans-serif;color:inherit;white-space:nowrap}
+body[data-page] .mix-buy .member-hint{font-size:11px;color:inherit;text-align:right;white-space:normal}
+body[data-page] .mix-buy:has(.member-hint){min-height:53px;height:auto;flex-wrap:wrap}
 body[data-page] .mix-pay button.mix-buy:disabled{opacity:.62}
 .mix-slots.mix-n4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .mix-slots.mix-n7{grid-template-columns:repeat(8,minmax(0,1fr))}

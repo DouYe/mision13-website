@@ -67,6 +67,8 @@ body[data-page=shop] #grid.shelves #shelf-anime.shelf-grid:has(>:only-child){gri
   text-decoration:line-through;text-decoration-thickness:1.2px;letter-spacing:-.015em
 }
 #grid.shelves #shelf-anime.shelf-grid .tile{display:block!important;padding:0 8px 8px!important;min-height:0!important;height:auto!important;margin:0!important}
+#grid.shelves #shelf-anime.shelf-grid .card .desc:has(.member-hint){height:auto!important;min-height:58px!important;row-gap:2px!important}
+#grid.shelves #shelf-anime.shelf-grid .card .desc .member-hint{display:block!important;grid-column:1/-1;font:600 11.5px/1.2 Inter,sans-serif!important;color:var(--muted)!important;text-align:right}
 #grid.shelves #shelf-anime.shelf-grid .tile button.cta,#panel .actions button.ls-review{
   width:100%!important;border:0!important;border-radius:10px!important;background:var(--red,#d51b32)!important;color:white!important;cursor:pointer;
 }
@@ -418,6 +420,24 @@ const merchant=`const photoMerchant=(function individualMerchant(roster,resolve)
  const stem=key==='pocket-1'?'M13P1M':'M13P1';
  return {handle:'m13-p1-'+key,sku:stem+mode+'-'+key.toUpperCase()};
 })(key,mode); if(!v)return;return ["M13-LG-STORM-FIRE-01","M13-LG-AFTER-CLASS-01","M13-LG-WHITE-KING-01","M13-LG-ASH-KING-01","M13-LG-INK-KING-01","M13-LG-SKY-REGENT-01","M13-LG-SOLSTICE-01","M13-LG-BLUE-ECLIPSE-01","M13-LG-WILD-GAUNTLET-01","M13-LG-DAYBREAK-01","M13-LG-ONYX-SUN-01","M13-LG-SCARLET-WATCH-01","M13-LG-SUN-MASK-01","M13-LG-RED-SIGHT-01","M13-LG-NIGHT-ORBIT-01","M13-LG-RAZOR-CREST-01","M13-LG-RUSH-01","M13-LG-IVORY-SHADE-01","M13-LG-HOODED-BLUE-01","M13-LG-CLASSIC-FLIGHT-01","M13-LG-POLAR-STAR-01","M13-LG-IRON-SENTINEL-01","M13-LG-SILVER-CADET-01","M13-LG-HIGH-MARSHAL-01","M13-LG-GHOST-FLIGHT-01","M13-LG-RESISTANCE-01","M13-LG-MIDNIGHT-FLIGHT-01","M13-LG-STAR-FORCE-01","M13-LG-SOLAR-ARMOR-01","M13-LG-NEON-WATCH-01","M13-LG-CRIMSON-SPEED-01","M13-LG-JADE-SPEAR-01","M13-LG-RATIO-01","M13-LG-VOLCANIC-01","M13-LG-CURSED-BOND-01","M13-LG-BLUE-PHANTOM-01","M13-LG-TWIN-CANNON-01","M13-LG-PINK-LIGHT-01","M13-LG-WILD-CROWN-01","M13-LG-AZURE-TITAN-01","M13-LG-POLAR-GUARD-01","M13-LG-EMBER-CORE-01","M13-LG-SINGLE-EYE-01","M13-LG-COPPER-SENTRY-01","M13-LG-IVORY-VETERAN-01","M13-LG-FROST-STEEL-01","M13-LG-GOLDEN-SIGHT-01","M13-LG-AZURE-SIGHT-01","M13-LG-POLAR-STRIKE-01","M13-LG-GREEN-REACTOR-01","M13-LG-GOLDEN-FLIGHT-01","M13-LG-TIDAL-RUNNER-01","M13-LG-BRONZE-REGENT-01","M13-LG-SNOW-FANG-01","M13-LG-SHADOW-FANG-01","M13-LG-MIDNIGHT-MIC-01","M13-LG-CUPCAKE-01","M13-LG-NIGHT-WATCH-01"].includes(key)?{handle:v.handle.replace("m13-p1-","m13-p2-"),sku:v.sku.replace("M13P1","M13P2")}:v;}));`;
+// Shipped in the shelf as well as tested directly. Keep short spelled-out
+// names together: G-O-D must not match every row containing g, o and d.
+export function foldSearchWords(s){
+  const words=String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  return /^(?:[a-z0-9] ){2,}[a-z0-9]$/.test(words)?words.replaceAll(" ",""):words;
+}
+export function legendSearchRank(row,input,fold){
+  const words=fold(input);
+  if(!words)return String(input||"").trim()?0:1;
+  const names=row.names.map(fold);
+  if(names.includes(words)||row.phrases?.includes(words))return 4;
+  const direct=[...names,fold(row.aliases)].join(" ");
+  if((" "+direct+" ").includes(" "+words+" "))return 3;
+  if((" "+direct).includes(" "+words)||row.phrases?.some(phrase=>phrase.startsWith(words)))return 2;
+  const text=direct+" "+fold(row.series.join(" "));
+  const compact=text.replaceAll(" ","");
+  return words.split(" ").every(w=>text.includes(w)||compact.includes(w))?1:0;
+}
 const shelf=`const legendShelf=(function bindHosted(api,create,rows,choose,actionFor,fold,match,calc){
   const {byId,dialog,panel}=api;
   const kind=(id,code)=>({
@@ -655,7 +675,7 @@ function studyBag(){
    const payload={...old,lines:[...old.lines,...tags],subtotal:g.subtotal,regularSub:g.regular,shipping:g.shipping,total:g.total};
    const totals='<div class="totals lp-summary">'+receipt(g)+
      '<div class="row bill shipping-bill"><span>'+t("Estimated shipping","Envío estimado","Frete estimado")+'</span><strong>'+(g.shipping?amount(g.shipping):t("Free","Gratis","Grátis"))+'</strong></div>'+
-     '<div class="row bill grand"><span>Total · '+labApi.currency()+'</span><strong>'+amount(g.total)+'</strong></div></div>';
+     '<div class="row bill grand"><span>'+(legends&&!g.member&&labApi.setup.memberRule==="repeat-v1"?t("Guest total","Total sin membresía","Total sem desconto de membro"):"Total")+' · '+labApi.currency()+'</span><strong>'+amount(g.total)+'</strong></div></div>';
    
     const lineTotals=Object.assign([],bill.lineTotals);
     if(legends)legends.display.forEach((due,i)=>lineTotals['^'+i]=due);
@@ -840,12 +860,14 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
   };
   const sign=r=>'<span class="ls-art">'+media(r)+'</span>';
   const icon='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><circle cx="10.4" cy="10.4" r="6.8"/><path d="m16 16 5 5"/></svg>';
+  const memberLabel=q=>Number.isFinite(q?.memberPrice)?t("Member","Miembro","Membro")+" "+format(q.memberPrice):"";
+  const memberTag=q=>memberLabel(q)?'<span class="member-hint">'+memberLabel(q)+'</span>':"";
   const priceTag=function simplePrice(r){
   const v=quote(r);if(!v)return '';
   const price=asPrice(r),k=10**decimals();
   const off=Math.round((v.regular-v.finalPrice)*k);
   const ref=off?'<s>'+format(v.regular)+'</s><b>−'+pctText(off,Math.round(v.regular*k),locale())+'</b>':'';
-  return '<div class="ls-price"><strong>'+price+'</strong>'+ref+'<span>'+unitLabel()+'</span></div>';
+  return '<div class="ls-price"><strong>'+price+'</strong>'+ref+'<span>'+unitLabel()+'</span></div>'+memberTag(v);
 };
   let query="",family="";
   function compact(el,r){
@@ -854,10 +876,10 @@ const style=Object.create(null),calc=(arr,q,d)=>netOffer(arr,q,d,planner);
  const name=names(r),q=quote(r),k=10**decimals();
  const price=Number.isFinite(q?.finalPrice)&&q.finalPrice>0?format(q.finalPrice):"";
  const before=price&&Number.isFinite(q.regular)&&Math.round(q.regular*k)>Math.round(q.finalPrice*k)?format(q.regular):"";
- desc.innerHTML='<strong>'+name+'</strong><span class="lp-unit">'+(before?'<s>'+before+'</s>':'')+price+'</span>';
+ desc.innerHTML='<strong>'+name+'</strong><span class="lp-unit">'+(before?'<s>'+before+'</s>':'')+price+'</span>'+memberTag(q);
  const open=el.querySelector('button.card'),photo=open.querySelector('.picture img');
  const spoken=before?t("Was","Antes","De")+" "+before+" · "+t("Now","Ahora","Por")+" "+price:price;
- open.setAttribute('aria-label',[name,spoken].filter(Boolean).join(" · "));
+ open.setAttribute('aria-label',[name,spoken,memberLabel(q)].filter(Boolean).join(" · "));
  if(photo){photo.loading=r.number<=4?'eager':'lazy';photo.alt='';photo.setAttribute('decoding','async')}
  const oldButton=tile.querySelector('button.cta');
  const options=r.key==='infinity'||localPics[r.key]?.length>1;
@@ -923,7 +945,7 @@ function candidate(r){
  chips.setAttribute('role','group');
  chips.setAttribute('aria-label',t('Filter by series','Filtrar por serie','Filtrar por série'));
  const groups=Array.from(new Set(readyRows.map(x=>x.group)));
- chips.innerHTML=button('',t('All','Todas','Todas'),readyRows.length)+groups.map(g=>{
+ chips.innerHTML=button('',t('All','Todas','Todas'),readyRows.length+other.length)+groups.map(g=>{
    const items=readyRows.filter(x=>x.group===g);return button(g,items[0].series[locale()],items.length);
  }).join('');
  row.before(chips);
@@ -941,14 +963,19 @@ function candidate(r){
 })();
     function update(first=false){
       query=input.value;
-      const filtered=all.filter(({r})=>(!family||r.group===family)&&match(r,query,fold)).map(x=>x.el);
+      const pool=family?all.filter(({r})=>r.group===family):all;
+      const filtered=query.trim()?pool.map(({r,el})=>({el,rank:match(r,query,fold)}))
+        .filter(x=>x.rank).sort((a,b)=>b.rank-a.rank).map(x=>x.el):pool.map(x=>x.el);
       if(!query.trim()&&!family)filtered.push(...other);
       const kit=query.trim()&&!family&&labApi.kitResult?.(query);
-      if(kit)filtered.unshift(kit);
+      if(kit){
+        if(kit.dataset.kitHit==="series")filtered.push(kit);
+        else filtered.unshift(kit);
+      }
       cancel.hidden=!query;
       heading.classList.toggle("ls-has-query",!!query);
       empty.hidden=filtered.length>0;
-      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length+Number(!!kit)):"";
+      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length+Number(!!kit&&!kit.hasAttribute("data-preview-legend"))):"";
       row.hidden=!empty.hidden;
       if(first)cards.splice(0,cards.length,...filtered);
       else{row.replaceChildren(...filtered);row.scrollLeft=0;measure()}
@@ -1173,8 +1200,10 @@ function candidate(r){
   const sum=amount(result.total),caption=plural(chosen.length);
   go.disabled=blocked;
   const text=blocked?t("Edition pending","Edición por confirmar","Edição a confirmar"):labelAdd;
-  go.innerHTML='<span><b>'+text+'</b><small>'+caption+'</small></span><strong>'+sum+'</strong>';
-  go.setAttribute("aria-label",[text,caption,chosen.map(names).join(" + "),sum].join(" · "));
+  const memberTotal=!blocked&&!result.member&&Number.isFinite(quote(chosen[0])?.memberPrice)
+    ?t("Member","Miembro","Membro")+" "+amount(result.total-Math.floor((result.regularTotal-result.half)*5/100)):"";
+  go.innerHTML='<span><b>'+text+'</b><small>'+caption+'</small></span><strong>'+sum+(memberTotal?'<small class="member-hint">'+memberTotal+'</small>':'')+'</strong>';
+  go.setAttribute("aria-label",[text,caption,chosen.map(names).join(" + "),sum,memberTotal].filter(Boolean).join(" · "));
   note.textContent=blocked?t("The silver-haired edition is not confirmed.","La edición de pelo plateado está por confirmar.","A edição de cabelo prateado não foi confirmada."):
      t("Your bag applies the best eligible offer automatically.","Tu bolsa aplica la mejor oferta disponible automáticamente.","A melhor oferta válida é aplicada automaticamente na sacola.");
   const edition=row=>{
@@ -1226,7 +1255,7 @@ function candidate(r){
 }),(function legendRoster(){return [
 {"key":"infinity","group":"veil","concept":false,"number":1,"names":["Infinity Sorcerer","Hechicero Infinito","Feiticeiro Infinito"],"story":[],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":["gojo sensei","gojo saturo","gojo saturo black","gojo ojos vendados"],"aliases":"satoru gojo infinite honored blindfold vendas gafas oculos gray grey black espiral red jjk jujutsu kaisen"},
 {"key":"solar","group":"sun","concept":false,"number":2,"names":["Solar Striker","Guerrero Solar","Guerreiro Solar"],"story":[],"series":["Solar Strikers","Guerreros solares","Guerreiros solares"],"phrases":["goku super sayayin","goku super saiyajin","goku ssj1","kakaroto"],"aliases":"goku son kakarot ssj super saiyan golden fighter martial dragon ball dbz super"},
-{"key":"captain","group":"tide","concept":true,"number":3,"names":["Straw Captain","Capitán de Paja","Capitão de Palha"],"story":["One foot on the rail, eyes on the next island.","Un pie en la borda y la vista en la siguiente isla.","Um pé na amurada e os olhos na próxima ilha."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":["luffy sombero de paja","luffy sombrero de paja","luffy chapeu de palha"],"aliases":"monkey d luffy straw hat pirata pirate one piece"},
+{"key":"captain","group":"tide","concept":true,"number":3,"names":["Straw Captain","Capitán de Paja","Capitão de Palha"],"story":["One foot on the rail, eyes on the next island.","Un pie en la borda y la vista en la siguiente isla.","Um pé na amurada e os olhos na próxima ilha."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":["luffy sombero de paja","luffy sombrero de paja","luffy chapeu de palha"],"aliases":"monkey d luffy straw hat pirata pirate one piece strawberry captain"},
 {"key":"spiral","group":"storm","concept":true,"number":4,"names":["Spiral Runner","Corredor Espiral","Corredor Espiral"],"story":["A sprint across the rooftops ends in a spiral of wind.","Una carrera por los tejados termina en un remolino de viento.","Uma corrida pelos telhados termina num redemoinho de vento."],"series":["Spiral Force","Fuerza espiral","Força espiral"],"phrases":[],"aliases":"naruto uzumaki rasengan ninja naruto shippuden"},
 {"key":"apex","group":"sky","concept":false,"number":5,"names":["Apex Vanguard","Vanguardia Apex","Vanguarda Apex"],"story":[],"series":["Skybound","Alto vuelo","Nas alturas"],"phrases":["invincible series"],"aliases":"mark grayson indestructible caped hero capa invincible invencible invencivel"},
 {"key":"three-blades","group":"tide","concept":true,"number":6,"names":["Three Blades","Tres Espadas","Três Espadas"],"story":["Three blades, one clean arc above the deck.","Tres espadas dibujan un solo arco sobre la cubierta.","Três espadas traçam um único arco sobre o convés."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":[],"aliases":"roronoa zoro zorro swordsman espadachin espadachim one piece"},
@@ -1323,15 +1352,7 @@ function candidate(r){
   if(selected.length===1&&selected[0]===origin)return origin.concept?"concept":"native";
   if(selected.some(r=>r.concept))return "review";
   return selected.length===1?"details":"separate";
-}),(function foldLegend(s){
-  return String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-}),(function matchLegend(row,input,fold){
-  const words=fold(input);
-  if(!words)return !String(input||"").trim();
-  if(row.phrases?.some(phrase=>phrase.startsWith(words)))return true;
-  const text=fold([...row.names,...row.series,row.aliases].join(" "));
-  return words.split(" ").every(w=>text.includes(w)||text.replaceAll(" ","").includes(w));
-}),(arr,q,d)=>(function previewLineup(list,quote,setAmount,dec){
+}),(${foldSearchWords}),(${legendSearchRank}),(arr,q,d)=>(function previewLineup(list,quote,setAmount,dec){
   if(![0,2].includes(dec)||!Array.isArray(list)||list.length<1||list.length>3||!list[0]?.group||
     list.some(row=>!row?.key||row.group!==list[0].group)||new Set(list.map(r=>r.key)).size!==list.length)return null;
   const quotes=list.map(r=>quote(r));
@@ -1970,7 +1991,7 @@ function hasLegends(bill){
 ];
 // The same list the live shelf searches, for the private search report only.
 export const liveLegends=()=>[...shelf.matchAll(/^(\{"key":".*\}),?$/gm)].map(m=>JSON.parse(m[1]));
-export function finishLegends(html,nonce){
+export function finishLegends(html,nonce,review=false){
   const start=html.indexOf('const legendShelf=(function bindHosted');
   const end=html.indexOf('const base=(',start);
   if(start<0||end<=start)throw Error('Legends shelf renderer');
@@ -1981,6 +2002,18 @@ export function finishLegends(html,nonce){
     const index=page.indexOf(before);
     if(index<0)throw Error('Legends mount: '+before.slice(0,46));
     page=page.slice(0,index)+after+page.slice(index+before.length);
+  }
+  if(review){
+    // A review bag is validated by the review host with the review variant
+    // map. Never call the production-only selected-bag or search endpoints.
+    const edits=[
+      ['const photoURL="/api/selected-bag"', 'const photoURL=location.pathname.replace(/[/]$/,"")+"/try/legend-bag"'],
+      ["after:(raw,results)=>labApi.searchDemand?.(raw,results)", "after:null"],
+    ];
+    for(const [a,b] of edits){
+      if(page.split(a).length!==2)throw Error("Preview shelf integration: "+a.slice(0,40));
+      page=page.replace(a,()=>b);
+    }
   }
   return page.replace('</head>',()=>'<style>'+style+'</style><script nonce="'+nonce+'">'+merchant+'</script></head>');
 }

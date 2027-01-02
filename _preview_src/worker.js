@@ -132,6 +132,104 @@ export function bindBuildingKit(ops){
   }
 }
 bindBuildingKit(debugOps);
+// The public service binding also runs this Worker. Keep the direct-link
+// assortment in a separate table, never in the shared product index.
+const reviewFigures=[
+  {
+    slug:"skyline-sentinel",legendEdition:true,notice:true,
+    title:["Skyline Sentinel","Skyline Sentinel","Skyline Sentinel"],
+    edition:["Two sizes","Dos tamaños","Dois tamanhos"],
+    // Search-only spellings. The card, variant names and checkout stay branded.
+    aliases:[
+      "spider|spiderman|spiderm|spiderma|spidey|spidy|spideyman|spidermann|espiderman|spaiderman|spidermanbrandnewday|brandnewday|spidermant13",
+      "peter|parker|peterparker|peterbparker|peterbenjaminparker|piterparker|peterparkerspiderman|spidermanpeterparker|spiderpeterparker",
+      "amazingspiderman|theamazingspiderman|marvelspiderman|marvelsspiderman|spidermanmarvel|friendlyneighborhoodspiderman|webslinger|wallcrawler",
+      "arana|hombrearana|elhombrearana|hombrearanapeterparker|aranha|homemaranha|ohomemaranha|homemaranhapeterparker|miranha|teioso",
+      "tomholland|spidermantomholland|tomhollandspiderman|tobeymaguire|tobymaguire|andrewgarfield",
+      "skyline|sentinel|skylinesentinal|skylinesentinelshadow|skynet|skynetsentinel|skynetsentinelshadow"
+    ].join("|"),
+    related:[
+      "miles|morales|milesmorales|spidermiles|spidermanmilesmorales|milesmoralesspiderman|spidermanmiles|milesspiderman",
+      "spiderverse|spidermanintothespiderverse|spidermanacrossthespiderverse|spiderverso|universoaranha|aranhaverso",
+      "spidergwen|gwenstacy|ghostspider|ironspider|spiderman2099|miguelohara|spidermannowayhome|spiderman2|spiderman3"
+    ].join("|"),
+    editions:[
+      {
+        code:"four",compact:true,product:"16464052650150",variant:"60016198811814",image:"Scbd7678b5ced4f52b2dbe0b2a18f7228s.webp",
+        label:["4 in · 10 cm","10 cm · 4 pulg.","10 cm · 4 pol."],
+        units:"4|4in|4inch|4inches|4pulgadas|4pulg|4polegadas|4pol|10cm",
+        description:["A compact red-and-blue figure with white lenses and a low, wide stance. The black display base fits on a desk or a narrow shelf.",
+          "Una figura compacta en rojo y azul, con lentes blancos y una postura baja. Su base negra cabe en un escritorio o una repisa angosta.",
+          "Figura compacta em vermelho e azul, com lentes brancas e postura baixa. A base preta cabe na mesa ou em uma prateleira estreita."],
+        contents:["One figure and a black display base","Una figura y una base negra","Uma figura e uma base preta"],
+        format:["4 in · approx. 10 cm","4 pulgadas · aprox. 10 cm","4 polegadas · aprox. 10 cm"],
+        detail:["Compact edition. Each size is sold separately.","Edición compacta. Cada tamaño se vende por separado.","Edição compacta. Cada tamanho é vendido separadamente."]
+      },
+      {
+        code:"large",product:"16464066150566",variant:"60016217424038",image:"S97341e687ff241979219c6bbc7116e01y.webp",
+        label:["18 cm · 7.1 in","18 cm · 7.1 pulg.","18 cm · 7,1 pol."],
+        units:"18|18cm|7in|7inch|7inches|71in|71inch|71inches|7pulgadas|7polegadas|71pulg|71pol",
+        description:["The taller edition stands upright in red and blue, with raised web lines and a black chest emblem. Move the arms to change the pose.",
+          "La edición más alta luce un traje rojo y azul con telarañas en relieve y un emblema negro en el pecho. Mueve los brazos para cambiar la pose.",
+          "A versão mais alta usa um traje vermelho e azul com teias em relevo e um emblema preto no peito. Mova os braços para mudar a pose."],
+        contents:["One figure","Una figura","Uma figura"],
+        format:["18 cm · approx. 7.1 in","18 cm · aprox. 7.1 pulgadas","18 cm · aprox. 7,1 polegadas"],
+        detail:["Ships without a retail box or display base.","Se envía sin caja comercial ni base.","Enviado sem caixa de varejo ou base."]
+      }
+    ]
+  },
+  {
+    slug:"ring-rush",legendEdition:true,notice:true,compact:true,product:"16464039870630",variant:"60016174792870",image:"Ring-Rush-Sprint.png",
+    title:["Ring Rush","Ring Rush","Ring Rush"],
+    edition:["Sprint edition","Edición carrera","Edição corrida"],
+    description:["Red sneakers in mid-stride, a gold ring out front. This blue sprinter leans into the turn on a green and orange base.",
+      "Con los tenis rojos en plena carrera y el aro dorado al frente, este velocista azul se inclina sobre una base verde y naranja.",
+      "De tênis vermelhos e com o anel dourado à frente, o velocista azul faz a curva sobre uma base verde e laranja."],
+    contents:["One figure on a display base","Una figura sobre una base de exhibición","Uma figura sobre uma base de exposição"],
+    format:["Fixed running pose · approx. 11 cm","Pose fija de carrera · aprox. 11 cm","Pose fixa de corrida · aprox. 11 cm"],
+    detail:["Ships without a retail box","Se envía sin caja comercial","Enviado sem caixa de varejo"],
+    aliases:"ring|rush|sonik|soni|sonico|sonicbluehedgehog|sonic|sonicrunning|runningsonic|sonicrun|sonicrunner|soniccorriendo|soniccorrendo|sonicconanillo|soniccomanel|sonicring|sonic11cm|sonicthehedgehog|sonicthehedgehogrunning|sonicelerizo|sonicoourico|sonicazul|bluesonic|sonicblue|sonic3d|sonict13|sonichedgehog|erizoazul|ouricoazul|ringrushsprint",
+    related:"sonic2|sonic3|shadow|shadowthehedgehog|sonicshadow|shadowsonic|knuckles|tails|amyrose|eggman|metalsonic|supersonic|sonicprime"
+  },
+  {
+    slug:"backstage-bunny",legendEdition:true,product:"16463885467814",variant:"60015865626790",image:"M13-Backstage-Bunny.png",
+    title:["Backstage Bunny","Conejo del Escenario","Coelho do Palco"],
+    edition:["Guitar edition","Edición con guitarra","Edição com guitarra"],
+    description:["A purple rabbit with a bright red bow tie. Swap the hands to change the way the figure holds its guitar.",
+      "Un conejo morado con moño rojo. Cambia las manos para ajustar la forma en que sostiene la guitarra.",
+      "Um coelho roxo com gravata-borboleta vermelha. Troque as mãos para mudar o jeito de segurar a guitarra."],
+    contents:["One figure, a guitar and two extra hands","Una figura, una guitarra y dos manos extra","Uma figura, uma guitarra e duas mãos extras"],
+    detail:["Purple rabbit with red guitar","Conejo morado con guitarra roja","Coelho roxo com guitarra vermelha"],
+    aliases:"backstage|bunny|bonniebunny|bonnierabbit|bonniethebunnyrabbit|bonniefnaf1|fnaf1bonnie|bonithebunny|boni|bony|bonnie|bonny|bonni|bonnie1p|bonniethebunny|bonnieguitar|guitarbonnie|bonnieconguitarra|bonniecomguitarra|fnafbonnie|bonniefnaf|bonniepurple|purplebonnie|bonniemorado|bonnieroxo|fivenightsatfreddysbonnie",
+    related:"fnaf|fnaf1|fnaf2|fnaf3|fnaf4|fnafsecuritybreach|fivenightsatfreddys|fivenightsatfreddy|5nightsatfreddys|cinconochesenfreddys|cinconochesconfreddy|cinconoitesnofreddy|freddyfazbear|freddy|chica|foxy|springtrap|nightmarebonnie|toybonnie"
+  },
+  {
+    slug:"frostback",legendEdition:true,product:"16463725953190",variant:"60013235437734",image:"M13-Frostback.png",
+    title:["Frostback","Lomo Glacial","Dorso Glacial"],
+    edition:["Blue spines","Espinas azules","Espinhos azuis"],
+    description:["A long curved tail balances a row of ice-blue plates. The textured charcoal scales extend from the snout to the tail.",
+      "Una cola larga y curva equilibra la hilera de placas azul hielo. Las escamas color carbón van del hocico a la cola.",
+      "A cauda longa e curva equilibra uma fileira de placas azul-gelo. As escamas cor de carvão vão do focinho até a cauda."],
+    contents:["One monster figure","Una figura de monstruo","Uma figura de monstro"],
+    detail:["24 cm edition with blue spines","Versión de 24 cm con espinas azules","Versão de 24 cm com espinhos azuis"],
+    aliases:"frost|glacial|godz|godzi|godzil|godzill|zilla|gozilla|gozila|godzella|godzilla|godzila|gojira|godzillabluespines|bluegodzilla|godzillablue|godzillaazul|godzilla24cm|godzillakingofthemonsters|godzillareydelosmonstruos|godzillareidosmonstros|godzilla2019",
+    related:"kaiju|monsterverse|godzillakong|gorilla|kingkong|kong|godzillavskong|godzillaxkong|godzillaminusone|shingodzilla|mechagodzilla|godzillaevolved|kingghidorah|mothra"
+  }
+];
+function reviewOperations(base){
+  if(!PREVIEW||!base?.variants)return base;
+  const variants={...base.variants};
+  for(const item of reviewFigures){
+    for(const {code,product,variant} of item.editions||[item]){
+      const key=item.slug+(code?"~"+code:"");
+      if(!product||!variant||Object.hasOwn(variants,key))throw Error("Invalid preview product");
+      variants[key]={fallback:{product,variant,provider:"DSers",equivalentVerified:true,stock:null}};
+    }
+  }
+  return {...base,variants,reviewFigures};
+}
+const reviewOps=reviewOperations(debugOps);
+const reviewBag=(lines,currency)=>resolveCanonicalBag(lines,currency,reviewOps);
 const debugHash=/* DROP01_DEBUG_HASH */ "";
 const debugCookieName="__Host-m13-debug";
 const reviewPath=supply?.path||"";
@@ -262,15 +360,43 @@ export function canonicalCatalog(ops=debugOps){
     split:"assets/drop-collector-ref02-split.webp"
   };
   const cloneMxBlocked=computeOptionRoute("clone-8~gray",1,ops,null,"MXN").limit===0;
-  const prototype=photoURL("S717a251e209440a9a91ed8228eed9c2fr");
-  const subject=photoURL("S45b212b4160f4502beadf636e244256ax");
-  const views=[prototype,photoURL("Sda5bb2800f574b908e8178ac882cd63au"),photoURL("S7a8006055bcc4509833c15305be838168")];
+  const prototype=shopBase+"/cdn/shop/files/01-Prototype-1006.png?width=832";
+  const subject=shopBase+"/cdn/shop/files/02-Test-Subject.png?width=832";
+  const views=[prototype,photoURL("S717a251e209440a9a91ed8228eed9c2fr"),
+    photoURL("Sda5bb2800f574b908e8178ac882cd63au"),photoURL("S7a8006055bcc4509833c15305be838168")];
+  const subjectViews=[subject,photoURL("S45b212b4160f4502beadf636e244256ax")];
   // Exact unit prices returned by Shopify in USD, MXN, EUR, CLP and PEN.
   // Keep these as the source of truth even when the seasonal offers end.
-  const regularPrices=[46.65,955.99,44.98,48694,167.76];
-  const campaign=regularPrices.map((value,index)=>{
+  // US member target $36.99 with both seasonal discounts and the 5% member offer.
+  const regularPrices=[52.83,955.99,44.98,48694,167.76];
+  const compactPrices=[47.11,852.49,40.11,42978,149.6];
+  const campaignFor=prices=>prices.map((value,index)=>{
     const factor=index===3?1:100,cents=Math.round(value*factor);
     return (cents-canonicalPromoEvents.reduce((n,e)=>n+Math.floor(cents*e.pct/100),0))/factor;
+  });
+  const campaign=campaignFor(regularPrices);
+  const arrivals=(ops?.reviewFigures||[]).map(f=>{
+    const localized=([en,es,pt])=>({en,es,pt});
+    const view=v=>{
+      const regular=v.compact?compactPrices:regularPrices;
+      const specs=[v.contents,v.format||["Articulated figure","Figura articulada","Figura articulada"],v.detail];
+      return {photo:shopBase+"/cdn/shop/files/"+v.image+"?width=800",subtitle:localized(v.description),
+        spec:specs.flatMap(s=>s.slice(0,2)),specPt:specs.map(s=>s[2]),
+        regularPrices:regular.slice(),prices:campaignFor(regular)};
+    };
+    const choices=(f.editions||[]).map(v=>{
+      const info=view(v);
+      return opt(f.slug,v.code,v.label[0],v.label[1],info.photo,{...info,label:localized(v.label)});
+    });
+    const lead=choices.find(c=>c.limit)||choices[0]||view(f);
+    return card(f.slug,f.legendEdition?"anime":"figures",f.title[0],f.title[1],f.edition[0],f.edition[1],
+      lead.subtitle.en,lead.subtitle.es,lead.prices,[lead.photo],lead.spec,choices,{
+        title:localized(f.title),tag:localized(f.edition),subtitle:lead.subtitle,
+        specPt:lead.specPt,regularPrices:lead.regularPrices,formatChoice:true,
+        ...(f.legendEdition?{legendEdition:true,supplierNotice:!!f.notice,sizeChoice:!!choices.length}:{}),
+        arrivalSearch:{aliases:f.aliases.split("|"),related:f.related.split("|"),
+          ...(f.editions?{sizes:f.editions.map(v=>[v.code,v.units.split("|")])}:{})}
+      });
   });
   return [
     card("squad-base","figures","Base 13","Base 13","Choose your format","Elige la presentación",
@@ -289,8 +415,9 @@ export function canonicalCatalog(ops=debugOps){
         "Assembly required","Requiere armado","Choose Prototype or Test Subject. Each is sold separately.",
         "Elige Prototipo o Sujeto de prueba. Se venden por separado."],
       [opt("prototype-1006","prototype","Prototype","Prototipo",prototype,{photos:views}),
-       opt("prototype-1006","test-subject","Test Subject","Sujeto de prueba",subject)],
+       opt("prototype-1006","test-subject","Test Subject","Sujeto de prueba",subject,{photos:subjectViews})],
       {regularPrices,formatChoice:true})]:[]),
+    ...arrivals,
     card("clone-8","figures","Clone 8","Clone 8","Tactical edition","Edición táctica",
       "Armored tactical figure with interchangeable gear. Choose your finish.",
       "Figura táctica con armadura y equipo intercambiable. Elige tu acabado.",
@@ -790,7 +917,7 @@ async function publicShop(req,env,url){
     const release=req.headers.get("X-M13-Component-Guard")==="v1";
     return configuredCheckout(req,{host:origin,serviceOrigin:publicShopOrigin,photoOrder:true,markets:MARKETS,
       ...(release?{stockCaps:env.M13_MANUAL_CAPS}:{previousProxy:true}),bom:key=>debugOps.variants?.[key]?.bom,
-      setup:marketReview(false),resolve:resolveCanonicalBag});
+      setup:marketReview(false,reviewOps),resolve:reviewBag});
   }
   if(orbitShop(req,url)&&["/api/opening-counts","/api/opening-counts-qa"].includes(url.pathname))
     return receiveOpening(req,env,url.pathname.endsWith("-qa")?"qa":"shop");
@@ -813,7 +940,7 @@ async function publicShop(req,env,url){
     if(req.method!=="GET"||qs.size!==3||!["es","en","pt"].includes(locale)||!cc||!items||items.length>6000||
        !/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
-    const bill=resolveCanonicalBag(lines,currency,debugOps);
+    const bill=resolveCanonicalBag(lines,currency,shelves?reviewOps:debugOps);
     if(!bill?.[pairKey]||bill.blocked.length||bill.lines.length!==lines.length)
       return unavailableSelection(locale);
     return redirectReview(shopBase+"/buy/"+bill[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+(locale==="pt"?"pt-BR":locale));
@@ -823,7 +950,7 @@ async function publicShop(req,env,url){
   }
   if(!["/","/index.html"].includes(url.pathname))return denyReview();
   const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-  const setup={...marketReview(false),publicStore:true,previewMember:true,debugAvailable:false,owner:false};
+  const setup={...marketReview(false,shelves?reviewOps:debugOps),publicStore:true,previewMember:true,debugAvailable:false,owner:false};
   // Manual kits use the same market quotes as the matching family. Keep
   // these choices available for pricing without granting native stock.
   const kits=new Set(shelves?["new-squad-base","new-clone-8","new-filo-oscuro","new-spider-mech","new-dummy-9","new-action-stand-13"]:[]);
@@ -851,10 +978,10 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
       stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
       setup:marketReview(false),resolve:resolveCanonicalBag});
   }
-  if(debugOps&&url.pathname==="/try/selected-bag"){
-    return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
+  if(debugOps&&["/try/selected-bag","/try/legend-bag"].includes(url.pathname)){
+    return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,photoOrder:url.pathname==="/try/legend-bag",
       stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
-      setup:marketReview(false),resolve:resolveCanonicalBag});
+      setup:marketReview(false,reviewOps),resolve:reviewBag});
   }
   if(debugOps&&url.pathname==="/try/debug-auth"){
     if(req.method!=="POST"||url.search||req.headers.get("Origin")!==reviewHost)return denyReview();
@@ -922,7 +1049,7 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
     if(req.method!=="GET"||qs.size!==3||!["es","en","pt"].includes(locale)||!cc||
        !items||items.length>6000||!/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
-    const quote=debugOps?resolveCanonicalBag(lines,currency,debugOps):retailBag(lines,currency);
+    const quote=debugOps?reviewBag(lines,currency):retailBag(lines,currency);
     // Compare submitted lines before Shopify merges repeated variants or expands kits.
     // A stale bag must be reviewed in full, even if some items could still ship.
     if(!quote?.[pairKey]||quote.blocked.length||quote.lines.length!==lines.length)
@@ -1889,7 +2016,7 @@ function catalogDelivery(req,setup){
 async function previewHome(req,env,url) {
   if (!combinedPreview(url)) {
     const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-    const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req)),client:debugOps?canonicalUI:sampleUI,styles:sampleStyles}:null;
+    const overlay=url.origin===reviewHost?{setup:marketReview(await ownerSession(req),reviewOps),client:debugOps?canonicalUI:sampleUI,styles:sampleStyles}:null;
     // Preview only: show the owner's proposed $7 US shipping. Shopify checkout keeps its own rate.
     if(overlay?.setup?.rates)overlay.setup.rates={...overlay.setup.rates,USD:[PREVIEW_US_SHIPPING,...overlay.setup.rates.USD.slice(1)]};
     const notes=debugOps?null:listingNotes(url);
@@ -1901,9 +2028,10 @@ async function previewHome(req,env,url) {
     const measured=measuring?attachPreviewMetrics(pages,tallyEnabled(env)):openingPage(pages,req,env,true,reviewPath||"");
     const view=PREVIEW&&debugOps&&url.origin===reviewHost?previewQuestion(measured,req,env,reviewPath||"",
       (req.headers.get("Cookie")||"").split(";").some(part=>[debugCookieName,cookieName].includes(part.trim().split("=",1)[0]))):measured;
-    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
+    let html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
+    if(html&&pages?.finishReviewLegends)html=pages.finishReviewLegends(html,nonce);
     const dbgBase=reviewHost+(reviewPath||"");
-    const connectSrc=debugOps?(dbgBase+"/try/selected-bag "+shopBase+"/api/2026-10/graphql.json "+dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":measured!==pages?" "+dbgBase+"/try/opening-counts":"")+(view!==measured&&!url.searchParams.has("qa")?" "+dbgBase+"/try/purchase-reason":"")):"'none'";
+    const connectSrc=debugOps?(dbgBase+"/try/legend-bag "+dbgBase+"/try/selected-bag "+shopBase+"/api/2026-10/graphql.json "+dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":measured!==pages?" "+dbgBase+"/try/opening-counts":"")+(view!==measured&&!url.searchParams.has("qa")?" "+dbgBase+"/try/purchase-reason":"")):"'none'";
     return new Response(html, {headers:{
       ...reviewHeaders,...catalogDelivery(req,pages?.setup), "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",

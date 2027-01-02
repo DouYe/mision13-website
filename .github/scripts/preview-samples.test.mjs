@@ -4,7 +4,8 @@ import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
 import {trioPicks,renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
-import {savedChoice,memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits} from "../../_preview_src/preview-pages.mjs";
+import {savedChoice,memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits,matchArrival,matchBuildingKit} from "../../_preview_src/preview-pages.mjs";
+import {liveLegends,foldSearchWords,legendSearchRank} from "../../_preview_src/legend-live.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -437,7 +438,9 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   for(const signal of ['"open"', '"select"', '"checkout"', '"bag"', '"delete"', '"save"', '"raise"', '"lower"']){
     assert.ok(html.split("ext?.shopSignal?.(").slice(1).some(rest=>rest.slice(0,99).includes(signal)),signal);
   }
-  assert.equal((html.match(/ext\?\.shopSignal\?\.\(/g)||[]).length,11);
+  // The individual photo-bag handoff shares the existing event gate.
+  assert.equal((html.match(/ext\?\.shopSignal\?\.\(/g)||[]).length,12);
+  assert.ok(html.includes("if(e.isTrusted)try{ext?.shopSignal?.(type,key)}"));
   for(const block of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
   for(const path of ["","?qa=1","?introQA=1"]){
     const normal=await req(path);
@@ -621,7 +624,7 @@ test("Each English and Spanish review page returns the same real catalog, accoun
       assert.match(policy,/script-src 'nonce-/);
       assert.match(html,/data-page-link/);
       assert.match(html,/m13-arena-layer/);
-      assert.doesNotMatch(html,/M13-BUNDLE-DUEL|data-m13-demo-store|initDemoStore|<form\b(?! id="support-form" method="post")/i);
+      assert.doesNotMatch(html,/M13-BUNDLE-DUEL|data-m13-demo-store|initDemoStore|<form\b(?! id="support-form" method="post"| role="search" data-legends-submit class="ls-input" autocomplete="off")/i);
       assert.match(html,/<form id="support-form" method="post"/);
     assert.match(html,/Write a message/);assert.match(html,/Escribir un mensaje/);
     assert.match(html,/data-contact-email/);assert.match(html,/data-contact-copy/);
@@ -831,7 +834,9 @@ test("The preview Game reward is a bilingual plan with no claim, tracking or rem
 });
 
 test("Legacy storefront responses keep their original Help and do not opt into routed pages",async()=>{
-  const preview=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  // The photo shelf repurposes the header icon for character search. Compare
+  // the unmodified Help component in the conventional layout.
+  const preview=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1&design=A")).text();
   const component=preview.match(/function storeHelp\([^]*?\r?\n\}/)?.[0];
   assert.ok(component);
   for(const page of ["shop","videos","game","free-figures","fan-clips","faq","feedback","account"]){
@@ -934,7 +939,7 @@ test("After expiry the cart rounds 5% once per eligible order and excludes held 
   const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
   const {runInNewContext}=await import("node:vm");
   const {setup,markets}=unpack(doc);
-  const code=doc.slice(doc.indexOf("function summary()"),doc.indexOf("const testNote="));
+  const code=doc.slice(doc.indexOf("function summary(skip)"),doc.indexOf("const testNote="));
   const promoData={markets:{USD:{dec:2}},shopifyFloor:true,emailSignupPct:5,repeatMember:true};
   const prod={regular:{USD:26.49},promoMarkets:markets};
   for(const status of ["qualifying","signed_out"]){
@@ -1025,7 +1030,7 @@ test("Shopify shipping bands cover member crossings without giving a below-thres
       for(const c of p.choices?.length?p.choices:[p]){
         const cap=c.limit??p.limit;
         if(!cap)continue;
-        const amount=Math.round(unit*(p.regularPrices?.[idx]??guestCampaignRegular((c.prices??p.prices)[idx],dec)));
+        const amount=Math.round(unit*(c.regularPrices?.[idx]??p.regularPrices?.[idx]??guestCampaignRegular((c.prices??p.prices)[idx],dec)));
         assert(Number.isSafeInteger(amount)&&amount>0);
         options.push({amount,cap});
       }
@@ -1052,7 +1057,7 @@ test("Cart and offer use the post-seasonal, pre-member basis with one order-leve
   const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
   const {runInNewContext}=await import("node:vm");
   const {setup,markets,events}=unpack(doc);
-  const code=doc.slice(doc.indexOf("function summary()"),doc.indexOf("const testNote="));
+  const code=doc.slice(doc.indexOf("function summary(skip)"),doc.indexOf("const testNote="));
   const pairs=[
     ["USD",4648,3487,3255,0],["EUR",4398,3300,3081,0],
     ["CLP",42978,32235,30087,0],["PEN",16978,12735,11887,0],
@@ -1576,12 +1581,31 @@ test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, a
   assert.equal(data.items.length,0);
   assert.equal(data.setup.canonical,true);
   assert.equal(data.setup.debugAvailable,true);
-  assert.equal(data.setup.catalog.length,23);
+  assert.equal(data.setup.catalog.length,27);
   const kit=data.setup.catalog.find(p=>p.id==="new-prototype-1006");
   assert.deepEqual(kit.choices.map(c=>c.code),["prototype","test-subject"]);
   assert.equal(new Set(kit.choices.map(c=>c.photo)).size,2);
-  assert.equal(kit.regularPrices[0],46.65);
-  assert.equal(kit.prices[0],35);
+  assert.equal(kit.photo,kit.choices[0].photo);
+  assert.deepEqual(kit.choices.map(c=>new URL(c.photo).pathname.split("/").pop()),["01-Prototype-1006.png","02-Test-Subject.png"]);
+  assert.deepEqual(kit.choices.map(c=>c.photos.length),[4,2]);
+  for(const choice of kit.choices)assert.equal(choice.photos[0],choice.photo);
+  assert.equal(new Set(kit.choices.flatMap(c=>c.photos)).size,6);
+  assert.deepEqual(kit.regularPrices,[52.83,955.99,44.98,48694,167.76]);
+  assert.equal(kit.prices[0],39.63);
+  const kitQuote=(status,active)=>quoteUnit({regular:{USD:kit.regularPrices[0]},promoMarkets:["USD"]},
+    "USD",active,status,{markets:{USD:{dec:2,threshold:29}},shopifyFloor:true,emailSignupPct:5,repeatMember:true});
+  const promos=data.setup.promoEvents;
+  const guest=kitQuote("signed_out",promos), member=kitQuote("qualifying",promos);
+  assert.equal(guest.finalPrice,kit.prices[0]);
+  assert.deepEqual(guest.rows.map(r=>r.off),[7.92,5.28]);
+  assert.equal(member.emailOff,2.64);
+  assert.equal(member.finalPrice,36.99);
+  assert.equal(guest.memberPrice,member.finalPrice);
+  assert.equal(member.memberPrice,null);
+  assert.equal(kitQuote("signed_out",[]).memberPrice,50.19);
+  assert.ok(guest.shipsFree&&member.shipsFree);
+  assert.equal(kitQuote("signed_out",[]).finalPrice,52.83);
+  assert.equal(kitQuote("qualifying",[]).finalPrice,50.19);
   const ids=data.setup.catalog.map(p=>p.id);
   assert.ok(ids.includes("new-squad-base")&&ids.includes("new-clone-8")&&!ids.includes("new-capsule-03")&&ids.includes("new-ref-02"));
   assert.ok(!ids.includes("new-figure-kit")&&!ids.includes("new-assembled")&&!ids.includes("new-multicolor")&&!ids.includes("new-joint-kit"));
@@ -1821,6 +1845,180 @@ const edition={"X-M13-Shop-Edition":"orbit-1"};
 const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
   new Request(published+path,{headers,...options}),env,{});
 
+test("Legends search resolves Spider, human names, nicknames and size variants without changing the product",async()=>{
+  const docs=await Promise.all([
+    storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"}),
+    get(canonicalWorker,root+"?lang=es&currency=MXN"),
+    get(canonicalWorker,root+"?lang=pt&currency=USD")
+  ]);
+  for(const doc of docs){
+    const {catalog}=unpack(await doc.text()).setup;
+    const id="new-skyline-sentinel",p=catalog.find(v=>v.id===id);
+    assert.deepEqual(Object.values(p.title),["Skyline Sentinel","Skyline Sentinel","Skyline Sentinel"]);
+    for(const term of ["spider"," SPIDER ","Spider‑Man","Spider Man","spiderman","Spidey","Peter","Parker","Peter Parker",
+      "Peter B. Parker","Peter Benjamin Parker","Peter Parker (Spider-Man)","Spider-Man (Peter Parker)",
+      "Spider-Man figure","Figuras de Spider","El Hombre Araña","Araña","Homem-Aranha","Miranha","Aranha",
+      "Tobey Maguire","Andrew Garfield","Tom Holland","The Amazing Spider-Man","Skyline","Sentinel","Skynet Sentinel Shadow",
+      "\u8718\u86db\u4fa0","\u8718\u86db\u4fe0"]){
+      assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact"},term);
+    }
+    for(const [term,code] of [["spider 18cm","large"],["Peter Parker 4 in","four"],["18 cm spider","large"],
+      ["Hombre Araña 4 pulgadas","four"],["Miranha 18 cm","large"]]){
+      assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact",code},term);
+    }
+    for(const term of ["Miles Morales","Miles","Gwen Stacy","Miguel O’Hara","Spider-Verse","Spider-Man 2099"])
+      assert.deepEqual(matchArrival(term,catalog),{id,kind:"series"},term);
+    for(const term of ["Spider Mech","Spider 18 inch","man","spinner","superman","spider unrelated","spiderwebs"])
+      assert.equal(matchArrival(term,catalog),null,term);
+    assert.equal(matchArrival("Shadow",catalog).id,"new-ring-rush");
+    assert.equal(matchArrival("spider",catalog.filter(p=>p.id!==id)),null);
+  }
+});
+
+test("The four newest Legends can be found by short names and alternate spellings",async()=>{
+  const doc=await storefront("/?lang=es&currency=MXN",{"X-M13-Shop-Edition":"shelves-2"});
+  const {catalog}=unpack(await doc.text()).setup;
+  const cases=[
+    ["skyline-sentinel",["Spider","Spidey","Peter Parker","Spider-Man","\u8718\u86db\u4fa0"]],
+    ["ring-rush",["Sonic","SONIK","Sonic Running","Sonic el erizo","Sonic o Ouriço","Ring","Rush","\u7d22\u5c3c\u514b"]],
+    ["backstage-bunny",["Bonnie","Boni","Bonnie Bunny","FNAF 1 Bonnie","Bunny","Backstage","\u90a6\u5c3c","\u90a6\u59ae"]],
+    ["frostback",["Godzilla"," GODZ ","Zilla","Gozilla","Godzila","Gojira","Godzilla azul","Glacial","\u54e5\u65af\u62c9","\u679c\u5b50\u62c9","\u30b4\u30b8\u30e9"]]
+  ];
+  for(const [slug,queries] of cases)for(const query of queries)
+    assert.deepEqual(matchArrival(query,catalog),{id:"new-"+slug,kind:"exact"},query);
+  for(const term of ["Godzilla vs Kong","King Kong","Kaiju","Gorilla"])
+    assert.deepEqual(matchArrival(term,catalog),{id:"new-frostback",kind:"series"});
+  for(const term of ["go","bo","zillions","sonic godzilla","missing bunny"])assert.equal(matchArrival(term,catalog),null,term);
+});
+
+test("Legends accepts partial names from three letters without guessing an unsupported size",async()=>{
+  const doc=await storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"});
+  const {catalog}=unpack(await doc.text()).setup;
+  const ids=new Map([["frostback",["God","G-O-D","G O D","g.o.d.","Gód","Figuras de God","Fro","Lomo Gl","Dorso G"]],
+    ["skyline-sentinel",["spi","pet","Peter Pa","Hombre Ara","Homem-Ara","Sky"]],
+    ["ring-rush",["son","Són","Sonic the H","Ring Ru"]],["backstage-bunny",["bon","bonn","Conej","Coel","Backst"]]]);
+  for(const [name,terms] of ids)for(const term of terms)
+    assert.deepEqual(matchArrival(term,catalog.values()),{id:"new-"+name,kind:"exact"},term);
+  for(const [q,code] of [["spi 18cm","large"],["4in spi","four"],["Peter Pa 10cm","four"]])
+    assert.deepEqual(matchArrival(q,catalog),{id:"new-skyline-sentinel",kind:"exact",code},q);
+  for(const [term,name] of [["fna","backstage-bunny"],["Gwen","skyline-sentinel"],["Monsterv","frostback"]])
+    assert.deepEqual(matchArrival(term,catalog),{id:"new-"+name,kind:"series"},term);
+  for(const term of ["go","G-O","18","4in","spi 18 inches","godzilla999","godlike","bonx","xyzzy","!???"])
+    assert.equal(matchArrival(term,catalog),null,term);
+  assert.equal(matchArrival("god",catalog.filter(p=>p.id!=="new-frostback")),null);
+  for(const q of ["Protot","Prototip","Test Sub","Sujeto de Pr","Sujeito de Te","1006"])assert.equal(matchBuildingKit(q),"exact",q);
+  for(const q of ["Popp","Poppy Play","Catn","Playt"])assert.equal(matchBuildingKit(q),"series",q);
+  for(const q of ["God","te","pr","prototype 888"])assert.equal(matchBuildingKit(q),"",q);
+});
+
+test("Spelling a name letter by letter does not create an unrelated hit for each letter",()=>{
+  const rows=liveLegends();
+  const results=q=>rows.map(row=>[row.key,legendSearchRank(row,q,foldSearchWords)])
+    .filter(([,score])=>score).sort((a,b)=>b[1]-a[1]).map(([key])=>key);
+  for(const term of ["god","G-O-D","G. O. D.","G O D"])assert.deepEqual(results(term),[]);
+  for(const [q,key] of [["G-O-J-O","infinity"],["Gok","solar"],["L-U-F","captain"],["Straw Cap","captain"],["Capitão de Palha","captain"]])
+    assert.equal(results(q)[0],key,q);
+  assert.deepEqual(results(""),rows.map(r=>r.key));
+  for(const row of rows)for(const title of row.names)assert.ok(results(title).includes(row.key),title);
+  assert.deepEqual(results("!!!"),[]);
+  assert.deepEqual(results("F.N.A.F."),results("fnaf"));
+  assert.ok(results("fnaf").length>0);
+});
+
+const reviewItems=[
+  ["new-skyline-sentinel~four","60016198811814","Spider-Man 4 inch","Hombre araña 4 pulgadas","Homem-Aranha 4 polegadas","Miles Morales"],
+  ["new-skyline-sentinel~large","60016217424038","Spider Man 18 cm","El Hombre Araña 18cm","Homem-Aranha 18 cm","Miles Morales"],
+  ["new-ring-rush","60016174792870","Sonic Running","Sonic corriendo","Sonic correndo","Tails"],
+  ["new-backstage-bunny","60015865626790","Bonnie","Bonnie con guitarra","Bonnie com guitarra","Five Nights at Freddy’s"],
+  ["new-frostback","60013235437734","Godzilla","Godzilla azul","Godzilla rei dos monstros","MonsterVerse"]
+];
+test("Four preview Legends cards cover five individually priced DSers options in all languages",async()=>{
+  const {catalog,promoEvents}=unpack(await (await get(canonicalWorker,root+"?lang=es&currency=MXN")).text()).setup;
+  assert.deepEqual(catalog.slice(0,7).map(x=>x.id),["new-squad-base","new-prototype-1006","new-skyline-sentinel","new-ring-rush","new-backstage-bunny","new-frostback","new-clone-8"]);
+  assert.deepEqual(catalog.filter(p=>p.legendEdition).map(p=>[p.type,p.title.en,p.choices.length]),[["anime","Skyline Sentinel",2],["anime","Ring Rush",0],["anime","Backstage Bunny",0],["anime","Frostback",0]]);
+  const photos=new Set();
+  for(const [key,variant,en,es,pt,related] of reviewItems){
+    const [id,code]=key.split("~");
+    const p=catalog.find(item=>item.id===id);
+    const v=code?p.choices.find(c=>c.code===code):p;
+    assert.ok(v.limit>0&&p.title.pt&&v.subtitle.pt&&v.specPt.length===3);
+    const compact=id==="new-ring-rush"||code==="four";
+    assert.deepEqual(v.regularPrices,compact?[47.11,852.49,40.11,42978,149.6]:[52.83,955.99,44.98,48694,167.76]);
+    assert.deepEqual(v.prices,compact?[35.34,639.38,30.09,32235,112.2]:[39.63,717.01,33.75,36521,125.83]);
+    for(const [market,i] of ["USD","MXN","EUR","CLP","PEN"].map((x,i)=>[x,i])){
+      const quote=(who,active)=>quoteUnit({regular:{[market]:v.regularPrices[i]},promoMarkets:[market]},market,active,who,
+        {markets:{[market]:{dec:i===3?0:2,threshold:29}},shopifyFloor:true,emailSignupPct:5,repeatMember:true});
+      assert.equal(quote("signed_out",promoEvents).finalPrice,v.prices[i]);
+      assert.equal(quote("signed_out",[]).finalPrice,v.regularPrices[i]);
+      assert.equal(quote("signed_out",promoEvents).memberPrice,quote("qualifying",promoEvents).finalPrice);
+      if(!i)assert.equal(quote("qualifying",promoEvents).finalPrice,compact?32.99:36.99);
+    }
+    assert.equal(new URL(v.photo).hostname,"nmx7ht-xp.myshopify.com");
+    photos.add(v.photo);
+    assert.ok(!JSON.stringify(p).includes(variant));
+    const {arrivalSearch,...publicText}=p;
+    assert.doesNotMatch(JSON.stringify(publicText),/spider[ -]?man|sonic|spidey|peter parker|hombre araña|homem.ar[aã]nha|18 inch/i);
+    for(const term of [en,es,pt])assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact",...(code?{code}:{})},term);
+    for(const term of Object.values(p.title))assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact"},term);
+    assert.deepEqual(matchArrival(related,catalog),{id,kind:"series"});
+  }
+  assert.equal(photos.size,5);
+  assert.equal(matchArrival("FNAF",catalog).id,"new-backstage-bunny");
+  for(const s of ["Spider-Man","spiderman","Peter Parker","Homem-Aranha","El Hombre Araña"])assert.equal(matchArrival(s,catalog).id,"new-skyline-sentinel");
+  for(const s of ["Sonic","running Sonic","Sonic the Hedgehog","Sonic o Ouriço"])assert.equal(matchArrival(s,catalog).id,"new-ring-rush");
+  for(const term of ["","???","unrelated","Prototype 1006","Halo","Master Chief","spartan 117"])assert.equal(matchArrival(term,catalog),null);
+});
+test("The review homepage includes all live photo characters, horizontal browsing and only its own checkout",async()=>{
+  const live=await (await storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"})).text();
+  const roster=doc=>[...doc.matchAll(/^\{"key":"([\w-]+)","group":/gm)].map(m=>m[1]);
+  assert.equal(roster(live).length,83);
+  assert.doesNotMatch(live,/\/try\/legend-bag|free-figures/);
+  assert.equal(unpack(live).setup.catalog.filter(p=>p.legendEdition&&p.type==="anime").length,4);
+  assert.ok(live.includes("if(!query.trim()&&!family)filtered.push(...other);"));
+  for(const [lang,currency] of [["en","USD"],["es","MXN"],["pt","EUR"]]){
+    const res=await get(canonicalWorker,root+"?lang="+lang+"&currency="+currency);
+    const html=await res.text();
+    assert.equal(res.status,200);
+    assert.deepEqual(roster(html),roster(live));
+    for(const text of ["Straw Captain","m13p1-07-captain-1.jpg","strawberry captain","data-legends-submit",
+       "grid-auto-flow:column!important","overflow-x:auto!important","pv-rail","/try/legend-bag","function fullBag("])assert.ok(html.includes(text),text);
+    assert.ok(res.headers.get("Content-Security-Policy").includes(root+"/try/legend-bag"));
+    assert.doesNotMatch(html,/const photoURL="\/api|\/api\/search-demand|data-ls-src|9l[\s-]?3d/i);
+    assert.equal(unpack(html).setup.catalog.filter(p=>p.legendEdition&&p.type==="anime").length,4);
+  }
+});
+
+test("The release and preview resolve the same five DSers variants, alone and in a mixed checkout",async()=>{
+  const opts={"X-M13-Shop-Edition":"shelves-2","X-M13-Country":"US"};
+  const live=await (await storefront("/?lang=en&currency=USD",opts)).text();
+  assert.ok(unpack(live).setup.catalog.some(p=>p.id==="new-prototype-1006"));
+  for(const [id,variant] of reviewItems){
+    assert.ok(live.includes(id.split("~")[0])&&!live.includes(variant));
+    const res=await get(canonicalWorker,nativeUrl(id+":1"));
+    assert.equal(res.status,303);
+    assert.equal(new URL(res.headers.get("Location")).pathname,"/buy/"+variant+":1");
+    const published=await storefront("/try/shopify?lang=en&currency=USD&items="+id+":1",opts);
+    assert.equal(published.status,303);
+    assert.equal(published.headers.get("Location"),res.headers.get("Location"));
+    assertCartConflict(await storefront("/try/shopify?lang=en&currency=USD&items="+id+"~red:1",opts));
+    assertCartConflict(await get(canonicalWorker,nativeUrl(id+"~red:1")));
+  }
+  for(const stale of ["new-spartan-117","new-blue-dash","new-web-runner","new-skyline-sentinel","new-skyline-sentinel~18in","new-skyline-sentinel~red"]){
+    assertCartConflict(await get(canonicalWorker,nativeUrl("new-ring-rush:1,"+stale+":1")));
+  }
+  const lines=reviewItems.map(([id])=>id+":1").join(",")+",new-prototype-1006~prototype:1";
+  const res=await get(canonicalWorker,nativeUrl(lines).replace("USD","MXN").replace("lang=en","lang=es"));
+  assert.equal(res.status,303);
+  const dest=new URL(res.headers.get("Location"));
+  assert.equal(dest.pathname,"/buy/"+reviewItems.map(([,v])=>v+":1").join(",")+",59998300831910:1");
+  assert.equal(dest.searchParams.get("context/address_country"),"MX");
+  assert.equal(dest.searchParams.get("context/language"),"es");
+  assertCartConflict(await get(canonicalWorker,nativeUrl(lines+",new-not-a-product:1")));
+  const result=await storefront("/try/shopify?lang=en&currency=USD&items="+encodeURIComponent(lines),opts);
+  assert.equal(result.status,303);
+  assert.equal(new URL(result.headers.get("Location")).pathname,dest.pathname);
+});
+
 test("Shopify language follows an explicit choice for orders, policies, the cart and an unavailable item",async()=>{
   const opts={"X-M13-Shop-Edition":"shelves-2"};
   const html=await (await storefront("/?lang=pt-BR",opts)).text();
@@ -1946,7 +2144,7 @@ test("Released shelves include the complete customer catalog without private pag
     const doc=await r.text(),d=unpack(doc);
     assert.ok(d.setup.publicStore&&!d.setup.debugAvailable&&!d.setup.owner&&!d.setup.services);
     const manual=p=>/^new-ref-0[1-5]$/.test(p.id);
-    assert.deepEqual(d.setup.catalog.filter(p=>!manual(p)&&(p.limit>0||p.id===d.setup.baseId))
+    assert.deepEqual(d.setup.catalog.filter(p=>!p.legendEdition&&!manual(p)&&(p.limit>0||p.id===d.setup.baseId))
       .map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)})),previous.setup.catalog.filter(p=>!manual(p)));
     assert.equal(d.setup.catalog.filter(manual).length,5);
     for(const p of d.setup.catalog.filter(manual))assert.ok(p.limit===9&&p.choices.every(x=>x.limit===9));

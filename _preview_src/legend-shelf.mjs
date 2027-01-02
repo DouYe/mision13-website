@@ -252,13 +252,16 @@ export function legendStudio({catalog,choose,actionFor,fold,match,calc,locale,qu
     function update(first=false){
       query=input.value;
       const filtered=all.filter(({r})=>match(r,query,fold)).map(x=>x.el);
-      if(!query.trim())filtered.push(...other);
+      if(!query.trim()){
+        filtered.unshift(...other.filter(el=>el.hasAttribute("data-preview-legend")));
+        filtered.push(...other.filter(el=>!el.hasAttribute("data-preview-legend")));
+      }
       const kit=query.trim()&&kitResult?.(query);
       if(kit)filtered.unshift(kit);
       cancel.hidden=!query;
       heading.classList.toggle("ls-has-query",!!query);
       empty.hidden=filtered.length>0;
-      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length+Number(!!kit)):"";
+      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length+Number(!!kit&&!kit.hasAttribute("data-preview-legend"))):"";
       row.hidden=!empty.hidden;
       if(first)cards.splice(0,cards.length,...filtered);
       else{row.replaceChildren(...filtered);row.scrollLeft=0;measure()}
@@ -497,7 +500,7 @@ function bindHosted(api,create,rows,choose,actionFor,fold,match,calc,cardPrices)
   }
   const decimals=()=>api.setup.rates[api.currency()][2];
   const ui=create({catalog:rows,choose,actionFor,fold,match,calc,cardPrices,format:api.money,kitResult:api.kitResult,
-    locale:()=>api.lang()==="es"?1:0,decimals,available,
+    locale:()=>api.lang()==="pt"?2:api.lang()==="es"?1:0,decimals,available,
     quote(r){
       const v=r.concept?resolve("new-ref-03","")||resolve("new-ref-04",""):available(r);
       return v?api.quoteItem(v.p,v.code||undefined):null;

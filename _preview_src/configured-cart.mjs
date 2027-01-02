@@ -90,9 +90,10 @@ export function buildSelection(input,context){
   const families=new Map(arrivalCollection(tr).map(f=>[f.slug,f]));
   const catalog=new Map([...setup.catalog,...setup.baseFormats].map(p=>[p.id,p]));
   const quote=(p,code)=>{
-    const price=(p?.choices?.find(c=>c.code===code)?.prices||p?.prices)?.[m];
+    const option=p?.choices?.find(c=>c.code===code);
+    const price=(option?.prices||p?.prices)?.[m];
     if(!Number.isFinite(price)||price<=0)return null;
-    const regular=p.regularPrices?.[m]??guestCampaignRegular(price,dec);
+    const regular=option?.regularPrices?.[m]??p.regularPrices?.[m]??guestCampaignRegular(price,dec);
     if(!Number.isFinite(regular)||regular<=0)return null;
     return {regular,rows:rates};
   };
