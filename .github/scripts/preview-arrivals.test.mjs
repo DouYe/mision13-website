@@ -130,12 +130,15 @@ test("preview display names change without changing sale keys, limits or merchan
   const fmt={id:"new-figure-kit",title:{es:"Kit Base 13"},prices:[1999]};
   const record={catalog:[base],baseFormats:[fmt],brand:{faq:{en:[{q:"Base 13?",a:"Base 13."}]}}};
   previewLabels(record);
-  assert.deepEqual(base,{id:"new-squad-base",title:{en:"Dummy 13",es:"Dummy 13"},spec:["1 Dummy 13"],limit:2});
+  assert.deepEqual(base,{id:"new-squad-base",title:{en:"Dummy 13 3.0",es:"Dummy 13 3.0"},spec:["1 Dummy 13"],limit:2});
+  previewLabels(record);
+  assert.equal(base.title.en,"Dummy 13 3.0");
   assert.deepEqual(fmt,{id:"new-figure-kit",title:{es:"Kit Dummy 13"},prices:[1999]});
   assert.equal(record.brand.faq.en[0].q,"Dummy 13?");
   for(const locale of [a=>a,(a,b)=>b]){
     const kits=arrivalCollection(locale);
-    assert.match(kits[0].name,/^Dummy 13/);
+    assert.match(kits[0].name,/^Dummy 13 3\.0 · /);
+    assert.match(kits[0].summary,/higher-quality materials|materiales de mayor calidad/);
     assert.ok(kits.some(k=>k.slug==="unidad"));
   }
 });

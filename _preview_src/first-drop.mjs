@@ -817,6 +817,10 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       '<button class="cta" data-add="'+key(p)+'" aria-label="'+addLabel+(optionHint?' · '+amount(p)+' · '+tr("Member","Miembro","Membro")+' '+money(quoteItem(p).memberPrice):"")+'"><span>'+addLabel+'</span><strong>'+amount(p)+optionHint+'</strong></button>';
     show('<div class="gallery">'+stage+g+'</div>'+
       '<div class="inner product"><small>'+(canonical?'MISIÓN13':'DROP 01')+' / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
+      (canonical&&(p===built||p===single)?'<p class="intro-copy edition-note">'+tr(
+        "We use higher-quality materials and a refined manufacturing process for this edition.",
+        "En esta edición usamos materiales de mayor calidad y mejoramos el proceso de fabricación.",
+        "Nesta edição, usamos materiais de melhor qualidade e aprimoramos o processo de fabricação.")+'</p>':'')+
       formatSwitch(p)+(custom||built&&(p===built||p===single)&&!option?.subtitle?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
       chooser(p)+
       supplierNotice(p)+offerBox(p)+details(p)+((option?.note||p.note)?.[l]||"")+(ext?.records(p,selection)||"")+'<p class="fine">'+(ext?testNote():tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos."))+'</p>'+

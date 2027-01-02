@@ -844,6 +844,11 @@ export function previewLabels(setup){
     for(const field of [p.title,p.subtitle,p.tag,p.spec]){
       if(field)for(const key of Object.keys(field))field[key]=rename(field[key]);
     }
+    // The edition is our product name. Preserve the designer's model credit,
+    // component identifiers, separate kits and all existing bag links.
+    if(["new-squad-base","new-assembled","new-figure-kit"].includes(p.id)){
+      for(const key of Object.keys(p.title||{}))if(p.title[key]==="Dummy 13")p.title[key]="Dummy 13 3.0";
+    }
   }
   for(const list of Object.values(setup.brand?.faq||{})){
     if(Array.isArray(list))for(const entry of list){
@@ -1024,8 +1029,8 @@ export function arrivalCollection(tr){
     return {slug,name,summary,category,colors};
   }
   return [
-    item("base",tr("Dummy 13 · Single kit","Dummy 13 · Kit individual"),tr("Build one Dummy 13 in your chosen color. The kit includes weapons and three pairs of hands. Stand sold separately.",
-      "Arma una figura Dummy 13 del color que elijas. Incluye armas y tres pares de manos. El soporte se vende por separado."),{
+    item("base",tr("Dummy 13 3.0 · Single kit","Dummy 13 3.0 · Kit individual"),tr("We use higher-quality materials and a refined manufacturing process for this edition. Build your figure in your chosen color. Includes weapons and three pairs of hands. Stand sold separately.",
+      "En esta edición usamos materiales de mayor calidad y mejoramos el proceso de fabricación. Arma tu figura del color que elijas. Incluye armas y tres pares de manos. El soporte se vende por separado."),{
         red:"/assets/squad-red.jpg",blue:"/assets/squad-blue.jpg",green:"/assets/squad-green.jpg",
         white:"/assets/squad-white.jpg",black:"/assets/real-squad-dark.jpg",yellow:"/assets/squad-yellow.jpg"}),
     item("filo","Filo Oscuro",tr("Build a swordsman in layered armor. Choose a two-tone finish and pose the blade for your next scene.",
