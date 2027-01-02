@@ -192,8 +192,13 @@ function singleGiftPanel({api,core,content,escape}){
     let request=null;
     if(paid.payload.lines.length){
       const plan=api.giftPaid(paid);
-      if(!plan?.request||plan.packs?.length){status(pending());return}
+      if(!plan?.request||!Array.isArray(plan.packs)){status(unsupported());return}
       request=plan.request;
+      if(plan.packs.length){
+        const legends=plan.packs.map(p=>[p.attributes?.find(a=>a.key==="_m13_selection")?.value,p.sku]);
+        if(legends.some(([k,s])=>!k||!s)||plan.packs.some(p=>p.quantity!==1)){status(unsupported());return}
+        request={...request,legends};
+      }
     }
     void send("review",{revision:state.gift.revision,paid:request},checkedBill);
   }

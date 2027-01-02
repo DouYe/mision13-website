@@ -3,6 +3,7 @@
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {cookie,digest,now,random,isRandom,input,onlyKeys,sourceIp,result,failure} from "./shop-core.mjs";
 import {buildSelection,readStockCaps} from "./configured-cart.mjs";
+import {reviewMerchant} from "./legend-live.mjs";
 const host="https://preview.mision13.com";
 const mark=(key,value)=>createHmac("sha256",Buffer.from(key,"base64url")).update(value).digest("base64url");
 const schema=[
@@ -75,6 +76,40 @@ function palette(ctx,currency){
   }
   return out;
 }
+// A photographed Legend uses an individually priced merchant line. Only
+// accept groups the same catalog could have built, in the same full/half
+// roles. No price, discount, destination or free line comes from this list.
+let legendPricing;
+function mixedPlan(paid,ctx,cc,t){
+  const context={...ctx,cc,now:t*1000,photoOrder:true};
+  if(!Object.hasOwn(paid,"legends"))return buildSelection(paid,context);
+  const {legends,...ordinary}=paid;
+  if(!cc||!onlyKeys(ordinary,["lines","selected","lang","currency","gross","basis"])||
+     !["en","es","pt"].includes(ordinary.lang)||!Array.isArray(ordinary.lines)||!Array.isArray(ordinary.selected)||
+     !Array.isArray(legends)||legends.length<1||legends.length>160||
+     legends.some(x=>!Array.isArray(x)||x.length!==2||x.some(s=>typeof s!=="string"||!s.length||s.length>86)))return;
+  const base=ordinary.lines.length||ordinary.selected.length?buildSelection(ordinary,context):
+    ordinary.gross===0&&ordinary.basis===0?{gross:0}:null;
+  if(!base)return;
+  const shop=legendPricing??=reviewMerchant();
+  const rates=ctx.setup.promoEvents.filter(e=>context.now>=Date.parse(e.startUtc)&&context.now<Date.parse(e.endUtc))
+    .map(e=>e.pct).sort((a,b)=>b-a);
+  let gross=base.gross;
+  for(let i=0;i<legends.length;){
+    let matched=false;
+    for(let n=Math.min(3,legends.length-i);n>0;n--){
+      const group=legends.slice(i,i+n);
+      const pick=shop.build(group.map(([key])=>key),ordinary.currency,rates,i);
+      if(!pick||pick.lines.some((line,k)=>line.sku!==group[k][1]||line.quantity!==1))continue;
+      gross+=pick.amount.unit;i+=n;matched=true;break;
+    }
+    if(!matched)return;
+  }
+  // Each automatic order discount rounds only once, on the combined amount.
+  const basis=shop.net(gross,rates);
+  if(!Number.isSafeInteger(gross)||!Number.isSafeInteger(basis))return;
+  return {gross,basis};
+}
 // Only a review of a reserved cart. This is never a Shopify checkout URL,
 // charge, inventory hold, shipping quote or a way to create a free SKU.
 export function reviewGiftPlan(ctx,grant,stock,currency,paid,t=now()){
@@ -88,7 +123,7 @@ export function reviewGiftPlan(ctx,grant,stock,currency,paid,t=now()){
   }
   if(!paid||paid.currency!==currency)return;
   const cc=[...ctx.markets].find(([,c])=>c===currency)?.[0];
-  const plan=buildSelection(paid,{...ctx,cc,now:t*1000,photoOrder:true});
+  const plan=mixedPlan(paid,ctx,cc,t);
   if(!plan||plan.gross<=0||plan.basis<=0)return;
   // Count the free assembled unit against the SAME variant, including
   // duplicate paid picks. Do not merge it into a discounted paid line.

@@ -1880,7 +1880,7 @@ test("Four preview Legends cards cover five individually priced DSers options in
   for(const s of ["Sonic","running Sonic","Sonic the Hedgehog","Sonic o Ouriço"])assert.equal(matchArrival(s,catalog).id,"new-ring-rush");
   for(const term of ["","???","unrelated","Prototype 1006","Halo","Master Chief","spartan 117"])assert.equal(matchArrival(term,catalog),null);
 });
-for(const scenario of ["binding","scope","limits","review","lifecycle","colors"]){
+for(const scenario of ["binding","scope","limits","review","lifecycle","colors","mixed-legends"]){
   test("Preview single physical gift • "+scenario,async()=>{
     const {giftHarness}=await import("./gift-fixture.mjs");
     const h=giftHarness(canonicalWorker,root),a=h.client(),b=h.client();
@@ -1957,6 +1957,41 @@ for(const scenario of ["binding","scope","limits","review","lifecycle","colors"]
         assert.equal((await a.read("change",{revision:3,color:"blue",enabled:true})).gift.revision,4);
         assert.equal((await a.read("review",{revision:4,paid:null})).total,650);
         assert.equal((await a.read()).gift.enabled,true);
+        return;
+      }
+      if(scenario==="mixed-legends"){
+        const base={lines:[],selected:[],gross:0,basis:0,currency:"USD",lang:"en"};
+        const check=(legends,more={},expected=200)=>a.read("review",{revision:1,currency:more.currency||"USD",paid:{...base,legends,...more}},expected);
+        const trio=[["M13-LG-THREE-BLADES-01","M13P1C-THREE-BLADES-1"],["M13-LG-CAPTAIN-01","M13P1D-CAPTAIN-1"],["M13-LG-NAVIGATOR-01","M13P1D-NAVIGATOR-1"]];
+        const single=[["M13-LG-THREE-BLADES-01","M13P1A-THREE-BLADES-1"]];
+        const pair=[...single,["M13-LG-CAPTAIN-01","M13P1B-CAPTAIN-1"]];
+        const {setup}=unpack(await h.html());
+        const rates=setup.promoEvents.filter(e=>Date.parse(e.startUtc)<=Date.now()&&Date.parse(e.endUtc)>Date.now());
+        const net=gross=>gross-rates.reduce((s,e)=>s+Math.floor(gross*e.pct/100),0);
+        const verify=(result,gross,cur)=>{
+          const [fee,threshold,dec]=setup.rates[cur];
+          assert.equal(result.basis,net(gross));
+          assert.equal(result.subtotal,net(gross)-Math.floor(gross*5/100));
+          assert.equal(result.shipping,result.basis>=Math.round(threshold*10**dec)?0:Math.round(fee*10**dec));
+          assert.equal(result.total,result.subtotal+result.shipping);
+          assert.deepEqual(result.item,{id:"new-squad-base~red",quantity:1,amount:0});
+          assert.equal(result.checkout,false);
+        };
+        for(const [currency,price] of Object.entries({USD:4099,MXN:75867,CLP:36489,EUR:3599,PEN:14289})){
+          for(const [legends,gross] of [[single,price],[pair,price+Math.ceil(price/2)],[trio,price+2*Math.ceil(price/2)],[[...trio,...single],2*price+2*Math.ceil(price/2)]]){
+            verify(await check(legends,{currency}),gross,currency);
+          }
+        }
+        const paid={lines:[["new-squad-base~red",1]],gross:2649,basis:net(2649)};
+        verify(await check(trio,paid),8199+2649,"USD");
+        for(const wrong of [[],[trio[1]],trio.slice(0,2),[...single,trio[1]],[[trio[2][0],single[0][1]]],
+          [["fake",single[0][1]]],[[...single[0],1]],[""],null,Array(161).fill(single[0])]){
+          await check(wrong,{},409);
+        }
+        for(const wrong of [{...paid,gross:0},{...paid,basis:1},{gross:1},{amount:0},{lines:null},{selected:[{n:1}]}]){
+          await check(trio,wrong,409);
+        }
+        assert.equal((await a.read()).gift.revision,1);
         return;
       }
       if(scenario==="review"){

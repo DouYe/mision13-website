@@ -218,7 +218,9 @@ header .tools #help-button{width:44px;min-width:44px;min-height:44px;display:inl
 .pv-rail button:focus-visible{outline:3px solid #47deb5;outline-offset:-3px}
 @media(pointer:coarse){.pv-rail button{min-height:44px}}
 `;
-const merchant=`const photoMerchant=(function individualMerchant(roster,resolve){
+// Render this same shop price table and role resolver in the browser. The
+// preview gift review also uses them on the server with no remote lookups.
+function individualMerchant(roster,resolve){
  const markets={MXN:['MX',100,75867],USD:['US',100,4099],EUR:['ES',100,3599],CLP:['CL',1,36489],PEN:['PE',100,14289]};
  const pocket={MXN:37200,USD:1999,EUR:1799,CLP:16989,PEN:6489};
  const compactKey='M13-LG-POCKET-01';
@@ -327,7 +329,8 @@ const merchant=`const photoMerchant=(function individualMerchant(roster,resolve)
  const unpack=line=>line?.kind==='offer'&&retail.has(line.id)&&[2,3].includes(line.colors?.length)&&
   line.colors.every(x=>x==='')&&Number.isSafeInteger(line.n)&&line.n>0&&line.n<=9?line.colors.length*line.n:0;
  return {pick,price,build,compactKey,adjust,net,markets,best,contents,retail,unpack};
-})({
+}
+const merchantStyles=`{
 "infinity":{"family":"veil","styles":[{"id":"new-ref-02~grey","code":"new-ref-02~grey","label":["Infinity Sorcerer · Grey pants","Hechicero Infinito · Pantalón gris"]},{"id":"new-ref-02~black","code":"new-ref-02~black","label":["Infinity Sorcerer · Black uniform","Hechicero Infinito · Uniforme negro"]},{"id":"new-ref-02~black1","code":"new-ref-02~black1","label":["Infinity Sorcerer · Black alt","Hechicero Infinito · Negro alternativo"]},{"id":"new-ref-02~split","code":"new-ref-02~split","label":["Infinity Sorcerer · Split edition","Hechicero Infinito · Edición dividida"]},{"id":"new-ref-01~","code":"new-ref-01","label":["Infinity Sorcerer · 14 cm","Hechicero Infinito · 14 cm"]}]},
 "solar":{"family":"sun","styles":[{"id":"new-ref-03~","code":"new-ref-03","label":["Solar Striker · Martial edition","Guerrero Solar · Edición de combate"]}]},
 "captain":{"family":"tide","styles":[{"id":0,"code":"M13-LG-CAPTAIN-01","label":["Straw Captain","Capitán de Paja"]}]},
@@ -410,7 +413,8 @@ const merchant=`const photoMerchant=(function individualMerchant(roster,resolve)
 "midnight-mic":{"family":"arcade","styles":[{"code":"M13-LG-MIDNIGHT-MIC-01","id":0,"label":["Midnight Mic","Oso de Medianoche"]}]},
 "cupcake":{"family":"arcade","styles":[{"code":"M13-LG-CUPCAKE-01","id":0,"label":["Cupcake Chime","Campana Dulce"]}]},
 "night-watch":{"family":"arcade","styles":[{"code":"M13-LG-NIGHT-WATCH-01","id":0,"label":["Night Watch","Vigía Nocturno"]}]}
-},(function position(key,mode){const v=(function parsePosition(code,mode){
+}`;
+function position(key,mode){const v=(function parsePosition(code,mode){
  const original={'new-ref-02~grey':'infinity-1','new-ref-02~black':'infinity-2','new-ref-02~black1':'infinity-3',
   'new-ref-02~split':'infinity-4','new-ref-01':'infinity-5','new-ref-02~dark':'summoner-1','new-ref-03':'solar-1','new-ref-04':'apex-1'};
  if(typeof code!=='string'||!['A','B','C','D'].includes(mode))return;
@@ -419,7 +423,9 @@ const merchant=`const photoMerchant=(function individualMerchant(roster,resolve)
  if(!key)return;
  const stem=key==='pocket-1'?'M13P1M':'M13P1';
  return {handle:'m13-p1-'+key,sku:stem+mode+'-'+key.toUpperCase()};
-})(key,mode); if(!v)return;return ["M13-LG-STORM-FIRE-01","M13-LG-AFTER-CLASS-01","M13-LG-WHITE-KING-01","M13-LG-ASH-KING-01","M13-LG-INK-KING-01","M13-LG-SKY-REGENT-01","M13-LG-SOLSTICE-01","M13-LG-BLUE-ECLIPSE-01","M13-LG-WILD-GAUNTLET-01","M13-LG-DAYBREAK-01","M13-LG-ONYX-SUN-01","M13-LG-SCARLET-WATCH-01","M13-LG-SUN-MASK-01","M13-LG-RED-SIGHT-01","M13-LG-NIGHT-ORBIT-01","M13-LG-RAZOR-CREST-01","M13-LG-RUSH-01","M13-LG-IVORY-SHADE-01","M13-LG-HOODED-BLUE-01","M13-LG-CLASSIC-FLIGHT-01","M13-LG-POLAR-STAR-01","M13-LG-IRON-SENTINEL-01","M13-LG-SILVER-CADET-01","M13-LG-HIGH-MARSHAL-01","M13-LG-GHOST-FLIGHT-01","M13-LG-RESISTANCE-01","M13-LG-MIDNIGHT-FLIGHT-01","M13-LG-STAR-FORCE-01","M13-LG-SOLAR-ARMOR-01","M13-LG-NEON-WATCH-01","M13-LG-CRIMSON-SPEED-01","M13-LG-JADE-SPEAR-01","M13-LG-RATIO-01","M13-LG-VOLCANIC-01","M13-LG-CURSED-BOND-01","M13-LG-BLUE-PHANTOM-01","M13-LG-TWIN-CANNON-01","M13-LG-PINK-LIGHT-01","M13-LG-WILD-CROWN-01","M13-LG-AZURE-TITAN-01","M13-LG-POLAR-GUARD-01","M13-LG-EMBER-CORE-01","M13-LG-SINGLE-EYE-01","M13-LG-COPPER-SENTRY-01","M13-LG-IVORY-VETERAN-01","M13-LG-FROST-STEEL-01","M13-LG-GOLDEN-SIGHT-01","M13-LG-AZURE-SIGHT-01","M13-LG-POLAR-STRIKE-01","M13-LG-GREEN-REACTOR-01","M13-LG-GOLDEN-FLIGHT-01","M13-LG-TIDAL-RUNNER-01","M13-LG-BRONZE-REGENT-01","M13-LG-SNOW-FANG-01","M13-LG-SHADOW-FANG-01","M13-LG-MIDNIGHT-MIC-01","M13-LG-CUPCAKE-01","M13-LG-NIGHT-WATCH-01"].includes(key)?{handle:v.handle.replace("m13-p1-","m13-p2-"),sku:v.sku.replace("M13P1","M13P2")}:v;}));`;
+})(key,mode); if(!v)return;return ["M13-LG-STORM-FIRE-01","M13-LG-AFTER-CLASS-01","M13-LG-WHITE-KING-01","M13-LG-ASH-KING-01","M13-LG-INK-KING-01","M13-LG-SKY-REGENT-01","M13-LG-SOLSTICE-01","M13-LG-BLUE-ECLIPSE-01","M13-LG-WILD-GAUNTLET-01","M13-LG-DAYBREAK-01","M13-LG-ONYX-SUN-01","M13-LG-SCARLET-WATCH-01","M13-LG-SUN-MASK-01","M13-LG-RED-SIGHT-01","M13-LG-NIGHT-ORBIT-01","M13-LG-RAZOR-CREST-01","M13-LG-RUSH-01","M13-LG-IVORY-SHADE-01","M13-LG-HOODED-BLUE-01","M13-LG-CLASSIC-FLIGHT-01","M13-LG-POLAR-STAR-01","M13-LG-IRON-SENTINEL-01","M13-LG-SILVER-CADET-01","M13-LG-HIGH-MARSHAL-01","M13-LG-GHOST-FLIGHT-01","M13-LG-RESISTANCE-01","M13-LG-MIDNIGHT-FLIGHT-01","M13-LG-STAR-FORCE-01","M13-LG-SOLAR-ARMOR-01","M13-LG-NEON-WATCH-01","M13-LG-CRIMSON-SPEED-01","M13-LG-JADE-SPEAR-01","M13-LG-RATIO-01","M13-LG-VOLCANIC-01","M13-LG-CURSED-BOND-01","M13-LG-BLUE-PHANTOM-01","M13-LG-TWIN-CANNON-01","M13-LG-PINK-LIGHT-01","M13-LG-WILD-CROWN-01","M13-LG-AZURE-TITAN-01","M13-LG-POLAR-GUARD-01","M13-LG-EMBER-CORE-01","M13-LG-SINGLE-EYE-01","M13-LG-COPPER-SENTRY-01","M13-LG-IVORY-VETERAN-01","M13-LG-FROST-STEEL-01","M13-LG-GOLDEN-SIGHT-01","M13-LG-AZURE-SIGHT-01","M13-LG-POLAR-STRIKE-01","M13-LG-GREEN-REACTOR-01","M13-LG-GOLDEN-FLIGHT-01","M13-LG-TIDAL-RUNNER-01","M13-LG-BRONZE-REGENT-01","M13-LG-SNOW-FANG-01","M13-LG-SHADOW-FANG-01","M13-LG-MIDNIGHT-MIC-01","M13-LG-CUPCAKE-01","M13-LG-NIGHT-WATCH-01"].includes(key)?{handle:v.handle.replace("m13-p1-","m13-p2-"),sku:v.sku.replace("M13P1","M13P2")}:v;}
+const merchant=`const photoMerchant=(${individualMerchant.toString()})(${merchantStyles},(${position.toString()}));`;
+export const reviewMerchant=()=>individualMerchant(JSON.parse(merchantStyles),position);
 const shelf=`const legendShelf=(function bindHosted(api,create,rows,choose,actionFor,fold,match,calc){
   const {byId,dialog,panel}=api;
   const kind=(id,code)=>({
