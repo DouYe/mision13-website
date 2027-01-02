@@ -546,7 +546,10 @@ export function matchBuildingKit(query){
      .replace(/^(?:figura(?:del|de)?|muneco(?:de)?|boneco(?:de)?|juguete(?:de)?|brinquedo(?:de)?)(?=.{3})/,"")
      .replace(/^(?:the|el|o)(?=proto|exper)/,"")
      .replace(/(.{3,})(?:figure|figura|muneco|boneco|buildingkit|buildingblocks|toy|juguete|brinquedo)$/,"$1");
-  if(/^(?:prototype?|prototipo|proto|testsubject|sujetodeprueba|cobaia|sujeitodeteste|(?:experiment|experimento|exp)?1006|prototype1006|prototipo1006|1006prototype|1006prototipo|kitdeconstruccion|kitdemontagem|buildingkit|buildingblocks)$/.test(q))return "exact";
+  const prefix=names=>q.length>=3&&names.some(name=>name.startsWith(q));
+  if(prefix(["prototype","prototipo","testsubject","sujetodeprueba","cobaia","sujeitodeteste"])||
+    /^(?:(?:experiment|experimento|exp)?1006|prototype1006|prototipo1006|1006prototype|1006prototipo|kitdeconstruccion|kitdemontagem|buildingkit|buildingblocks)$/.test(q))return "exact";
+  if(prefix(["poppyplaytime","playtime","catnap","huggywuggy","kissymissy","dogday"]))return "series";
   return series||/^(?:playtime|poppy|catnapp?|dogday|huggywuggy|huggy|huggiewuggie|huggywugy|kissymissy|kissy|mommylonglegs|daddylonglegs|babylonglegs|smilingcritters|nightmarecritters|boxyboo|pjpugapillar|missdelight|yarnaby|doey|doeythedoughman|drsawyer|harleysawyer|bobbybearhug|craftycorn|bubbabubbaphant|hoppyhopscotch|kickinchicken|pickypiggy|bunzobunny|bunzo|ollie|theodoregrambell|pianosaurus|lilylovebraids|playtimeco|projectplaytime|poppydoll)$/.test(q)?"series":"";
 }
 export function matchArrival(query,items){
@@ -561,21 +564,39 @@ export function matchArrival(query,items){
   if(q.length<2||q.length>72)return null;
   q=q.replace(/^(?:figuras?(?:deaccion|deacao)?(?:del|de)?|munecos?(?:de)?|bonecos?(?:do|de)?|brinquedos?(?:do|de)?|juguetes?(?:de)?|actionfigure)(?=.{3})/,"")
     .replace(/(.{3,})(?:actionfigures?|figures?|figuras?|munecos?|bonecos?|juguetes?|brinquedos?|toys?)$/,"$1");
-  let related=null;
+  // Exact names and explicit editions win even when a prefix matches an
+  // earlier card. Use the shortest completion so "fna" stays a series match.
+  let related=null,prefix=null,remaining=Infinity;
+  function suggest(stem,labels,id,kind,code){
+    if(stem.length<3||!/^[a-z]+$/.test(stem))return;
+    for(const label of labels){
+      const n=label.length-stem.length;
+      if(n<1||n>=remaining||!label.startsWith(stem))continue;
+      prefix=code?{id,kind,code}:{id,kind};
+      remaining=n;
+    }
+  }
   for(const p of items){
     const a=p.arrivalSearch;
     if(!a)continue;
-    const titles=Object.values(p.title);
+    const titles=Object.values(p.title).map(fold);
+    const stems=[...a.aliases,...titles];
     if(a.sizes){
-      const stems=[...a.aliases,...titles.map(fold)];
       for(const [code,units] of a.sizes){
-        if(stems.some(stem=>units.some(u=>q===stem+u||q===u+stem)))return {id:p.id,kind:"exact",code};
+        for(const unit of units){
+          const name=q.endsWith(unit)?q.slice(0,-unit.length):q.startsWith(unit)?q.slice(unit.length):"";
+          if(!name)continue;
+          if(stems.includes(name))return {id:p.id,kind:"exact",code};
+          suggest(name,stems,p.id,"exact",code);
+        }
       }
     }
-    if(a.aliases.includes(q)||titles.some(t=>fold(t)===q)||fold(p.title.en+p.tag.en)===q)return {id:p.id,kind:"exact"};
+    if(stems.includes(q)||fold(p.title.en+p.tag.en)===q)return {id:p.id,kind:"exact"};
     if(!related&&a.related.includes(q))related={id:p.id,kind:"series"};
+    suggest(q,stems,p.id,"exact");
+    suggest(q,a.related,p.id,"series");
   }
-  return related;
+  return related||prefix;
 }
 function kitResult(query,match,tr,arrivals,items,renderChoice){
   const original=match(query);
