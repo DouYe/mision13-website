@@ -163,14 +163,14 @@ const corner=(drawing)=>`url("data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 128"><defs>'+gold+'</defs>'+drawing+'</svg>'
 )}")`;
 
-const lights=corner(`<path d="M-10 0Q80 97 206 28T334 35M115-1Q195 131 306 45" fill="none" stroke="#c58c50" stroke-width="1.6"/>
+const lights=corner(`<path d="M6-9Q90 95 211 28T334 35M115-1Q195 131 306 45" fill="none" stroke="#c58c50" stroke-width="1.6"/>
  <defs><g id="bulb"><circle cy="10" r="22" fill="url(#fest-halo)"/><rect x="-2" width="4" height="6" rx="1" fill="#cb9047"/>
  <ellipse cy="10" rx="4" ry="6" fill="currentColor" stroke="#ffc65e"/><ellipse cx="-1" cy="8" rx="1" ry="2" fill="white"/></g></defs>
- <g color="#ffeaa7"><use href="#bulb" transform="translate(10 19) rotate(27)"/><use href="#bulb" x="65" y="46"/>
- <use href="#bulb" transform="translate(123 53) rotate(-18)"/><use href="#bulb" x="184" y="38"/>
- <use href="#bulb" x="232" y="15"/><use href="#bulb" x="201" y="70"/><use href="#bulb" x="273" y="64"/></g>
- <g color="#ff5852"><use href="#bulb" x="36" y="35"/><use href="#bulb" x="95" y="53"/><use href="#bulb" x="155" y="49"/>
- <use href="#bulb" x="139" y="29"/><use href="#bulb" x="236" y="75"/></g>
+ <g color="#ffeaa7"><use href="#bulb" transform="translate(29 15) rotate(22)"/><use href="#bulb" x="91" y="50"/>
+ <use href="#bulb" transform="translate(151 51) rotate(-18)"/><use href="#bulb" x="209" y="29"/>
+ <use href="#bulb" x="199" y="75"/><use href="#bulb" x="273" y="65"/></g>
+ <g color="#ff5852"><use href="#bulb" x="56" y="36"/><use href="#bulb" x="122" y="54"/><use href="#bulb" x="180" y="43"/>
+ <use href="#bulb" x="135" y="29"/><use href="#bulb" x="234" y="78"/></g>
  <path d="M300 0Q258 15 190-6Q250 29 296 13Q272 42 261 47Q295 38 303 28" fill="#15604e"/>
  <path d="M303 4 241 4M297 12l-37 4m38-2-25 23" stroke="#80b696" fill="none"/>
  <circle cx="284" cy="17" r="7" fill="#be1537"/><circle cx="272" cy="14" r="5" fill="#fe4142"/>
