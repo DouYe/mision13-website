@@ -1837,6 +1837,36 @@ const edition={"X-M13-Shop-Edition":"orbit-1"};
 const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
   new Request(published+path,{headers,...options}),env,{});
 
+test("Legends search resolves Spider, human names, nicknames and size variants without changing the product",async()=>{
+  const docs=await Promise.all([
+    storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"}),
+    get(canonicalWorker,root+"?lang=es&currency=MXN"),
+    get(canonicalWorker,root+"?lang=pt&currency=USD")
+  ]);
+  for(const doc of docs){
+    const {catalog}=unpack(await doc.text()).setup;
+    const id="new-skyline-sentinel",p=catalog.find(v=>v.id===id);
+    assert.deepEqual(Object.values(p.title),["Skyline Sentinel","Skyline Sentinel","Skyline Sentinel"]);
+    for(const term of ["spider"," SPIDER ","Spider‑Man","Spider Man","spiderman","Spidey","Peter","Parker","Peter Parker",
+      "Peter B. Parker","Peter Benjamin Parker","Peter Parker (Spider-Man)","Spider-Man (Peter Parker)",
+      "Spider-Man figure","Figuras de Spider","El Hombre Araña","Araña","Homem-Aranha","Miranha","Aranha",
+      "Tobey Maguire","Andrew Garfield","Tom Holland","The Amazing Spider-Man","Skyline","Sentinel","Skynet Sentinel Shadow",
+      "\u8718\u86db\u4fa0","\u8718\u86db\u4fe0"]){
+      assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact"},term);
+    }
+    for(const [term,code] of [["spider 18cm","large"],["Peter Parker 4 in","four"],["18 cm spider","large"],
+      ["Hombre Araña 4 pulgadas","four"],["Miranha 18 cm","large"]]){
+      assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact",code},term);
+    }
+    for(const term of ["Miles Morales","Miles","Gwen Stacy","Miguel O’Hara","Spider-Verse","Spider-Man 2099"])
+      assert.deepEqual(matchArrival(term,catalog),{id,kind:"series"},term);
+    for(const term of ["Spider Mech","Spider 18 inch","man","spinner","superman","spider unrelated","spiderwebs"])
+      assert.equal(matchArrival(term,catalog),null,term);
+    assert.equal(matchArrival("Shadow",catalog).id,"new-ring-rush");
+    assert.equal(matchArrival("spider",catalog.filter(p=>p.id!==id)),null);
+  }
+});
+
 const reviewItems=[
   ["new-skyline-sentinel~four","60016198811814","Spider-Man 4 inch","Hombre araña 4 pulgadas","Homem-Aranha 4 polegadas","Miles Morales"],
   ["new-skyline-sentinel~large","60016217424038","Spider Man 18 cm","El Hombre Araña 18cm","Homem-Aranha 18 cm","Miles Morales"],
