@@ -2167,6 +2167,8 @@ export default {
     if(url.origin===publicShopOrigin)return publicShop(req,env,url);
     if(url.origin===reviewHost&&debugOps){
       if(url.pathname.startsWith(servicePrefix))return shopServices(req,env,{origin:reviewHost,path:reviewPath,
+        giftContext:()=>({markets:MARKETS,setup:marketReview(false,reviewOps),resolve:reviewBag,
+          stockCaps:env.M13_MANUAL_CAPS,bom:key=>debugOps.variants?.[key]?.bom}),
         pickList:()=>canonicalCatalog(debugOps).filter(p=>p.limit>0&&!p.draftOnly&&!p.testOnly&&!p.rightsPending).map(p=>p.id)});
       const member=/^\/api\/preview-member\/(session|register|login|logout|challenge|google)$/.exec(url.pathname);
       const frame=/^\/api\/preview-member\/button\/(en|es|pt)$/.exec(url.pathname);

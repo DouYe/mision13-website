@@ -24,10 +24,10 @@ from pathlib import Path
 MAIN_WORKER = "mision13-website"
 PREVIEW_WORKER = "mision13-preview"
 # Private server modules. Never serve these as static files or bind to main.
-REVIEW_UI = ("pt-br.mjs", "configured-cart.mjs", "legend-shelf.mjs", "legend-live.mjs", "catalog-gallery.mjs", "catalog-shapes.mjs", "catalog-study.mjs", "catalog-select.mjs", "preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs",
+REVIEW_UI = ("pt-br.mjs", "configured-cart.mjs", "legend-shelf.mjs", "legend-live.mjs", "catalog-gallery.mjs", "catalog-shapes.mjs", "catalog-study.mjs", "catalog-select.mjs", "preview-pages.mjs", "preview-style.mjs", "preview-motion.mjs", "shop-client.mjs", "shop-clips-ui.mjs", "shop-rewards-ui.mjs", "shop-picks-ui.mjs", "shop-gift-ui.mjs",
              "preview-measure.mjs", "preview-measure-client.mjs", "opening-counts.mjs", "opening-client.mjs", "back-question.mjs", "search-demand.mjs",
              "report-page.mjs", "report-client.mjs", "report-metrics.mjs")
-SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs", "shop-picks.mjs")
+SHOP_SERVICES = ("shop-services.mjs", "shop-orders.mjs", "shop-core.mjs", "shop-support.mjs", "shop-clips.mjs", "shop-rewards.mjs", "shop-picks.mjs", "shop-gift.mjs")
 D1_DATABASE_ID = "ab62e16f-9a1d-42f3-8027-fc2fc8b91034"
 COMPATIBILITY_DATE = "2026-12-14"
 
@@ -626,7 +626,27 @@ def preview_support_bindings(worker_name):
     ]
 
 
+def preview_gift_bindings(worker_name):
+    # Never forwarded to the public Worker or served in an asset.
+    if worker_name != PREVIEW_WORKER or os.environ.get("GITHUB_REF") != "refs/heads/preview/gift-legends-20270101":
+        return []
+    raw = os.environ.get("M13_GIFT_PREVIEW", "").strip()
+    if not raw:
+        return []
+    try:
+        conf = json.loads(raw)
+        valid = len(raw) <= 320 and set(conf) == {"version", "key", "verifier", "until"} and conf["version"] == 1
+        valid = valid and type(conf["until"]) is int and conf["key"] != conf["verifier"]
+        valid = valid and all(re.fullmatch(r"[A-Za-z0-9_-]{43}", conf[k]) for k in ("key", "verifier"))
+    except (TypeError, ValueError, KeyError):
+        valid = False
+    if not valid:
+        raise ValueError("Invalid isolated gift configuration")
+    return [{"type":"secret_text","name":"M13_GIFT_PREVIEW","text":raw}]
+
+
 def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_worker_first):
+    gifts = preview_gift_bindings(worker_name)
     metrics = preview_stats_bindings(worker_name)
     support = preview_support_bindings(worker_name)
     opening = opening_bindings(worker_name)
@@ -665,14 +685,15 @@ def deploy_worker(token, account_id, worker_name, prepared, not_found_mode, run_
     metadata = {
         "main_module": "worker.js",
         "compatibility_date": COMPATIBILITY_DATE,
-        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening,
-                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening}},
+        "observability": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening and not gifts,
+                          "traces": {"enabled": worker_name != MAIN_WORKER and not metrics and not support and not opening and not gifts}},
         "bindings": [
             {"name": "ASSETS", "type": "assets"},
             {"name": "DB", "type": "d1", "id": D1_DATABASE_ID},
             *metrics,
             *opening,
             *component_bindings(worker_name),
+            *gifts,
             *support,
         ],
         "assets": {

@@ -1880,6 +1880,111 @@ test("Four preview Legends cards cover five individually priced DSers options in
   for(const s of ["Sonic","running Sonic","Sonic the Hedgehog","Sonic o Ouriço"])assert.equal(matchArrival(s,catalog).id,"new-ring-rush");
   for(const term of ["","???","unrelated","Prototype 1006","Halo","Master Chief","spartan 117"])assert.equal(matchArrival(term,catalog),null);
 });
+for(const scenario of ["binding","scope","limits","review","lifecycle","colors"]){
+  test("Preview single physical gift • "+scenario,async()=>{
+    const {giftHarness}=await import("./gift-fixture.mjs");
+    const h=giftHarness(canonicalWorker,root),a=h.client(),b=h.client();
+    try{
+      const hold={color:"red",code:h.code};
+      const reserved=async()=>a.read("hold",hold);
+      if(scenario==="scope"){
+        await a.read("hold",hold,401);
+        assert.equal((await a.post("hold",hold,{"X-M13-QA":"1"})).status,404);
+        assert.equal((await a.post("hold",hold,{Origin:"https://mision13.com"})).status,403);
+        assert.equal((await a.post("hold",hold,{"Sec-Fetch-Site":"cross-origin"})).status,403);
+        assert.equal((await a.post("hold",hold,{}, {DB:h.db})).status,404);
+        assert.equal((await a.post("hold",hold,{}, {...h.env,M13_GIFT_PREVIEW:"malformed"})).status,404);
+        const conf=JSON.parse(h.env.M13_GIFT_PREVIEW);conf.until=1;
+        assert.equal((await a.post("hold",hold,{}, {...h.env,M13_GIFT_PREVIEW:JSON.stringify(conf)})).status,404);
+        const path="/api/preview-member/shop/single-gift/hold";
+        const internal=await canonicalWorker.fetch(new Request("https://m13-storefront.internal"+path,{method:"POST",headers:{"X-M13-Shop-Edition":"shelves-2"}}),h.env,{});
+        assert.notEqual(internal.status,200);
+        assert.equal((await a.post("paid",{})).status,404);
+        return;
+      }
+      await a.account("register");
+      if(scenario==="binding"){
+        await b.account("register");
+        const claims=await Promise.all([a.post("hold",hold),b.post("hold",hold)]);
+        assert.deepEqual(claims.map(r=>r.status).sort(),[200,422]);
+        const [winner,other]=claims[0].ok?[a,b]:[b,a];
+        assert.equal((await other.read()).gift,null);
+        await other.read("change",{enabled:true,color:"blue",revision:1},409);
+        const attempts=await Promise.all([winner.read("hold",hold),winner.read("hold",{...hold,color:"black"})]);
+        for(const s of attempts)assert.deepEqual(s.gift,{enabled:true,revision:1,color:"red",available:true});
+        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_single_gifts").first().n,1);
+        const rec=h.db.prepare("SELECT * FROM preview_single_gifts").first();
+        assert.ok(!JSON.stringify(rec).includes("@")&&!JSON.stringify(rec).includes(h.code));
+        assert.ok(!rec.paid_at&&!rec.paid_receipt);
+        return;
+      }
+      if(scenario==="limits"){
+        for(const bad of ["1"+h.code.slice(1),h.code.slice(1),h.code+"0","",null,123])await a.read("hold",{color:"red",code:bad},422);
+        await a.read("hold",hold,429);
+        assert.equal((await a.read()).gift,null);
+        return;
+      }
+      if(scenario==="colors"){
+        const state=await a.read();
+        assert.ok(state.available.includes("red")&&!state.available.includes("green"));
+        await a.read("hold",{...hold,color:"green"},409);
+        await a.read("hold",{...hold,color:"<b>"},409);
+        await a.read("hold",{...hold,quantity:2},400);
+        await a.read("hold",{...hold,currency:"BRL"},400);
+        await a.read("status",{owner:"different"},400);
+        await a.read("hold",{...hold,color:"white"});
+        const gross=2649;
+        const basis=gross-unpack(await h.html()).setup.promoEvents.reduce((s,e)=>s+(Date.parse(e.startUtc)<=Date.now()&&Date.parse(e.endUtc)>Date.now()?Math.floor(gross*e.pct/100):0),0);
+        await a.read("review",{revision:1,paid:{currency:"USD",lang:"en",lines:[["new-squad-base~white",1]],selected:[],gross,basis}},409);
+        return;
+      }
+      await reserved();
+      if(scenario==="lifecycle"){
+        const stale=a.getCookie();
+        await a.account("logout");await a.read("status",{},401);
+        assert.equal((await a.post("status",{},{Cookie:stale})).status,401);
+        await a.account("login");
+        assert.equal((await a.read()).gift.color,"red");
+        const actions=await Promise.all(["black","blue"].map(color=>a.post("change",{revision:1,color,enabled:true})));
+        assert.deepEqual(actions.map(x=>x.status).sort(),[200,409]);
+        await a.read("change",{revision:1,color:"red",enabled:false},409);
+        const gift=(await a.read()).gift;
+        assert.equal(gift.revision,2);
+        const off=await a.read("change",{revision:2,enabled:false,color:"red"});
+        assert.equal(off.gift.enabled,false);
+        assert.equal(off.gift.color,gift.color);
+        await a.read("review",{revision:3,paid:null},409);
+        assert.equal((await a.read("change",{revision:3,color:"blue",enabled:true})).gift.revision,4);
+        assert.equal((await a.read("review",{revision:4,paid:null})).total,650);
+        assert.equal((await a.read()).gift.enabled,true);
+        return;
+      }
+      if(scenario==="review"){
+        const quote=(paid=null,currency="USD",expected=200)=>a.read("review",{paid,revision:1,currency},expected);
+        const solo=await quote();
+        assert.deepEqual(solo,{kind:"gift-only",currency:"USD",item:{id:"new-squad-base~red",quantity:1,amount:0},shipping:650,subtotal:0,total:650,checkout:false});
+        for(const currency of ["EUR","MXN","CLP","PEN"])assert.equal((await quote(null,currency)).total,null);
+        const {setup}=unpack(await h.html());
+        const promo=setup.promoEvents.filter(e=>Date.parse(e.startUtc)<=Date.now()&&Date.parse(e.endUtc)>Date.now());
+        for(const n of [1,2,5]){
+          const gross=n*2649,basis=gross-promo.reduce((s,e)=>s+Math.floor(gross*e.pct/100),0);
+          const paid={currency:"USD",lang:"en",lines:[["new-squad-base~red",n]],selected:[],gross,basis};
+          const got=await quote(paid);
+          assert.equal(got.basis,basis);
+          assert.equal(got.shipping,n===1?599:0);
+          assert.equal(got.subtotal,basis-Math.floor(gross*5/100));
+          assert.equal(got.total,got.subtotal+got.shipping);
+          assert.deepEqual(got.item,solo.item);assert.equal(got.checkout,false);
+          await quote({...paid,gross:0},"USD",409);
+          await quote({...paid,basis:basis+1},"USD",409);
+          await quote({...paid,lines:[...paid.lines,["free-gift",1]]},"USD",409);
+        }
+        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_single_gifts WHERE paid_at IS NULL").first().n,1);
+      }
+    }finally{h.close()}
+  });
+}
+
 test("The review homepage includes all live photo characters, horizontal browsing and only its own checkout",async()=>{
   const live=await (await storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"})).text();
   const roster=doc=>[...doc.matchAll(/^\{"key":"([\w-]+)","group":/gm)].map(m=>m[1]);
