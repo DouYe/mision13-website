@@ -9,6 +9,7 @@ import {adaptSelection,selectionShelves,selectionStyle,saleTime,figurePlanner,co
 import {pageStyle,studioStyle,arrivalStyle} from "./preview-style.mjs";
 import {motion, motionStyle, armorStudy, firstLook} from "./preview-motion.mjs";
 import {installPreviewGift} from "./shop-gift-ui.mjs";
+import {holidayPreview} from "./shop-holiday.mjs";
 import {customerTools,storeTools,contactEditor} from "./shop-client.mjs";
 import {clipLesson,clipIntake} from "./shop-clips-ui.mjs";
 import {cardGallery,redemption} from "./shop-rewards-ui.mjs";
@@ -988,7 +989,8 @@ export function withPreviewCollection(overlay,features,request){
   if(!next.client.includes("const legendShelf="))throw Error("Missing review shelf");
   return {...next,finishReviewLegends:(html,nonce)=>{
     const shelf=finishLegends(html.replaceAll("\r\n","\n"),nonce,true);
-    return features.singleGift?installPreviewGift(shelf):shelf;
+    const review=features.singleGift?installPreviewGift(shelf):shelf;
+    return holidayPreview(review,nonce,new URL(request.url),request.cf?.country);
   }};
 }
 

@@ -371,6 +371,29 @@ const canonicalMod=await import(code(read("worker.js").replace(/const digestExpe
   .replace("/* DROP01_DEBUG_OPS */ null",JSON.stringify(dbgOpsFixture))
   .replace('/* DROP01_DEBUG_HASH */ ""',JSON.stringify(dbgHash))));
 const canonicalWorker=canonicalMod.default;
+test("Holiday links decorate only the standard preview, leaving the catalog, pricing and service renderer intact",async()=>{
+  const path=root+"?lang=es&currency=MXN&qa=1";
+  const control=unpack(await (await get(canonicalWorker,path)).text());
+  for(const pin of ["christmas","reyes"]){
+    const r=await get(canonicalWorker,path+"&holiday="+pin);
+    assert.equal(r.status,200);
+    const html=await r.text();
+    assert.equal(html.split('id="fest-panel"').length,2);
+    assert.ok(html.includes(`data-holiday="${pin}"`));
+    assert.ok(html.includes(`q.set("holiday","${pin}");if(key!=="shop")`));
+    assert.ok(html.includes("opening-stage")&&html.includes("leadCard.append(top,first)"));
+    assert.deepEqual(unpack(html),control);
+    for(const [,nonce,block] of html.matchAll(/<script nonce="([^"]+)">([^]*?)<\/script>/g)){
+      assert.ok(r.headers.get("Content-Security-Policy").includes("'nonce-"+nonce+"'"));
+      assert.doesNotThrow(()=>new Function(block));
+    }
+    for(const where of ["https://m13-storefront.internal/?lang=es&currency=MXN",url+path+"&design=A-cutout"]){
+      const outside=await canonicalWorker.fetch(new Request(where+"&holiday="+pin),{},{});
+      assert.equal(outside.status,200);
+      assert.doesNotMatch(await outside.text(),/fest-panel|data-holiday|holidayClock/);
+    }
+  }
+});
 test("Preview-only optional answer has a scoped CSP, isolated QA, unchanged shopping and a private summary",async()=>{
   const {disposableDB}=await import("./preview-sqlite.mjs");
   const db=disposableDB(),env={OPENING_DB:db},base=url+root;
