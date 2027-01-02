@@ -2393,7 +2393,8 @@ test("The gift interface is server gated, separate from the printed album, hidde
       assert.ok(!html.includes(h.code)&&!html.includes(h.verifier)&&!html.includes(JSON.parse(h.env.M13_GIFT_PREVIEW).key));
       assert.ok([...h.cards,...JSON.parse(h.env.M13_GIFT_CARDS_PREVIEW)].every(s=>!html.includes(s)));
       assert.doesNotMatch(html,/M13_GIFT_PREVIEW|M13_GIFT_CARDS_PREVIEW|preview_single_gifts|preview_card_marks|preview_wheel_spins|preview-figure-v1|grant_ref/);
-      for(const part of ["data-prize-wheel","Sign in to spin","debug-spin","Guaranteed win","sg-card-code","sg-prize-modal","album-retry","sg-team-help","sg-team-message"])assert.ok(html.includes(part),part);
+      for(const part of ["data-prize-wheel","Sign in to spin","debug-spin","sg-card-code","sg-prize-modal","album-retry","sg-team-help","sg-team-message"])assert.ok(html.includes(part),part);
+      assert.doesNotMatch(html,/Guaranteed win|Premio seguro|Prêmio garantido|sw-fixed/);
       assert.doesNotMatch(html,/Sign-in gift|!welcome-gift|welcome-change|data-welcome-color|welcomeRevision/);
     }
     const main=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page=free-figures",

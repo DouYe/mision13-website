@@ -108,8 +108,7 @@ function singleGiftPanel({api,core,content,escape},makeDeck,keys,fixedSlot){
     }else controls=action("spin",t("Spin the wheel","Girar la ruleta","Girar a roleta"));
     const debug=atQA()?'<div class="sw-debug">'+action("debug-spin",t("Debug · Spin again","Debug · Volver a girar","Debug · Girar de novo"),"sw-test")+
       (featured?"":action("debug-win",t("Preview a win","Simular premio","Simular prêmio"),"sw-test"))+'</div>':"";
-    const information=featured?(has&&!rolling?"":'<p class="sw-fixed">'+
-      t("Guaranteed win","Premio seguro","Prêmio garantido")+' · '+featured.name+' · '+featured.color+'</p>'):
+    const information=featured?"":
       '<details class="sw-odds"'+(oddsExpanded?" open":"")+'><summary>'+odds+'</summary><ul>'+deck.odds()+'</ul></details>';
     return `<section class="sw-shell" data-prize-wheel aria-busy="${rolling}">
       ${deck.machine(result)}

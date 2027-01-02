@@ -134,8 +134,6 @@ export const wheelStyle=`
 .sw-window:before{content:"";position:absolute;inset:0;opacity:.3;background:repeating-conic-gradient(from 2deg,#90b6e033 0 .26deg,transparent .35deg 9deg);mask-image:radial-gradient(closest-side,#000,transparent 126%);-webkit-mask-image:radial-gradient(closest-side,#000,transparent 126%)}
 .sw-camera{width:85%;aspect-ratio:1;position:relative;transform-origin:center}
 .sw-camera[data-landed=true] .sw-arm[data-hit=true] .sw-lens{box-shadow:0 0 0 3px #fff2c0,0 0 0 6px var(--tint),0 0 32px 5px var(--tint)}
-.sw-fixed{display:flex;align-items:center;justify-content:center;gap:9px;color:#ffe2a5;font-size:14px;line-height:1.4;font-weight:690;padding:11px 4px;margin:10px 0 0;border-block:1px solid #71809c45}
-.sw-fixed:before{content:"";flex:none;width:.8em;height:.8em;border-radius:50%;background:#ff384e;box-shadow:0 0 12px #ff384e88}
 .sw-track,.sw-dial,.sw-glass,.sw-arm,.sw-ring{position:absolute;inset:0;border-radius:50%;width:100%;height:100%}
 .sw-track{background:#04060c;box-shadow:0 0 0 1px #94a1b366,0 10px 18px #0009,0 0 0 6px #0d1019,0 0 0 7px #8999ad33}
 .sw-dial{background:radial-gradient(circle at center,#0d101a 16%,#121924 29%,#04070e 59%,#191f29 66%,#090c13 67%,#10151c 72%);box-shadow:inset 0 0 0 2px #9fabbd2b}
