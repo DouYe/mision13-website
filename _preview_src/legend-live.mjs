@@ -420,6 +420,24 @@ const merchant=`const photoMerchant=(function individualMerchant(roster,resolve)
  const stem=key==='pocket-1'?'M13P1M':'M13P1';
  return {handle:'m13-p1-'+key,sku:stem+mode+'-'+key.toUpperCase()};
 })(key,mode); if(!v)return;return ["M13-LG-STORM-FIRE-01","M13-LG-AFTER-CLASS-01","M13-LG-WHITE-KING-01","M13-LG-ASH-KING-01","M13-LG-INK-KING-01","M13-LG-SKY-REGENT-01","M13-LG-SOLSTICE-01","M13-LG-BLUE-ECLIPSE-01","M13-LG-WILD-GAUNTLET-01","M13-LG-DAYBREAK-01","M13-LG-ONYX-SUN-01","M13-LG-SCARLET-WATCH-01","M13-LG-SUN-MASK-01","M13-LG-RED-SIGHT-01","M13-LG-NIGHT-ORBIT-01","M13-LG-RAZOR-CREST-01","M13-LG-RUSH-01","M13-LG-IVORY-SHADE-01","M13-LG-HOODED-BLUE-01","M13-LG-CLASSIC-FLIGHT-01","M13-LG-POLAR-STAR-01","M13-LG-IRON-SENTINEL-01","M13-LG-SILVER-CADET-01","M13-LG-HIGH-MARSHAL-01","M13-LG-GHOST-FLIGHT-01","M13-LG-RESISTANCE-01","M13-LG-MIDNIGHT-FLIGHT-01","M13-LG-STAR-FORCE-01","M13-LG-SOLAR-ARMOR-01","M13-LG-NEON-WATCH-01","M13-LG-CRIMSON-SPEED-01","M13-LG-JADE-SPEAR-01","M13-LG-RATIO-01","M13-LG-VOLCANIC-01","M13-LG-CURSED-BOND-01","M13-LG-BLUE-PHANTOM-01","M13-LG-TWIN-CANNON-01","M13-LG-PINK-LIGHT-01","M13-LG-WILD-CROWN-01","M13-LG-AZURE-TITAN-01","M13-LG-POLAR-GUARD-01","M13-LG-EMBER-CORE-01","M13-LG-SINGLE-EYE-01","M13-LG-COPPER-SENTRY-01","M13-LG-IVORY-VETERAN-01","M13-LG-FROST-STEEL-01","M13-LG-GOLDEN-SIGHT-01","M13-LG-AZURE-SIGHT-01","M13-LG-POLAR-STRIKE-01","M13-LG-GREEN-REACTOR-01","M13-LG-GOLDEN-FLIGHT-01","M13-LG-TIDAL-RUNNER-01","M13-LG-BRONZE-REGENT-01","M13-LG-SNOW-FANG-01","M13-LG-SHADOW-FANG-01","M13-LG-MIDNIGHT-MIC-01","M13-LG-CUPCAKE-01","M13-LG-NIGHT-WATCH-01"].includes(key)?{handle:v.handle.replace("m13-p1-","m13-p2-"),sku:v.sku.replace("M13P1","M13P2")}:v;}));`;
+// Shipped in the shelf as well as tested directly. Keep short spelled-out
+// names together: G-O-D must not match every row containing g, o and d.
+export function foldSearchWords(s){
+  const words=String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  return /^(?:[a-z0-9] ){2,}[a-z0-9]$/.test(words)?words.replaceAll(" ",""):words;
+}
+export function legendSearchRank(row,input,fold){
+  const words=fold(input);
+  if(!words)return String(input||"").trim()?0:1;
+  const names=row.names.map(fold);
+  if(names.includes(words)||row.phrases?.includes(words))return 4;
+  const direct=[...names,fold(row.aliases)].join(" ");
+  if((" "+direct+" ").includes(" "+words+" "))return 3;
+  if((" "+direct).includes(" "+words)||row.phrases?.some(phrase=>phrase.startsWith(words)))return 2;
+  const text=direct+" "+fold(row.series.join(" "));
+  const compact=text.replaceAll(" ","");
+  return words.split(" ").every(w=>text.includes(w)||compact.includes(w))?1:0;
+}
 const shelf=`const legendShelf=(function bindHosted(api,create,rows,choose,actionFor,fold,match,calc){
   const {byId,dialog,panel}=api;
   const kind=(id,code)=>({
@@ -945,10 +963,15 @@ function candidate(r){
 })();
     function update(first=false){
       query=input.value;
-      const filtered=all.filter(({r})=>(!family||r.group===family)&&match(r,query,fold)).map(x=>x.el);
+      const pool=family?all.filter(({r})=>r.group===family):all;
+      const filtered=query.trim()?pool.map(({r,el})=>({el,rank:match(r,query,fold)}))
+        .filter(x=>x.rank).sort((a,b)=>b.rank-a.rank).map(x=>x.el):pool.map(x=>x.el);
       if(!query.trim()&&!family)filtered.push(...other);
       const kit=query.trim()&&!family&&labApi.kitResult?.(query);
-      if(kit)filtered.unshift(kit);
+      if(kit){
+        if(kit.dataset.kitHit==="series")filtered.push(kit);
+        else filtered.unshift(kit);
+      }
       cancel.hidden=!query;
       heading.classList.toggle("ls-has-query",!!query);
       empty.hidden=filtered.length>0;
@@ -1329,15 +1352,7 @@ function candidate(r){
   if(selected.length===1&&selected[0]===origin)return origin.concept?"concept":"native";
   if(selected.some(r=>r.concept))return "review";
   return selected.length===1?"details":"separate";
-}),(function foldLegend(s){
-  return String(s||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-}),(function matchLegend(row,input,fold){
-  const words=fold(input);
-  if(!words)return !String(input||"").trim();
-  if(row.phrases?.some(phrase=>phrase.startsWith(words)))return true;
-  const text=fold([...row.names,...row.series,row.aliases].join(" "));
-  return words.split(" ").every(w=>text.includes(w)||text.replaceAll(" ","").includes(w));
-}),(arr,q,d)=>(function previewLineup(list,quote,setAmount,dec){
+}),(${foldSearchWords}),(${legendSearchRank}),(arr,q,d)=>(function previewLineup(list,quote,setAmount,dec){
   if(![0,2].includes(dec)||!Array.isArray(list)||list.length<1||list.length>3||!list[0]?.group||
     list.some(row=>!row?.key||row.group!==list[0].group)||new Set(list.map(r=>r.key)).size!==list.length)return null;
   const quotes=list.map(r=>quote(r));

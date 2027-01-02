@@ -4,7 +4,8 @@ import {readFileSync} from "node:fs";
 import {createHash,randomBytes} from "node:crypto";
 import primary from "../../_preview_src/worker.js";
 import {trioPicks,renderFirstDrop,guestCampaignRegular,promoRegular,quoteUnit} from "../../_preview_src/first-drop.mjs";
-import {savedChoice,memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits,matchArrival} from "../../_preview_src/preview-pages.mjs";
+import {savedChoice,memberDeliveryNote,offerHeadline,optionRecovery,previewBagLimits,matchArrival,matchBuildingKit} from "../../_preview_src/preview-pages.mjs";
+import {liveLegends,foldSearchWords,legendSearchRank} from "../../_preview_src/legend-live.mjs";
 
 const url="https://preview.mision13.com";
 const get=(worker,path,headers={})=>worker.fetch(new Request(url+path,{headers}),{},{});
@@ -1880,7 +1881,41 @@ test("The four newest Legends can be found by short names and alternate spelling
     assert.deepEqual(matchArrival(query,catalog),{id:"new-"+slug,kind:"exact"},query);
   for(const term of ["Godzilla vs Kong","King Kong","Kaiju","Gorilla"])
     assert.deepEqual(matchArrival(term,catalog),{id:"new-frostback",kind:"series"});
-  for(const term of ["go","god","son","bo","zillions","sonic godzilla","missing bunny"])assert.equal(matchArrival(term,catalog),null,term);
+  for(const term of ["go","bo","zillions","sonic godzilla","missing bunny"])assert.equal(matchArrival(term,catalog),null,term);
+});
+
+test("Legends accepts partial names from three letters without guessing an unsupported size",async()=>{
+  const doc=await storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"});
+  const {catalog}=unpack(await doc.text()).setup;
+  const ids=new Map([["frostback",["God","G-O-D","G O D","g.o.d.","Gód","Figuras de God","Fro","Lomo Gl","Dorso G"]],
+    ["skyline-sentinel",["spi","pet","Peter Pa","Hombre Ara","Homem-Ara","Sky"]],
+    ["ring-rush",["son","Són","Sonic the H","Ring Ru"]],["backstage-bunny",["bon","bonn","Conej","Coel","Backst"]]]);
+  for(const [name,terms] of ids)for(const term of terms)
+    assert.deepEqual(matchArrival(term,catalog.values()),{id:"new-"+name,kind:"exact"},term);
+  for(const [q,code] of [["spi 18cm","large"],["4in spi","four"],["Peter Pa 10cm","four"]])
+    assert.deepEqual(matchArrival(q,catalog),{id:"new-skyline-sentinel",kind:"exact",code},q);
+  for(const [term,name] of [["fna","backstage-bunny"],["Gwen","skyline-sentinel"],["Monsterv","frostback"]])
+    assert.deepEqual(matchArrival(term,catalog),{id:"new-"+name,kind:"series"},term);
+  for(const term of ["go","G-O","18","4in","spi 18 inches","godzilla999","godlike","bonx","xyzzy","!???"])
+    assert.equal(matchArrival(term,catalog),null,term);
+  assert.equal(matchArrival("god",catalog.filter(p=>p.id!=="new-frostback")),null);
+  for(const q of ["Protot","Prototip","Test Sub","Sujeto de Pr","Sujeito de Te","1006"])assert.equal(matchBuildingKit(q),"exact",q);
+  for(const q of ["Popp","Poppy Play","Catn","Playt"])assert.equal(matchBuildingKit(q),"series",q);
+  for(const q of ["God","te","pr","prototype 888"])assert.equal(matchBuildingKit(q),"",q);
+});
+
+test("Spelling a name letter by letter does not create an unrelated hit for each letter",()=>{
+  const rows=liveLegends();
+  const results=q=>rows.map(row=>[row.key,legendSearchRank(row,q,foldSearchWords)])
+    .filter(([,score])=>score).sort((a,b)=>b[1]-a[1]).map(([key])=>key);
+  for(const term of ["god","G-O-D","G. O. D.","G O D"])assert.deepEqual(results(term),[]);
+  for(const [q,key] of [["G-O-J-O","infinity"],["Gok","solar"],["L-U-F","captain"],["Straw Cap","captain"],["Capitão de Palha","captain"]])
+    assert.equal(results(q)[0],key,q);
+  assert.deepEqual(results(""),rows.map(r=>r.key));
+  for(const row of rows)for(const title of row.names)assert.ok(results(title).includes(row.key),title);
+  assert.deepEqual(results("!!!"),[]);
+  assert.deepEqual(results("F.N.A.F."),results("fnaf"));
+  assert.ok(results("fnaf").length>0);
 });
 
 const reviewItems=[
