@@ -682,10 +682,12 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     const spoken=[name,size?.label[l],price].filter(Boolean).join(" · ");
     return '<article id="'+p.id+'" data-preview-legend><button type="button" class="card"'+open+' aria-label="'+spoken+'">'+
       '<span class="picture">'+image(p,i<4,code)+'</span><span class="desc"><strong>'+name+'</strong><span class="lp-unit">'+old+price+'</span></span></button>'+wish(p)+
-      '<div class="tile"><button type="button" class="cta wide"'+open+' aria-label="'+label+' · '+spoken+'">'+label+'</button></div></article>';
+      '<div class="tile">'+(p.sizeChoice||p.supplierNotice?
+        '<button type="button" class="cta wide"'+open+' aria-label="'+label+' · '+spoken+'">'+label+'</button>':
+        '<button type="button" class="cta wide" data-add="'+key(p,code)+'" aria-label="'+tr("Add to bag","Agregar a la bolsa","Adicionar à sacola")+' · '+spoken+'">'+tr("+ Add to bag","+ Agregar","+ Adicionar")+'</button>')+'</div></article>';
   }
   function supplierNotice(p){
-    if(!p.legendEdition)return "";
+    if(!p.supplierNotice)return "";
     return '<p class="figure-notice">'+tr(
       "⚠ WARNING: This product can expose you to chemicals including phthalates (DEHP), which is known to the State of California to cause cancer and birth defects or other reproductive harm.",
       "⚠ ADVERTENCIA: Este producto puede exponerle a sustancias químicas, incluidos ftalatos (DEHP), que el estado de California reconoce como causantes de cáncer y defectos de nacimiento u otros daños reproductivos.",

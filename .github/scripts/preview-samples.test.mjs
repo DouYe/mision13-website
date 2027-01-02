@@ -430,7 +430,9 @@ test("owner-only opening dashboard and deliberately enrolled QA use independent 
   for(const signal of ['"open"', '"select"', '"checkout"', '"bag"', '"delete"', '"save"', '"raise"', '"lower"']){
     assert.ok(html.split("ext?.shopSignal?.(").slice(1).some(rest=>rest.slice(0,99).includes(signal)),signal);
   }
-  assert.equal((html.match(/ext\?\.shopSignal\?\.\(/g)||[]).length,11);
+  // The individual photo-bag handoff shares the existing event gate.
+  assert.equal((html.match(/ext\?\.shopSignal\?\.\(/g)||[]).length,12);
+  assert.ok(html.includes("if(e.isTrusted)try{ext?.shopSignal?.(type,key)}"));
   for(const block of html.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(block[1]);
   for(const path of ["","?qa=1","?introQA=1"]){
     const normal=await req(path);
@@ -614,7 +616,7 @@ test("Each English and Spanish review page returns the same real catalog, accoun
       assert.match(policy,/script-src 'nonce-/);
       assert.match(html,/data-page-link/);
       assert.match(html,/m13-arena-layer/);
-      assert.doesNotMatch(html,/M13-BUNDLE-DUEL|data-m13-demo-store|initDemoStore|<form\b(?! id="support-form" method="post")/i);
+      assert.doesNotMatch(html,/M13-BUNDLE-DUEL|data-m13-demo-store|initDemoStore|<form\b(?! id="support-form" method="post"| role="search" data-legends-submit class="ls-input" autocomplete="off")/i);
       assert.match(html,/<form id="support-form" method="post"/);
     assert.match(html,/Write a message/);assert.match(html,/Escribir un mensaje/);
     assert.match(html,/data-contact-email/);assert.match(html,/data-contact-copy/);
@@ -824,7 +826,9 @@ test("The preview Game reward is a bilingual plan with no claim, tracking or rem
 });
 
 test("Legacy storefront responses keep their original Help and do not opt into routed pages",async()=>{
-  const preview=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1")).text();
+  // The photo shelf repurposes the header icon for character search. Compare
+  // the unmodified Help component in the conventional layout.
+  const preview=await (await get(canonicalWorker,root+"?lang=es&currency=MXN&qa=1&design=A")).text();
   const component=preview.match(/function storeHelp\([^]*?\r?\n\}/)?.[0];
   assert.ok(component);
   for(const page of ["shop","videos","game","free-figures","fan-clips","faq","feedback","account"]){
@@ -927,7 +931,7 @@ test("After expiry the cart rounds 5% once per eligible order and excludes held 
   const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
   const {runInNewContext}=await import("node:vm");
   const {setup,markets}=unpack(doc);
-  const code=doc.slice(doc.indexOf("function summary()"),doc.indexOf("const testNote="));
+  const code=doc.slice(doc.indexOf("function summary(skip)"),doc.indexOf("const testNote="));
   const promoData={markets:{USD:{dec:2}},shopifyFloor:true,emailSignupPct:5,repeatMember:true};
   const prod={regular:{USD:26.49},promoMarkets:markets};
   for(const status of ["qualifying","signed_out"]){
@@ -1045,7 +1049,7 @@ test("Cart and offer use the post-seasonal, pre-member basis with one order-leve
   const doc=await (await get(canonicalWorker,root+"?lang=en&currency=USD&qa=1")).text();
   const {runInNewContext}=await import("node:vm");
   const {setup,markets,events}=unpack(doc);
-  const code=doc.slice(doc.indexOf("function summary()"),doc.indexOf("const testNote="));
+  const code=doc.slice(doc.indexOf("function summary(skip)"),doc.indexOf("const testNote="));
   const pairs=[
     ["USD",4648,3487,3255,0],["EUR",4398,3300,3081,0],
     ["CLP",42978,32235,30087,0],["PEN",16978,12735,11887,0],
@@ -1840,10 +1844,10 @@ const reviewItems=[
   ["new-backstage-bunny","60015865626790","Bonnie","Bonnie con guitarra","Bonnie com guitarra","Five Nights at Freddy’s"],
   ["new-frostback","60013235437734","Godzilla","Godzilla azul","Godzilla rei dos monstros","MonsterVerse"]
 ];
-test("Two preview Legends cards cover three individually priced DSers options in all languages",async()=>{
+test("Four preview Legends cards cover five individually priced DSers options in all languages",async()=>{
   const {catalog,promoEvents}=unpack(await (await get(canonicalWorker,root+"?lang=es&currency=MXN")).text()).setup;
   assert.deepEqual(catalog.slice(0,7).map(x=>x.id),["new-squad-base","new-prototype-1006","new-skyline-sentinel","new-ring-rush","new-backstage-bunny","new-frostback","new-clone-8"]);
-  assert.deepEqual(catalog.filter(p=>p.legendEdition).map(p=>[p.type,p.title.en,p.choices.length]),[["anime","Skyline Sentinel",2],["anime","Ring Rush",0]]);
+  assert.deepEqual(catalog.filter(p=>p.legendEdition).map(p=>[p.type,p.title.en,p.choices.length]),[["anime","Skyline Sentinel",2],["anime","Ring Rush",0],["anime","Backstage Bunny",0],["anime","Frostback",0]]);
   const photos=new Set();
   for(const [key,variant,en,es,pt,related] of reviewItems){
     const [id,code]=key.split("~");
@@ -1876,6 +1880,24 @@ test("Two preview Legends cards cover three individually priced DSers options in
   for(const s of ["Sonic","running Sonic","Sonic the Hedgehog","Sonic o Ouriço"])assert.equal(matchArrival(s,catalog).id,"new-ring-rush");
   for(const term of ["","???","unrelated","Prototype 1006","Halo","Master Chief","spartan 117"])assert.equal(matchArrival(term,catalog),null);
 });
+test("The review homepage includes all live photo characters, horizontal browsing and only its own checkout",async()=>{
+  const live=await (await storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"})).text();
+  const roster=doc=>[...doc.matchAll(/^\{"key":"([\w-]+)","group":/gm)].map(m=>m[1]);
+  assert.equal(roster(live).length,83);
+  assert.doesNotMatch(live,/new-skyline-sentinel|new-backstage-bunny|new-ring-rush|new-frostback|\/try\/legend-bag/);
+  for(const [lang,currency] of [["en","USD"],["es","MXN"],["pt","EUR"]]){
+    const res=await get(canonicalWorker,root+"?lang="+lang+"&currency="+currency);
+    const html=await res.text();
+    assert.equal(res.status,200);
+    assert.deepEqual(roster(html),roster(live));
+    for(const text of ["Straw Captain","m13p1-07-captain-1.jpg","strawberry captain","data-legends-submit",
+       "grid-auto-flow:column!important","overflow-x:auto!important","pv-rail","/try/legend-bag","function fullBag("])assert.ok(html.includes(text),text);
+    assert.ok(res.headers.get("Content-Security-Policy").includes(root+"/try/legend-bag"));
+    assert.doesNotMatch(html,/const photoURL="\/api|\/api\/search-demand|data-ls-src|9l[\s-]?3d/i);
+    assert.equal(unpack(html).setup.catalog.filter(p=>p.legendEdition&&p.type==="anime").length,4);
+  }
+});
+
 test("Only the review host resolves these five DSers variants, alone and in a mixed checkout",async()=>{
   const opts={"X-M13-Shop-Edition":"shelves-2","X-M13-Country":"US"};
   const live=await (await storefront("/?lang=en&currency=USD",opts)).text();

@@ -1976,7 +1976,7 @@ function hasLegends(bill){
 ];
 // The same list the live shelf searches, for the private search report only.
 export const liveLegends=()=>[...shelf.matchAll(/^(\{"key":".*\}),?$/gm)].map(m=>JSON.parse(m[1]));
-export function finishLegends(html,nonce){
+export function finishLegends(html,nonce,review=false){
   const start=html.indexOf('const legendShelf=(function bindHosted');
   const end=html.indexOf('const base=(',start);
   if(start<0||end<=start)throw Error('Legends shelf renderer');
@@ -1987,6 +1987,25 @@ export function finishLegends(html,nonce){
     const index=page.indexOf(before);
     if(index<0)throw Error('Legends mount: '+before.slice(0,46));
     page=page.slice(0,index)+after+page.slice(index+before.length);
+  }
+  if(review){
+    // A review bag is validated by the review host with the review variant
+    // map. Never call the production-only selected-bag or search endpoints.
+    const edits=[
+      ['const photoURL="/api/selected-bag"', 'const photoURL=location.pathname.replace(/[/]$/,"")+"/try/legend-bag"'],
+      ["after:(raw,results)=>labApi.searchDemand?.(raw,results)", "after:null"],
+      ['"aliases":"monkey d luffy straw hat pirata pirate one piece"', '"aliases":"monkey d luffy straw hat pirata pirate one piece strawberry captain"'],
+      ["if(!query.trim()&&!family)filtered.push(...other);",`if(!query.trim()&&!family){
+        filtered.unshift(...other.filter(el=>el.hasAttribute("data-preview-legend")));
+        filtered.push(...other.filter(el=>!el.hasAttribute("data-preview-legend")));
+      }`],
+      ["all.length+other.length+Number(!!kit)","all.length+other.length+Number(!!kit&&!kit.hasAttribute('data-preview-legend'))"],
+      ["readyRows.length)+groups.map", "readyRows.length+other.length)+groups.map"]
+    ];
+    for(const [a,b] of edits){
+      if(page.split(a).length!==2)throw Error("Preview shelf integration: "+a.slice(0,40));
+      page=page.replace(a,()=>b);
+    }
   }
   return page.replace('</head>',()=>'<style>'+style+'</style><script nonce="'+nonce+'">'+merchant+'</script></head>');
 }

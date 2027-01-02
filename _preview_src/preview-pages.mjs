@@ -947,7 +947,13 @@ export function withPreviewCollection(overlay,features,request){
      !base?.setup?.canonical||base.setup.publicStore||base.setup.owner||
      !base.setup.catalog?.some(p=>p.type==="anime"&&p.id.startsWith("new-ref-"))||
      galleryRequest(request)||designRequest(request))return base;
-  return withLegendPreview(base,setAmount);
+  // Use the photo catalog and individual Shopify checkout from the current
+  // shop. Preserve the preview-only routes, membership and other experiments.
+  const setup={...base.setup,catalog:base.setup.catalog.map(p=>Array.isArray(p.choices)&&/^new-ref-0[1-5]$/.test(p.id)?
+    {...p,limit:p.id==="new-ref-05"?(p.limit||1):9,choices:p.choices.map(c=>({...c,limit:9}))}:p)};
+  const next=withLegendPreview({...base,setup},setAmount);
+  if(!next.client.includes("const legendShelf="))throw Error("Missing review shelf");
+  return {...next,finishReviewLegends:(html,nonce)=>finishLegends(html.replaceAll("\r\n","\n"),nonce,true)};
 }
 
 // The incoming kits have their own presentation and no commerce key.

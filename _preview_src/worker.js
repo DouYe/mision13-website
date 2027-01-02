@@ -130,7 +130,7 @@ bindBuildingKit(debugOps);
 // assortment in a separate table, never in the shared product index.
 const reviewFigures=[
   {
-    slug:"skyline-sentinel",legendEdition:true,
+    slug:"skyline-sentinel",legendEdition:true,notice:true,
     title:["Skyline Sentinel","Skyline Sentinel","Skyline Sentinel"],
     edition:["Two sizes","Dos tamaños","Dois tamanhos"],
     aliases:"spiderman|spidey|peterparker|hombrearana|elhombrearana|homemaranha|ohomemaranha|spidermanbrandnewday|brandnewday|spidermant13|tomholland|spidermanpeterparker",
@@ -161,7 +161,7 @@ const reviewFigures=[
     ]
   },
   {
-    slug:"ring-rush",legendEdition:true,compact:true,product:"16464039870630",variant:"60016174792870",image:"Ring-Rush-Sprint.png",
+    slug:"ring-rush",legendEdition:true,notice:true,compact:true,product:"16464039870630",variant:"60016174792870",image:"Ring-Rush-Sprint.png",
     title:["Ring Rush","Ring Rush","Ring Rush"],
     edition:["Sprint edition","Edición carrera","Edição corrida"],
     description:["Red sneakers in mid-stride, a gold ring out front. This blue sprinter leans into the turn on a green and orange base.",
@@ -174,7 +174,7 @@ const reviewFigures=[
     related:"sonic2|sonic3|shadow|shadowthehedgehog|sonicshadow|shadowsonic|knuckles|tails|amyrose|eggman|metalsonic|supersonic|sonicprime"
   },
   {
-    slug:"backstage-bunny",product:"16463885467814",variant:"60015865626790",image:"M13-Backstage-Bunny.png",
+    slug:"backstage-bunny",legendEdition:true,product:"16463885467814",variant:"60015865626790",image:"M13-Backstage-Bunny.png",
     title:["Backstage Bunny","Conejo del Escenario","Coelho do Palco"],
     edition:["Guitar edition","Edición con guitarra","Edição com guitarra"],
     description:["A purple rabbit with a bright red bow tie. Swap the hands to change the way the figure holds its guitar.",
@@ -186,7 +186,7 @@ const reviewFigures=[
     related:"fnaf|fnaf1|fnaf2|fnaf3|fnaf4|fnafsecuritybreach|fivenightsatfreddys|fivenightsatfreddy|5nightsatfreddys|cinconochesenfreddys|cinconochesconfreddy|cinconoitesnofreddy|freddyfazbear|freddy|chica|foxy|springtrap|nightmarebonnie|toybonnie"
   },
   {
-    slug:"frostback",product:"16463725953190",variant:"60013235437734",image:"M13-Frostback.png",
+    slug:"frostback",legendEdition:true,product:"16463725953190",variant:"60013235437734",image:"M13-Frostback.png",
     title:["Frostback","Lomo Glacial","Dorso Glacial"],
     edition:["Blue spines","Espinas azules","Espinhos azuis"],
     description:["A long curved tail balances a row of ice-blue plates. The textured charcoal scales extend from the snout to the tail.",
@@ -375,7 +375,7 @@ export function canonicalCatalog(ops=debugOps){
       lead.subtitle.en,lead.subtitle.es,lead.prices,[lead.photo],lead.spec,choices,{
         title:localized(f.title),tag:localized(f.edition),subtitle:lead.subtitle,
         specPt:lead.specPt,regularPrices:lead.regularPrices,formatChoice:true,
-        ...(f.legendEdition?{legendEdition:true,sizeChoice:!!choices.length}:{}),
+        ...(f.legendEdition?{legendEdition:true,supplierNotice:!!f.notice,sizeChoice:!!choices.length}:{}),
         arrivalSearch:{aliases:f.aliases.split("|"),related:f.related.split("|"),
           ...(f.editions?{sizes:f.editions.map(v=>[v.code,v.units.split("|")])}:{})}
       });
@@ -960,8 +960,8 @@ async function reviewRoute(req,url,diagnostic,openingReport=false,stockCaps){
       stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
       setup:marketReview(false),resolve:resolveCanonicalBag});
   }
-  if(debugOps&&url.pathname==="/try/selected-bag"){
-    return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,
+  if(debugOps&&["/try/selected-bag","/try/legend-bag"].includes(url.pathname)){
+    return configuredCheckout(req,{host:reviewHost,shop:shopBase,markets:MARKETS,photoOrder:url.pathname==="/try/legend-bag",
       stockCaps,bom:key=>debugOps.variants?.[key]?.bom,
       setup:marketReview(false,reviewOps),resolve:reviewBag});
   }
@@ -2008,9 +2008,10 @@ async function previewHome(req,env,url) {
     const measured=measuring?attachPreviewMetrics(pages,tallyEnabled(env)):openingPage(pages,req,env,true,reviewPath||"");
     const view=PREVIEW&&debugOps&&url.origin===reviewHost?previewQuestion(measured,req,env,reviewPath||"",
       (req.headers.get("Cookie")||"").split(";").some(part=>[debugCookieName,cookieName].includes(part.trim().split("=",1)[0]))):measured;
-    const html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
+    let html = req.method === "HEAD" ? null : renderFirstDrop(nonce, url, country(req), req.headers.get("Accept-Language"),false,notes,view);
+    if(html&&pages?.finishReviewLegends)html=pages.finishReviewLegends(html,nonce);
     const dbgBase=reviewHost+(reviewPath||"");
-    const connectSrc=debugOps?(dbgBase+"/try/selected-bag "+shopBase+"/api/2026-10/graphql.json "+dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":measured!==pages?" "+dbgBase+"/try/opening-counts":"")+(view!==measured&&!url.searchParams.has("qa")?" "+dbgBase+"/try/purchase-reason":"")):"'none'";
+    const connectSrc=debugOps?(dbgBase+"/try/legend-bag "+dbgBase+"/try/selected-bag "+shopBase+"/api/2026-10/graphql.json "+dbgBase+"/try/debug-auth "+dbgBase+"/try/debug-data "+dbgBase+"/try/debug-logout "+reviewHost+"/api/preview-member/"+(measuring?" "+dbgBase+"/try/measure":measured!==pages?" "+dbgBase+"/try/opening-counts":"")+(view!==measured&&!url.searchParams.has("qa")?" "+dbgBase+"/try/purchase-reason":"")):"'none'";
     return new Response(html, {headers:{
       ...reviewHeaders,...catalogDelivery(req,pages?.setup), "Content-Type":"text/html; charset=utf-8",
       "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
