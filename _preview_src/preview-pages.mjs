@@ -945,7 +945,7 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
 export function withPreviewCollection(overlay,features,request){
   const base=withShopPages(overlay,features,false,request);
   if(!request?.url||new URL(request.url).origin!=="https://preview.mision13.com"||
-     !base?.setup?.canonical||base.setup.publicStore||base.setup.owner||
+     !base?.setup?.canonical||base.setup.publicStore||(base.setup.owner&&!features.singleGift)||
      !base.setup.catalog?.some(p=>p.type==="anime"&&p.id.startsWith("new-ref-"))||
      galleryRequest(request)||designRequest(request))return base;
   // Use the photo catalog and individual Shopify checkout from the current

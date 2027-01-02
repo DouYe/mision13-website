@@ -364,7 +364,7 @@ const dbgOpsFixture={
     {id:"joint-kit",title:"Jointed Kit (unresolved)",product:fake(903),variant:null,routing:"DSers",status:"Variant unresolved",aliexpressUrl:""}
   ]
 };
-const canonicalMod=await import(code(read("worker.js").replace("./first-drop.mjs",routedDrop).replace("./discover.js",code(read("discover.js")))
+const canonicalMod=await import(code(read("worker.js").replace(/const digestExpected="[a-f0-9]{64}";/,'const digestExpected="'+digest+'";').replace("./first-drop.mjs",routedDrop).replace("./discover.js",code(read("discover.js")))
   .replace("/* DROP01_PREVIEW_SUPPLY */ null",JSON.stringify(stockData)).replace("/* DROP01_CART_VARIANTS */ null",JSON.stringify(supplyRefs))
   .replace("/* DROP01_EXTRA_MAPPINGS */ null",JSON.stringify(extraFixture))
   .replace("/* DROP01_DEBUG_OPS */ null",JSON.stringify(dbgOpsFixture))
@@ -1985,7 +1985,7 @@ for(const scenario of ["binding","scope","limits","review","lifecycle","colors"]
   });
 }
 
-test("The gift interface is server gated, separate from the printed album, hidden from main and QA, and contains no secrets",async()=>{
+test("The gift interface is server gated, separate from the printed album, hidden from main, available in owner rehearsal and contains no secrets",async()=>{
   const {giftHarness}=await import("./gift-fixture.mjs");
   const h=giftHarness(canonicalWorker,root);
   try{
@@ -2003,7 +2003,17 @@ test("The gift interface is server gated, separate from the printed album, hidde
     }
     const main=await canonicalWorker.fetch(new Request("https://m13-storefront.internal/?page=free-figures",
       {headers:{"X-M13-Shop-Edition":"shelves-2"}}),h.env,{});
-    for(const html of [await main.text(),await h.html("?qa=1"),await h.html(route+"es",{}),await h.html("?qa=1&design=A")])
+    for(const headers of [sessionCookie,{}]){
+      for(const q of ["","&qa=1"]){
+        const r=await canonicalWorker.fetch(new Request(url+root+route+"en"+q,{headers}),h.env,{});
+        const doc=await r.text();
+        assert.equal(unpack(doc).setup.owner,!!headers.Cookie);
+        assert.ok(doc.includes("single-gift-code")&&doc.includes("Sign in to claim")&&doc.includes("m13p1-07-captain-1.jpg"));
+        assert.ok(!doc.includes(ticket));
+        if(q)assert.deepEqual(unpack(doc).setup.services,{singleGift:true});
+      }
+    }
+    for(const html of [await main.text(),await h.html(route+"es",{}),await h.html("?qa=1&design=A")])
       assert.doesNotMatch(html,/single-gift-code|data-free-gift|preview_single_gifts|singleGiftPanel|!single-gift/);
     assert.equal(await h.html("?qa=1",{}).then(x=>x.includes("m13p1-07-captain-1.jpg")),true);
   }finally{h.close()}

@@ -1,6 +1,8 @@
 // Mounted only on the preview hostname when an isolated test grant exists.
 // The entered number lives only in the input and one same-origin POST.
-function singleGiftPanel({api,core,content,escape,allowed}){
+function singleGiftPanel({api,core,content,escape}){
+  // This facility accepts only the zero-prefixed rehearsal code. It uses
+  // its own account check, independent of analytics and owner flags.
   const {tr:t,setup,panel,dialog,money,currency}=api;
   const title=()=>t("Free Gift","Regalo gratis","Presente grátis");
   const product=()=>t("Base 13 · Assembled","Base 13 · Armada","Base 13 · Montada");
@@ -27,7 +29,7 @@ function singleGiftPanel({api,core,content,escape,allowed}){
   const byColor=color=>options.find(c=>c.code===color);
   const name=color=>labels[color]?t(...labels[color]):"Base 13";
   const box=()=>content.querySelector("[data-free-gift]");
-  const current=()=>!!core.isMember()&&allowed("singleGift");
+  const current=()=>!!core.isMember();
   const renderImg=color=>'<img class="sg-picture" width="360" height="360" alt="'+escape(product()+" · "+name(color))+'" src="'+escape(byColor(color)?.photo||"/assets/squad-red.jpg")+'">';
   let state,selected="",last="",busy=false,version=0,controller,feedback="",reviewText="",checkedBill="";
   const attached=()=>current()&&state?.gift?.enabled===true;
@@ -42,10 +44,8 @@ function singleGiftPanel({api,core,content,escape,allowed}){
     const ready=current()&&state&&!state.closed;
     let controls="";
     if(!current()){
-      controls=allowed("singleGift")?
-        '<button class="cta" type="button" data-member-mode="login">'+t("Sign in to claim","Inicia sesión para canjear","Entre para resgatar")+'</button>'+
-        '<button class="pages-quiet" type="button" data-member-mode="register">'+t("Create account","Crear cuenta","Criar conta")+'</button>':
-        '<p>'+t("Open the standard preview to claim.","Abre la vista previa normal para canjear.","Abra a prévia normal para resgatar.")+'</p>';
+      controls='<button class="cta" type="button" data-member-mode="login">'+t("Sign in to claim","Inicia sesión para canjear","Entre para resgatar")+'</button>'+
+        '<button class="pages-quiet" type="button" data-member-mode="register">'+t("Create account","Crear cuenta","Criar conta")+'</button>';
     }else if(!state)controls=busy?'<p role="status">'+waiting()+'</p>':action("reload",retry());
     else if(state.closed)controls='<p>'+t("This gift is closed.","Este regalo ya se cerró.","Este presente foi encerrado.")+'</p>';
     else if(grant){
@@ -256,7 +256,7 @@ const giftStyle=`
 // map, promo optimizer, saved cart, analytics or ordinary Shopify payload.
 export function installPreviewGift(page){
   const hooks=[
-    ['const practice={};','const single=('+singleGiftPanel.toString()+')({api,core,content,escape,allowed});const practice={};'],
+    ['const practice={};','const single=('+singleGiftPanel.toString()+')({api,core,content,escape});const practice={};'],
     ['album=cardGallery({tr,link,lead,content,rewardPanel:gift,flags:gift?flags:{}});',
       'album=cardGallery({tr,link,lead:()=>\'<h2 class="sg-lessons">\'+tr("Collectible cards and other rewards","Tarjetas y otras recompensas","Cartões e outras recompensas")+\'</h2>\',content,rewardPanel:gift,flags:gift?flags:{}});'],
     ["return album.html();","return single.page(lead)+album.html();"],
