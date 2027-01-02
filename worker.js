@@ -403,6 +403,8 @@ export default {
       // Select the released shop on the service binding only. The browser
       // cannot request another edition, preview identity or unpublished pages.
       const headers=new Headers({"Accept-Language":req.headers.get("Accept-Language")||"","X-M13-Country":country(req),"X-M13-Shop-Edition":RELEASED_SHOP});
+      // Select the public collection on the service binding, never from a browser header or query.
+      if(p!=="/try/shopify")headers.set("X-M13-Gifts","collection-v1");
       if(["/","/index.html"].includes(p)&&req.method==="GET"&&url.protocol==="https:"&&eligibleOpening(req)){
         headers.set("X-M13-Opening",pageScope(req));
         if(TOUCH_LIVE&&pageScope(req)==="page-buttons")headers.set("X-M13-Touch","on");

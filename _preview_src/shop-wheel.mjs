@@ -1,3 +1,6 @@
+import {dialStyle,dialMobile} from "./shop-gifts-public.mjs";
+export {wheelDeck} from "./shop-gifts-public.mjs";
+
 // The order and the slot numbers are fixed for the lifetime of this preview.
 // Identifiers correspond to the five existing, manually packed figure kits.
 export const prizeKeys=["base~red","clone~gray","filo~redblk","aracno~blue","unidad~purple"];
@@ -8,160 +11,13 @@ export function wheelPrize(slot){
   return Number.isInteger(slot)&&slot>=0&&slot<100&&slot%20===0?prizeKeys[slot/20]:null;
 }
 
-// All visuals stay on the preview host. The server's slot is authoritative.
-// Each bright index is exactly one of 100 stops. The larger photo is a label.
-export function wheelDeck(t,keys){
-  const prizes=[
-    ["Dummy 13 3.0",t("Red","Rojo","Vermelho"),"/assets/squad-red.jpg","#ff5264"],
-    ["Clone 8",t("Gray","Gris","Cinza"),"/assets/drop-photo-clone-gray.webp","#d3ebff"],
-    ["Filo Oscuro",t("Red / Black","Rojo / Negro","Vermelho / Preto"),"/assets/prod-real-filo-oscuro-hero.jpg","#ffb453"],
-    ["Aracno",t("Blue","Azul","Azul"),"/assets/arrival-aracno-blue.jpg","#52caff"],
-    ["Unidad 9",t("Purple","Morado","Roxo"),"/assets/prod-real-dummy9-hero.jpg","#cc8dff"]
-  ].map(([name,color,photo,hue],i)=>({name,color,photo,hue,key:keys[i],i}));
-  const winner=slot=>Number.isInteger(slot)&&slot>=0&&slot<100&&slot%20===0?prizes[slot/20]:null;
-  const frame=(p,large=false)=>'<img width="320" height="320" src="'+p.photo+'" alt="'+(large?p.name+" · "+p.color:"")+'" decoding="async">';
-  const turns=slot=>Number.isInteger(slot)?-3.6*slot:36;
-  const wide="translateY(0%) scale(.83)";
-  const normal="translateY(0%) scale(1)";
-  const indices=Array.from({length:100},(_,i)=>{
-    const p=winner(i);
-    return '<g transform="rotate('+i*3.6+' 200 200)"><path d="M194.55 16.1 Q200 15.9 205.45 16.1 L204.94 34 Q200 33.8 195.06 34Z" fill="'+
-       (p?p.hue:i%5?"#303743":"#505966")+'"/>'+
-       (p?'<path d="M195 38 L205 38 200 46Z" fill="'+p.hue+'"/>':i%5?"":'<path d="M200 37v6" stroke="#929aa8" stroke-width="1.3"/>')+'</g>';
-  }).join("");
-  function machine(slot){
-    const a=turns(slot);
-    return `<div class="sw-window" aria-hidden="true">
-      <div class="sw-camera" data-landed="${Number.isInteger(slot)}" style="transform:${Number.isInteger(slot)?wide:normal}"><div class="sw-track">
-        <div class="sw-dial" data-angle="${a}" style="transform:rotate(${a}deg)">
-         <svg class="sw-ring" viewBox="0 0 400 400" fill="none">
-           <circle cx="200" cy="200" r="190" stroke="#c8d3dd" stroke-opacity=".3" stroke-width="1.6"/>
-           <circle cx="200" cy="200" r="186" stroke="#05070c" stroke-width="2"/>
-           ${indices}
-           <circle cx="200" cy="200" r="153" stroke="#e2edff" stroke-opacity=".19" stroke-dasharray="2 5"/>
-           <circle cx="200" cy="200" r="86" stroke="#cad8ee" stroke-opacity=".12"/>
-           <circle cx="200" cy="200" r="79" stroke="#cad8ee" stroke-opacity=".16" stroke-dasharray="1 8"/>
-         </svg>
-         ${prizes.map((p,i)=>`<div class="sw-arm" data-hit="${i*20===slot}" style="transform:rotate(${i*72}deg);--tint:${p.hue}"><div class="sw-lens">
-           <span class="sw-portrait" style="transform:rotate(${-a-i*72}deg)">${frame(p)}</span>
-         </div></div>`).join("")}
-        </div>
-        <div class="sw-core"><img width="100" height="59" src="/assets/logo-13-white.png" alt=""/></div>
-        <div class="sw-glass"></div>
-        <svg class="sw-pointer" viewBox="0 0 68 78" fill="none" aria-hidden="true">
-          <path d="M5 14L14 3H54L63 14 53 35 34 75 15 35Z" fill="#050910" stroke="#090b11" stroke-width="4"/>
-          <path d="M7 14L16 4H52L61 14 51 34 34 70 17 34Z" fill="#ffa32a" stroke="#ffe4a1" stroke-width="2"/>
-          <path d="M7 14L16 4H52L61 14H34V70L17 34Z" fill="#ffdc76"/>
-          <path d="M16 14H52L34 50Z" fill="#2b1c10"/>
-          <path d="M23 18H45L34 39Z" fill="#fff4ba"/>
-          <path d="M19 8H49" stroke="#fff6d2" stroke-width="3" stroke-linecap="round"/>
-        </svg>
-      </div></div>
-    </div>`;
-  }
-  const odds=()=>prizes.map(p=>`<li style="--tint:${p.hue}"><i></i><b>${p.name}</b><span>${p.color}</span><strong>1%</strong></li>`).join("");
-  // All tracks use the same clock. The lens stays upright while the physical
-  // index ring turns. The camera moves in on the pointer, then pulls out.
-  async function play(root,slot){
-    const dial=root.querySelector(".sw-dial"),camera=root.querySelector(".sw-camera");
-    if(!dial||!camera||!root.isConnected)return;
-    const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-    const start=Number(dial.dataset.angle??36),end=start+6*360+((turns(slot)-start)%360+360)%360;
-    const portraits=[...root.querySelectorAll(".sw-portrait")];
-    const arms=[...root.querySelectorAll(".sw-arm")];
-    const from=camera.dataset.landed==="true"?wide:normal;
-    camera.dataset.landed="false";
-    arms.forEach(el=>el.dataset.hit="false");
-    const rotate=angle=>"rotate("+angle+"deg)";
-    const stop=()=>{
-      dial.style.transform=rotate(turns(slot));dial.dataset.angle=String(turns(slot));
-      camera.style.transform=wide;camera.dataset.landed="true";
-      arms.forEach((el,i)=>el.dataset.hit=String(i*20===slot));
-      portraits.forEach((node,i)=>node.style.transform=rotate(-turns(slot)-72*i));
-    };
-    if(reduced.matches||typeof dial.animate!=="function"){stop();return}
-    const duration=6800,active=[];
-    const animate=(el,frames,options={})=>{
-      const a=el.animate(frames,{duration,fill:"both",...options});
-      active.push(a);return a;
-    };
-    const frames=(scale,offset)=>[
-      {transform:rotate(start*scale+offset),offset:0,easing:"cubic-bezier(.42,0,.80,.30)"},
-      {transform:rotate((start+.12*(end-start))*scale+offset),offset:.12,easing:"cubic-bezier(.25,.58,.48,.95)"},
-      {transform:rotate((end-21.6)*scale+offset),offset:.69,easing:"cubic-bezier(.23,.63,.58,.79)"},
-      {transform:rotate((end-3.6)*scale+offset),offset:.826,easing:"cubic-bezier(.3,.57,.6,1)"},
-      {transform:rotate(end*scale+offset),offset:.93},
-      {transform:rotate(end*scale+offset),offset:1}];
-    let guard;
-    const finish=()=>active.forEach(a=>{try{a.finish()}catch{}});
-    root.classList.add("sw-moving");
-    try{
-      const main=animate(dial,frames(1,0));
-      portraits.forEach((el,i)=>animate(el,frames(-1,-i*72)));
-      animate(camera,[
-        {transform:from,offset:0,easing:"ease-in-out"},
-        {transform:"translateY(0%) scale(.96)",offset:.16,easing:"ease-in-out"},
-        {transform:"translateY(3%) scale(1.06)",offset:.48,easing:"ease-in-out"},
-        {transform:"translateY(33.6%) scale(1.64)",offset:.74,easing:"ease-out"},
-        {transform:"translateY(33.6%) scale(1.64)",offset:.81,easing:"cubic-bezier(.36,0,.22,1)"},
-        {transform:wide,offset:.975},
-        {transform:wide,offset:1}]);
-      animate(root.querySelector(".sw-pointer"),[
-        {transform:"rotate(0deg)"},{transform:"rotate(-6deg)"},{transform:"rotate(0deg)"}],
-        {duration:150,iterations:15,easing:"ease-in-out",fill:"none"});
-      const clock=main.startTime;
-      if(clock!=null)for(const a of active)a.startTime=clock;
-      reduced.addEventListener?.("change",finish);
-      await Promise.race([main.finished,new Promise(resolve=>{guard=setTimeout(resolve,duration+450)})]);
-    }catch{/* A missing animation surface never loses a saved result. */}
-    finally{
-      clearTimeout(guard);reduced.removeEventListener?.("change",finish);stop();
-      for(const a of active)a.cancel();
-      root.classList.remove("sw-moving");
-    }
-  }
-  return {machine,odds,play,winner,frame};
-}
-
 export const wheelStyle=`
 .page-free-figures .pages-lead{margin-bottom:16px}
 [data-free-gift]{width:100%;max-width:940px;min-width:0}
 [data-free-gift] button{cursor:pointer}
 [data-free-gift] button:disabled{cursor:wait}
 [data-free-gift] button:focus-visible,[data-free-gift] summary:focus-visible,[data-free-gift] input:focus-visible{outline:3px solid #f7bc49;outline-offset:3px}
-.sw-shell{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);align-items:center;isolation:isolate;position:relative;border-radius:24px;overflow:hidden;color:#f9faff;background:radial-gradient(ellipse at 18% 55%,#222d46 0%,transparent 56%),linear-gradient(145deg,#111522,#080a10 76%);border:1px solid #8595b033;box-shadow:0 14px 42px #02071719}
-.sw-window{position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;min-width:0;overflow:hidden;pointer-events:none;user-select:none;background:radial-gradient(circle,#111620 45%,#57698332 60%,transparent 69%)}
-.sw-window:before{content:"";position:absolute;inset:0;opacity:.3;background:repeating-conic-gradient(from 2deg,#90b6e033 0 .26deg,transparent .35deg 9deg);mask-image:radial-gradient(closest-side,#000,transparent 126%);-webkit-mask-image:radial-gradient(closest-side,#000,transparent 126%)}
-.sw-camera{width:85%;aspect-ratio:1;position:relative;transform-origin:center}
-.sw-camera[data-landed=true] .sw-arm[data-hit=true] .sw-lens{box-shadow:0 0 0 3px #fff2c0,0 0 0 6px var(--tint),0 0 32px 5px var(--tint)}
-.sw-track,.sw-dial,.sw-glass,.sw-arm,.sw-ring{position:absolute;inset:0;border-radius:50%;width:100%;height:100%}
-.sw-track{background:#04060c;box-shadow:0 0 0 1px #94a1b366,0 10px 18px #0009,0 0 0 6px #0d1019,0 0 0 7px #8999ad33}
-.sw-dial{background:radial-gradient(circle at center,#0d101a 16%,#121924 29%,#04070e 59%,#191f29 66%,#090c13 67%,#10151c 72%);box-shadow:inset 0 0 0 2px #9fabbd2b}
-.sw-dial:before{content:"";position:absolute;inset:13%;border-radius:50%;background:repeating-conic-gradient(from -36deg,transparent 0deg,#a5c1e90e 33deg,transparent 62deg,#0007 71.4deg,#a1b7cf2e 72deg)}
-.sw-lens{position:absolute;width:22%;left:39%;top:10.8%;aspect-ratio:1;border-radius:50%;background:#070812;overflow:hidden;box-shadow:0 0 0 2px #05070d,0 0 0 3px var(--tint),0 0 20px -6px var(--tint)}
-.sw-arm:before{content:"";position:absolute;top:9%;left:49.75%;width:.5%;height:8%;background:var(--tint);box-shadow:0 0 10px var(--tint)}
-.sw-portrait{position:absolute;inset:0}
-.sw-portrait img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 39%}
-.sw-core{position:absolute;inset:34%;display:grid;place-items:center;border-radius:50%;border:1px solid #9ba5b655;background:radial-gradient(circle at 42% 16%,#293341,#0a0e15 68%);box-shadow:0 0 0 4px #06070c,0 0 0 5px #596371,0 6px 18px #01040a}
-.sw-core img{display:block;width:70%;height:auto;filter:drop-shadow(0 3px 6px #01040d80)}
-.sw-glass{background:linear-gradient(145deg,#fbfdff14 6%,transparent 41%,#05081619 70%,#a1b5ce17);box-shadow:inset 0 2px 3px #ffffff6b,inset 0 -2px 3px #38557480}
-.sw-pointer{width:11%;position:absolute;top:-5.8%;left:44.5%;height:auto;transform-origin:50% 22%;filter:drop-shadow(0 3px 2px #010309) drop-shadow(0 0 9px #ffb2314d)}
-.sw-moving .sw-dial,.sw-moving .sw-camera,.sw-moving .sw-portrait{will-change:transform}
-.sw-copy{min-width:0;padding:30px clamp(18px,3vw,38px) 26px 10px}
-.sw-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:#ffda84;letter-spacing:.09em;font-weight:750;font-size:11px;text-transform:uppercase}
-.sw-top i{width:4px;height:4px;border-radius:50%;background:currentColor}
-.sw-copy .sg-won{margin:13px 0 8px;font-weight:790;letter-spacing:-.038em;font-size:clamp(25px,3.1vw,36px);color:white;line-height:1.08}
-.sw-message,.sw-odds{font-size:14px;line-height:1.42;color:#bec9db}
-.sw-message{margin:0;max-width:43ch}
-.sw-odds{margin:9px 0 0}
-.sw-odds summary{display:flex;align-items:center;justify-content:space-between;gap:9px;text-align:left;min-height:44px;cursor:pointer;border-block:1px solid #71809c45;color:#f0f3fa;font-size:13px;font-weight:650;list-style:none;padding:6px 2px}
-.sw-odds summary::-webkit-details-marker{display:none}
-.sw-odds summary:after{content:"+";font-size:20px;color:#ffda84}
-.sw-odds[open] summary:after{content:"−"}
-.sw-odds ul{list-style:none;margin:9px 0;padding:0}
-.sw-odds li{display:flex;gap:7px;align-items:center;min-height:28px;font-size:12px}
-.sw-odds i{width:7px;height:7px;flex:none;border-radius:50%;background:var(--tint)}
-.sw-odds strong{color:#fff;margin-left:auto;font-variant-numeric:tabular-nums}
+${dialStyle}
 .sw-shell .sg-controls .cta,.sg-popup .cta{background:linear-gradient(#ffce66,#ffb82d);color:#211400;box-shadow:0 3px 20px #e39c171f;font-weight:770;border-radius:13px;justify-content:center}
 .sw-shell .sg-controls .cta:hover,.sg-popup .cta:hover{background:#ffda87}
 .sw-shell .sg-later,.sw-shell small,.sw-shell .sg-note{color:#cfd8e9}
@@ -200,13 +56,7 @@ export const wheelStyle=`
 .sg-bonus{padding-top:17px;border-top:1px solid var(--line)}
 @media(max-width:720px){
  .page-free-figures .pages-lead{margin-bottom:11px}
- .sw-shell{grid-template-columns:minmax(0,1fr);border-radius:21px;background:radial-gradient(ellipse at 45% 24%,#222c43 0%,transparent 61%),#0b0e16}
- .sw-window{max-width:min(430px,45svh);justify-self:center}
- .sw-copy{width:100%;justify-self:center;max-width:485px;padding:0 clamp(14px,4vw,24px) 16px;box-sizing:border-box}
- .sw-top{justify-content:center;font-size:10px;gap:7px}
- .sw-top svg{width:16px;height:16px}
- .sw-copy .sg-won{justify-content:center;text-align:center;margin:7px 0;font-size:clamp(23px,6.3vw,31px)}
- .sw-message{margin-inline:auto;text-align:center;font-size:13px}
+${dialMobile}
  .sw-copy .sg-controls{gap:3px}
  .sw-shell .sg-kicker{padding-top:4px;font-size:16px}
  .sw-odds summary{font-size:12px}

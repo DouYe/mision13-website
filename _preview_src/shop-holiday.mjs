@@ -1,4 +1,4 @@
-// Preview-only artwork. All times belong to this presentation, never to a sale.
+// Storefront artwork. These dates control presentation only, never a sale.
 const SEASON = {
   zone:"America/Mexico_City",
   christmas:"2026-12-01",
@@ -528,12 +528,19 @@ html[data-holiday] body[data-page] :is(#grid,#shop-lead) :is(button,a,input):foc
 }`;
 }
 
-// This adapter only runs after rendering the canonical preview. Never include
+// The public Worker never receives an edition pin. Never include
 // route input, country codes or URLs in the HTML. The only pin values are
 // fixed constants, propagated solely through the existing internal link builder.
 export function holidayPreview(html,nonce,url,country,now=Date.now()){
   if(url.origin!=="https://preview.mision13.com")return html;
-  const pin=holidayOverride(url);
+  return decorate(html,nonce,country,now,holidayOverride(url));
+}
+
+export function holidayStore(html,nonce,country,now=Date.now()){
+  return decorate(html,nonce,country,now,"");
+}
+
+function decorate(html,nonce,country,now,pin){
   if(!pin&&(now<dates.christmas||now>=dates.end))return html;
   const mexico=country==="MX";
   const active=selectedHoliday(now,dates,mexico||

@@ -905,6 +905,7 @@ function orbitShop(req,url){
 async function publicShop(req,env,url){
   if(!debugOps)return new Response("Shop temporarily unavailable",{status:503});
   const shelves=shelfShop(req,url);
+  const gifts=shelves&&req.headers.get("X-M13-Gifts")==="collection-v1";
   if(shelves&&url.pathname==="/api/selected-bag"){
     const origin=req.headers.get("Origin");
     if(!["https://mision13.com","https://www.mision13.com"].includes(origin))return denyReview();
@@ -955,9 +956,10 @@ async function publicShop(req,env,url){
   const geo=req.headers.get("X-M13-Country")||"XX";
   url.searchParams.delete("version");
   const overlay={setup,client:canonicalUI,styles:sampleStyles};
-  const pages=orbitShop(req,url)?withShopPages(overlay,{},true,null,shelves):withShopHelp(overlay);
+  const pages=orbitShop(req,url)?withShopPages(overlay,{},true,null,shelves,gifts):withShopHelp(overlay);
   let html=req.method==="HEAD"?null:renderFirstDrop(nonce,url,geo,req.headers.get("Accept-Language"),false,null,orbitShop(req,url)?openingPage(pages,req,env):pages);
   if(html&&pages.finishLegends)html=pages.finishLegends(html,nonce);
+  if(html&&gifts)html=pages.decorateStore(html,nonce,geo);
   return new Response(html,{headers:{
     "Cache-Control":"no-store","Content-Type":"text/html; charset=utf-8","Referrer-Policy":"strict-origin","X-Content-Type-Options":"nosniff",
     "X-Frame-Options":"DENY","Cross-Origin-Opener-Policy":"same-origin-allow-popups","Permissions-Policy":"geolocation=(), camera=(), microphone=()",
@@ -2174,9 +2176,11 @@ export default {
     // The public shop forwards /shop-assets/ to this Worker's asset binding.
     if(url.pathname===heroFilm&&(url.origin!==reviewHost||!["GET","HEAD"].includes(req.method)))return denyReview();
     // Preview game screens and collectible fronts stay off the public proxy.
-    // Only allow the nine animation assets in the published edition.
+    // Keep game art private. Only the released shop can request the six printed fronts.
     if(url.origin!==reviewHost){
-      if(/^\/assets\/(?:game-(?:action|figure|upgrades)\.png|collection-0[1-6]\.webp)$/i.test(url.pathname))return denyReview();
+      if(/^\/assets\/game-(?:action|figure|upgrades)\.png$/i.test(url.pathname))return denyReview();
+      if(/^\/assets\/collection-0[1-6]\.webp$/i.test(url.pathname)&&
+         !(shelfShop(req,url)&&req.headers.get("X-M13-Gifts")==="collection-v1"))return denyReview();
       if(orbitShop(req,url)&&/^\/assets\/(?:card-game|game-mystery-box)\.jpg$/i.test(url.pathname))return denyReview();
       if(/^\/assets\/(?:hero-assembly(?:-start)?|gray-assembly|assembly-(?:(?:red|gray)-final|(?:phone|wide)(?:-start)?))\.webp$/i.test(url.pathname)&&!orbitShop(req,url))return denyReview();
     }

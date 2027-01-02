@@ -1857,6 +1857,47 @@ test("Public storefront service renders clean catalog, denies Debug and rejects 
 });
 
 const published="https://m13-storefront.internal";
+
+test("The public gift tab is isolated from real rewards, account prompts and the private preview",async()=>{
+  const released={"X-M13-Shop-Edition":"shelves-2"},enabled={...released,"X-M13-Gifts":"collection-v1"};
+  for(const market of ["lang=en&currency=USD","lang=es&currency=MXN","lang=pt&currency=USD"]){
+    const q="/?page=free-figures&"+market+"&holiday=reyes&qa=1";
+    const old=await (await storefront(q,released)).text();
+    const now=await (await storefront(q,enabled)).text();
+    assert.ok(!old.includes("function publicCollection("));
+    assert.ok(now.includes("function publicCollection(")&&now.includes("function wheelDeck("));
+    assert.ok(now.includes("Practice spins don’t award prizes.")&&now.includes("Giros de treino não dão prêmios."));
+    assert.ok(!/M13_GIFT|debug-spin|debug-win|!single-gift|sg-card-code|sg-prize-modal|data-free-gift|preview_wheel|previewFixedSlot|singleGiftPanel|Guaranteed win|Premio seguro|Prêmio garantido|holiday=reyes|game-action\.png/.test(now));
+    assert.deepEqual(unpack(now).setup,unpack(old).setup);
+    assert.ok(!unpack(now).setup.services);
+    assert.equal(new Set([...now.matchAll(/\/assets\/collection-0[1-6]\.webp/g)].map(m=>m[0])).size,6);
+    for(const script of now.matchAll(/<script nonce="[^"]+">([^]*?)<\/script>/g))new Function(script[1]);
+  }
+  const address="/api/preview-member/shop/single-gift/";
+  for(const action of ["status","spin","hold","card","review"]){
+    const blocked=await storefront(address+action,enabled,{method:"POST"});
+    assert.ok([403,404,405].includes(blocked.status));
+  }
+  for(const item of ["new-squad-base~red:1","new-ref-03:1","new-bogus~red:1"]){
+    const url="/try/shopify?lang=es&currency=MXN&items="+item;
+    const prev=await storefront(url,released),next=await storefront(url,enabled);
+    assert.equal(prev.status,next.status);
+    assert.equal(prev.headers.get("location"),next.headers.get("location"));
+  }
+});
+
+test("Only the six front images join released assets, and game routes stay private",async()=>{
+  const enabled={"X-M13-Shop-Edition":"shelves-2","X-M13-Gifts":"collection-v1"};
+  const env={ASSETS:{fetch(req){return new Response(new URL(req.url).pathname)}}};
+  for(let n=1;n<=6;n++){
+    const path="/assets/collection-0"+n+".webp";
+    assert.equal(await (await storefront(path,enabled,{},env)).text(),path);
+    assert.equal((await storefront(path,edition,{},env)).status,404);
+  }
+  for (const path of ["/assets/game-action.png","/assets/game-upgrades.png","/assets/game-mystery-box.jpg","/assets/card-game.jpg"]){
+    assert.equal((await storefront(path,enabled,{},env)).status,404);
+  }
+});
 const edition={"X-M13-Shop-Edition":"orbit-1"};
 const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
   new Request(published+path,{headers,...options}),env,{});

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import {calendar,holidayOverride,holidayPreview,selectedHoliday} from "../../_preview_src/shop-holiday.mjs";
+import {calendar,holidayOverride,holidayPreview,holidayStore,selectedHoliday} from "../../_preview_src/shop-holiday.mjs";
 
 const dates=calendar();
 const address=(q="")=>new URL("https://preview.mision13.com/?lang=es&"+q);
@@ -118,4 +118,16 @@ test("Fixed scenery persists through the shelves and clears the animated product
   assert.match(page,/#shelf-anime>article[^{]*\{[^}]*background:var\(--fest-card\)/);
   assert.match(page,/#shelf-anime \.tile button\.cta:not\(:disabled\):not\(\[aria-disabled=true\]\)\{[^}]*background:var\(--fest-action\)/);
   assert.doesNotMatch(page,/background-attachment:fixed|animation:[^}]*infinite|addEventListener\("(?:touch|scroll|pointer)/);
+});
+
+test("The public theme follows the calendar, with no review overrides in public navigation",()=>{
+  for(const [country,currency,first,second] of [["US","USD","christmas",""],["MX","USD","christmas","reyes"],["US","MXN","christmas","reyes"]]){
+    for(const [at,desired] of [[dates.christmas-1,""],[dates.reyes-1,first],[dates.reyes,second],[dates.end-1,second],[dates.end,""]]){
+      const html=holidayStore(base(currency),"abc",country,at);
+      assert.equal(html.match(/<html data-holiday="(\w+)"/)?.[1]||"",desired);
+      if(at<dates.christmas||at>=dates.end)assert.equal(html,base(currency));
+      else assert.ok(html.includes("holidayClock"));
+      assert.ok(!html.includes('q.set("holiday"')&&!html.includes("holiday="+"reyes"));
+    }
+  }
 });
