@@ -2066,6 +2066,106 @@ for(const scenario of ["binding","scope","limits","review","lifecycle","colors",
   });
 }
 
+for(const scenario of ["sign-in","independent","limits","signed-out","settled"]){
+  test("Separate preview sign-in and code gifts • "+scenario,async()=>{
+    const {giftHarness}=await import("./gift-fixture.mjs");
+    const h=giftHarness(canonicalWorker,root),a=h.client(),b=h.client();
+    try{
+      const welcome=(data={},status=200)=>a.read("welcome",data,status);
+      const update=(revision,color="red",enabled=true,status=200)=>a.read("welcome-change",{revision,color,enabled},status);
+      const review=(revision,welcomeRevision,status=200,paid=null)=>a.read("review",{revision,welcomeRevision,paid},status);
+      if(scenario==="signed-out"){
+        await welcome({},401);await update(1,"red",true,401);
+        assert.equal((await a.post("welcome",{},{Origin:"https://mision13.com"})).status,403);
+        assert.equal((await a.post("welcome",{}, {},{DB:h.db})).status,404);
+        await a.account("register");
+        await welcome({code:h.code},400);await welcome({enabled:true},400);await welcome({owner:"someone"},400);
+        await update(1,"red",true,409);
+        assert.equal((await a.read()).welcome,null);return;
+      }
+      await a.account("register");
+      const before=await a.read();
+      assert.equal(before.welcome,null);assert.equal(before.gift,null);
+      if(scenario==="sign-in"){
+        const tries=await Promise.all(Array.from({length:5},()=>welcome()));
+        assert.equal(tries.filter(r=>r.welcomeNew).length,1);
+        for(const r of tries){
+          assert.deepEqual(r.welcome,{color:"red",enabled:false,revision:1,available:true});
+          assert.equal(r.gift,null);
+        }
+        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_single_gifts").first().n,1);
+        await review(null,1,409);
+        const edits=await Promise.all(["red","blue"].map(color=>a.post("welcome-change",{enabled:true,color,revision:1})));
+        assert.deepEqual(edits.map(r=>r.status).sort(),[200,409]);
+        const chosen=(await a.read()).welcome;
+        assert.equal(chosen.enabled,true);assert.equal(chosen.revision,2);
+        assert.equal((await review(null,2)).total,650);
+        await a.account("logout");await welcome({},401);await a.account("login");
+        const restored=await welcome();
+        assert.deepEqual(restored.welcome,chosen);assert.equal(restored.welcomeNew,false);
+        await b.account("register");
+        assert.equal((await b.read()).welcome,null);
+        const other=await b.read("welcome");assert.equal(other.welcomeNew,true);assert.equal(other.welcome.enabled,false);
+        assert.equal((await a.read()).welcome.enabled,true);
+        return;
+      }
+      if(scenario==="independent"){
+        await welcome();await update(1,"blue");
+        const pair=await a.read("hold",{code:h.code,color:"red"});
+        assert.equal(pair.welcome.color,"blue");assert.equal(pair.gift.color,"red");
+        assert.ok(pair.gift.enabled&&pair.welcome.enabled);
+        await b.account("register");await b.read("welcome");
+        await b.read("hold",{code:h.code,color:"red"},422);
+        await a.read("review",{revision:1,paid:null},409);
+        await review(null,2,409);
+        const plan=await review(1,2);
+        assert.deepEqual(plan.items.map(i=>[i.id,i.quantity,i.amount]),[["new-squad-base~blue",1,0],["new-squad-base~red",1,0]]);
+        assert.equal(plan.shipping,null);assert.equal(plan.total,null);assert.equal(plan.checkout,false);
+        const changed=await update(2,"red");
+        assert.deepEqual(changed.gift,pair.gift);
+        const {setup}=unpack(await h.html());
+        const gross=2649,now=Date.now(),basis=gross-setup.promoEvents.filter(e=>Date.parse(e.startUtc)<=now&&now<Date.parse(e.endUtc))
+          .reduce((sum,e)=>sum+Math.floor(gross*e.pct/100),0);
+        const paid={currency:"USD",lang:"en",lines:[["new-squad-base~red",1]],selected:[],gross,basis};
+        const mixed=await review(1,3,200,paid);
+        assert.equal(mixed.items.length,2);
+        assert.equal(mixed.subtotal,basis-Math.floor(gross*5/100));assert.equal(mixed.shipping,599);
+        assert.equal(mixed.total,mixed.subtotal+599);
+        const saved=await update(3,"red",false);
+        assert.equal(saved.welcome.enabled,false);assert.ok(saved.gift.enabled);
+        assert.equal((await review(1,null)).total,650);
+        await update(4,"yellow");
+        const codeOff=await a.read("change",{revision:1,color:"red",enabled:false});
+        assert.equal(codeOff.welcome.color,"yellow");assert.equal(codeOff.welcome.enabled,true);
+        assert.equal((await review(null,5)).item.id,"new-squad-base~yellow");
+        assert.equal(h.db.prepare("SELECT count(*) n FROM preview_single_gifts WHERE paid_at IS NOT NULL").first().n,0);
+        return;
+      }
+      if(scenario==="limits"){
+        await a.read("hold",{code:h.code,color:"white"});
+        const c=await welcome();
+        assert.equal(c.gift.color,"white");assert.equal(c.welcome.enabled,false);
+        assert.ok(!c.welcomeColors.includes("white")&&c.available.includes("white"));
+        await update(1,"white",true,409);
+        await update(1,"green",true,409);
+        assert.equal((await a.read()).welcome.enabled,false);
+        await a.read("change",{revision:1,color:"white",enabled:false});
+        const limited=await update(1,"white");
+        assert.ok(limited.welcomeColors.includes("white")&&!limited.available.includes("white"));
+        await a.read("change",{revision:2,color:"white",enabled:true},409);
+        assert.equal((await review(null,2)).total,650);return;
+      }
+      await welcome();await update(1);
+      h.db.prepare("UPDATE preview_single_gifts SET paid_receipt='fixture',paid_at=created,enabled=0").run();
+      const after=await welcome();assert.equal(after.welcome,null);assert.equal(after.welcomeNew,false);assert.ok(after.welcomeClosed);
+      await update(2,"blue",true,409);
+      const only=await a.read("hold",{code:h.code,color:"red"});
+      assert.equal(only.gift.enabled,true);assert.equal(only.welcome,null);
+      assert.equal((await review(1,null)).total,650);
+    }finally{h.close()}
+  });
+}
+
 test("The gift interface is server gated, separate from the printed album, hidden from main, available in owner rehearsal and contains no secrets",async()=>{
   const {giftHarness}=await import("./gift-fixture.mjs");
   const h=giftHarness(canonicalWorker,root);
