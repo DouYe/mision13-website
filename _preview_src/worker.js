@@ -133,8 +133,20 @@ const reviewFigures=[
     slug:"skyline-sentinel",legendEdition:true,notice:true,
     title:["Skyline Sentinel","Skyline Sentinel","Skyline Sentinel"],
     edition:["Two sizes","Dos tamaños","Dois tamanhos"],
-    aliases:"spiderman|spidey|peterparker|hombrearana|elhombrearana|homemaranha|ohomemaranha|spidermanbrandnewday|brandnewday|spidermant13|tomholland|spidermanpeterparker",
-    related:"milesmorales|spiderverse|spidergwen|spidermiles|ironspider|spiderman2099|spidermannowayhome|spidermanmilesmorales|universoaranha",
+    // Search-only spellings. The card, variant names and checkout stay branded.
+    aliases:[
+      "spider|spiderman|spiderm|spiderma|spidey|spidy|spideyman|spidermann|espiderman|spaiderman|spidermanbrandnewday|brandnewday|spidermant13",
+      "peter|parker|peterparker|peterbparker|peterbenjaminparker|piterparker|peterparkerspiderman|spidermanpeterparker|spiderpeterparker",
+      "amazingspiderman|theamazingspiderman|marvelspiderman|marvelsspiderman|spidermanmarvel|friendlyneighborhoodspiderman|webslinger|wallcrawler",
+      "arana|hombrearana|elhombrearana|hombrearanapeterparker|aranha|homemaranha|ohomemaranha|homemaranhapeterparker|miranha|teioso",
+      "tomholland|spidermantomholland|tomhollandspiderman|tobeymaguire|tobymaguire|andrewgarfield",
+      "skyline|sentinel|skylinesentinal|skylinesentinelshadow|skynet|skynetsentinel|skynetsentinelshadow"
+    ].join("|"),
+    related:[
+      "miles|morales|milesmorales|spidermiles|spidermanmilesmorales|milesmoralesspiderman|spidermanmiles|milesspiderman",
+      "spiderverse|spidermanintothespiderverse|spidermanacrossthespiderverse|spiderverso|universoaranha|aranhaverso",
+      "spidergwen|gwenstacy|ghostspider|ironspider|spiderman2099|miguelohara|spidermannowayhome|spiderman2|spiderman3"
+    ].join("|"),
     editions:[
       {
         code:"four",compact:true,product:"16464052650150",variant:"60016198811814",image:"Scbd7678b5ced4f52b2dbe0b2a18f7228s.webp",
