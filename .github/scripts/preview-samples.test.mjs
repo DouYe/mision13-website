@@ -1989,7 +1989,9 @@ test("The review homepage includes all live photo characters, horizontal browsin
   const live=await (await storefront("/?lang=en&currency=USD",{"X-M13-Shop-Edition":"shelves-2"})).text();
   const roster=doc=>[...doc.matchAll(/^\{"key":"([\w-]+)","group":/gm)].map(m=>m[1]);
   assert.equal(roster(live).length,83);
-  assert.doesNotMatch(live,/new-skyline-sentinel|new-backstage-bunny|new-ring-rush|new-frostback|\/try\/legend-bag/);
+  assert.doesNotMatch(live,/\/try\/legend-bag|free-figures/);
+  assert.equal(unpack(live).setup.catalog.filter(p=>p.legendEdition&&p.type==="anime").length,4);
+  assert.ok(live.includes("if(!query.trim()&&!family)filtered.push(...other);"));
   for(const [lang,currency] of [["en","USD"],["es","MXN"],["pt","EUR"]]){
     const res=await get(canonicalWorker,root+"?lang="+lang+"&currency="+currency);
     const html=await res.text();
@@ -2003,16 +2005,19 @@ test("The review homepage includes all live photo characters, horizontal browsin
   }
 });
 
-test("Only the review host resolves these five DSers variants, alone and in a mixed checkout",async()=>{
+test("The release and preview resolve the same five DSers variants, alone and in a mixed checkout",async()=>{
   const opts={"X-M13-Shop-Edition":"shelves-2","X-M13-Country":"US"};
   const live=await (await storefront("/?lang=en&currency=USD",opts)).text();
   assert.ok(unpack(live).setup.catalog.some(p=>p.id==="new-prototype-1006"));
   for(const [id,variant] of reviewItems){
-    assert.ok(!live.includes(id)&&!live.includes(variant));
+    assert.ok(live.includes(id.split("~")[0])&&!live.includes(variant));
     const res=await get(canonicalWorker,nativeUrl(id+":1"));
     assert.equal(res.status,303);
     assert.equal(new URL(res.headers.get("Location")).pathname,"/buy/"+variant+":1");
-    assertCartConflict(await storefront("/try/shopify?lang=en&currency=USD&items="+id+":1",opts));
+    const published=await storefront("/try/shopify?lang=en&currency=USD&items="+id+":1",opts);
+    assert.equal(published.status,303);
+    assert.equal(published.headers.get("Location"),res.headers.get("Location"));
+    assertCartConflict(await storefront("/try/shopify?lang=en&currency=USD&items="+id+"~red:1",opts));
     assertCartConflict(await get(canonicalWorker,nativeUrl(id+"~red:1")));
   }
   for(const stale of ["new-spartan-117","new-blue-dash","new-web-runner","new-skyline-sentinel","new-skyline-sentinel~18in","new-skyline-sentinel~red"]){
@@ -2026,7 +2031,9 @@ test("Only the review host resolves these five DSers variants, alone and in a mi
   assert.equal(dest.searchParams.get("context/address_country"),"MX");
   assert.equal(dest.searchParams.get("context/language"),"es");
   assertCartConflict(await get(canonicalWorker,nativeUrl(lines+",new-not-a-product:1")));
-  assertCartConflict(await storefront("/try/shopify?lang=en&currency=USD&items="+encodeURIComponent(lines),opts));
+  const result=await storefront("/try/shopify?lang=en&currency=USD&items="+encodeURIComponent(lines),opts);
+  assert.equal(result.status,303);
+  assert.equal(new URL(result.headers.get("Location")).pathname,dest.pathname);
 });
 
 test("Shopify language follows an explicit choice for orders, policies, the cart and an unavailable item",async()=>{
@@ -2154,7 +2161,7 @@ test("Released shelves include the complete customer catalog without private pag
     const doc=await r.text(),d=unpack(doc);
     assert.ok(d.setup.publicStore&&!d.setup.debugAvailable&&!d.setup.owner&&!d.setup.services);
     const manual=p=>/^new-ref-0[1-5]$/.test(p.id);
-    assert.deepEqual(d.setup.catalog.filter(p=>!manual(p)&&(p.limit>0||p.id===d.setup.baseId))
+    assert.deepEqual(d.setup.catalog.filter(p=>!p.legendEdition&&!manual(p)&&(p.limit>0||p.id===d.setup.baseId))
       .map(p=>({...p,choices:p.choices.filter(c=>c.limit>0)})),previous.setup.catalog.filter(p=>!manual(p)));
     assert.equal(d.setup.catalog.filter(manual).length,5);
     for(const p of d.setup.catalog.filter(manual))assert.ok(p.limit===9&&p.choices.every(x=>x.limit===9));
