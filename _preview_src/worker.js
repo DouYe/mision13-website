@@ -899,7 +899,7 @@ async function publicShop(req,env,url){
     const release=req.headers.get("X-M13-Component-Guard")==="v1";
     return configuredCheckout(req,{host:origin,serviceOrigin:publicShopOrigin,photoOrder:true,markets:MARKETS,
       ...(release?{stockCaps:env.M13_MANUAL_CAPS}:{previousProxy:true}),bom:key=>debugOps.variants?.[key]?.bom,
-      setup:marketReview(false),resolve:resolveCanonicalBag});
+      setup:marketReview(false,reviewOps),resolve:reviewBag});
   }
   if(orbitShop(req,url)&&["/api/opening-counts","/api/opening-counts-qa"].includes(url.pathname))
     return receiveOpening(req,env,url.pathname.endsWith("-qa")?"qa":"shop");
@@ -922,7 +922,7 @@ async function publicShop(req,env,url){
     if(req.method!=="GET"||qs.size!==3||!["es","en","pt"].includes(locale)||!cc||!items||items.length>6000||
        !/^new-[a-z0-9.~-]+:[1-9](?:,new-[a-z0-9.~-]+:[1-9])*$/.test(items))return denyReview();
     const lines=items.split(",").map(entry=>{const [key,n]=entry.split(":");return [key,Number(n)]});
-    const bill=resolveCanonicalBag(lines,currency,debugOps);
+    const bill=resolveCanonicalBag(lines,currency,shelves?reviewOps:debugOps);
     if(!bill?.[pairKey]||bill.blocked.length||bill.lines.length!==lines.length)
       return unavailableSelection(locale);
     return redirectReview(shopBase+"/buy/"+bill[pairKey]+"?ucp/version=2026-08-25&context/address_country="+cc+"&context/language="+(locale==="pt"?"pt-BR":locale));
@@ -932,7 +932,7 @@ async function publicShop(req,env,url){
   }
   if(!["/","/index.html"].includes(url.pathname))return denyReview();
   const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-  const setup={...marketReview(false),publicStore:true,previewMember:true,debugAvailable:false,owner:false};
+  const setup={...marketReview(false,shelves?reviewOps:debugOps),publicStore:true,previewMember:true,debugAvailable:false,owner:false};
   // Manual kits use the same market quotes as the matching family. Keep
   // these choices available for pricing without granting native stock.
   const kits=new Set(shelves?["new-squad-base","new-clone-8","new-filo-oscuro","new-spider-mech","new-dummy-9","new-action-stand-13"]:[]);

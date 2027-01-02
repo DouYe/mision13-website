@@ -927,7 +927,7 @@ function candidate(r){
  chips.setAttribute('role','group');
  chips.setAttribute('aria-label',t('Filter by series','Filtrar por serie','Filtrar por série'));
  const groups=Array.from(new Set(readyRows.map(x=>x.group)));
- chips.innerHTML=button('',t('All','Todas','Todas'),readyRows.length)+groups.map(g=>{
+ chips.innerHTML=button('',t('All','Todas','Todas'),readyRows.length+other.length)+groups.map(g=>{
    const items=readyRows.filter(x=>x.group===g);return button(g,items[0].series[locale()],items.length);
  }).join('');
  row.before(chips);
@@ -952,7 +952,7 @@ function candidate(r){
       cancel.hidden=!query;
       heading.classList.toggle("ls-has-query",!!query);
       empty.hidden=filtered.length>0;
-      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length+Number(!!kit)):"";
+      summary.textContent=query.trim()?filtered.length+" / "+(all.length+other.length+Number(!!kit&&!kit.hasAttribute("data-preview-legend"))):"";
       row.hidden=!empty.hidden;
       if(first)cards.splice(0,cards.length,...filtered);
       else{row.replaceChildren(...filtered);row.scrollLeft=0;measure()}
@@ -1232,7 +1232,7 @@ function candidate(r){
 }),(function legendRoster(){return [
 {"key":"infinity","group":"veil","concept":false,"number":1,"names":["Infinity Sorcerer","Hechicero Infinito","Feiticeiro Infinito"],"story":[],"series":["Veil Breakers","Ruptura del velo","Ruptura do Véu"],"phrases":["gojo sensei","gojo saturo","gojo saturo black","gojo ojos vendados"],"aliases":"satoru gojo infinite honored blindfold vendas gafas oculos gray grey black espiral red jjk jujutsu kaisen"},
 {"key":"solar","group":"sun","concept":false,"number":2,"names":["Solar Striker","Guerrero Solar","Guerreiro Solar"],"story":[],"series":["Solar Strikers","Guerreros solares","Guerreiros solares"],"phrases":["goku super sayayin","goku super saiyajin","goku ssj1","kakaroto"],"aliases":"goku son kakarot ssj super saiyan golden fighter martial dragon ball dbz super"},
-{"key":"captain","group":"tide","concept":true,"number":3,"names":["Straw Captain","Capitán de Paja","Capitão de Palha"],"story":["One foot on the rail, eyes on the next island.","Un pie en la borda y la vista en la siguiente isla.","Um pé na amurada e os olhos na próxima ilha."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":["luffy sombero de paja","luffy sombrero de paja","luffy chapeu de palha"],"aliases":"monkey d luffy straw hat pirata pirate one piece"},
+{"key":"captain","group":"tide","concept":true,"number":3,"names":["Straw Captain","Capitán de Paja","Capitão de Palha"],"story":["One foot on the rail, eyes on the next island.","Un pie en la borda y la vista en la siguiente isla.","Um pé na amurada e os olhos na próxima ilha."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":["luffy sombero de paja","luffy sombrero de paja","luffy chapeu de palha"],"aliases":"monkey d luffy straw hat pirata pirate one piece strawberry captain"},
 {"key":"spiral","group":"storm","concept":true,"number":4,"names":["Spiral Runner","Corredor Espiral","Corredor Espiral"],"story":["A sprint across the rooftops ends in a spiral of wind.","Una carrera por los tejados termina en un remolino de viento.","Uma corrida pelos telhados termina num redemoinho de vento."],"series":["Spiral Force","Fuerza espiral","Força espiral"],"phrases":[],"aliases":"naruto uzumaki rasengan ninja naruto shippuden"},
 {"key":"apex","group":"sky","concept":false,"number":5,"names":["Apex Vanguard","Vanguardia Apex","Vanguarda Apex"],"story":[],"series":["Skybound","Alto vuelo","Nas alturas"],"phrases":["invincible series"],"aliases":"mark grayson indestructible caped hero capa invincible invencible invencivel"},
 {"key":"three-blades","group":"tide","concept":true,"number":6,"names":["Three Blades","Tres Espadas","Três Espadas"],"story":["Three blades, one clean arc above the deck.","Tres espadas dibujan un solo arco sobre la cubierta.","Três espadas traçam um único arco sobre o convés."],"series":["Grand Tide","Gran Marea","Grande Maré"],"phrases":[],"aliases":"roronoa zoro zorro swordsman espadachin espadachim one piece"},
@@ -1994,13 +1994,6 @@ export function finishLegends(html,nonce,review=false){
     const edits=[
       ['const photoURL="/api/selected-bag"', 'const photoURL=location.pathname.replace(/[/]$/,"")+"/try/legend-bag"'],
       ["after:(raw,results)=>labApi.searchDemand?.(raw,results)", "after:null"],
-      ['"aliases":"monkey d luffy straw hat pirata pirate one piece"', '"aliases":"monkey d luffy straw hat pirata pirate one piece strawberry captain"'],
-      ["if(!query.trim()&&!family)filtered.push(...other);",`if(!query.trim()&&!family){
-        filtered.unshift(...other.filter(el=>el.hasAttribute("data-preview-legend")));
-        filtered.push(...other.filter(el=>!el.hasAttribute("data-preview-legend")));
-      }`],
-      ["all.length+other.length+Number(!!kit)","all.length+other.length+Number(!!kit&&!kit.hasAttribute('data-preview-legend'))"],
-      ["readyRows.length)+groups.map", "readyRows.length+other.length)+groups.map"]
     ];
     for(const [a,b] of edits){
       if(page.split(a).length!==2)throw Error("Preview shelf integration: "+a.slice(0,40));
