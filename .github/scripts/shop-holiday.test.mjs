@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {calendar,holidayOverride,holidayPreview,selectedHoliday} from "../../_preview_src/shop-holiday.mjs";
 
@@ -80,8 +81,41 @@ test("Decorations retain the three shop locales, motion fade, system contrast an
   assert.match(page,/@media\(forced-colors:active\)/);
   assert.match(page,/<svg class="fest-scene" aria-hidden="true" focusable="false"/);
   assert.match(page,/href="\/assets\/logo-13-white.png"/);
-  assert.doesNotMatch(page,/https?:\/\/(?!www\.w3\.org)|addEventListener\("click"|<button|<a |discount|checkout|member|localStorage/);
+  assert.doesNotMatch(page,/https?:\/\/(?!www\.w3\.org)|addEventListener\("click"|<button|<a |localStorage|sendBeacon|fetch\(/);
+  // Styles can target the existing member/checkout controls, but the
+  // holiday adapter may never add shopping copy or change their behavior.
+  assert.doesNotMatch(page.replace(/<style id="fest-styles">[^]*?<\/style>/,""),/discount|checkout|member/);
   const ids=[...page.matchAll(/\bid="(fest-[\w-]+)"/g)].map(m=>m[1]);
   assert.equal(new Set(ids).size,ids.length);
   for(const [,id] of page.matchAll(/href="#(fest-[\w-]+)"/g))assert.ok(ids.includes(id),id);
+});
+
+test("A pinned review references three optimized same-site canvases, one per viewport",()=>{
+  for(const key of ["christmas","reyes"]){
+    const page=decorate("holiday="+key);
+    const assets=[...page.matchAll(/--fest-art:url\("([^"]+)"\)/g)].map(m=>m[1]);
+    assert.deepEqual(assets,["tall","square","wide"].map(shape=>`/assets/fest-${key}-${shape}.webp`));
+    assert.match(page,/@media\(min-aspect-ratio:3\/4\)\{html\[data-holiday="\w+"\]\{--fest-art:url\("[^"]+-square\.webp/);
+    assert.match(page,/@media\(min-aspect-ratio:4\/3\)\{html\[data-holiday="\w+"\]\{--fest-art:url\("[^"]+-wide\.webp/);
+    for(const src of assets){
+      const file=readFileSync(new URL("../../_preview_src"+src,import.meta.url));
+      assert.equal(file.toString("ascii",0,4),"RIFF");
+      assert.equal(file.toString("ascii",8,12),"WEBP");
+      assert.equal(file.readUInt32LE(4)+8,file.length);
+      assert.ok(file.length<240*1024,src+" exceeds the scene budget");
+    }
+    assert.ok(!page.includes(key==="christmas"?"fest-reyes-":"fest-christmas-"));
+  }
+});
+
+test("Fixed scenery persists through the shelves and clears the animated product handoff",()=>{
+  const page=decorate("");
+  assert.match(page,/html\[data-holiday\] body\[data-page\]::before\{[^}]*pointer-events:none[^}]*position:fixed[^}]*var\(--fest-art\)/);
+  assert.match(page,/#opening-stage::before\{[^}]*opacity:var\(--skip,1\)[^}]*pointer-events:none[^}]*mix-blend-mode:lighten[^}]*var\(--fest-art\)/);
+  assert.match(page,/@supports not \(mix-blend-mode:lighten\)/);
+  assert.match(page,/@media\(prefers-reduced-motion:no-preference\)\{\s*html\[data-holiday\] #opening-stage::after\{[^}]*animation:fest-drift 4\.8s ease-out both/);
+  assert.match(page,/@media\(forced-colors:active\)\{[^}]*#opening-stage::before[^}]*display:none/);
+  assert.match(page,/#shelf-anime>article[^{]*\{[^}]*background:var\(--fest-card\)/);
+  assert.match(page,/#shelf-anime \.tile button\.cta:not\(:disabled\):not\(\[aria-disabled=true\]\)\{[^}]*background:var\(--fest-action\)/);
+  assert.doesNotMatch(page,/background-attachment:fixed|animation:[^}]*infinite|addEventListener\("(?:touch|scroll|pointer)/);
 });

@@ -199,30 +199,133 @@ function panel(pin) {
   </svg></div>`;
 }
 
+// A backdrop is loaded once for the current viewport, then shared by the
+// introduction and the shop. The three compositions keep the landscape out
+// of the red assembly's central path in portrait, tablet and landscape.
+const scenes={
+  christmas:["/assets/fest-christmas-tall.webp","/assets/fest-christmas-square.webp","/assets/fest-christmas-wide.webp"],
+  reyes:["/assets/fest-reyes-tall.webp","/assets/fest-reyes-square.webp","/assets/fest-reyes-wide.webp"]
+};
+
+const motif=(width,height,art)=>`url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${art}</svg>`
+)}")`;
+
+const ice=motif(36,36,`<g stroke="#defffc" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+ ${[0,60,120,180,240,300].map(a=>`<path transform="rotate(${a} 18 18)" d="M18 18V2M13 6l5 5 5-5M12 15l6-3 6 3"/>`).join("")}
+ </g><circle cx="18" cy="18" r="3" fill="#ffda7c"/>`);
+const crown=motif(36,36,`<path d="M2 10l9 6L18 5l7 11 9-6-4 16H6Z" fill="#ffc15a" stroke="#fff1a8" stroke-width="1.5"/>
+ <path d="m6 14 5 2 3 9H9ZM18 6v19h5l2-9ZM32 14l-5 11h2Z" fill="#d88521"/>
+ <path d="m18 12 4 6-4 5-4-5Z" fill="#c01769" stroke="#fff5bc"/>
+ <path d="M7 30h22M2 9h.1M18 4h.1M34 9h.1" fill="none" stroke="#ffe28a" stroke-linecap="round" stroke-width="3.5"/>`);
+const candy=`repeating-linear-gradient(128deg,#fcf5cf 0 6px,#d91938 6px 15px,#fff6d9 15px 18px,#147257 18px 24px)`;
+const filigree=motif(72,8,`<rect width="72" height="8" fill="#482370"/><path d="m0 4 6-4 6 4-6 4Zm36 0 6-4 6 4-6 4Z" fill="#ffc256"/>
+ <path d="M15 4h18m18 0h18" stroke="#ebaf55" stroke-width="1.4"/>
+ <path d="m18 4 6-4 6 4-6 4Z" fill="#fe4e9b"/><path d="m54 4 6-4 6 4-6 4Z" fill="#16e3e0"/>`);
+const flakes=motif(240,230,`<g fill="#efffff">
+ <circle cx="18" cy="64" r="1.5"/><circle cx="107" cy="126" r="2"/><circle cx="145" cy="189" r="1.5"/>
+ <circle cx="200" cy="28" r="2"/><circle cx="56" cy="194" r="2.5"/>
+ <path d="m86 41 1.4 4 4 1.5-4 1.4-1.4 4-1.4-4-4-1.4 4-1.5Z"/>
+ <path d="m204 127 1.5 5 4 1.5-4 1.5-1.5 5-1.5-5-4-1.5 4-1.5Z"/></g>`);
+const trail=motif(235,237,`<g fill="#ffdf83">
+ <path d="m28 30 2 9 7 2-7 2-2 9-2-9-7-2 7-2Zm141 101 2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"/>
+ <path d="M119 95h.5m-62 96h.4m108-137h.5m45 30h.7m-100 121h.4" stroke="#ffe483" stroke-linecap="round" stroke-width="2.7"/>
+ <path d="M9 149l3 4-3 4-3-4ZM216 179l3 4-3 4-3-4Z" fill="#fffbe4"/></g>`);
+
 const palettes={
-  christmas:`--fest-deep:#071c1b;--fest-mid:#183c35;--fest-light:#ebf6ef;--fest-warm:#811631;--fest-glow:#155344;--fest-wash:#1c61483d;--fest-edge:${lights}`,
-  reyes:`--fest-deep:#090f28;--fest-mid:#182965;--fest-light:#f0f3ff;--fest-warm:#502e70;--fest-glow:#2949a2;--fest-wash:#1e419855;--fest-edge:${starlight}`
+  christmas:`--fest-deep:#051c1b;--fest-mid:#063d30;--fest-light:#e0f2e9;--fest-warm:#b41332;--fest-glow:#09875b;
+    --fest-ink:#ffdf87;--fest-text:#fff9e9;--fest-line:#eec275a1;--fest-second:#a6f3d9;--fest-tile:#07392e;
+    --fest-card:radial-gradient(ellipse at 12% 48%,#106245,transparent 75%),linear-gradient(155deg,#084f44,#05251e 78%);
+    --fest-sheet:linear-gradient(135deg,#0c4d37f5,#051e1bf5 74%);--fest-corner:14px;--fest-hand:28px;
+    --fest-action:linear-gradient(145deg,#ca1433,#a30425 75%);--fest-press:#fffbed;--fest-key:#ffda7a;--fest-shadow:#4b0015;
+    --fest-edge:${lights};--fest-icon:${ice};--fest-trim:${candy};--fest-specks:${flakes};
+    --fest-chrome:linear-gradient(110deg,#073e2b,#075940 49%,#671229);
+    --fest-chip:linear-gradient(127deg,#b81034,#830e2f);--fest-chip-text:#fff8e8;--fest-wash:#041816a6;--fest-depth:#02241a99;
+    --fest-band:linear-gradient(115deg,#810a26,#a3132d 45%,#264132);--fest-ribbon:linear-gradient(166deg,#faebaf,#ffc45d 56%,#eb9e3b)`,
+  reyes:`--fest-deep:#0c1041;--fest-mid:#182f86;--fest-light:#e8ebff;--fest-warm:#9a1661;--fest-glow:#2775ff;
+    --fest-ink:#ffdf79;--fest-text:#fff8df;--fest-line:#f9c462b8;--fest-second:#8df1ff;--fest-tile:#1a2871;
+    --fest-card:radial-gradient(ellipse at 86% 35%,#413396,transparent 64%),linear-gradient(140deg,#203d9d,#111748 87%);
+    --fest-sheet:linear-gradient(133deg,#213483f7,#121441fa 74%);--fest-corner:16px 16px 10px 10px;--fest-hand:10px;
+    --fest-action:linear-gradient(163deg,#fff1ae,#ffd75d 44%,#ffaf35);--fest-press:#29144a;--fest-key:#fff1b0;--fest-shadow:#95501e;
+    --fest-edge:${starlight};--fest-icon:${crown};--fest-trim:${filigree};--fest-specks:${trail};
+    --fest-chrome:linear-gradient(110deg,#201353,#183984 56%,#54145e);
+    --fest-chip:linear-gradient(141deg,#ffd768,#ffb244);--fest-chip-text:#291448;--fest-wash:#09093291;--fest-depth:#0508329c;
+    --fest-band:linear-gradient(112deg,#252c89,#6a226f 75%,#962261);--fest-ribbon:linear-gradient(90deg,#06c4ce,#ffc75b 45%,#ff5bad)`
 };
 
 function styles(pin) {
-  return `${(pin?[pin]:Object.keys(palettes)).map(key=>`html[data-holiday="${key}"]{${palettes[key]}}`).join("\n")}
-html[data-holiday]{--fest-ink:#ffda8a;--fest-line:#eec17255;--fest-field:var(--fest-deep)}
-html[data-holiday][data-theme="light"]{--fest-ink:#814319;--fest-line:#85542159;--fest-field:var(--fest-light)}
-html[data-holiday] body[data-page="shop"]{
-  background:linear-gradient(180deg,var(--fest-field),var(--bg) 1180px) no-repeat,var(--bg)
+  const editions=pin?[pin]:Object.keys(palettes);
+  const rules=i=>editions.map(key=>`html[data-holiday="${key}"]{--fest-art:url("${scenes[key][i]}")}`).join("\n");
+  return `${editions.map(key=>`html[data-holiday="${key}"]{${palettes[key]}}`).join("\n")}
+${rules(0)}
+@media(min-aspect-ratio:3/4){${rules(1)}}
+@media(min-aspect-ratio:4/3){${rules(2)}}
+html[data-holiday]{
+  --fest-fit:100% 100%;--fest-focus:radial-gradient(ellipse 48% 27% at 50% 50%,#01030cd1 15%,#01020d90 73%,transparent 100%)
 }
+@media(max-aspect-ratio:3/4){
+  html[data-holiday="christmas"]{
+    --fest-focus:radial-gradient(ellipse 20% 13% at 84% 54%,#02110ff5 35%,#04171678 69%,transparent 100%),
+      radial-gradient(ellipse 59% 20% at 50% 50%,#01030ca8 25%,transparent 100%)
+  }
+  html[data-holiday="reyes"]{--fest-focus:radial-gradient(ellipse 60% 20% at 50% 50%,#01030cbb 15%,#01020dae 66%,transparent 100%)}
+}
+@media(min-aspect-ratio:2/1){html[data-holiday]{--fest-fit:100% 116%}}
+html[data-holiday][data-theme=light]{
+  --fest-ink:#78330f;--fest-text:#19172e;--fest-line:#9b711cba;--fest-second:#285567;
+  --fest-card:linear-gradient(144deg,#fffef7 36%,var(--fest-light));--fest-sheet:linear-gradient(125deg,#fffef7f5,var(--fest-light));
+  --fest-wash:#fff9e4ad;--fest-depth:#fffcf5a1;--fest-tile:var(--fest-light)
+}
+html[data-holiday] body[data-page]{background:var(--fest-deep);isolation:isolate}
+html[data-holiday][data-theme=light] body[data-page]{background:var(--fest-light)}
+html[data-holiday] body[data-page]::before{
+  content:"";pointer-events:none;position:fixed;inset:0;z-index:-2;
+  background:linear-gradient(var(--fest-depth),var(--fest-wash)),var(--fest-art) center/var(--fest-fit) no-repeat,var(--fest-deep)
+}
+html[data-holiday] body[data-page]:not([data-page=shop])::before{
+  background:linear-gradient(var(--fest-wash),var(--fest-wash)),linear-gradient(var(--fest-depth),var(--fest-depth)),var(--fest-art) center/var(--fest-fit) no-repeat,var(--fest-deep)
+}
+html[data-holiday] body[data-page] .m13-arena-layer{opacity:.38}
 html[data-holiday] body[data-page] header{
-  background:linear-gradient(100deg,var(--fest-deep),var(--fest-mid) 76%,var(--fest-deep));box-shadow:inset 0 -1px #eab96550
+  background:var(--fest-chrome);border-bottom-color:transparent;box-shadow:0 4px 20px #04051477
 }
-html[data-holiday] body[data-page] header .mark{color:#fff}
+html[data-holiday] header::after{
+  content:"";position:absolute;inset:auto 0 -2px;height:4px;pointer-events:none;
+  background:var(--fest-trim) 50% 50%/auto 100% repeat-x
+}
+html[data-holiday] body[data-page] header .mark{color:white;text-shadow:0 1px 5px #0008}
+html[data-holiday] body[data-page] header .tools :is(button:not(#bag),select,#account-link),html[data-holiday] #pages-toggle{
+  color:#fff9eb;background:#06072f52;border-color:#ffdf8e80
+}
+html[data-holiday] body[data-page] header .tools #bag{background:var(--fest-action);color:var(--fest-press);border:1px solid var(--fest-key)}
+/* The art is a light-only overlay above the black canvas. It fades away
+   before the final product frame. Both fades reuse the existing scroll state. */
+html[data-holiday] #opening-stage{background-color:rgba(7,7,9,var(--veil,1))}
+html[data-holiday] #opening-stage::before{
+  content:"";position:absolute;inset:0;z-index:2;opacity:var(--skip,1);pointer-events:none;mix-blend-mode:lighten;
+  background:var(--fest-focus),
+    var(--fest-art) center/var(--fest-fit) no-repeat,var(--fest-deep)
+}
 html[data-holiday] #opening-stage::after{
   content:"";position:absolute;z-index:2;pointer-events:none;inset:0;opacity:var(--fade,1);
-  background:var(--fest-edge) right top / min(46vw,49svh,490px) auto no-repeat,
-  radial-gradient(ellipse 68% 36% at 96% -4%,var(--fest-wash),transparent),
-  radial-gradient(ellipse 42% 42% at 0 107%,var(--fest-wash),transparent)
+  background:var(--fest-specks) 0 0/270px 270px repeat;
+  mask-image:linear-gradient(#000 20%,transparent 39% 61%,#000 80%)
 }
-html[data-holiday] #opening-stage .opening-pass svg{color:#ffdb8d}
 html[data-holiday] #opening-stage :is(.opening-brand,.opening-pass){z-index:3}
+html[data-holiday] #opening-stage .opening-brand{
+  color:#fffaf2;padding:7px 10px;background:#070914d9;border:1px solid #ffda8685;border-radius:11px;box-shadow:0 5px 16px #0004
+}
+html[data-holiday] #opening-stage .opening-pass{
+  text-shadow:none;min-height:48px;min-width:128px;gap:8px;padding-inline:22px;bottom:calc(max(21px,3.7svh) + env(safe-area-inset-bottom));
+  color:var(--fest-press);background:var(--fest-action);border:1px solid var(--fest-key);border-radius:var(--fest-hand);
+  box-shadow:inset 0 1px #fff7,0 3px var(--fest-shadow),0 6px 20px #10081585
+}
+html[data-holiday] #opening-stage .opening-pass svg{color:inherit}
+html[data-holiday] #opening-stage .opening-pass:focus-visible{outline-color:white;box-shadow:0 0 0 3px #08091b}
+@supports not (mix-blend-mode:lighten){
+  html[data-holiday] #opening-stage::before{z-index:0}
+  html[data-holiday] #opening-stage .opening-portrait{mask-image:radial-gradient(ellipse 76% 57%,#000 72%,transparent)}
+}
 #fest-panel,#fest-panel :is(.fest-christmas,.fest-reyes),#fest-panel span[lang]{display:none}
 html[data-holiday] body[data-page="shop"] #fest-panel{
   position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;
@@ -244,24 +347,164 @@ html[data-holiday] body[data-page="shop"] #fest-panel{
   clip-path:polygon(0 41%,46% 41%,50% 0,54% 41%,100% 41%,100% 59%,54% 59%,50% 100%,46% 59%,0 59%)}
 html[data-holiday="christmas"] #fest-panel .fest-christmas,html[data-holiday="reyes"] #fest-panel .fest-reyes,
 html:lang(en) #fest-panel [lang="en"],html:lang(es) #fest-panel [lang="es"],html:lang(pt) #fest-panel [lang="pt-BR"]{display:inline}
-html[data-holiday] body[data-page=shop] #shop-lead article{
-  border-color:var(--fest-line);background:linear-gradient(126deg,transparent 57%,var(--fest-wash)),var(--surface)
+
+/* Lift the collection name, filters and time against the continuous landscape. */
+html[data-holiday] body[data-page=shop] :is(.lead-jump,.channel-ribbon,#heading,.shelf-heading){
+  color:var(--fest-text);border-radius:12px;background:linear-gradient(90deg,var(--fest-depth),transparent);
 }
-html[data-holiday] #shop-lead .lead-jump svg,html[data-holiday] #heading h2 sup,
-html[data-holiday] body[data-page=shop] #catalog-sale :is(time,svg){color:var(--fest-ink)}
-html[data-holiday] body[data-page=shop] #catalog-sale{border-color:var(--fest-line);
-  background:linear-gradient(110deg,var(--fest-wash),transparent),var(--surface)}
-html[data-holiday] body[data-page=shop] .shelf-heading h2::before,
+html[data-holiday] body[data-page=shop] .lead-jump{margin:9px 0 10px;padding-inline:12px;background:var(--fest-sheet);border:1px solid var(--fest-line)}
+html[data-holiday] #shop-lead .lead-jump :is(b,a),html[data-holiday] #heading h2{color:var(--fest-text)}
+html[data-holiday] #shop-lead .lead-jump [data-browse=all] svg,html[data-holiday] #heading h2 sup{color:var(--fest-ink)}
+html[data-holiday] body[data-page=shop] #top .channel-ribbon{padding:12px;background:var(--fest-sheet);border:1px solid var(--fest-line)}
+html[data-holiday] body[data-page=shop] .channel-list a{border-color:var(--fest-line);background:var(--fest-tile)}
+html[data-holiday] body[data-page=shop] #heading{padding:9px 12px;background:var(--fest-sheet);border-left:4px solid var(--fest-ink)}
+html[data-holiday] body[data-page=shop] #catalog-sale{
+  background:var(--fest-band);border-color:#ffdc8eab;color:#fff8e8;box-shadow:0 4px 18px #09031a42
+}
+html[data-holiday] body[data-page=shop] #catalog-sale :is(time,svg){color:#ffea9e}
+html[data-holiday] body[data-page=shop] #filters button{
+  color:var(--fest-text);background:var(--fest-tile);border:1px solid var(--fest-line)
+}
+html[data-holiday] body[data-page=shop] #filters button[aria-pressed=true]{
+  color:var(--fest-press);background:var(--fest-action);border-color:var(--fest-key)
+}
+html[data-holiday] body[data-page=shop] #grid .shelf-heading{
+  min-height:50px;background:var(--fest-sheet);padding:3px 9px;border:1px solid var(--fest-line);gap:8px;
+  border-radius:var(--fest-corner);box-shadow:inset 0 -1px #fff1,0 3px 8px #08072125
+}
+html[data-holiday] body[data-page=shop] #grid .shelf-heading h2{color:var(--fest-text);letter-spacing:-.018em}
+html[data-holiday] body[data-page=shop] #grid .shelf-heading h2::before,
 html[data-holiday] #shop-lead .lead-jump b::before{
-  width:.85em;height:1em;flex:none;transform:none;background:var(--fest-ink);
-  clip-path:polygon(50% 0,60% 37%,88% 17%,68% 44%,100% 50%,68% 56%,88% 83%,60% 63%,50% 100%,40% 63%,12% 83%,32% 56%,0 50%,32% 44%,12% 17%,40% 37%)
+  content:"";width:1.12em;height:1.12em;flex:none;transform:none;background:var(--fest-icon) center/contain no-repeat;
+  filter:drop-shadow(0 1px 2px #06112785)
 }
-html[data-holiday] body[data-page=shop] .shelf-heading #shelf-title-anime::before{width:5px;clip-path:none;transform:skew(-10deg)}
-html[data-holiday] body[data-page=shop] #grid.shelves .shelf-items>article{
-  background-image:linear-gradient(165deg,transparent 50%,var(--fest-wash));border-color:var(--fest-line)
+html[data-holiday] #shop-lead .lead-jump b::before{width:18px;height:18px}
+html[data-holiday] body[data-page=shop] #grid .shelf-heading .shelf-controls button{
+  border:1px solid var(--fest-line);background:var(--fest-tile);color:var(--fest-ink)
 }
-html[data-holiday] body[data-page=shop] #grid.shelves .shelf-items>article:is(:focus-within,:hover){border-color:var(--fest-ink)}
-html[data-holiday] body[data-page=shop] footer{border-color:var(--fest-line)}
+html[data-holiday] body[data-page=shop] #grid .shelf-heading .shelf-controls button:disabled{opacity:.5}
+html[data-holiday] #grid.shelves [data-shelf=anime] .shelf-heading .ls-deal{
+  background:var(--fest-chip);color:var(--fest-chip-text);box-shadow:inset 0 0 0 1px #ffec994f
+}
+html[data-holiday] #grid.shelves [data-shelf=anime] .shelf-heading .ls-deal b{color:inherit}
+html[data-holiday] #grid.shelves .ls-input{background:var(--fest-tile);border-color:var(--fest-line)}
+html[data-holiday] #grid.shelves .ls-input input{color:var(--fest-text)}
+html[data-holiday] #grid.shelves .ls-input input::placeholder{color:var(--muted)}
+/* Each shelf uses the same purchasing controls. The trim is drawn at the
+   image boundary with no hit target and all original product media stays intact. */
+html[data-holiday] body[data-page=shop] #shop-lead article,
+html[data-holiday] body[data-page=shop] #grid.shelves .shelf-items>:is(article,button.bundle-option),
+html[data-holiday] body[data-page=shop] #grid.shelves #shelf-anime>article,
+html[data-holiday] body[data-page] #panel .ls-rail article{
+  background:var(--fest-card);border:1px solid var(--fest-line);color:var(--fest-text);border-radius:var(--fest-corner);
+  box-shadow:inset 0 0 0 2px #ffffff0b,0 5px 13px #05031638
+}
+html[data-holiday] body[data-page=shop] #grid.shelves #shelf-anime>article:is(:focus-within,:hover),
+html[data-holiday] body[data-page=shop] #grid.shelves .shelf-items>:is(article,button.bundle-option):is(:focus-within,:hover){
+  border-color:var(--fest-ink);box-shadow:inset 0 0 0 1px var(--fest-line),0 5px 16px #07051750
+}
+html[data-holiday] #grid.shelves .shelf-items :is(.picture,.bundle-visual,[data-enlarge])::after,
+html[data-holiday] #shop-lead .rig-hinge::after{
+  content:"";position:absolute;pointer-events:none;inset:auto 0 0;z-index:2;
+  background:var(--fest-icon) 50% 60%/17px auto no-repeat,
+    radial-gradient(circle at center bottom,var(--fest-mid) 0 13px,#ffdb8f 14px 15px,transparent 16px),
+    var(--fest-ribbon) 0 100%/100% 3px no-repeat;
+  height:26px
+}
+html[data-holiday] #shop-lead .rig-hinge::after{border-radius:0 0 14px 14px}
+html[data-holiday] #grid.shelves .shelf-items :is(.picture,.bundle-visual,[data-enlarge])::after{
+  background-position:50% 86%,center,0 100%;height:22px;background-size:14px auto,100% 100%,100% 3px
+}
+html[data-holiday] body[data-page=shop] #grid .shelf-items article :is(.desc strong,.arrival-info h2),
+html[data-holiday] body[data-page=shop] #grid .shelf-items .bundle-info strong,
+html[data-holiday] body[data-page=shop] #shop-lead .lead-offer #lead-title{
+  color:var(--fest-text)
+}
+html[data-holiday] body[data-page=shop] #grid .shelf-items :is(.desc small,.arrival-info>small,.bundle-info small),
+html[data-holiday] body[data-page=shop] #shop-lead .desc small{color:var(--fest-second)}
+html[data-holiday] body[data-page=shop] #grid .shelf-items :is(.arrival-amount,.bundle-price,.lp-unit),
+html[data-holiday] body[data-page=shop] .price-pair strong{color:var(--fest-ink)}
+html[data-holiday] body[data-page=shop] #grid.shelves .shelf-items .wish{
+  border:1px solid #ffdb99b0;background:var(--fest-deep);color:#fff1cf
+}
+html[data-holiday] body[data-page=shop] #grid.shelves .shelf-items .wish[aria-pressed=true]{background:#b10930;color:#fffbef}
+html[data-holiday] body[data-page=shop] #grid .arrival-tile>button[data-enlarge]>span,
+html[data-holiday] body[data-page=shop] #grid .bundle-visual>span:not(.mix-cover){
+  background:var(--fest-chip);color:var(--fest-chip-text);border:1px solid #ffe99d;box-shadow:0 3px 10px #02041278
+}
+html[data-holiday] body[data-page=shop] #grid .shelf-items :is(.member-hint,.arrival-color>span .member-hint),
+html[data-holiday] body[data-page=shop] #shop-lead .member-hint{color:var(--fest-second)}
+html[data-holiday] body[data-page] #top :is(.lead-offer,.shelf-items,.channel-ribbon,.shelf-heading){--muted:#d6e4ec}
+html[data-holiday][data-theme=light] body[data-page] #top :is(.lead-offer,.shelf-items,.channel-ribbon,.shelf-heading){--muted:#3f4e64}
+html[data-holiday] body[data-page=shop] #shop-lead .lead-offer{
+  border-radius:var(--fest-corner)
+}
+html[data-holiday] body[data-page=shop] #shop-lead .lead-offer .lead-options{color:var(--fest-ink)}
+html[data-holiday] body[data-page] #sticky-cart,html[data-holiday] body[data-page] #mobile-cart .mobile-cart-btn,
+html[data-holiday] body[data-page] dialog:has(#panel){
+  border-color:var(--fest-line);background:var(--fest-sheet);box-shadow:0 9px 42px #02010f70
+}
+html[data-holiday] body[data-page] #sticky-cart .cart-head{border-bottom:1px solid var(--fest-line);padding-bottom:8px}
+html[data-holiday] body[data-page] #sticky-cart .cart-head strong{color:var(--fest-text)}
+html[data-holiday] #sticky-cart .cart-head button,html[data-holiday] #panel .panel-topline{background:var(--fest-tile);color:var(--fest-text)}
+html[data-holiday] body[data-page] #panel :is(.inner.product,.inner.checkout){background:var(--fest-card)}
+html[data-holiday] body[data-page] #panel :is(.inner.product,.inner.checkout) h2{color:var(--fest-text)}
+html[data-holiday] body[data-page] #panel :is(.inner.product,.inner.checkout) .actions{border-color:var(--fest-line)}
+html[data-holiday] body[data-page] #panel .inner.product>.actions{background-color:var(--fest-tile)}
+html[data-holiday] body[data-page] #panel .ls-related{border-color:var(--fest-line)}
+html[data-holiday] body[data-page=shop] footer{border-color:var(--fest-line);background:var(--fest-sheet);padding-inline:16px;border-radius:14px}
+
+/* Leave the native disabled state, click handlers and control sizes alone. */
+html[data-holiday] body[data-page=shop] :is(#shop-lead,#grid,#panel,#sticky-cart,#mobile-cart) :is(
+  button.cta:not(.ghost):not(:disabled):not([aria-disabled=true]),.arrival-more[data-arrival-buy]:not(:disabled),
+  .bundle-option:not(:disabled)>b,.mobile-cart-btn>b,a.shop-checkout[href]:not([aria-disabled=true])),
+html[data-holiday] body[data-page=shop] #grid.shelves #shelf-anime .tile button.cta:not(:disabled):not([aria-disabled=true]){
+  background:var(--fest-action)!important;color:var(--fest-press)!important;
+  border-radius:var(--fest-hand)!important;border-color:transparent!important;
+  box-shadow:inset 0 0 0 1px var(--fest-key),inset 0 2px #fff5,0 2px var(--fest-shadow)
+}
+html[data-holiday] body[data-page=shop] #grid.shelves #shelf-anime>article{
+  --text:var(--fest-text);--green:var(--fest-ink)
+}
+html[data-holiday] body[data-page=shop] #grid.shelves .shelf-items :is(.picture,.bundle-visual,[data-enlarge]){
+  box-shadow:inset 0 0 26px #0004
+}
+html[data-holiday] body[data-page] header select option{background:var(--fest-deep);color:#fff}
+html[data-holiday] body[data-page] header #top-nav a[aria-current]::after{background:#ffda7e}
+html[data-holiday] body[data-page] :is(#grid,#shop-lead) :is(button,a,input):focus-visible{
+  outline:2px solid var(--fest-ink);outline-offset:-3px;box-shadow:inset 0 0 0 5px var(--fest-deep)
+}
+@media(hover:hover){
+  html[data-holiday] body[data-page=shop] :is(#grid,#shop-lead,#panel,#sticky-cart,#opening-stage)
+    :is(button.cta:not(.ghost),.arrival-more,.opening-pass):not(:disabled):hover{filter:brightness(1.08)}
+}
+@media(max-width:800px){
+  html[data-holiday] body[data-page=shop] #grid .shelf-heading{padding:2px 7px;gap:5px}
+  html[data-holiday] body[data-page=shop] #grid.shelves [data-shelf=anime] .shelf-heading{padding:3px 4px;gap:5px!important}
+  html[data-holiday] body[data-page=shop] #grid .shelf-heading #shelf-title-anime::before{display:none}
+  html[data-holiday] body[data-page=shop] #heading{padding:8px}
+  html[data-holiday] body[data-page=shop] #shop-lead .lead-jump{padding-inline:7px}
+}
+@media(max-width:360px){
+  html[data-holiday] body[data-page=shop] #grid.shelves [data-shelf=anime] .shelf-heading{padding-inline:2px}
+  html[data-holiday] body[data-page=shop] #grid.shelves [data-shelf=anime] .shelf-heading .ls-deal{padding-inline:4px}
+}
+@media(max-height:450px){
+  html[data-holiday] #opening-stage .opening-pass{bottom:max(7px,env(safe-area-inset-bottom));min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+  html[data-holiday] #opening-stage::after{inset:-80px -22px;animation:fest-drift 4.8s ease-out both}
+  html[data-holiday="reyes"] #opening-stage::after{animation-direction:reverse}
+  @keyframes fest-drift{from{transform:translate3d(-12px,-50px,0)}to{transform:translate3d(18px,64px,0)}}
+}
+@media(forced-colors:active){
+  html[data-holiday] body[data-page]::before,html[data-holiday] #opening-stage::before,
+  html[data-holiday] #shop-lead .rig-hinge::after,html[data-holiday] header::after,
+  html[data-holiday] #grid.shelves .shelf-items :is(.picture,.bundle-visual,[data-enlarge])::after,
+  html[data-holiday] body[data-page=shop] #grid .shelf-heading h2::before,
+  html[data-holiday] #shop-lead .lead-jump b::before{display:none}
+  html[data-holiday] body[data-page] :is(button,a):focus-visible{outline:3px solid Highlight}
+}
 @media(max-width:800px){
   html[data-holiday] body[data-page="shop"] #fest-panel{min-height:clamp(70px,19vw,101px);justify-content:flex-start;margin-top:8px}
   #fest-panel::before{display:none}
