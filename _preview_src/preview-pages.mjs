@@ -559,17 +559,31 @@ export function matchArrival(query,items){
     const a=p.arrivalSearch;
     if(!a)continue;
     const titles=Object.values(p.title);
+    if(a.sizes){
+      const stems=[...a.aliases,...titles.map(fold)];
+      for(const [code,units] of a.sizes){
+        if(stems.some(stem=>units.some(u=>q===stem+u||q===u+stem)))return {id:p.id,kind:"exact",code};
+      }
+    }
     if(a.aliases.includes(q)||titles.some(t=>fold(t)===q)||fold(p.title.en+p.tag.en)===q)return {id:p.id,kind:"exact"};
     if(!related&&a.related.includes(q))related={id:p.id,kind:"series"};
   }
   return related;
 }
-function kitResult(query,match,tr,arrivals,items){
+function kitResult(query,match,tr,arrivals,items,renderChoice){
   const original=match(query);
   const target=original?{id:"new-prototype-1006",kind:original}:arrivals(query,items);
   if(!target)return null;
   const {id,kind}=target;
-  const source=document.getElementById(id)||document.querySelector("template[data-kit-search]")?.content.getElementById(id);
+  // A previous search can detach the original cards. Rebuild the exact
+  // selected edition from the catalog, without mutating the bag or choices.
+  const markup=renderChoice?.(id,target.code);
+  let source;
+  if(markup){
+    const tile=document.createElement("template");
+    tile.innerHTML=markup;
+    source=tile.content.firstElementChild;
+  }else if(!target.code)source=document.getElementById(id)||document.querySelector("template[data-kit-search]")?.content.getElementById(id);
   if(!source)return null;
   const hit=source.cloneNode(true);
   hit.removeAttribute("id");
@@ -752,7 +766,7 @@ function adaptCatalog(start) {
      'canonical&&(filter==="figures"||filter==="all")&&baseActive===packs?'],
     // Read the same option that supplied the photo, even when unavailable
     // items lack a buy button. The hook never affects price or eligibility.
-    ["quoteItem,promoRegular:(t)=>",`kitResult:q=>(${kitResult})(q,${matchBuildingKit},tr,${matchArrival},byId.values()),displayedKey:id=>byId.has(id)?key(byId.get(id)):null,quoteItem,promoRegular:(t)=>`],
+    ["quoteItem,promoRegular:(t)=>",`kitResult:q=>(${kitResult})(q,${matchBuildingKit},tr,${matchArrival},byId.values(),(id,code)=>{const p=byId.get(id);return p?.legendEdition?renderEdition(p,0,code):""}),displayedKey:id=>byId.has(id)?key(byId.get(id)):null,quoteItem,promoRegular:(t)=>`],
     ['history.pushState({dropPanel:true},"",where)',
      'history.pushState({dropPanel:true,...ext?.packOrigin?.()},"",where)'],
     ["if(restoreY!==null){",
@@ -766,7 +780,7 @@ function adaptCatalog(start) {
           promoData.emailSignupPct,tr):"";
       return {plan,held,totals:totals+note,targetSub,shippingBasis,payload:`],
     ["const reg=guestCampaignRegular(target,precision[m]);",
-     `const reg=p.regularPrices?.[markets.indexOf(m)]??(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
+     `const reg=choice(p,size)?.regularPrices?.[markets.indexOf(m)]??p.regularPrices?.[markets.indexOf(m)]??(setup.shopifyPromoSynced&&p===single? (${componentRegular})(selectedUnits(p,size),markets.indexOf(m),precision[m],guestCampaignRegular):null)??guestCampaignRegular(target,precision[m]);`],
     ['const caption=p.diagram?',
      'const caption=p===packs&&activeImage===0&&["2","3"].includes(option.code)?tr("1 of "+option.count+" shown","1 de "+option.count+" en foto","1 de "+option.count+" na foto"):p.diagram?'],
     ["if(a.detail){opener=a.detail;detail(byId.get(a.detail))}",
@@ -893,6 +907,13 @@ export function withShopPages(overlay,features={},publicPages=false,request=null
   const styles=overlay.styles+sceneStyle+pageStyle+`
   .shop-language{max-width:100%;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:9px;min-height:44px;padding:6px 10px}
   .shop-language option{color:CanvasText;background:Canvas}
+  #grid .picture:has(.sentinel-view),#panel .picture:has(.sentinel-view),.thumb:has(.sentinel-view){background:#242427!important}
+  #grid [data-preview-legend] .picture img{width:100%;height:100%;object-fit:contain!important}
+  #panel .figure-sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #panel .figure-sizes button{display:grid;justify-items:start;gap:5px;min-width:0;min-height:60px;padding:10px 12px;text-align:left;border-radius:12px;white-space:normal;font-size:13px}
+  #panel .figure-sizes button b{font-size:16px;font-variant-numeric:tabular-nums}
+  #panel .figure-notice{font:500 12px/1.45 system-ui;color:var(--muted);margin:12px 0;overflow-wrap:anywhere}
+  #panel .figure-notice a{color:inherit;text-decoration:underline}
   :is(#new-prototype-1006,[data-preview-figure],[data-kit-hit]) .picture{position:relative;background:#0c0e13}
   :is(#new-prototype-1006,[data-preview-figure],[data-kit-hit]) .picture img{object-fit:contain}
   [data-kit-hit] .kit-series{position:absolute;bottom:6px;left:6px;right:6px;z-index:2;padding:4px 7px;border-radius:6px;background:#171920ed;color:#fff;font-size:11px;font-weight:680;line-height:1.22;text-align:left}

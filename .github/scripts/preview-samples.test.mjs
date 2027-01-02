@@ -1018,7 +1018,7 @@ test("Shopify shipping bands cover member crossings without giving a below-thres
       for(const c of p.choices?.length?p.choices:[p]){
         const cap=c.limit??p.limit;
         if(!cap)continue;
-        const amount=Math.round(unit*(p.regularPrices?.[idx]??guestCampaignRegular((c.prices??p.prices)[idx],dec)));
+        const amount=Math.round(unit*(c.regularPrices?.[idx]??p.regularPrices?.[idx]??guestCampaignRegular((c.prices??p.prices)[idx],dec)));
         assert(Number.isSafeInteger(amount)&&amount>0);
         options.push({amount,cap});
       }
@@ -1569,7 +1569,7 @@ test("Canonical customer mode shows ONE Base 13, ONE Clone 8, themed editions, a
   assert.equal(data.items.length,0);
   assert.equal(data.setup.canonical,true);
   assert.equal(data.setup.debugAvailable,true);
-  assert.equal(data.setup.catalog.length,28);
+  assert.equal(data.setup.catalog.length,27);
   const kit=data.setup.catalog.find(p=>p.id==="new-prototype-1006");
   assert.deepEqual(kit.choices.map(c=>c.code),["prototype","test-subject"]);
   assert.equal(new Set(kit.choices.map(c=>c.photo)).size,2);
@@ -1834,31 +1834,47 @@ const storefront=(path,headers={},options={},env={})=>canonicalWorker.fetch(
   new Request(published+path,{headers,...options}),env,{});
 
 const reviewItems=[
-  ["new-spartan-117","60013115572390","Halo","Jefe Maestro","Chefe Mestre","Cortana"],
-  ["new-blue-dash","60015871590566","Sonic the Hedgehog","Sonic el erizo","Sonic o Ouriço","Tails"],
-  ["new-web-runner","60013235241126","Spider-Man","El Hombre Araña","Homem-Aranha","Miles Morales"],
+  ["new-skyline-sentinel~four","60016198811814","Spider-Man 4 inch","Hombre araña 4 pulgadas","Homem-Aranha 4 polegadas","Miles Morales"],
+  ["new-skyline-sentinel~large","60016217424038","Spider Man 18 cm","El Hombre Araña 18cm","Homem-Aranha 18 cm","Miles Morales"],
+  ["new-ring-rush","60016174792870","Sonic Running","Sonic corriendo","Sonic correndo","Tails"],
   ["new-backstage-bunny","60015865626790","Bonnie","Bonnie con guitarra","Bonnie com guitarra","Five Nights at Freddy’s"],
   ["new-frostback","60013235437734","Godzilla","Godzilla azul","Godzilla rei dos monstros","MonsterVerse"]
 ];
-test("The five individual arrivals follow the building kit, with localized search and distinct images",async()=>{
-  const {catalog}=unpack(await (await get(canonicalWorker,root+"?lang=es&currency=MXN")).text()).setup;
-  assert.deepEqual(catalog.slice(0,8).map(x=>x.id),["new-squad-base","new-prototype-1006",...reviewItems.map(x=>x[0]),"new-clone-8"]);
+test("Two preview Legends cards cover three individually priced DSers options in all languages",async()=>{
+  const {catalog,promoEvents}=unpack(await (await get(canonicalWorker,root+"?lang=es&currency=MXN")).text()).setup;
+  assert.deepEqual(catalog.slice(0,7).map(x=>x.id),["new-squad-base","new-prototype-1006","new-skyline-sentinel","new-ring-rush","new-backstage-bunny","new-frostback","new-clone-8"]);
+  assert.deepEqual(catalog.filter(p=>p.legendEdition).map(p=>[p.type,p.title.en,p.choices.length]),[["anime","Skyline Sentinel",2],["anime","Ring Rush",0]]);
   const photos=new Set();
-  for(const [id,variant,en,es,pt,related] of reviewItems){
+  for(const [key,variant,en,es,pt,related] of reviewItems){
+    const [id,code]=key.split("~");
     const p=catalog.find(item=>item.id===id);
-    assert.equal(p.choices.length,0);
-    assert.ok(p.limit>0&&p.title.pt&&p.subtitle.pt&&p.specPt.length===3);
-    assert.deepEqual(p.regularPrices,[52.83,955.99,44.98,48694,167.76]);
-    assert.deepEqual(p.prices,[39.63,717.01,33.75,36521,125.83]);
-    assert.equal(new URL(p.photo).hostname,"nmx7ht-xp.myshopify.com");
-    photos.add(p.photo);
+    const v=code?p.choices.find(c=>c.code===code):p;
+    assert.ok(v.limit>0&&p.title.pt&&v.subtitle.pt&&v.specPt.length===3);
+    const compact=id==="new-ring-rush"||code==="four";
+    assert.deepEqual(v.regularPrices,compact?[47.11,852.49,40.11,42978,149.6]:[52.83,955.99,44.98,48694,167.76]);
+    assert.deepEqual(v.prices,compact?[35.34,639.38,30.09,32235,112.2]:[39.63,717.01,33.75,36521,125.83]);
+    for(const [market,i] of ["USD","MXN","EUR","CLP","PEN"].map((x,i)=>[x,i])){
+      const quote=(who,active)=>quoteUnit({regular:{[market]:v.regularPrices[i]},promoMarkets:[market]},market,active,who,
+        {markets:{[market]:{dec:i===3?0:2,threshold:29}},shopifyFloor:true,emailSignupPct:5,repeatMember:true});
+      assert.equal(quote("signed_out",promoEvents).finalPrice,v.prices[i]);
+      assert.equal(quote("signed_out",[]).finalPrice,v.regularPrices[i]);
+      assert.equal(quote("signed_out",promoEvents).memberPrice,quote("qualifying",promoEvents).finalPrice);
+      if(!i)assert.equal(quote("qualifying",promoEvents).finalPrice,compact?32.99:36.99);
+    }
+    assert.equal(new URL(v.photo).hostname,"nmx7ht-xp.myshopify.com");
+    photos.add(v.photo);
     assert.ok(!JSON.stringify(p).includes(variant));
-    for(const term of [en,es,pt,...Object.values(p.title)])assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact"},term);
+    const {arrivalSearch,...publicText}=p;
+    assert.doesNotMatch(JSON.stringify(publicText),/spider[ -]?man|sonic|spidey|peter parker|hombre araña|homem.ar[aã]nha|18 inch/i);
+    for(const term of [en,es,pt])assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact",...(code?{code}:{})},term);
+    for(const term of Object.values(p.title))assert.deepEqual(matchArrival(term,catalog),{id,kind:"exact"},term);
     assert.deepEqual(matchArrival(related,catalog),{id,kind:"series"});
   }
   assert.equal(photos.size,5);
   assert.equal(matchArrival("FNAF",catalog).id,"new-backstage-bunny");
-  for(const term of ["","???","unrelated","Prototype 1006"])assert.equal(matchArrival(term,catalog),null);
+  for(const s of ["Spider-Man","spiderman","Peter Parker","Homem-Aranha","El Hombre Araña"])assert.equal(matchArrival(s,catalog).id,"new-skyline-sentinel");
+  for(const s of ["Sonic","running Sonic","Sonic the Hedgehog","Sonic o Ouriço"])assert.equal(matchArrival(s,catalog).id,"new-ring-rush");
+  for(const term of ["","???","unrelated","Prototype 1006","Halo","Master Chief","spartan 117"])assert.equal(matchArrival(term,catalog),null);
 });
 test("Only the review host resolves these five DSers variants, alone and in a mixed checkout",async()=>{
   const opts={"X-M13-Shop-Edition":"shelves-2","X-M13-Country":"US"};
@@ -1871,6 +1887,9 @@ test("Only the review host resolves these five DSers variants, alone and in a mi
     assert.equal(new URL(res.headers.get("Location")).pathname,"/buy/"+variant+":1");
     assertCartConflict(await storefront("/try/shopify?lang=en&currency=USD&items="+id+":1",opts));
     assertCartConflict(await get(canonicalWorker,nativeUrl(id+"~red:1")));
+  }
+  for(const stale of ["new-spartan-117","new-blue-dash","new-web-runner","new-skyline-sentinel","new-skyline-sentinel~18in","new-skyline-sentinel~red"]){
+    assertCartConflict(await get(canonicalWorker,nativeUrl("new-ring-rush:1,"+stale+":1")));
   }
   const lines=reviewItems.map(([id])=>id+":1").join(",")+",new-prototype-1006~prototype:1";
   const res=await get(canonicalWorker,nativeUrl(lines).replace("USD","MXN").replace("lang=en","lang=es"));

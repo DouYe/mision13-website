@@ -578,7 +578,8 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
   function details(p){
     const opt=choice(p),custom=selectedUnits(p);
     const titles=[tr("Contents","Contenido"),tr("Format","Formato"),tr("Before choosing","Antes de elegir")];
-    const spec=l==="pt"&&p.specPt?p.specPt.flatMap(text=>[text,text]):opt?.spec||p.spec;
+    const ptSpec=opt?.specPt||p.specPt;
+    const spec=l==="pt"&&ptSpec?ptSpec.flatMap(text=>[text,text]):opt?.spec||p.spec;
     const contents=custom?quantityLabel(custom.length)+tr(" · individual kits with stands"," · kits individuales con soportes"):
       p===packs?chosenText(p):tr(spec[0],spec[1]);
     const data=[contents,tr(spec[2],spec[3]),p===packs&&opt?.description?opt.description[l]:tr(spec[4],spec[5])];
@@ -592,7 +593,11 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     return '<svg class="finish-photo" viewBox="0 0 800 800" role="img" aria-label="'+name+'"><image width="800" height="800" href="'+file+'"/>'+
       '<rect x="'+x+'" y="663" width="'+w+'" height="63" fill="#101216" rx="4"/><text x="'+(x+w/2)+'" y="702" text-anchor="middle" font-size="19" font-family="Arial,sans-serif" font-weight="700" fill="#fff">XINGDIJIA · 08</text></svg>';
   }
-  const photoTag=(file,name="",eager=false)=>file.includes("/drop-photo-clone-")?clonePhoto(file,name):file.includes("/drop-clone-")?
+  // Frame the full-body panel of the supplier's multi-view photo. The
+  // original image stays intact and the same view is used in the bag.
+  const photoTag=(file,name="",eager=false)=>file.includes("/Scbd7678b5ced4f52b2dbe0b2a18f7228s.webp")?
+    '<svg class="finish-photo sentinel-view" viewBox="0 0 354 524" role="img" aria-label="'+name+'"><svg width="354" height="524" viewBox="50 169 354 524" overflow="hidden"><image width="800" height="800" href="'+file+'"/></svg></svg>':
+    file.includes("/drop-photo-clone-")?clonePhoto(file,name):file.includes("/drop-clone-")?
     '<svg class="finish-photo" viewBox="0 0 655 1040" role="img" aria-label="'+name+'"><svg width="655" height="1040" viewBox="825 106 655 1040" overflow="hidden"><image width="1500" height="1200" href="'+file+'"/></svg></svg>':
     '<img src="'+file+'" decoding="async" fetchpriority="'+(eager&&selected&&name?"high":"auto")+'" loading="'+(eager?"eager":"lazy")+'" alt="'+name+'">';
   const cellPhoto=c=>'<span class="unit-cut">'+photoTag(c.photo,c.label[l],true)+'</span>';
@@ -640,6 +645,9 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
         '<div class="set-name">'+c.label[l]+'</div>')+summary+
         (active!==9&&single?'<button class="alternative" data-configure="'+active+'">'+tr("Pick my own colors","Elegir mis colores")+' ↗</button>':"");
     }
+    if(p.sizeChoice)return '<div class="option-label">'+tr("Choose a size","Elige un tamaño","Escolha um tamanho")+'</div>'+
+      '<div class="sizes figure-sizes">'+visibleChoices(p).map(v=>'<button type="button" data-size="'+v.code+'" aria-pressed="'+(chosen(p)===v.code)+'"'+
+        (!lineLimit(p,v.code)?' disabled':"")+'><span>'+v.label[l]+'</span><b>'+money(quoteItem(p,v.code).finalPrice)+'</b></button>').join("")+'</div>';
     if(p.formatChoice)return '<div class="option-label">'+tr("Choose a format","Elige una presentación")+'</div>'+buttons(p.choices,false);
     const color='<div class="option-label">'+tr("Color","Color")+'</div>';
     if(p!==single)return color+buttons(p.choices,true)+summary;
@@ -661,6 +669,28 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     $("#bag").ariaLabel=tr("Your bag","Tu bolsa")+" ("+count+")";
     if(canonical)renderSideCart();
     return total;
+  }
+  // A storefront edition has a real, individual Shopify line. It uses the
+  // ordinary dialog and bag, never the concept or set builders.
+  function renderEdition(p,i,code=chosen(p)){
+    const size=choice(p,code);
+    if(!p.legendEdition||!lineLimit(p,code)||p.sizeChoice&&!size)return "";
+    const q=quoteItem(p,code),price=money(q.finalPrice);
+    const old=q.regular>q.finalPrice?'<s>'+money(q.regular)+'</s>':"";
+    const name=p.title[l],label=p.sizeChoice?tr("Choose size","Elegir tamaño","Escolher tamanho"):tr("View details","Ver detalles","Ver detalhes");
+    const open=' data-detail="'+p.id+'"'+(size?' data-figure-size="'+size.code+'"':"");
+    const spoken=[name,size?.label[l],price].filter(Boolean).join(" · ");
+    return '<article id="'+p.id+'" data-preview-legend><button type="button" class="card"'+open+' aria-label="'+spoken+'">'+
+      '<span class="picture">'+image(p,i<4,code)+'</span><span class="desc"><strong>'+name+'</strong><span class="lp-unit">'+old+price+'</span></span></button>'+wish(p)+
+      '<div class="tile"><button type="button" class="cta wide"'+open+' aria-label="'+label+' · '+spoken+'">'+label+'</button></div></article>';
+  }
+  function supplierNotice(p){
+    if(!p.legendEdition)return "";
+    return '<p class="figure-notice">'+tr(
+      "⚠ WARNING: This product can expose you to chemicals including phthalates (DEHP), which is known to the State of California to cause cancer and birth defects or other reproductive harm.",
+      "⚠ ADVERTENCIA: Este producto puede exponerle a sustancias químicas, incluidos ftalatos (DEHP), que el estado de California reconoce como causantes de cáncer y defectos de nacimiento u otros daños reproductivos.",
+      "⚠ AVISO: Este produto pode expor você a substâncias químicas, incluindo ftalatos (DEHP), que o estado da Califórnia reconhece como causadores de câncer e defeitos congênitos ou outros danos reprodutivos.")+
+      ' <a href="https://www.P65Warnings.ca.gov/" target="_blank" rel="noreferrer">www.P65Warnings.ca.gov</a></p>';
   }
   function list(){
     const extraTabs=ext?.extraTabs?.()||{};
@@ -698,6 +728,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       $("#grid").dataset.anime=String(!canonical&&filter==="anime");
     }
     const renderTile=(p,i)=>{
+      if(p.legendEdition&&lineLimit(p))return renderEdition(p,i);
       const visOpts=visibleChoices(p);
       const quickAdd=ext&&lineLimit(p)?(canonical?'<button class="cta wide" data-add="'+key(p)+'"><span>'+tr("+ Add to bag","+ Agregar a la bolsa")+'</span></button>':
         '<div class="tile-actions"><button class="cta" data-add="'+key(p)+'">'+tr("+ Add to bag","+ Agregar")+'</button><button class="sub-add" data-detail="'+p.id+'">'+tr("Details","Detalles")+' ↗</button></div>'):
@@ -709,7 +740,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
     // Keep a single copy of each arrival. Search in the Legends-only view
     // can reuse the same tile, item key and price without another shelf.
     const arrivals=items.filter(p=>p.arrivalSearch&&lineLimit(p));
-    for(const item of arrivals)document.getElementById(item.id)?.setAttribute("data-preview-figure","");
+    for(const item of arrivals)if(!item.legendEdition)document.getElementById(item.id)?.setAttribute("data-preview-figure","");
     if(filter==="anime"&&canonical){
       const kit=byId.get("new-prototype-1006");
       const searchable=kit&&lineLimit(kit)?[kit,...arrivals]:arrivals;
@@ -786,7 +817,7 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       '<div class="inner product"><small>'+(canonical?'MISIÓN13':'DROP 01')+' / '+p.tag[l]+'</small><h2 id="panel-title">'+p.title[l]+'</h2>'+
       formatSwitch(p)+(custom||built&&(p===built||p===single)&&!option?.subtitle?'':'<p class="intro-copy">'+(option?.subtitle||p.subtitle)[l]+'</p>')+
       chooser(p)+
-      offerBox(p)+details(p)+((option?.note||p.note)?.[l]||"")+(ext?.records(p,selection)||"")+'<p class="fine">'+(ext?testNote():tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos."))+'</p>'+
+      supplierNotice(p)+offerBox(p)+details(p)+((option?.note||p.note)?.[l]||"")+(ext?.records(p,selection)||"")+'<p class="fine">'+(ext?testNote():tr("Preview only. Prices, images and specifications are provisional. No orders or payments.","Vista previa. Precios, imágenes y detalles provisionales. Sin pedidos ni pagos."))+'</p>'+
       '<div class="actions">'+actionBtn+wish(p)+'</div>'+'</div>');
     if(canonical&&!setup.publicStore){ext?.mountPackLadder?.(p,panel.querySelector(".inner.product"));ext?.mountReviews?.(p,panel.querySelector(".inner.product"));}
   }
@@ -1071,6 +1102,11 @@ function start(quote,promoRegular,guestCampaignRegular,trioPicks,canonicalDrop,e
       panel.querySelector('[data-size="'+a.size+'"]')?.focus({preventScroll:true});return;
     }
     if(a.filter){filter=a.filter;if(ext)resetLink(["anime","factory","drafts","debug_hidden"].includes(filter)?filter:"new");list();$('[data-filter="'+filter+'"]').focus({preventScroll:true})}
+    if(a.figureSize&&a.detail){
+      const p=byId.get(a.detail);
+      if(!p?.sizeChoice||!choice(p,a.figureSize)||!lineLimit(p,a.figureSize))return;
+      sizes.set(p.id,a.figureSize);
+    }
     if(a.detail){opener=a.detail;detail(byId.get(a.detail))}
     if(a.wish){
       const yes=saved.has(a.wish);

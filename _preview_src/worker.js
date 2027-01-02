@@ -130,40 +130,48 @@ bindBuildingKit(debugOps);
 // assortment in a separate table, never in the shared product index.
 const reviewFigures=[
   {
-    slug:"spartan-117",product:"16463719694502",variant:"60013115572390",image:"M13-Spartan-117.png",
-    title:["Spartan 117","Spartan 117","Spartan 117"],
-    edition:["Mark VI","Mark VI","Mark VI"],
-    description:["Olive armor, a gold visor and a translucent blue blade. The 117 marking sits on the chest plate.",
-      "Armadura verde oliva, visor dorado y espada azul translúcida. El número 117 aparece en la placa del pecho.",
-      "Armadura verde-oliva, visor dourado e espada azul translúcida. O número 117 fica na placa do peito."],
-    contents:["One armored figure and blue blade","Una figura con armadura y espada azul","Uma figura com armadura e espada azul"],
-    detail:["Boxed edition","Edición con caja","Edição com caixa"],
-    aliases:"halo|haloinfinite|halomasterchief|masterchief|masterchief117|masterchiefhalo|jefemaestro|chefemestre|john117|spartan|117|markvi|mjolnir|mjolnirmarkvi|spartan117markvi",
-    related:"cortana|arbiter|halo3|haloreach|halowars|haloce"
+    slug:"skyline-sentinel",legendEdition:true,
+    title:["Skyline Sentinel","Skyline Sentinel","Skyline Sentinel"],
+    edition:["Two sizes","Dos tamaños","Dois tamanhos"],
+    aliases:"spiderman|spidey|peterparker|hombrearana|elhombrearana|homemaranha|ohomemaranha|spidermanbrandnewday|brandnewday|spidermant13|tomholland|spidermanpeterparker",
+    related:"milesmorales|spiderverse|spidergwen|spidermiles|ironspider|spiderman2099|spidermannowayhome|spidermanmilesmorales|universoaranha",
+    editions:[
+      {
+        code:"four",compact:true,product:"16464052650150",variant:"60016198811814",image:"Scbd7678b5ced4f52b2dbe0b2a18f7228s.webp",
+        label:["4 in · 10 cm","10 cm · 4 pulg.","10 cm · 4 pol."],
+        units:"4|4in|4inch|4inches|4pulgadas|4pulg|4polegadas|4pol|10cm",
+        description:["A compact red-and-blue figure with white lenses and a low, wide stance. The black display base fits on a desk or a narrow shelf.",
+          "Una figura compacta en rojo y azul, con lentes blancos y una postura baja. Su base negra cabe en un escritorio o una repisa angosta.",
+          "Figura compacta em vermelho e azul, com lentes brancas e postura baixa. A base preta cabe na mesa ou em uma prateleira estreita."],
+        contents:["One figure and a black display base","Una figura y una base negra","Uma figura e uma base preta"],
+        format:["4 in · approx. 10 cm","4 pulgadas · aprox. 10 cm","4 polegadas · aprox. 10 cm"],
+        detail:["Compact edition. Each size is sold separately.","Edición compacta. Cada tamaño se vende por separado.","Edição compacta. Cada tamanho é vendido separadamente."]
+      },
+      {
+        code:"large",product:"16464066150566",variant:"60016217424038",image:"S97341e687ff241979219c6bbc7116e01y.webp",
+        label:["18 cm · 7.1 in","18 cm · 7.1 pulg.","18 cm · 7,1 pol."],
+        units:"18|18cm|7in|7inch|7inches|71in|71inch|71inches|7pulgadas|7polegadas|71pulg|71pol",
+        description:["The taller edition stands upright in red and blue, with raised web lines and a black chest emblem. Move the arms to change the pose.",
+          "La edición más alta luce un traje rojo y azul con telarañas en relieve y un emblema negro en el pecho. Mueve los brazos para cambiar la pose.",
+          "A versão mais alta usa um traje vermelho e azul com teias em relevo e um emblema preto no peito. Mova os braços para mudar a pose."],
+        contents:["One figure","Una figura","Uma figura"],
+        format:["18 cm · approx. 7.1 in","18 cm · aprox. 7.1 pulgadas","18 cm · aprox. 7,1 polegadas"],
+        detail:["Ships without a retail box or display base.","Se envía sin caja comercial ni base.","Enviado sem caixa de varejo ou base."]
+      }
+    ]
   },
   {
-    slug:"blue-dash",product:"16463890645158",variant:"60015871590566",image:"M13-Blue-Dash.png",
-    title:["Blue Dash","Rayo Azul","Raio Azul"],
-    edition:["Blue edition","Edición azul","Edição azul"],
-    description:["White gloves and red sneakers stand out against the blue spikes. Bend the elbows and knees to set up a sprint.",
-      "Los guantes blancos y los tenis rojos contrastan con las púas azules. Dobla los codos y las rodillas para darle una pose de carrera.",
-      "As luvas brancas e os tênis vermelhos contrastam com os espinhos azuis. Dobre os cotovelos e os joelhos para criar uma pose de corrida."],
-    contents:["One blue figure","Una figura azul","Uma figura azul"],
-    detail:["Single figure, sold separately","Una sola figura, se vende por separado","Figura avulsa, vendida separadamente"],
-    aliases:"sonic|sonicthehedgehog|sonicelerizo|sonicoourico|sonicazul|bluesonic|sonicblue|sonic3d|sonict13|sonichedgehog|erizoazul|ouricoazul",
+    slug:"ring-rush",legendEdition:true,compact:true,product:"16464039870630",variant:"60016174792870",image:"Ring-Rush-Sprint.png",
+    title:["Ring Rush","Ring Rush","Ring Rush"],
+    edition:["Sprint edition","Edición carrera","Edição corrida"],
+    description:["Red sneakers in mid-stride, a gold ring out front. This blue sprinter leans into the turn on a green and orange base.",
+      "Con los tenis rojos en plena carrera y el aro dorado al frente, este velocista azul se inclina sobre una base verde y naranja.",
+      "De tênis vermelhos e com o anel dourado à frente, o velocista azul faz a curva sobre uma base verde e laranja."],
+    contents:["One figure on a display base","Una figura sobre una base de exhibición","Uma figura sobre uma base de exposição"],
+    format:["Fixed running pose · approx. 11 cm","Pose fija de carrera · aprox. 11 cm","Pose fixa de corrida · aprox. 11 cm"],
+    detail:["Ships without a retail box","Se envía sin caja comercial","Enviado sem caixa de varejo"],
+    aliases:"sonic|sonicrunning|runningsonic|sonicrun|sonicrunner|soniccorriendo|soniccorrendo|sonicconanillo|soniccomanel|sonicring|sonic11cm|sonicthehedgehog|sonicthehedgehogrunning|sonicelerizo|sonicoourico|sonicazul|bluesonic|sonicblue|sonic3d|sonict13|sonichedgehog|erizoazul|ouricoazul|ringrushsprint",
     related:"sonic2|sonic3|shadow|shadowthehedgehog|sonicshadow|shadowsonic|knuckles|tails|amyrose|eggman|metalsonic|supersonic|sonicprime"
-  },
-  {
-    slug:"web-runner",product:"16463725756582",variant:"60013235241126",image:"Sc08c28962ab34bf69e2504e1f5c33db99.webp",
-    title:["Web Runner","Corredor Arácnido","Corredor Aranha"],
-    edition:["Red & blue","Rojo y azul","Vermelho e azul"],
-    description:["An 18 cm figure with a raised web pattern and white eye lenses. Pose the arms for a double web shot.",
-      "Una figura de 18 cm con telarañas en relieve y ojos blancos. Coloca los brazos para lanzar dos telarañas a la vez.",
-      "Figura de 18 cm com teias em relevo e olhos brancos. Posicione os braços para lançar duas teias ao mesmo tempo."],
-    contents:["One 18 cm figure","Una figura de 18 cm","Uma figura de 18 cm"],
-    detail:["Classic red and blue suit","Traje clásico rojo y azul","Traje clássico vermelho e azul"],
-    aliases:"spiderman|spidey|peterparker|hombrearana|elhombrearana|homemaranha|ohomemaranha|spidermanbrandnewday|brandnewday|spidermant13|spiderman18cm|tomholland|spidermanpeterparker",
-    related:"milesmorales|spiderverse|spidergwen|spidermiles|ironspider|spiderman2099|spidermannowayhome|spidermanmilesmorales|universoaranha"
   },
   {
     slug:"backstage-bunny",product:"16463885467814",variant:"60015865626790",image:"M13-Backstage-Bunny.png",
@@ -193,9 +201,12 @@ const reviewFigures=[
 function reviewOperations(base){
   if(!PREVIEW||!base?.variants)return base;
   const variants={...base.variants};
-  for(const {slug,product,variant} of reviewFigures){
-    if(Object.hasOwn(variants,slug))throw Error("Duplicate preview product");
-    variants[slug]={fallback:{product,variant,provider:"DSers",equivalentVerified:true,stock:null}};
+  for(const item of reviewFigures){
+    for(const {code,product,variant} of item.editions||[item]){
+      const key=item.slug+(code?"~"+code:"");
+      if(!product||!variant||Object.hasOwn(variants,key))throw Error("Invalid preview product");
+      variants[key]={fallback:{product,variant,provider:"DSers",equivalentVerified:true,stock:null}};
+    }
   }
   return {...base,variants,reviewFigures};
 }
@@ -340,21 +351,33 @@ export function canonicalCatalog(ops=debugOps){
   // Keep these as the source of truth even when the seasonal offers end.
   // US member target $36.99 with both seasonal discounts and the 5% member offer.
   const regularPrices=[52.83,955.99,44.98,48694,167.76];
-  const campaign=regularPrices.map((value,index)=>{
+  const compactPrices=[47.11,852.49,40.11,42978,149.6];
+  const campaignFor=prices=>prices.map((value,index)=>{
     const factor=index===3?1:100,cents=Math.round(value*factor);
     return (cents-canonicalPromoEvents.reduce((n,e)=>n+Math.floor(cents*e.pct/100),0))/factor;
   });
+  const campaign=campaignFor(regularPrices);
   const arrivals=(ops?.reviewFigures||[]).map(f=>{
-    // All five have the same fixed Shopify market prices as the building kit.
-    const image=shopBase+"/cdn/shop/files/"+f.image+"?width=832";
-    const specs=[f.contents,["Articulated figure","Figura articulada","Figura articulada"],f.detail];
     const localized=([en,es,pt])=>({en,es,pt});
-    return card(f.slug,"figures",f.title[0],f.title[1],f.edition[0],f.edition[1],
-      f.description[0],f.description[1],campaign.slice(),[image],
-      specs.flatMap(v=>v.slice(0,2)),[],{
-        title:localized(f.title),tag:localized(f.edition),subtitle:localized(f.description),
-        specPt:specs.map(v=>v[2]),regularPrices:regularPrices.slice(),formatChoice:true,
-        arrivalSearch:{aliases:f.aliases.split("|"),related:f.related.split("|")}
+    const view=v=>{
+      const regular=v.compact?compactPrices:regularPrices;
+      const specs=[v.contents,v.format||["Articulated figure","Figura articulada","Figura articulada"],v.detail];
+      return {photo:shopBase+"/cdn/shop/files/"+v.image+"?width=800",subtitle:localized(v.description),
+        spec:specs.flatMap(s=>s.slice(0,2)),specPt:specs.map(s=>s[2]),
+        regularPrices:regular.slice(),prices:campaignFor(regular)};
+    };
+    const choices=(f.editions||[]).map(v=>{
+      const info=view(v);
+      return opt(f.slug,v.code,v.label[0],v.label[1],info.photo,{...info,label:localized(v.label)});
+    });
+    const lead=choices.find(c=>c.limit)||choices[0]||view(f);
+    return card(f.slug,f.legendEdition?"anime":"figures",f.title[0],f.title[1],f.edition[0],f.edition[1],
+      lead.subtitle.en,lead.subtitle.es,lead.prices,[lead.photo],lead.spec,choices,{
+        title:localized(f.title),tag:localized(f.edition),subtitle:lead.subtitle,
+        specPt:lead.specPt,regularPrices:lead.regularPrices,formatChoice:true,
+        ...(f.legendEdition?{legendEdition:true,sizeChoice:!!choices.length}:{}),
+        arrivalSearch:{aliases:f.aliases.split("|"),related:f.related.split("|"),
+          ...(f.editions?{sizes:f.editions.map(v=>[v.code,v.units.split("|")])}:{})}
       });
   });
   return [
